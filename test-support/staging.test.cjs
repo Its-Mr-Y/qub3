@@ -31,9 +31,10 @@ test('organized test inputs retain exact bytes and exclude auth and legacy sourc
   f.write('tests/fixtures/site-stub-for-tests.js', 'fixture auth');
   f.write('tests/legacy/old.js', 'historical');
   const map = stageTests(f.repo, f.stage);
-  assert.deepEqual(map.map(({ source, target }) => ({ source, target })), [
-    { source: 'tests/unit/example.test.cjs', target: 'example.test.cjs' }
-  ]);
+  assert.deepEqual(
+    map.map(({ source, target }) => ({ source, target })),
+    [{ source: 'tests/unit/example.test.cjs', target: 'example.test.cjs' }],
+  );
   assert.deepEqual(fs.readFileSync(path.join(f.stage, 'example.test.cjs')), bytes);
   assert.deepEqual(fs.readdirSync(f.stage), ['example.test.cjs']);
 });

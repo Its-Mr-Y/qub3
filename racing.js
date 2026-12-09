@@ -7,7 +7,7 @@
 // gate = {c: [x,y,z] centre, n: [x,y,z] unit normal pointing the direction racers must travel, r: radius in metres}
 // Returns a number f in [0, 1] (the fraction along the segment), or null.
 function gateCrossing(p0, p1, gate) {
-  const dot = (v) => v.reduce((sum, x, i) => sum + x * gate.n[i], 0);
+  const dot = v => v.reduce((sum, x, i) => sum + x * gate.n[i], 0);
   const d0 = dot(p0.map((x, i) => x - gate.c[i]));
   const d1 = dot(p1.map((x, i) => x - gate.c[i]));
   if (!(d0 < 0 && d1 >= 0)) return null;
@@ -55,15 +55,21 @@ function raceStep(state, p0, p1, t0, t1, track) {
 // Order racers for the scoreboard. Returns a NEW array of ids, leader first.
 // racers: [{id, state, distToNext}]   gateCount: number of gates on the track
 function rankRacers(racers, gateCount) {
-  return [...racers].sort((a, b) => {
-    const sa = a.state, sb = b.state;
-    const byId = a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    if (sa.finished !== sb.finished) return sa.finished ? -1 : 1;
-    if (sa.finished) return sa.finishTime - sb.finishTime || byId;
-    return sb.lap - sa.lap ||
-      (sb.next === 0 ? gateCount : sb.next) - (sa.next === 0 ? gateCount : sa.next) ||
-      a.distToNext - b.distToNext || byId;
-  }).map((racer) => racer.id);
+  return [...racers]
+    .sort((a, b) => {
+      const sa = a.state,
+        sb = b.state;
+      const byId = a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+      if (sa.finished !== sb.finished) return sa.finished ? -1 : 1;
+      if (sa.finished) return sa.finishTime - sb.finishTime || byId;
+      return (
+        sb.lap - sa.lap ||
+        (sb.next === 0 ? gateCount : sb.next) - (sa.next === 0 ? gateCount : sa.next) ||
+        a.distToNext - b.distToNext ||
+        byId
+      );
+    })
+    .map(racer => racer.id);
 }
 
 // 83.4567 -> "1:23.457"
