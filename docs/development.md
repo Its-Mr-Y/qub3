@@ -1,0 +1,70 @@
+# Developer setup
+
+## Requirements
+
+- Node 24+ and pnpm 11.25.0 (see `package.json`).
+- A WebGL 2 browser for interactive play.
+- Playwright Chromium for browser tests, or `CHROME_PATH` pointing to a browser executable. On Windows the helper also detects Chrome in its standard installation directory.
+
+From the repository root:
+
+```sh
+pnpm install --frozen-lockfile
+node build.cjs
+```
+
+`build.cjs` is the canonical assembler. `build.py` delegates to it. It writes `public/_client.js` and `public/index.html`; edit their source fragments instead. Generated files are included so the test runner's source-integrity check has a baseline.
+
+## Run locally
+
+Copy `.env.example` to `.env`. It selects localhost ports 8080/8081, isolated data under `data/local-review`, and a clearly local-only tester password. Node loads this file only with `--env-file=.env`; `pnpm start` alone does not load it.
+
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+New-Item -ItemType Directory -Force data/local-review | Out-Null
+node --env-file=.env testers.js init
+node --env-file=.env server.js
+```
+
+macOS/Linux:
+
+```sh
+cp .env.example .env
+mkdir -p data/local-review
+node --env-file=.env testers.js init
+node --env-file=.env server.js
+```
+
+Open `http://127.0.0.1:8080/play/`, enter the tester password from `.env`, then create a local game account. This account and its saves belong only to this checkout. Ctrl+C stops the server. Do not copy production saves or registries into it.
+
+Root `site.js` is real authentication. `server-patches/site-stub-for-tests.js` belongs only in disposable fixtures. Email credentials are unnecessary; mail is disabled in the example environment. Steam integration and production download packages are not needed. Optional mail transport is separately provisioned in production.
+
+## Tests
+
+```sh
+node test-support/run.cjs --unit
+pnpm exec playwright install chromium
+node test-support/run.cjs
+```
+
+The runner creates `.test-runs/run-*/source`, copies source/assets, links installed dependencies, clears inherited game/mail configuration, and uses synthetic data. A lock prevents overlapping runs. Occupied ports cause failure without stopping unrelated processes. Logs and `summary.json` are retained; `.test-runs/latest.json` points to the latest run. The final summary checks source integrity.
+
+| Concern | Focused command |
+| --- | --- |
+| Save failure behavior | `node test-support/run.cjs --suite=save-safety` |
+| Fishing chain protocol | `node test-support/run.cjs --suite=fishing-rope` |
+| Authentication/chat | `node test-support/run.cjs --suite=chat-access` |
+| First outing | `node test-support/run.cjs --suite=onboarding` |
+| Cockpit | `node test-support/run.cjs --suite=cockpit` |
+| Graphics configurations | `node test-support/run.cjs --suite=graphics-matrix` |
+| Delayed connections | `node test-support/run.cjs --suite=network-review` |
+
+The authoritative suite list is in `test-support/run.cjs`; optional suites are not all included in the default command. Avoid running old standalone protocol scripts directly: some expect seeded fixtures or particular ports.
+
+## Experiments and limits
+
+Production builds omit `window.__q3`. Debug builds expose instrumentation and belong in disposable fixtures. WebGPU additionally requires `--experimental-webgpu`; normal builds use WebGL even with an old WebGPU URL parameter.
+
+Headless frame samples and simulated latency are diagnostics, not certification of physical devices, international routing, or an unassisted new-player journey. Windows is the environment used for this preparation; the shell instructions do not imply fresh macOS/Linux certification.

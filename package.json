@@ -1,0 +1,21 @@
+{
+  "name": "qub3",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QUB3: 5v5 voxel dogfights with a ranked ladder",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build.cjs",
+    "test": "node test-support/run.cjs",
+    "test:unit": "node test-support/run.cjs --unit"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "ws": "8.18.0"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  },
+  "packageManager": "pnpm@11.25.0"
+}

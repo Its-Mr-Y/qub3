@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QUB3 Hulls</title>
+<meta name="claude:search" content="A ship roster page for the voxel space dogfighting game QUB3. It lists every hull in the game and the hulls in development, each with its stats, its own skill and how it plays in ranked matches and the Black Rim sector. Dark starfield page with a row of voxel ship silhouettes drawn to scale, filter buttons and one spec card per hull, like a hangar registry or ship codex.">
+<meta name="description" content="Every QUB3 hull: stats, skills and how each one flies in ranked and in the Black Rim.">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Oxanium:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game's ship codex, confident and technical
+   IDEA the hangar registry board: every hull racked to scale, then a spec plate each
+   PICTURE the lineup: all 16 hulls as voxel silhouettes at true relative size, light to heavy
+   COLOUR the site's own: deep space ground, teal for live hulls, coral for skills, dim slate for in-development
+   TYPE Oxanium display + Chakra Petch text, as on qub3.dev
+   LAYOUT title band, lineup full width, filter row, two-column card grid; one column on phones */
+:root{color-scheme:dark;--bg:#070a12;--panel:rgba(10,14,22,.86);--ink:#e9eff1;--dim:#93a1ad;--line:#2b3540;--ally:#3ee8d2;--enemy:#ff5a4c;--dev:#b9c4ce}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Chakra Petch",system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:24px}
+canvas#bg{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:28px max(4vw,16px) 40px}
+nav{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font:800 26px Oxanium,sans-serif;color:var(--ink);text-decoration:none;letter-spacing:.02em}
+.logo span{color:var(--ally)}
+nav .links{display:flex;gap:18px;flex-wrap:wrap}
+nav .links a{color:var(--dim);text-decoration:none;font-weight:600}
+nav .links a:hover,nav .links a[aria-current]{color:var(--ink)}
+header{margin:44px 0 22px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
+h1{font:800 clamp(40px,6vw,64px)/1.02 Oxanium,sans-serif;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.lede{margin:16px 0 0;color:#cfd8dd;font-size:18px;max-width:34em}
+.count{display:flex;gap:28px;justify-content:flex-end;flex-wrap:wrap}
+.count div{font:800 44px/1 Oxanium,sans-serif}
+.count small{display:block;font:500 15px "Chakra Petch",sans-serif;color:var(--dim);margin-top:6px}
+.count .live{color:var(--ally)}
+.lineup{position:relative;border:1px solid var(--line);background:var(--panel);padding:18px 14px 12px}
+.rack{display:flex;align-items:flex-end;gap:4px;min-height:150px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.bay{flex:1 0 66px;display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:var(--dim);padding:8px 2px 6px;border:1px solid transparent}
+.bay:hover,.bay:focus-visible{border-color:var(--line);color:var(--ink);outline:none;background:rgba(62,232,210,.05)}
+.bay svg{display:block;width:100%;height:auto;overflow:visible}
+.bay b{font:600 13px Oxanium,sans-serif;white-space:nowrap}
+.bay.dev{opacity:.82}
+.scale{display:flex;justify-content:space-between;color:var(--dim);font-size:13px;margin-top:6px;border-top:1px solid var(--line);padding-top:8px;gap:12px;flex-wrap:wrap}
+.key{display:flex;gap:16px;flex-wrap:wrap}
+.key i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0 18px;align-items:center}
+.filters button{font:600 15px "Chakra Petch",sans-serif;color:var(--dim);background:transparent;border:1px solid var(--line);padding:10px 16px;min-height:44px;cursor:pointer}
+.filters button[aria-pressed=true]{color:var(--bg);background:var(--ally);border-color:var(--ally)}
+.filters button:focus-visible{outline:2px solid var(--ally);outline-offset:2px}
+.filters span{color:var(--dim);font-size:14px;margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.card{background:var(--panel);padding:22px 22px 24px;display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 20px;align-content:start}
+.card[hidden]{display:none}
+.card .art{grid-row:span 3;align-self:start}
+.card .art svg{width:100%;height:auto;display:block}
+.card h2{font:800 30px/1.05 Oxanium,sans-serif;margin:0}
+.tag{font-size:14px;color:var(--dim);margin:2px 0 0}
+.tag em{font-style:normal;color:var(--ally);font-weight:600}
+.dev .tag em{color:var(--dev)}
+.card .blurb{margin:8px 0 0;color:#cfd8dd;font-size:16px}
+.stats{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px;margin:16px 0 4px}
+.stat{display:grid;grid-template-columns:5.2em minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:14px;color:var(--dim)}
+.stat .bar{height:6px;background:#141b25;position:relative}
+.stat .bar i{position:absolute;inset:0 auto 0 0;background:var(--ally)}
+.dev .stat .bar i{background:var(--dev)}
+.stat b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.skill{grid-column:1/-1;margin-top:14px;border-left:3px solid var(--enemy);padding:4px 0 4px 14px}
+.skill h3{margin:0;font:600 19px Oxanium,sans-serif;color:var(--ink)}
+.skill h3 small{font:500 14px "Chakra Petch",sans-serif;color:var(--enemy);margin-left:8px;white-space:nowrap}
+.skill p{margin:4px 0 0;font-size:16px;color:#cfd8dd}
+.passive{grid-column:1/-1;margin:10px 0 0;font-size:15px;color:var(--dim)}
+.passive b{color:var(--ink);font-weight:600}
+.play{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.play h4{margin:0 0 4px;font:600 15px Oxanium,sans-serif;color:var(--ally)}
+.play div:last-child h4{color:var(--enemy)}
+.play p{margin:0;font-size:15px;color:#cfd8dd}
+.note{color:var(--dim);font-size:14px;margin:14px 0 0}
+section.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:40px}
+.modes div{background:var(--panel);padding:20px 22px}
+.modes b{display:block;font:600 20px Oxanium,sans-serif;margin-bottom:6px}
+.modes p{margin:0;color:var(--dim);font-size:16px}
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--dim);font-size:14px;border-top:1px solid var(--line);padding-top:18px;margin-top:40px}
+footer a{color:var(--ally);text-decoration:none}footer a:hover{text-decoration:underline}
+:target{outline:1px solid var(--ally);outline-offset:-1px}
+@media(max-width:900px){header{grid-template-columns:1fr}.count{justify-content:flex-start}.grid{grid-template-columns:1fr}}
+@media(max-width:600px){.lede{font-size:17px}.card{grid-template-columns:72px minmax(0,1fr);padding:18px 16px}.card h2{font-size:26px}.stats,.play{grid-template-columns:1fr}section.modes{grid-template-columns:1fr}.bay{flex-basis:70px}.filters span{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style></head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="wrap">
+ <nav><a class="logo" href="/">QUB<span>3</span></a><div class="links"><a href="/">Home</a><a href="/hulls" aria-current="page">Hulls</a><a href="/play/">Play</a></div></nav>
+ <header>
+  <div>
+   <h1>Every hull in the hangar</h1>
+   <p class="lede">Each hull flies differently and carries one skill of its own, on top of Flares and a Repair Kit. In ranked, everyone flies base stats with free choice of two guns and a shield, so the hull and the pilot decide the fight.</p>
+  </div>
+  <div class="count"><div class="live" id="nLive">6<small>in the game now</small></div><div id="nDev">10<small>in development</small></div></div>
+ </header>
+ <div class="lineup" aria-label="All hulls drawn to scale">
+  <div class="rack" id="rack"></div>
+  <div class="scale"><span>Drawn to scale, light to heavy. Tap a hull to jump to it.</span><span class="key"><span><i style="background:var(--ally)"></i>In the game</span><span><i style="background:var(--dev)"></i>In development</span></span></div>
+ </div>
+ <div class="filters" role="group" aria-label="Show hulls">
+  <button type="button" id="f-all" data-f="all" aria-pressed="true">All hulls</button>
+  <button type="button" id="f-live" data-f="live" aria-pressed="false">In the game</button>
+  <button type="button" id="f-dev" data-f="dev" aria-pressed="false">In development</button>
+  <span>Hulls in development are planned designs. Their numbers will change in testing.</span>
+ </div>
+ <div class="grid" id="grid"></div>
+ <section class="modes" aria-label="Where hulls fight">
+  <div><b>Ranked</b><p>Five on five in a 1 km arena: Team Deathmatch to 15 kills or Domination over three beacons. Base stats for everyone, upgrades off, bots in every empty seat.</p></div>
+  <div><b>The Drift</b><p>The open sector past Haven's gate. Pirates patrol the rocks and wrecks. Die there and you're towed back to the Hub with your hold intact.</p></div>
+  <div><b>Black Rim</b><p>Coming later. The far sector under a dim red star: dense rock clusters, no station, hunters that fly like players, and full loot. Everything you carry is on the line.</p></div>
+ </section>
+ <footer><span>© 2026 QUB3</span><span>Numbers are from the current test build and will be tuned before Early Access.</span><a href="/">Back to qub3.dev</a></footer>
+</div>
+<script>
+{
+const H=[
+ {id:'interceptor',n:'Interceptor',c:'Light',live:1,hp:480,sh:320,spd:92,turn:3.0,r:3.1,cargo:60,
+  b:'Fast flanker. Thin armour, hard to pin down.',
+  sk:'Afterburner Dash',cd:12,sd:'A full second at 2.6x speed. Turn it into an escape or a pounce.',
+  rk:'Hunts stragglers and healers, and is first to every Domination beacon. Dash in, burst, Dash out before the Frigate notices.',
+  br:'The fastest way across the sector, with the smallest hold. Scout a gate, grab a light haul and be gone before hunters close.'},
+ {id:'recon',n:'Recon',c:'Light',live:1,hp:520,sh:340,spd:88,turn:2.85,r:3.3,cargo:70,
+  b:'Stealth hunter. Cloaks, locks on fast, strikes first.',
+  sk:'Cloak',cd:24,sd:'6 s invisible to enemies: no markers, no locks. Firing breaks it, and your shots for the next 1.5 s hit 30% harder.',
+  ps:'Locks on 45% faster and from 25% further away.',
+  rk:'Picks off isolated pilots. Cloak behind a Lancer, uncloak at close range and land the 30% opening burst.',
+  br:'The ambusher. Wait cloaked by a wreck or a gate and choose your fight; nobody sees you coming.'},
+ {id:'fighter',n:'Fighter',c:'Medium',live:1,hp:700,sh:450,spd:76,turn:2.35,r:3.8,cargo:100,
+  b:'Balanced dogfighter. The backbone of a wing.',
+  sk:'Overcharge',cd:28,sd:'6 s of 30% faster fire with no heat buildup.',
+  rk:'The all-rounder every new pilot starts in. Save Overcharge for the moment a duel turns, and win the trade.',
+  br:'A solid escort for a hauling run. Enough health to fight a hunter, enough speed to leave.'},
+ {id:'engineer',n:'Engineer',c:'Medium',live:1,hp:760,sh:500,spd:70,turn:2.1,r:4.2,cargo:130,
+  b:'Builder. Deploys a turret that guards an area and repairs allies.',
+  sk:'Deploy Turret',cd:30,sd:'Drops a turret for 20 s that shoots enemies within 320 m and repairs allies within 90 m.',
+  rk:'Anchors a Domination beacon: drop the turret on the point and fight beside it.',
+  br:'Holds a spot while your group mines or hacks. The big hold makes it a strong hauler too.'},
+ {id:'lancer',n:'Lancer',c:'Heavy',live:1,hp:820,sh:520,spd:64,turn:1.95,r:4.6,cargo:110,
+  b:'Long-range gunship. Anchors in Siege Mode to hit hard from afar.',
+  sk:'Siege Mode',cd:20,sd:'7 s anchored: 70% slower, but 45% more damage, 35% faster and further-reaching shots, and 40% less heat.',
+  rk:'Sieges from 300 m and more against targets that are not charging it. Keep Flares ready for whoever dives you.',
+  br:'Covers a gate or a wreck from long range. Dangerous to anyone crossing open space, exposed if caught alone.'},
+ {id:'frigate',n:'Command Frigate',c:'Heavy',live:1,hp:1200,sh:700,spd:56,turn:1.6,r:5.2,cargo:160,
+  b:'Slow and heavy. Repairs allies within 120 m.',
+  sk:'Bulwark',cd:30,sd:'6 s of 40% less damage, and 30% shields back for you and allies within 150 m.',
+  ps:'Repairs allies within 120 m.',
+  rk:'The wing’s centre. Stay close to your team, and time Bulwark for the moment both teams commit.',
+  br:'The biggest hold in the game and the toughest hull. A group’s cargo ship, slow and worth protecting.'},
+ {id:'harpoon',n:'Harpoon',c:'Medium',hp:740,sh:460,spd:72,turn:2.2,r:4.0,cargo:110,
+  b:'Catcher. The only hull that decides where an enemy goes.',
+  sk:'Tether Line',cd:22,sd:'Fires a cable at a target within 300 m. For 4 s they can’t boost or Dash, top speed drops to 60%, and they’re pulled toward you.',
+  ps:'Locks hold 20% further out.',
+  rk:'Catch an Interceptor mid-Dash or drag a capper off a beacon into your team’s guns.',
+  br:'The runner-killer. A tethered pilot can’t outfly you to restart a gate jump.'},
+ {id:'mirage',n:'Mirage',c:'Light',hp:540,sh:330,spd:86,turn:2.8,r:3.3,cargo:60,
+  b:'Illusionist. The Recon hides; the Mirage multiplies.',
+  sk:'Phantom Wing',cd:26,sd:'Two copies of you split off for 6 s, mirroring your flight. They show markers, take locks and pop when hit. Locks on you jump to a copy.',
+  ps:'Locks on you take 30% longer.',
+  rk:'Break a rocket lock, fake a beacon push, and waste a Lancer’s Siege window.',
+  br:'Your copies show your carried value too, so nobody knows which ship is the rich one.'},
+ {id:'aegis',n:'Aegis',c:'Heavy',hp:900,sh:650,spd:60,turn:1.8,r:4.9,cargo:140,
+  b:'Wall. Blocks space instead of buffing ships.',
+  sk:'Barrier Wall',cd:28,sd:'Projects a 40 m wall for 6 s with 1,200 health. Enemy shots stop on it; your team’s shots pass through.',
+  ps:'Shield regen starts 1 s sooner.',
+  rk:'Holds a beacon against long-range fire and covers a burning teammate’s retreat.',
+  br:'Shields a teammate while they hack, or seals a wreck’s breach so there’s one way in.'},
+ {id:'prism',n:'Prism',c:'Medium',hp:680,sh:480,spd:78,turn:2.4,r:3.7,cargo:90,
+  b:'Counter-pick breaker. Its damage type fits whatever it hits.',
+  sk:'Spectrum Shift',cd:24,sd:'For 7 s every hit counts as the damage type the struck shield resists least, at 10% less damage.',
+  ps:'Sees each locked enemy’s shield type.',
+  rk:'Punishes a team that all swapped to one shield in the loadout screen.',
+  br:'You can’t see loadouts before you jump in. Prism always has the right gun.'},
+ {id:'sapper',n:'Sapper',c:'Medium',hp:760,sh:480,spd:68,turn:2.05,r:4.2,cargo:120,
+  b:'Ambusher. Denies space without being seen.',
+  sk:'Mine Belt',cd:25,sd:'Drops a trail of 5 proximity mines, each 140 explosive splash, lasting 30 s. Enemies only see them within 80 m.',
+  ps:'Sees enemy mines and turrets twice as far.',
+  rk:'Seed a beacon before the fight arrives, or trail mines behind you when chased.',
+  br:'Mine gate exits, asteroid tunnels and wreck doorways, then wait.'},
+ {id:'breaker',n:'Breaker',c:'Medium',hp:720,sh:520,spd:74,turn:2.25,r:3.9,cargo:100,
+  b:'Switch-off. Adds no power of its own; removes everyone else’s.',
+  sk:'EMP Pulse',cd:30,sd:'A 180 m pulse that ends enemy hull skills, adds 5 s to their cooldowns, shuts turrets down and clears mines and walls. Flares and Repair Kits are untouched.',
+  ps:'Takes half as long from EMP and tethers.',
+  rk:'Pop a Lancer out of Siege or break a Bulwark push. Timing it is the whole game.',
+  br:'Stops gate jumps and hacks without landing a shot, even through walls.'},
+ {id:'breacher',n:'Breacher',c:'Heavy',hp:980,sh:420,spd:66,turn:1.9,r:4.7,cargo:120,
+  b:'Battering ram. Built for impacts, which skip shields.',
+  sk:'Ram Charge',cd:20,sd:'A 1.5 s charge at 2.2x speed. The first enemy you hit takes 220 damage straight to hull and is knocked away.',
+  ps:'Takes 50% less impact damage.',
+  rk:'Finish a shielded target with a low hull, or knock a capper off a beacon.',
+  br:'Slam pilots into the rocks for a second hit.'},
+ {id:'anchor',n:'Anchor',c:'Light-medium',hp:600,sh:380,spd:84,turn:2.7,r:3.4,cargo:80,
+  b:'Rewind. Always has a way back.',
+  sk:'Recall Beacon',cd:24,sd:'Drop a beacon, then within 10 s snap back to it with the shield you had when you dropped it. Enemies can shoot the beacon.',
+  ps:'15% faster shield regen.',
+  rk:'Dive a Lancer, burst it, rewind out. Or leave the beacon on your own point.',
+  br:'Beacon behind the rocks, start a hack, rewind if you’re jumped.'},
+ {id:'oracle',n:'Oracle',c:'Medium',hp:660,sh:500,spd:74,turn:2.25,r:3.8,cargo:100,
+  b:'Eyes. Reveals the battlefield to its whole team.',
+  sk:'Deep Scan',cd:28,sd:'A 650 m pulse shows every enemy to your team for 5 s, cloaked ones included, with their shield type. They take 12% more damage from your team meanwhile.',
+  ps:'Allies within 300 m lock 15% faster.',
+  rk:'The hard counter to Recon, and the call before every push.',
+  br:'Scout past a gate and read who is carrying what before you commit.'},
+ {id:'furnace',n:'Furnace',c:'Medium-heavy',hp:820,sh:440,spd:66,turn:1.95,r:4.4,cargo:110,
+  b:'Heat bomb. Wants its guns hot.',
+  sk:'Vent',cd:18,sd:'Dumps all weapon heat as a 120 m explosive shockwave, up to 400 damage with both guns overheated. Both guns cool instantly.',
+  ps:'+10% damage while a gun is above 60% heat.',
+  rk:'An Autocannon brawler. Run hot, vent point-blank on a crowded beacon, keep firing.',
+  br:'Deadly to anyone hovering over a wreck or crowding a gate.'}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const max={hp:1200,sh:700,spd:92,turn:3.0,cargo:160};
+// a symmetric voxel silhouette (top view), seeded per hull, sized by its radius
+function ship(h,unit){
+ let s=[...h.id].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%2147483646+1;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+ const len=Math.round(h.r*3.6),half=Math.round(h.r*1.5),fw=h.r>4.3?2:1;
+ const ws=Math.round(len*(.32+rnd()*.18)),we=len-1-Math.round(rnd()*2),fin=rnd()<.6,grid=new Map();
+ const put=(x,y,o)=>grid.set(x+','+y,[x,y,o]);
+ for(let y=0;y<len;y++){let w=y<2?1:fw;
+  if(y>=ws&&y<=we){const t=(y-ws)/Math.max(1,we-ws);w=Math.max(w,Math.round(fw+(half-fw)*Math.min(1,t*1.25)))}
+  if(fin&&y>=len-3)w=Math.max(w,fw+2);
+  for(let x=0;x<w;x++){const inner=x>fw&&x<w-1&&y>ws&&y<we;if(inner&&rnd()<.18)continue;put(x,y,x<fw?1:(y%2?.8:.68))}}
+ const W=half*2,u=unit;let out='';
+ for(const[x,y,o]of grid.values())for(const sx of [half-1-x,half+x])out+=`<rect x="${sx*u}" y="${y*u}" width="${u-.6}" height="${u-.6}" fill-opacity="${o}"/>`;
+ const cy=Math.max(2,Math.round(len*.2));out+=`<rect x="${(half-1)*u}" y="${cy*u}" width="${u*2-.6}" height="${u*2-.6}" fill="#070a12" fill-opacity=".6"/>`;
+ for(const sx of fw>1?[half-2,half+1]:[half-1,half])out+=`<rect x="${sx*u}" y="${len*u}" width="${u-.6}" height="${u*.9}" fill="#ffb36b" fill-opacity=".9"/>`;
+ return{svg:out,w:W*u,h:(len+1)*u}}
+const col=h=>h.live?'#3ee8d2':'#b9c4ce';
+const order=[...H].sort((a,b)=>a.r-b.r||a.hp+a.sh-b.hp-b.sh);
+document.getElementById('rack').innerHTML=order.map(h=>{const g=ship(h,4);
+ return`<a class="bay${h.live?'':' dev'}" href="#${h.id}" aria-label="${esc(h.n)}"><svg viewBox="0 0 ${g.w} ${g.h}" style="max-width:${g.w*1.15}px" fill="${col(h)}" aria-hidden="true">${g.svg}</svg><b>${esc(h.n.replace('Command ',''))}</b></a>`}).join('');
+const bar=(lab,v,m,u)=>`<div class="stat"><span>${lab}</span><span class="bar"><i style="width:${Math.round(v/m*100)}%"></i></span><b>${u?u(v):v.toLocaleString('en-US')}</b></div>`;
+const live=H.filter(h=>h.live),dev=H.filter(h=>!h.live);
+document.getElementById('grid').innerHTML=[...live,...dev].map(h=>{const g=ship(h,4);
+ return`<article class="card${h.live?'':' dev'}" id="${h.id}" data-k="${h.live?'live':'dev'}">
+ <div class="art"><svg viewBox="-4 -4 ${g.w+8} ${g.h+8}" fill="${col(h)}" aria-hidden="true">${g.svg}</svg></div>
+ <h2>${esc(h.n)}</h2>
+ <p class="tag"><em>${h.live?'In the game':'In development'}</em> · ${esc(h.c)} hull · ${h.cargo} cargo</p>
+ <p class="blurb">${esc(h.b)}</p>
+ <div class="stats">${bar('Hull',h.hp,max.hp)}${bar('Shield',h.sh,max.sh)}${bar('Speed',h.spd,max.spd)}${bar('Agility',h.turn,max.turn,v=>v.toFixed(2))}</div>
+ <div class="skill"><h3>${esc(h.sk)}<small>${h.cd} s cooldown</small></h3><p>${esc(h.sd)}</p></div>
+ ${h.ps?`<p class="passive"><b>Passive:</b> ${esc(h.ps)}</p>`:''}
+ <div class="play"><div><h4>In ranked</h4><p>${esc(h.rk)}</p></div><div><h4>In the Black Rim</h4><p>${esc(h.br)}</p></div></div>
+ </article>`}).join('');
+document.getElementById('nLive').firstChild.textContent=live.length;
+document.getElementById('nDev').firstChild.textContent=dev.length;
+const btns=[...document.querySelectorAll('.filters button')];
+function filt(f){for(const b of btns)b.setAttribute('aria-pressed',String(b.dataset.f===f));
+ for(const c of document.querySelectorAll('.card'))c.hidden=!(f==='all'||c.dataset.k===f);
+ for(const b of document.querySelectorAll('.bay'))b.style.opacity=f==='all'||(f==='live')===!b.classList.contains('dev')?'':'.25';
+ try{localStorage.setItem('qub3-hull-filter',f)}catch(e){}}
+for(const b of btns)b.addEventListener('click',()=>filt(b.dataset.f));
+let saved='all';try{saved=localStorage.getItem('qub3-hull-filter')||'all'}catch(e){}
+filt(['all','live','dev'].includes(saved)?saved:'all');
+for(const a of document.querySelectorAll('.bay'))a.addEventListener('click',()=>{const c=document.getElementById(a.hash.slice(1));if(c&&c.hidden)filt('all')});
+if(location.hash){const c=document.getElementById(location.hash.slice(1));if(c&&c.hidden)filt('all');c&&c.scrollIntoView()}
+// starfield, as on the home page
+const cv=document.getElementById('bg'),cx=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let st=[],W2=0,H2=0;
+function size(){const d=Math.min(devicePixelRatio||1,2);W2=cv.width=innerWidth*d;H2=cv.height=innerHeight*d;st=Array.from({length:Math.round(W2*H2/9000)},()=>({x:Math.random()*W2,y:Math.random()*H2,z:Math.random()*.9+.1}))}
+function frame(){cx.fillStyle='#070a12';cx.fillRect(0,0,W2,H2);for(const p of st){if(!still){p.y+=p.z*.35;if(p.y>H2)p.y=0}cx.globalAlpha=p.z*.8;cx.fillStyle='#cfe8ff';cx.fillRect(p.x,p.y,p.z*2,p.z*2)}cx.globalAlpha=1;if(!still)requestAnimationFrame(frame)}
+const onR=()=>{size();if(still)frame()};addEventListener('resize',onR);size();frame();
+}
+</script>
+</body></html>

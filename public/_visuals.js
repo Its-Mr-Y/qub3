@@ -1,0 +1,127 @@
+// Local WebGL appearance comparison. No gameplay or collision changes.
+const VIS_FEATURES={materials:'Ship finishes',bloom:'Selective bloom',shadows:'Landing-pad shadows',combat:'Engine exhaust + shield impacts',atmosphere:'Nebula + cloud atmosphere',detail:'Crevice shading + surface detail'};
+const VIS={active:false,ready:false,error:'',features:Object.fromEntries(Object.keys(VIS_FEATURES).map(k=>[k,me.set.visualFeatures?.[k]!==false])),envs:new Map(),sector:null,pipe:null,shadowPad:-1,stats:{before:null,after:null},times:[],cpu:[],skipUntil:0};
+const VIS_BASE={environment:scene.environment,environmentIntensity:scene.environmentIntensity,sunPosition:sun.position.clone(),sunTarget:sun.target.position.clone()};
+const VIS_MATS=[
+ new T.MeshPhysicalMaterial({vertexColors:true,metalness:.16,roughness:.4,clearcoat:.32,clearcoatRoughness:.22,envMapIntensity:.85}),
+ new T.MeshStandardMaterial({vertexColors:true,metalness:.92,roughness:.18,envMapIntensity:1.65}),
+ new T.MeshStandardMaterial({vertexColors:true,metalness:.08,roughness:.88,envMapIntensity:.4})
+];
+const VIS_DARK=new WeakMap();
+function visualSupported(){return !!R&&!R.isWebGPURenderer&&!(typeof XR!=='undefined'&&XR.on)}
+function visualFinish(sg){
+ if(!sg.finished){if(!sg.finish){sg.finished=sg.body.clone();sg.finished.setAttribute('visualCavity',new T.Float32BufferAttribute(new Float32Array(sg.body.attributes.position.count),1));return sg.finished}
+  const chunks=sg.finish.map(v=>voxGeo(v,VOX,sg.solid,SHIP_OFF,true));
+  // Steel-colored highlights need a reflective base color, not nearly black paint.
+  for(let i=0;i<chunks[1].C.length;i++)chunks[1].C[i]=chunks[1].C[i]*.60+[.52,.58,.64][i%3]*.40;
+  sg.finished=geoOf(chunks);const cavity=new Float32Array(sg.finished.attributes.position.count);let start=0;chunks.forEach((c,i)=>{const n=c.P.length/3;if(n)sg.finished.addGroup(start,n,i);cavity.set(c.AO,start);start+=n});sg.finished.setAttribute('visualCavity',new T.BufferAttribute(cavity,1))}
+ return sg.finished;
+}
+function visualEnvironment(name){
+ if(VIS.envs.has(name))return VIS.envs.get(name).texture;
+ const e=new T.Scene(),tints={hub:0x749eae,haven:0x709b87,drift:0xb08a61,rim:0x985457},tint=tints[name]||0x7e91a5;
+ e.background=new T.Color(tint).multiplyScalar(.28);
+ const resources=[];
+ const panel=(w,h,p,color,intensity)=>{const g=new T.PlaneGeometry(w,h),m=new T.MeshBasicMaterial({color,side:T.DoubleSide});m.color.multiplyScalar(intensity);resources.push(g,m);const o=new T.Mesh(g,m);o.position.set(...p);o.lookAt(0,0,0);e.add(o)};
+ panel(70,32,[45,55,-35],0xffe3ba,2.6);panel(90,55,[-60,15,25],tint,1.3);panel(160,160,[0,-80,0],0x162330,.35);
+ panel(12,90,[-40,30,55],0xe0f2ff,4.5);panel(90,18,[0,65,25],0xdceeff,2.8);
+ panel(90,40,[0,20,65],0xc9dfeb,1.8);
+ const pmrem=new T.PMREMGenerator(R);let target;try{target=pmrem.fromScene(e,.07,.1,200)}finally{pmrem.dispose();resources.forEach(r=>r.dispose())}
+ VIS.envs.set(name,target);return target.texture;
+}
+function visualSync(){
+ const on=VIS.active,finishes=on&&VIS.features.materials;
+ visualExtrasSync();
+ scene.traverse(o=>{
+  const sg=o.userData.visualShip;
+  if(sg){const body=o.children[0],cloaked=body.material===MAT_CLOAK;
+   o.userData.visualMaterial=finishes?(sg.finish?VIS_MATS:VIS_MATS[0]):null;
+   body.geometry=finishes?visualFinish(sg):sg.body;if(!cloaked)body.material=o.userData.visualMaterial||MAT_BODY;
+   o.traverse(m=>{if(m.isMesh){m.castShadow=on&&VIS.features.shadows&&!cloaked&&!m.userData.visualFX;m.receiveShadow=m.castShadow}});
+  }else if(o.userData.visualSurface){o.castShadow=on&&VIS.features.shadows;o.receiveShadow=o.castShadow}
+ });
+ if(on){const sector=G.sector||'arena';if(VIS.sector!==sector){scene.environment=visualEnvironment(sector);scene.environmentIntensity=.65;VIS.sector=sector}}
+}
+function visualShadow(){
+ let index=-1;
+ if(VIS.features.shadows&&G.sector==='hub'){const p=P?.pos||cam.position;let distance=180*180;S.HUB_PADS.forEach((pad,i)=>{const d=(p.x-pad.x)**2+(p.z-pad.z)**2+(p.y-pad.y)**2;if(d<distance){distance=d;index=i}})}
+ VIS.shadowPad=index;sun.castShadow=index>=0;
+ if(index>=0){const p=S.HUB_PADS[index];sun.target.position.set(p.x,p.y,p.z);sun.position.copy(VIS_BASE.sunPosition).normalize().multiplyScalar(230).add(sun.target.position);sun.target.updateMatrixWorld();R.shadowMap.needsUpdate=true}
+ else{sun.position.copy(VIS_BASE.sunPosition);sun.target.position.copy(VIS_BASE.sunTarget);sun.target.updateMatrixWorld()}
+}
+const VIS_VERTEX='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
+function visualPipeline(){
+ const type=R.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType;
+ const target=()=>new T.WebGLRenderTarget(1,1,{type,depthBuffer:true});
+ const base=target(),mask=target(),blurA=target(),blurB=target();base.samples=AA_BOOT?4:0;
+ const blur=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{source:{value:null},stepUV:{value:new T.Vector2()}},vertexShader:VIS_VERTEX,fragmentShader:`varying vec2 vUv;uniform sampler2D source;uniform vec2 stepUV;
+ void main(){vec3 c=texture2D(source,vUv).rgb*.227027;c+=texture2D(source,vUv+stepUV*1.384615).rgb*.316216;c+=texture2D(source,vUv-stepUV*1.384615).rgb*.316216;c+=texture2D(source,vUv+stepUV*3.230769).rgb*.070270;c+=texture2D(source,vUv-stepUV*3.230769).rgb*.070270;gl_FragColor=vec4(c,1.);}`});
+ const composite=new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{base:{value:base.texture},glow:{value:blurB.texture},strength:{value:.32}},vertexShader:VIS_VERTEX,fragmentShader:`varying vec2 vUv;uniform sampler2D base,glow;uniform float strength;void main(){vec3 c=texture2D(base,vUv).rgb;vec3 b=texture2D(glow,vUv).rgb;gl_FragColor=vec4(c+b*strength,1.);}`});
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),blur),screen=new T.Scene(),camera=new T.Camera();quad.frustumCulled=false;screen.add(quad);
+ return{base,mask,blurA,blurB,blur,composite,quad,screen,camera,width:0,height:0};
+}
+function visualResize(){
+ if(!VIS.pipe)return;
+ const p=VIS.pipe,size=R.getDrawingBufferSize(new T.Vector2());if(p.width===size.x&&p.height===size.y)return;
+ p.width=size.x;p.height=size.y;p.base.setSize(size.x,size.y);
+ const k=Math.min(.5,960/size.x,600/size.y),w=Math.max(1,Math.round(size.x*k)),h=Math.max(1,Math.round(size.y*k));
+ for(const t of[p.mask,p.blurA,p.blurB])t.setSize(w,h);
+ VIS.stats.before=VIS.stats.after=null;VIS.times=[];VIS.cpu=[];VIS.skipUntil=performance.now()+1000;
+}
+function visualDark(material,o){
+ let black=VIS_DARK.get(material);if(black){black.opacity=material.opacity;return black}
+ const params={color:0x000000,side:material.side,depthTest:material.depthTest,depthWrite:material.depthWrite,transparent:material.transparent,opacity:material.opacity,alphaTest:material.alphaTest,map:material.map||null,fog:false};
+ black=o.isSprite?new T.SpriteMaterial(params):o.isPoints?new T.PointsMaterial({...params,size:material.size,sizeAttenuation:material.sizeAttenuation}):o.isLine?new T.LineBasicMaterial({color:0,depthTest:material.depthTest,depthWrite:material.depthWrite,fog:false}):new T.MeshBasicMaterial({...params,wireframe:material.wireframe});
+ material.addEventListener('dispose',()=>black.dispose());VIS_DARK.set(material,black);return black;
+}
+function visualBloomSource(o,m){return o!==SUNSPR&&!m.userData.visualGas&&(m===MAT_GLOW||m.userData.visualBloom||(o.isSprite&&m.map===GLOW&&o!==SUNSPR)||o===bolts)}
+function visualRender(){
+ if(!R)return;
+ if(!VIS.active){if(R.isWebGPURenderer)R.info.reset();R.render(scene,cam);return}
+ const p=VIS.pipe,auto=R.autoClear,reset=R.info.autoReset,target=R.getRenderTarget(),cockpit=COCK.visible,background=scene.background,changed=[],hidden=[];
+ const clear=R.getClearColor(new T.Color()),alpha=R.getClearAlpha();
+ try{
+  visualSync();visualShadow();visualResize();R.info.autoReset=false;R.info.reset();R.autoClear=true;COCK.visible=false;
+  R.setRenderTarget(p.base);R.render(scene,cam);
+  if(VIS.features.bloom){
+  scene.traverseVisible(o=>{if(!o.material)return;const materials=Array.isArray(o.material)?o.material:[o.material];const dark=materials.map(m=>visualBloomSource(o,m)?m:visualDark(m,o));changed.push([o,o.material]);o.material=Array.isArray(o.material)?dark:dark[0]});
+  scene.background=null;R.setClearColor(0x000000,1);R.setRenderTarget(p.mask);R.render(scene,cam);
+  for(const[o,m]of changed)o.material=m;changed.length=0;scene.background=background;
+  p.quad.material=p.blur;p.blur.uniforms.source.value=p.mask.texture;p.blur.uniforms.stepUV.value.set(1/p.mask.width,0);R.setRenderTarget(p.blurA);R.render(p.screen,p.camera);
+  p.blur.uniforms.source.value=p.blurA.texture;p.blur.uniforms.stepUV.value.set(0,1/p.mask.height);R.setRenderTarget(p.blurB);R.render(p.screen,p.camera);
+  }
+  p.composite.uniforms.strength.value=VIS.features.bloom?.32:0;
+  p.quad.material=p.composite;R.setRenderTarget(target);R.render(p.screen,p.camera);
+  if(cockpit){for(const o of scene.children)if(o!==COCK&&!o.isLight){hidden.push([o,o.visible]);o.visible=false}COCK.visible=true;scene.background=null;const env=scene.environment;scene.environment=VIS_BASE.environment;try{R.autoClear=false;R.clearDepth();R.render(scene,cam)}finally{scene.environment=env}}
+ }finally{
+  for(const[o,m]of changed)o.material=m;for(const[o,v]of hidden)o.visible=v;COCK.visible=cockpit;scene.background=background;
+  R.setRenderTarget(target);R.setClearColor(clear,alpha);R.autoClear=auto;R.info.autoReset=reset;
+ }
+}
+function setVisualMode(enabled,persist=true){
+ enabled=!!enabled;
+ if(enabled&&!visualSupported()){VIS.error='This comparison uses WebGL outside VR.';return false}
+ if(enabled===VIS.active)return true;
+ try{
+  if(enabled&&!VIS.ready){VIS.pipe=visualPipeline();sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-64,right:64,top:64,bottom:-64,near:1,far:500});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0002;sun.shadow.normalBias=.08;VIS.ready=true}
+  VIS.active=enabled;VIS.error='';VIS.sector=null;R.shadowMap.enabled=enabled;R.shadowMap.type=T.PCFShadowMap;R.shadowMap.autoUpdate=!enabled;
+  if(!enabled){scene.environment=VIS_BASE.environment;scene.environmentIntensity=VIS_BASE.environmentIntensity;sun.castShadow=false;sun.position.copy(VIS_BASE.sunPosition);sun.target.position.copy(VIS_BASE.sunTarget);sun.target.updateMatrixWorld();VIS.shadowPad=-1}
+  for(const s of G.ships){const fx=s.mesh?.userData.visualEffects;if(fx){fx.lastShield=s.sh;fx.hitAt=-1000}}
+  visualSync();if(enabled)visualResize();
+  // Shadow-map enable/disable changes shader defines even when material identity is shared.
+  scene.traverse(o=>{if(o.material)for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.needsUpdate=true});
+  VIS.skipUntil=performance.now()+1200;VIS.times=[];VIS.cpu=[];
+  if(persist){me.set.visuals=enabled;me.set.showFps=true;saveMe();const u=new URL(location.href);if(u.searchParams.has('visuals')){u.searchParams.set('visuals',enabled?'after':'before');history.replaceState(null,'',u)}notice(enabled?'AFTER · enhanced WebGL graphics':'BEFORE · original WebGL look')}
+  return true;
+ }catch(e){const message='Enhanced lighting could not start.';console.warn(message,e);VIS.active=true;setVisualMode(false,false);VIS.error=message;return false}
+}
+function setVisualFeature(key,enabled){if(!(key in VIS_FEATURES))return;VIS.features[key]=!!enabled;me.set.visualFeatures={...VIS.features};saveMe();VIS.stats.after=null;VIS.times=[];VIS.cpu=[];VIS.skipUntil=performance.now()+1200;visualSync();scene.traverse(o=>{if(o.material)for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.needsUpdate=true})}
+function visualSettingsHTML(){return `<div class="sg"><h3>Local visual comparison</h3><label class="sr"><span>Enhanced graphics</span><input type="checkbox" data-visuals ${VIS.active?'checked':''}${visualSupported()?'':' disabled'}><span class="v">${VIS.active?'AFTER':'BEFORE'}</span></label><p class="note">F8 switches the original and enhanced look instantly; the camera stays in place. Switching enables the frame-rate readout. Keep the same view and graphics settings when comparing.</p>${Object.entries(VIS_FEATURES).map(([k,label])=>`<label class="sr"><span>${label}</span><input type="checkbox" data-visual-feature="${k}" ${VIS.features[k]?'checked':''}${VIS.active?'':' disabled'}><span class="v">${VIS.features[k]?'ON':'OFF'}</span></label>`).join('')}<p class="note">Surface detail adds baked voxel crevice shading and fine material grain. Atmosphere uses animated shaders; shield ripples respond to impacts. These effects do not change gameplay.</p><p class="note" id="visual-summary">${visualSummary()}</p>${VIS.error?`<p class="note">${esc(VIS.error)}</p>`:''}</div>`}
+function visualSummary(){return ['before','after'].map(k=>{const s=VIS.stats[k];return s?`${k.toUpperCase()}: ${s.fps} fps · ${s.p95} ms p95 · ${s.cpu} ms CPU`:`${k.toUpperCase()}: collect 2 seconds in this view`}).join(' | ')}
+function visualMeasure(raw,cpu){
+ if(!me.set.showFps||performance.now()<VIS.skipUntil||document.hidden||raw>250)return;
+ VIS.times.push(raw);VIS.cpu.push(cpu);const total=VIS.times.reduce((a,b)=>a+b,0);if(total<2000)return;
+ const a=VIS.times.slice().sort((a,b)=>a-b);VIS.stats[VIS.active?'after':'before']={fps:Math.round(a.length*1000/total),p95:+a[Math.floor(a.length*.95)].toFixed(1),cpu:+(VIS.cpu.reduce((x,y)=>x+y,0)/a.length).toFixed(2)};
+ VIS.times=[];VIS.cpu=[];const e=$('#visual-summary');if(e)e.textContent=visualSummary();
+}
+function visualInit(){const choice=new URLSearchParams(location.search).get('visuals');if(choice==='after'||choice!=='before'&&me.set.visuals)setVisualMode(true,false)}

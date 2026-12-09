@@ -1,0 +1,50 @@
+// Real browser decoding/playback and HTTP range checks against a disposable local server.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
+const {chromium,browserExecutable}=require('./test-support/browser.cjs');
+const out=path.resolve(__dirname,'../test-results/music-playlist'),base='http://127.0.0.1:8126';
+fs.mkdirSync(out,{recursive:true});
+const server=spawn(process.execPath,['server.js'],{cwd:__dirname,windowsHide:true,env:{...process.env,HOST:'127.0.0.1',PORT:'8126',ADMIN_PORT:'8127',QUB3_DATA:path.join(out,'db.json'),QUB3_LEDGER:path.join(out,'ledger.jsonl'),QUB3_ACCOUNTS:'off',STUB_OPEN:'1',PIRATES:'0',RIM_HUNTERS:'0'}});
+let log='',browser;server.stdout.on('data',d=>log+=d);server.stderr.on('data',d=>log+=d);const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{
+ for(let i=0;i<150&&!log.includes('QUB3 server on');i++)await sleep(100);
+ assert.ok(log.includes('QUB3 server on'),log);
+ for(const name of ['qub3menumusic.wav','qub3spacemusic.wav']){
+  const size=fs.statSync(path.join(__dirname,'public',name)).size,head=await fetch(base+'/'+name,{method:'HEAD'});
+  assert.equal(head.status,200);assert.equal(head.headers.get('content-type'),'audio/wav');assert.equal(+head.headers.get('content-length'),size);
+  const range=await fetch(base+'/'+name,{headers:{Range:'bytes=0-43'}});assert.equal(range.status,206);assert.equal((await range.arrayBuffer()).byteLength,44);
+  const suffix=await fetch(base+'/'+name,{headers:{Range:'bytes=-6'}});assert.equal(suffix.status,206);assert.equal((await suffix.arrayBuffer()).byteLength,6);
+  assert.equal((await fetch(base+'/'+name,{headers:{Range:'bytes='+size+'-'}})).status,416);
+ }
+ browser=await chromium.launch({headless:true,executablePath:browserExecutable,args:['--enable-webgl','--ignore-gpu-blocklist']});
+ const page=await browser.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});
+ await page.addInitScript(()=>localStorage.setItem('qub3_me',JSON.stringify({set:{bgMute:false,quality:'low'}})));
+ await page.route('**/play',async route=>{const response=await route.fetch(),html=await response.text();assert.ok(!html.includes('window.musicTest'));
+  const tail="show(R?null:'menu');await prewarm();requestAnimationFrame(frame);preloadSectors(connect);";assert.ok(html.includes(tail));
+  await route.fulfill({response,body:html.replace(tail,tail+'window.musicTest={G,me,musicOn,syncMusic,applyAudio,S,get audio(){return menuMusic},get index(){return musicIndex}};')});
+ });
+ await page.goto(base+'/play');console.log('Loaded',page.url(),await page.title());await page.waitForFunction(()=>window.musicTest);await page.mouse.click(10,10);
+ await page.waitForFunction(()=>musicTest.audio&&!musicTest.audio.paused&&musicTest.audio.currentTime>0,{timeout:30000});
+ assert.ok(Math.abs(await page.evaluate(()=>musicTest.audio.duration)-138.05875283446713)<.01);
+ const sectors=await page.evaluate(()=>Object.keys(musicTest.S.SECTORS));
+ for(const sector of [...sectors,null]){const before=await page.evaluate(()=>musicTest.audio.currentTime);
+  await page.evaluate(sector=>{musicTest.G.state='match';musicTest.G.sector=sector;musicTest.syncMusic()},sector);await sleep(120);
+  assert.ok(await page.evaluate(t=>!musicTest.audio.paused&&musicTest.audio.currentTime>=t,before),'uninterrupted sector '+sector);
+ }
+ for(const state of ['menu','results']){await page.evaluate(state=>{musicTest.G.state=state;musicTest.syncMusic()},state);assert.equal(await page.evaluate(()=>musicTest.audio.paused),false)}
+ console.log('PASS WAV delivery and ranges; real playback across every sector, arena, menus and results');
+ await page.evaluate(()=>{musicTest.me.set.master=.4;musicTest.me.set.music=.5;musicTest.applyAudio()});assert.equal(await page.evaluate(()=>musicTest.audio.volume),.2);
+ await page.evaluate(()=>{musicTest.me.set.music=0;musicTest.applyAudio()});assert.equal(await page.evaluate(()=>musicTest.audio.paused),true);
+ const paused=await page.evaluate(()=>musicTest.audio.currentTime);await sleep(150);assert.equal(await page.evaluate(()=>musicTest.audio.currentTime),paused);
+ await page.evaluate(()=>{musicTest.me.set.music=.5;musicTest.applyAudio()});await page.waitForFunction(()=>!musicTest.audio.paused);
+ await page.evaluate(()=>{musicTest.me.set.bgMute=true;Object.defineProperty(document,'hidden',{configurable:true,value:true});musicTest.applyAudio()});assert.equal(await page.evaluate(()=>musicTest.audio.paused),true);
+ await page.evaluate(()=>{delete document.hidden;musicTest.me.set.bgMute=false;musicTest.applyAudio()});await page.waitForFunction(()=>!musicTest.audio.paused);
+ console.log('PASS master/music volume, mute/resume position and background mute');
+ await page.evaluate(()=>{musicTest.audio.currentTime=musicTest.audio.duration-.2});
+ await page.waitForFunction(()=>musicTest.index===1&&!musicTest.audio.paused&&musicTest.audio.currentTime>0&&musicTest.audio.currentTime<3,{timeout:15000});
+ assert.ok((await page.evaluate(()=>musicTest.audio.currentSrc)).endsWith('/qub3spacemusic.wav'));
+ assert.ok(Math.abs(await page.evaluate(()=>musicTest.audio.duration)-111.81920634920635)<.02);
+ await page.evaluate(()=>{musicTest.audio.currentTime=musicTest.audio.duration-.2});
+ await page.waitForFunction(()=>musicTest.index===0&&!musicTest.audio.paused&&musicTest.audio.currentTime>0&&musicTest.audio.currentTime<3,{timeout:15000});
+ assert.ok((await page.evaluate(()=>musicTest.audio.currentSrc)).endsWith('/qub3menumusic.wav'));
+ assert.deepEqual(errors,[]);console.log('PASS original → space → original playlist wrap using actual ended events, no browser errors');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(browser)await browser.close();server.kill();fs.writeFileSync(path.join(out,'server.log'),log)});

@@ -1,0 +1,23 @@
+node_modules/
+
+test-results/
+release/
+*-edit.cjs
+*-followup.cjs
+
+.test-runs/
+data/
+*.tgz
+.env
+.env.*
+!.env.example
+
+# Local review and runtime records
+.local-review/
+downloads/
+*.log
+*.jsonl
+testers.json
+tester-live.json
+qub3.json
+qub3.json.*

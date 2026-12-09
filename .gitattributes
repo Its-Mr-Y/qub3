@@ -1,0 +1,4 @@
+# Keep the byte-hashed client build identical across Windows and Linux checkouts.
+* text=auto eol=lf
+*.wav binary
+*.png binary
