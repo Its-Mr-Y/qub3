@@ -118,7 +118,10 @@ ACC.init({DB,save,log,publicDir:PUB,
  tester:SITE.tester||{fromPassword:()=>null,fromReq:()=>null},   // site.js (live server only) maps a tester password / gate cookie to its tester
  onSignOut:o=>{for(const c of conns)if(c.acct&&(o.session?c.sess===o.session:c.acct.id===o.acct&&c.sess!==o.except)){if(c.match)c.match.leave(c,'disconnect');unqueue(c);partyLeave(c);c.tok=null;c.prof=null;refuse(c,'You signed out.',null,'signin')}}});
 const MONITOR=require('./monitor').create({DB,ACC,S,publicDir:PUB,dataDir:path.dirname(DATA),pidOf,log,connections:()=>[...conns].map(c=>({...c,monitorQueued:lobby.conns.has(c)||soloQueue.has(c)}))});
-const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
+// A malformed request (an unparseable target, a cookie that will not decode) must fail that request, never stop the server.
+const server=http.createServer((req,res)=>{let u;try{u=new URL(req.url,'http://x')}catch(e){res.writeHead(400,{'content-type':'text/plain'});return res.end('bad request')}
+ try{httpRoute(req,res,u)}catch(e){log('http error',req.method,String(req.url).slice(0,200),e.stack);if(!res.headersSent)res.writeHead(500,{'content-type':'text/plain'});res.end()}});
+function httpRoute(req,res,u){
  if(MONITOR.route(req,res,u))return;
  if(ACCOUNTS&&ACC.route(req,res,u))return;
  if(SITE.route(req,res,u))return
@@ -147,7 +150,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
  if(f===GAME&&ACCOUNTS&&!ACC.account(req)){res.writeHead(302,{location:'/login','cache-control':'no-store'});return res.end()}   // the game needs an account (made with a tester password)
  if(f===GAME&&!ACCOUNTS&&!SITE.authed(req))return SITE.gatePage(res);   // accounts off: the tester password alone
  if(!f){res.writeHead(404,{'content-type':'text/plain'});return res.end('not found')}
- fs.readFile(f[0],(err,buf)=>{if(err){res.writeHead(404);return res.end()}res.writeHead(200,{'content-type':f[1],'cache-control':f[2]?`public, max-age=${f[2]}`:'no-cache'});res.end(buf)})});
+ fs.readFile(f[0],(err,buf)=>{if(err){res.writeHead(404);return res.end()}res.writeHead(200,{'content-type':f[1],'cache-control':f[2]?`public, max-age=${f[2]}`:'no-cache'});res.end(buf)})}
 
 // ---------- matches
 const matches=new Map();let matchSeq=0;
@@ -893,7 +896,8 @@ function findPilots(who){who=String(who||'').trim();if(!who)return[];
 const pilotRow=t=>{const p=DB.players[t];return{pid:pidOf(t),name:p.callsign,steam:p.steam||null,steamName:p.steamName||null,rating:p.rating,matches:p.matches,online:[...conns].some(c=>c.tok===t),banned:!!banOf([p.steam&&'steam:'+p.steam,'pid:'+pidOf(t)])}};
 function kick(t,msg){for(const c of conns)if(c.tok===t){if(c.match)c.match.leave(c,'banned');refuse(c,msg)}}
 http.createServer((req,res)=>{let body='';req.on('data',d=>{body+=d;if(body.length>1e4)req.destroy()});req.on('end',()=>{
- const u=new URL(req.url,'http://x'),out=(code,o)=>{res.writeHead(code,{'content-type':'application/json'});res.end(JSON.stringify(o,null,1))};let a={};try{a=body?JSON.parse(body):{}}catch(e){}
+ let u;try{u=new URL(req.url,'http://x')}catch(e){res.writeHead(400,{'content-type':'application/json'});return res.end('{"error":"bad request"}')}
+ const out=(code,o)=>{res.writeHead(code,{'content-type':'application/json'});res.end(JSON.stringify(o,null,1))};let a={};try{a=body?JSON.parse(body):{}}catch(e){}
  if(u.pathname==='/find'){const q=(u.searchParams.get('q')||'').toLowerCase();return out(200,Object.keys(DB.players).filter(t=>{const p=DB.players[t];return pidOf(t)===q||p.steam===q||(p.callsign||'').toLowerCase().includes(q)||(p.steamName||'').toLowerCase().includes(q)}).slice(0,50).map(pilotRow))}
  if(u.pathname==='/interest')return out(200,SITE.signups());
  if(u.pathname==='/pilot/rename'&&req.method==='POST'){

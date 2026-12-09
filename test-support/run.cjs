@@ -23,6 +23,7 @@ const jobs=[
  {name:'social',args:['social.test.cjs']},{name:'social-edge',args:['social-edge.test.cjs']},
  {name:'living-world',args:['living-world-browser.cjs'],debug:true},{name:'fishing-browser',args:['browser-test.cjs'],debug:true},
  {name:'chat-access',args:['chat-access.test.cjs'],auth:true},
+ {name:'malformed-requests',args:['--test','malformed-requests.test.cjs'],auth:true,ports:[8393,8394]},
  {name:'onboarding',args:['onboarding-review.cjs'],debug:true,ports:[8188,8189]},
  {name:'station',args:['station-review.cjs'],debug:true,ports:[8188,8189]},
  {name:'cockpit',args:['cockpit-review.cjs'],debug:true},

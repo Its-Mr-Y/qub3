@@ -20,7 +20,9 @@ function init(o){log=o.log||log;LIST=path.join(o.dataDir,'interest.jsonl');TFILE
  log(`site: play password ${PASS?'set':'NOT set'}, ${REG.testers.length} testers, ${seen.size} signups on file, signup email ${mailer?'to '+MAIL.to:'off (stored only)'}`)}
 
 // ---------- tester password
-const cookies=req=>{const o={};for(const p of String(req.headers.cookie||'').split(';')){const i=p.indexOf('=');if(i>0)o[p.slice(0,i).trim()]=decodeURIComponent(p.slice(i+1).trim())}return o};
+// a value that will not URI-decode is kept as sent, so a stray malformed cookie cannot throw out of a request
+const decode=s=>{try{return decodeURIComponent(s)}catch(e){return s}};
+const cookies=req=>{const o={};for(const p of String(req.headers.cookie||'').split(';')){const i=p.indexOf('=');if(i>0)o[p.slice(0,i).trim()]=decode(p.slice(i+1).trim())}return o};
 const same=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 // ---------- tester registry: {secret, testers:[{id,label,env?|salt+hash,created}]}. Re-read when the file changes,
 // so testers.js add/remove/rename take effect without a restart.

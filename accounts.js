@@ -50,7 +50,9 @@ const LIM={ipFail:[envN('QUB3_ACC_IPFAIL',50),15*60e3],userFail:[envN('QUB3_ACC_
 
 // ---------- sessions
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
-function cookies(req){const o={};for(const part of String(req.headers.cookie||'').split(';')){const i=part.indexOf('=');if(i>0)o[part.slice(0,i).trim()]=decodeURIComponent(part.slice(i+1).trim())}return o}
+// a value that will not URI-decode (any cookie on the domain, e.g. "x=%") is kept as sent; it must not throw out of a request
+const decode=s=>{try{return decodeURIComponent(s)}catch(e){return s}};
+function cookies(req){const o={};for(const part of String(req.headers.cookie||'').split(';')){const i=part.indexOf('=');if(i>0)o[part.slice(0,i).trim()]=decode(part.slice(i+1).trim())}return o}
 function ipOf(req){const f=String(req.headers['x-forwarded-for']||'').split(',')[0].trim();return f||req.socket.remoteAddress||'?'}
 function newSession(id,req){const sid=crypto.randomBytes(32).toString('base64url');
  DB.sessions[sha(sid)]={a:id,exp:Date.now()+SESSION_DAYS*864e5,at:Date.now(),ip:ipOf(req),ua:String(req.headers['user-agent']||'').slice(0,120)};save();return sid}
