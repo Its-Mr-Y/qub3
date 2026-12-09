@@ -13,6 +13,7 @@ QUB3 is an actively developed prototype. This repository is being prepared for *
 - [Snapshot validation](docs/validation.md) — fresh setup and regression results for this review copy.
 - [Contributing](CONTRIBUTING.md) — how to submit useful technical feedback.
 - [Asset inventory](docs/assets.md) — shipped assets, generated files, and provenance gaps.
+- [Test folders](tests/README.md) and [tooling](tools/README.md) — organized checks and developer utilities.
 
 ## What is implemented
 

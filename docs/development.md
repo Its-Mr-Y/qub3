@@ -39,7 +39,7 @@ node --env-file=.env server.js
 
 Open `http://127.0.0.1:8080/play/`, enter the tester password from `.env`, then create a local game account. This account and its saves belong only to this checkout. Ctrl+C stops the server. Do not copy production saves or registries into it.
 
-Root `site.js` is real authentication. `server-patches/site-stub-for-tests.js` belongs only in disposable fixtures. Email credentials are unnecessary; mail is disabled in the example environment. Steam integration and production download packages are not needed. Optional mail transport is separately provisioned in production.
+Root `site.js` is real authentication. `tests/fixtures/site-stub-for-tests.js` belongs only in disposable fixtures. Email credentials are unnecessary; mail is disabled in the example environment. Steam integration and production download packages are not needed. Optional mail transport is separately provisioned in production.
 
 ## Tests
 
@@ -61,7 +61,7 @@ The runner creates `.test-runs/run-*/source`, copies source/assets, links instal
 | Graphics configurations | `node test-support/run.cjs --suite=graphics-matrix` |
 | Delayed connections | `node test-support/run.cjs --suite=network-review` |
 
-The authoritative suite list is in `test-support/run.cjs`; optional suites are not all included in the default command. Avoid running old standalone protocol scripts directly: some expect seeded fixtures or particular ports.
+The authoritative suite list is in `test-support/run.cjs`; optional suites are not all included in the default command. Use `node test-support/run.cjs --all` to include every registered optional suite. See [the test folder guide](../tests/README.md) for the source layout and fixture mapping. Run moved suites through the runner: it stages their original root-relative execution layout and records `test-source-map.json`.
 
 ## Experiments and limits
 

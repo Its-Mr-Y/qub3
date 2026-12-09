@@ -1,0 +1,1262 @@
+{
+  "build": "7be7b9d46d",
+  "node": "v24.22.3",
+  "date": "2026-12-09",
+  "passed": true,
+  "sourceUnchanged": true,
+  "groups": [
+    {
+      "name": "unit",
+      "passed": true,
+      "seconds": 0.4
+    },
+    {
+      "name": "save-safety",
+      "passed": true,
+      "seconds": 15.2
+    },
+    {
+      "name": "creature-art",
+      "passed": true,
+      "seconds": 0.2
+    },
+    {
+      "name": "creature-browser",
+      "passed": true,
+      "seconds": 10.6
+    },
+    {
+      "name": "physics",
+      "passed": true,
+      "seconds": 1
+    },
+    {
+      "name": "world-routes",
+      "passed": true,
+      "seconds": 0.6
+    },
+    {
+      "name": "startup",
+      "passed": true,
+      "seconds": 11.4
+    },
+    {
+      "name": "leaderboards",
+      "passed": true,
+      "seconds": 4.9
+    },
+    {
+      "name": "landing-gear",
+      "passed": true,
+      "seconds": 12.4
+    },
+    {
+      "name": "quiet-flight",
+      "passed": true,
+      "seconds": 13.4
+    },
+    {
+      "name": "music",
+      "passed": true,
+      "seconds": 4.5
+    },
+    {
+      "name": "monitor",
+      "passed": true,
+      "seconds": 5.3
+    },
+    {
+      "name": "production-client",
+      "passed": true,
+      "seconds": 4.9
+    },
+    {
+      "name": "fishing-protocol",
+      "passed": true,
+      "seconds": 80.4
+    },
+    {
+      "name": "fishing-rope",
+      "passed": true,
+      "seconds": 5.1
+    },
+    {
+      "name": "social",
+      "passed": true,
+      "seconds": 58.6
+    },
+    {
+      "name": "social-edge",
+      "passed": true,
+      "seconds": 5.1
+    },
+    {
+      "name": "living-world",
+      "passed": true,
+      "seconds": 28.8
+    },
+    {
+      "name": "fishing-browser",
+      "passed": true,
+      "seconds": 33.2
+    },
+    {
+      "name": "chat-access",
+      "passed": true,
+      "seconds": 19.9
+    },
+    {
+      "name": "onboarding",
+      "passed": true,
+      "seconds": 8.4
+    },
+    {
+      "name": "station",
+      "passed": true,
+      "seconds": 8.3
+    },
+    {
+      "name": "cockpit",
+      "passed": true,
+      "seconds": 32
+    },
+    {
+      "name": "hub-first-flight",
+      "passed": true,
+      "seconds": 48.5
+    },
+    {
+      "name": "three-render",
+      "passed": true,
+      "seconds": 11.9
+    },
+    {
+      "name": "esc-menu",
+      "passed": true,
+      "seconds": 17.5
+    },
+    {
+      "name": "graphics-matrix",
+      "passed": true,
+      "seconds": 124.6
+    },
+    {
+      "name": "guidance",
+      "passed": true,
+      "seconds": 0.2
+    },
+    {
+      "name": "pacing-review",
+      "passed": true,
+      "seconds": 0.1
+    },
+    {
+      "name": "network-review",
+      "passed": true,
+      "seconds": 100.8
+    },
+    {
+      "name": "docking-review",
+      "passed": true,
+      "seconds": 10.4
+    },
+    {
+      "name": "cockpit-fov",
+      "passed": true,
+      "seconds": 30
+    },
+    {
+      "name": "performance",
+      "passed": true,
+      "seconds": 102.3
+    },
+    {
+      "name": "webgpu",
+      "passed": true,
+      "seconds": 158.1
+    },
+    {
+      "name": "webgpu-production",
+      "passed": true,
+      "seconds": 5.3
+    },
+    {
+      "name": "visuals",
+      "passed": true,
+      "seconds": 136.2
+    },
+    {
+      "name": "visualfx",
+      "passed": true,
+      "seconds": 128.6
+    },
+    {
+      "name": "visualfx-load",
+      "passed": true,
+      "seconds": 33.3
+    },
+    {
+      "name": "visuals-production",
+      "passed": true,
+      "seconds": 7.6
+    },
+    {
+      "name": "onboarding-audit",
+      "passed": true,
+      "seconds": 10.1
+    }
+  ],
+  "runtimeSha256": {
+    "server.js": "6dcd6ba374e1da8508e87c5716a64d3f30c77cc6115d43eb0d6f18ba83a0684b",
+    "shared.js": "fba98074ffd5df9cd060a0833cc9e04a1a9ce80b7a9b58724aafbea48189b45b",
+    "accounts.js": "87153c90a73b9e05eabd2870036bc069907ce94e7dad3f8482e3d3a70e011175",
+    "monitor.js": "d090091ff1f297755f74ec97852366775de3803dcc069b79c5aeeaf24905d1b7",
+    "progression.js": "4695c267e8c7d743afcfbe52f5ac06456e61137f38db14cb7cfb1ad642a9c55a",
+    "racing.js": "36847a82035b484561774584f396c4d87aac7943e843cb0bbe14a720efcb4598",
+    "site.js": "48b3058eb728b90c4f455537649b486c410be384f009f3c426d68cfb420567ec",
+    "testers.js": "3abd3caf2b5269366948e18336be21f5ce7f60f7738e4fcc61bbdaabf3374a4b",
+    "fishvox.js": "7b6c205b2e43e4b1d6cabde17e0c3964c183d75cac142caf3c5812840bd71e4a",
+    "guidance.js": "f130e6d8c709c9051241ab6fc422ab9e951e2d4eff334a16b828073d32b0e18a",
+    "admin.js": "bbf02117d250b71ae4def88f45cbd26d7a0895e2beb1b487aaab1c378805f6dc",
+    "build.cjs": "0a082a57dbc02a01abad4cf34d1f937a44d995dc218660e761f9494c06b1bf97",
+    "build.py": "f43721b43b788ddc3f6740ffcce1449575ce0ea6a194c651e8a0afd15ce9eed4",
+    "package.json": "40a6af267d53beb07fda0b5831ed064c3ad1a12ad5ebe3e218c448f1b9fde428",
+    "pnpm-lock.yaml": "defe0e2029b1cdb343825c4920abbcd9ccb34ad49708c36e2b10977ff53e4a4f",
+    "public/assets/workshop/ART-PROMPTS.md": "35174fdae5017bffb22c8309cf987fdb9e6ce42fd772ffa58bc191c7823b81e5",
+    "public/assets/workshop/fishing-rig-v1.png": "e288a1c880650a72a9fe8b5d1341186f6804e2f2d77ada33cfe4cf7d9e6ba2b0",
+    "public/assets/workshop/fishing-rig-v2.png": "a1ffdf203c7efbf02533f7aeda15e26fa576747caa0f6e40faecdd3fbc5e58f6",
+    "public/assets/workshop/mining-laser-v1.png": "fd7708cb681d2d0f1cf89e8b6541a809e54fa3220755b502c751dc74daa4d733",
+    "public/assets/workshop/mining-laser-v2.png": "90aed63a0699b5a225f0e829afed424fd988321bb62da2516ae24bd0c2d7ebe4",
+    "public/favicon.svg": "f5b34a24e29db95232a6059e5cfa2bb88273b8276734ffbe01b247cf447555de",
+    "public/hulls.html": "25dce1c7d707aaad3a0b4958bc6bb1f02ca50ad484203fee3e17c044eedf93f8",
+    "public/index.html": "d8a92ab361a57a34da47c13ee7d500053202ef137d1beaeba2add846ba6adf38",
+    "public/login.html": "164c6a96390103498037dfb0530a65fac2980d1c67cdc4a26d3ad4c5eaf317a1",
+    "public/monitor-app.js": "9adae9bad0b81f6023680cc633735aa23944a9d46985e6c33ba2ebe54b43cac0",
+    "public/monitor.css": "5c9322e5181be54c3b3f07d18e8e2f0a2421ce6bdc04298b94eafa4491d34e97",
+    "public/monitor.html": "df6afb44c77f478a747832a082d7e9b727f84131b08ad979f491a8b3887ac9d8",
+    "public/qub3menumusic.wav": "7656270e0d6fd63fea3cf07f87561501c804add97d7675236045e03e4b2f67d0",
+    "public/qub3spacemusic.wav": "18a178ef437e6e1c46891e4268fb6774bdbef54cfe9bcb9172a2923c6ceebe02",
+    "public/soon.html": "da114ab3416bdd416f30bb5f546caef4e6d6925c6561152c7b5f5bc91ed89d49",
+    "public/_client.js": "e7322d6826513e24f3c523227d5858361f61e580ed53e1806ae2cc7a42b03abb",
+    "public/_cockpit.js": "d82d7892bc6560fd9ee7911eabbcd0e19d70cef41e9161b1e01898790b76d3b9",
+    "public/_fishart.js": "76addb01fac8dba9307de75cdde61f4c6594ff718e4b4d2dbc8f56750871c629",
+    "public/_garden.js": "67d46fc53d8b365f1a79bbfa28073297f98d6d20b14b4f6f8a7bf7bbcede9d74",
+    "public/_guidance.js": "06beb8ea20b527eb1576f28e3bfcd271b439f0daa7b840a7e0f41c081ffd9920",
+    "public/_head.html": "9690549a77852eb530127e785a995eb8ff3aff9335fe4a80a316ca4745915f2e",
+    "public/_partA.js": "7d06ddd00d9b33f7b695c636017ed4137d21ee9510477a2dae4e29a39f8f0504",
+    "public/_partB.js": "542f86962033a4fc8ef0258e2ec6a1609102df3de47d57d742aef540569bb4e1",
+    "public/_partC.js": "db6134796f53ad4fcea0395233e1532fb09f73a37af7511feae603d349bd385e",
+    "public/_visualfx.js": "3faa0590bd7a2afed34daea24f8efdc9232de36b677fcca1e3c4bd8f8a39ffb0",
+    "public/_visuals.js": "dd0dfb4f4285725f1f93d23685197b0fa4b7735edc6b1660b6ad7f1d95b7ac0f",
+    "public/_world.js": "e6fbd8e25245599038d89cf49dce1d051f645ea0c80f50defb73ee85255e8d41"
+  },
+  "testSources": [
+    {
+      "source": "tests/browser/browser-test.cjs",
+      "target": "browser-test.cjs",
+      "testedFilesystemSha256": "4827192ffb7235d7571b51173abac6b5991f3990a5e7b4e0dd06d6826080edf0",
+      "gitBlob": "93a6f9c60a11ff59ec72dceaf406f5b9daf7b3e3"
+    },
+    {
+      "source": "tests/browser/chat-access.test.cjs",
+      "target": "chat-access.test.cjs",
+      "testedFilesystemSha256": "aa4ab085ff2646e43da755eddca25cfd6b7421248ee518a571d6aaa7f336f22f",
+      "gitBlob": "619b0edfdb3595ac2667974ea2922bb2ee4a889f"
+    },
+    {
+      "source": "tests/browser/cockpit-review.cjs",
+      "target": "cockpit-review.cjs",
+      "testedFilesystemSha256": "8b6a266471d93e7697abefbded7b306695a1dfa70a6890951576c9494772929e",
+      "gitBlob": "4ad4cc7a3a438351dae0c0a264479508c9a3dcce"
+    },
+    {
+      "source": "tests/browser/creature-browser.cjs",
+      "target": "creature-browser.cjs",
+      "testedFilesystemSha256": "c5ee7b5636ea88afdaab707ca7b052816cbd22c1e6d5b4ee187197dc732b2a26",
+      "gitBlob": "46c6f2d12257819970db77a0bc10168e8d2bc18a"
+    },
+    {
+      "source": "tests/browser/docking-review.cjs",
+      "target": "docking-review.cjs",
+      "testedFilesystemSha256": "32467477a0c423744c6f06bd8d34383f80f0d859652ea580648d917fc849520b",
+      "gitBlob": "18dc725b1553acbdca49a63c49775c5b2842f59e"
+    },
+    {
+      "source": "tests/browser/esc-menu-review.cjs",
+      "target": "esc-menu-review.cjs",
+      "testedFilesystemSha256": "263aaeea8030d1bc41af973ab84fdbe54e771e91a76c10ed286e3796de649009",
+      "gitBlob": "05b3ff9f221acf0c20826fa43de012fdd8dc2aff"
+    },
+    {
+      "source": "tests/browser/escape-menu.test.cjs",
+      "target": "escape-menu.test.cjs",
+      "testedFilesystemSha256": "545622bdaf2b743d68058a9fe0098b50b665d49f030c5325bbe18421f79583fd",
+      "gitBlob": "355f66554e2fbe5cd7c532f0afdcad34e65a2da7"
+    },
+    {
+      "source": "tests/browser/first-session-production.test.cjs",
+      "target": "first-session-production.test.cjs",
+      "testedFilesystemSha256": "d3d45c5f203c68bbbbe1169aa818f0121d6d175c5271f9472602b50fa7840baf",
+      "gitBlob": "b55e3cb22301db5166f8c86cf9720bd797c6b1c7"
+    },
+    {
+      "source": "tests/browser/first-session.test.cjs",
+      "target": "first-session.test.cjs",
+      "testedFilesystemSha256": "8abb2dab1b1a2297bcc2c74f7fd60896cbb40d5fdaf68564b53d4c45dc93e050",
+      "gitBlob": "840f3731b5334d2620874df2d7f94acb8d4836d0"
+    },
+    {
+      "source": "tests/browser/hub-first-flight-browser.cjs",
+      "target": "hub-first-flight-browser.cjs",
+      "testedFilesystemSha256": "2406ac18a3cc4b965d068fd0efc8ad0004a4a36b26d08b9128d0a5e9a4379425",
+      "gitBlob": "85bef8becd5d9e76afbfdf73eb97570a2323a65c"
+    },
+    {
+      "source": "tests/browser/hub-startup-test.cjs",
+      "target": "hub-startup-test.cjs",
+      "testedFilesystemSha256": "5c330feb0272599b53e4c115a1b996ab8c3503b037c989edf8b1889bed45d696",
+      "gitBlob": "aac2707db46186ae6ba5881a160f83ddc055df6e"
+    },
+    {
+      "source": "tests/browser/landing-gear-browser.cjs",
+      "target": "landing-gear-browser.cjs",
+      "testedFilesystemSha256": "a498590039091869aef76fb98ecce91d7a41b2c31838a08a4f44a51c021b4739",
+      "gitBlob": "82cde59adf69b5b5cf81dbcaf409ec8a79c44c92"
+    },
+    {
+      "source": "tests/browser/leaderboards-test.cjs",
+      "target": "leaderboards-test.cjs",
+      "testedFilesystemSha256": "eccd5053e23ec0a1e8ac6fe5f547c84ce05296942a357bc794f0b55e9f4671ed",
+      "gitBlob": "5c3ce84c54f48bf378dc9678b128829ce990d7ef"
+    },
+    {
+      "source": "tests/browser/living-world-browser.cjs",
+      "target": "living-world-browser.cjs",
+      "testedFilesystemSha256": "ca2f9c47eae4c1b7e77bdef0b92bd9865ff555fbf72053eaf074a392eed96732",
+      "gitBlob": "c35607dca19d6448c15df1be7234dc1a42e41149"
+    },
+    {
+      "source": "tests/browser/monitor-browser.test.cjs",
+      "target": "monitor-browser.test.cjs",
+      "testedFilesystemSha256": "5eb81616478b87e9b51c1e6b6d5465d60feed69631232e5ef87bdf7663d18d4a",
+      "gitBlob": "5707dc3643b225e00df64b87e309c0d52b3ca915"
+    },
+    {
+      "source": "tests/browser/music-playlist.test.cjs",
+      "target": "music-playlist.test.cjs",
+      "testedFilesystemSha256": "72f577e18cbc7f90f220abfdf0ce6d7777dd7fef9aaf56c8397a745887ddc1d4",
+      "gitBlob": "a8a0a1a082e23229032976611fa21bf395187d71"
+    },
+    {
+      "source": "tests/browser/onboarding-review.cjs",
+      "target": "onboarding-review.cjs",
+      "testedFilesystemSha256": "ed166a352f8b87c0e9d4ccbd0780cc630d240a7d5a213d27f16549de8fba5228",
+      "gitBlob": "58420b54a4060450ae789b5aa7cbad63835dd09f"
+    },
+    {
+      "source": "tests/browser/production-smoke.cjs",
+      "target": "production-smoke.cjs",
+      "testedFilesystemSha256": "1240a28a3b5bc5b4674a0383f60625d29fd52523455f33bac161efca786482b1",
+      "gitBlob": "5af6951cc5c89a1713df296aa53f99b8980941c5"
+    },
+    {
+      "source": "tests/browser/quiet-hub-browser.cjs",
+      "target": "quiet-hub-browser.cjs",
+      "testedFilesystemSha256": "924f97d62a5c81d86379f47266fb97a9c20116d5225f4c650b5dce07eecbbb74",
+      "gitBlob": "668d618ebf4e9350e7fdf02842728a1251c65856"
+    },
+    {
+      "source": "tests/browser/social-browser.test.cjs",
+      "target": "social-browser.test.cjs",
+      "testedFilesystemSha256": "9db1d28242483e2d1053e1821efd237c1d60b1db5251330ba4b6147798d340d9",
+      "gitBlob": "a814777a46c1ee5dd62b7855f4dcab56c5e9477a"
+    },
+    {
+      "source": "tests/browser/station-review.cjs",
+      "target": "station-review.cjs",
+      "testedFilesystemSha256": "04031ed3ab18575160e421d2c3aad7b8a0054d0b28cfc4452dff64eeb8291147",
+      "gitBlob": "d66b085322a3820456bcfa23cd449ba8d84637dc"
+    },
+    {
+      "source": "tests/browser/three-review.cjs",
+      "target": "three-review.cjs",
+      "testedFilesystemSha256": "6265fbc4a39541ae3c3435c28e3a9b99a946ef4594b62d7a3821de25c3941e34",
+      "gitBlob": "b28272ab9b1f6f2f5c0f2ed58efbe2af8c757068"
+    },
+    {
+      "source": "tests/browser/visualfx-review.cjs",
+      "target": "visualfx-review.cjs",
+      "testedFilesystemSha256": "74d6ea4cdd618139d95e4519934f992fc925b74633bd0344791d03bd5fd55c9b",
+      "gitBlob": "a74556dd74ed6f016832dca8bb6c253c10956903"
+    },
+    {
+      "source": "tests/browser/visuals-review.cjs",
+      "target": "visuals-review.cjs",
+      "testedFilesystemSha256": "224f1fa422197bd807bc4a53ac504de0f03a5e6a1116eff0a8cc455ebcc36f77",
+      "gitBlob": "de076a6fc87bbc78e3e21df9443af3c48b42af09"
+    },
+    {
+      "source": "tests/browser/webgpu-review.cjs",
+      "target": "webgpu-review.cjs",
+      "testedFilesystemSha256": "d6acbcc6d27f6f3ec331b70b2a2c9b749a58af866a9dd38cba8e33bfc17c934e",
+      "gitBlob": "d7e33466b62c893c59e00dcf9c86326c99bef31f"
+    },
+    {
+      "source": "tests/fixtures/fish-test-spots.cjs",
+      "target": "fish-test-spots.cjs",
+      "testedFilesystemSha256": "ce06036a322b03d655b3d6f37037e2f1478637d6f26c914d8df0ec7ece6070ab",
+      "gitBlob": "3398c8756b76a49e71d22eb8f3cf43b0ec3e7ee3"
+    },
+    {
+      "source": "tests/fixtures/social-fixture.cjs",
+      "target": "social-fixture.cjs",
+      "testedFilesystemSha256": "0d1c61066f38d110964639ce43e08fde408a8c1fa72caf4074ef9c0dfaa49da5",
+      "gitBlob": "098a1caa17ed0236c3911245888c03fa81a797a2"
+    },
+    {
+      "source": "tests/integration/cockpit-fov-review.cjs",
+      "target": "cockpit-fov-review.cjs",
+      "testedFilesystemSha256": "735d84589d765314dedcdddd15284c503098ec3f686c9e5a16370cf14fa82edc",
+      "gitBlob": "374d15ecd62af1191767fc49ba7fd69f2afcf36d"
+    },
+    {
+      "source": "tests/integration/fishing-rope-protocol.cjs",
+      "target": "fishing-rope-protocol.cjs",
+      "testedFilesystemSha256": "ca39ea441e1a9d6d3c391b73668177cf65b1a65f282cf465091b19cf62d3520d",
+      "gitBlob": "b51ef5f9fe1cc0ee777b762a22da8999cc772312"
+    },
+    {
+      "source": "tests/integration/safety-fixes.test.cjs",
+      "target": "safety-fixes.test.cjs",
+      "testedFilesystemSha256": "4ca32c4d1deb51dff40eee31ab8216ef82f34adb25f49c67466fea6d4c80d49d",
+      "gitBlob": "ce57c8acc7c735c0ce402bddb5e908bf30586d73"
+    },
+    {
+      "source": "tests/integration/social-edge.test.cjs",
+      "target": "social-edge.test.cjs",
+      "testedFilesystemSha256": "95aa4b9b0072cab3c2dd01c48ffcd8aa7bff6476e8732b493bb72a2230368533",
+      "gitBlob": "e5f006fff7384173ce46f2c7473b293df59d3af5"
+    },
+    {
+      "source": "tests/integration/social.test.cjs",
+      "target": "social.test.cjs",
+      "testedFilesystemSha256": "447cef8f02064a84f533bc88987448c94f76c7f276b553062366777b9acf2016",
+      "gitBlob": "2d6a4900241ba7e3e23e02653e7f711a62f44dd8"
+    },
+    {
+      "source": "tests/performance/graphics-matrix.cjs",
+      "target": "graphics-matrix.cjs",
+      "testedFilesystemSha256": "c4454f80f2f20c1558f4d7f199d97766b8d112c208df02f80b2d663d2f80b2cb",
+      "gitBlob": "761a7ab2b8a75e299d1c929fa1cc75ed296b2d9a"
+    },
+    {
+      "source": "tests/performance/network-review.cjs",
+      "target": "network-review.cjs",
+      "testedFilesystemSha256": "6a8911c12c7fe21f247cebdf6f017f34bbb67ff514c1b404eed046db1a4f9c81",
+      "gitBlob": "7f363eef7041ebd6148dbb93af8f01ba4a8c089f"
+    },
+    {
+      "source": "tests/performance/pacing-review.cjs",
+      "target": "pacing-review.cjs",
+      "testedFilesystemSha256": "19aae7a967499ff34171e6ac8c7b70d9ab57dedd79e16156415ffd8e0b8a465d",
+      "gitBlob": "8496184e280f4464378a1821f8e4de6dfb0d58bd"
+    },
+    {
+      "source": "tests/performance/performance-review.cjs",
+      "target": "performance-review.cjs",
+      "testedFilesystemSha256": "e0dec6b931c31c75b4b07997946d635f2c3d82c648d92eeace4a9ff2888a4278",
+      "gitBlob": "1c0abf17ca67ab4a12db76735fb719e0c44fa74b"
+    },
+    {
+      "source": "tests/performance/visualfx-load.cjs",
+      "target": "visualfx-load.cjs",
+      "testedFilesystemSha256": "3d17490e10784fba32f8539acbccc5cff59b1b90dbcec320dd05920d86a93d1e",
+      "gitBlob": "40b764f9c07da6018b798530ea0c226ce0b83141"
+    },
+    {
+      "source": "tests/protocol/account-test.js",
+      "target": "account-test.js",
+      "testedFilesystemSha256": "63b0e166a65bdc2a8596e8f708d372ba085e6477e20d1104466e77fbe8b52cf0",
+      "gitBlob": "02c70e4637f7b85f68568ed241315f4ae89330a0"
+    },
+    {
+      "source": "tests/protocol/aim-test.js",
+      "target": "aim-test.js",
+      "testedFilesystemSha256": "189215f56d61b650b7e95e05a3d725c411a241cc2cb8c8ddbe1b2292bb0ee112",
+      "gitBlob": "e2de570be99a0cf30c72190697795a8cc8cfe10e"
+    },
+    {
+      "source": "tests/protocol/cheat-test.js",
+      "target": "cheat-test.js",
+      "testedFilesystemSha256": "f744fa962e221bdd5af948f30b51ae875c1fd5d0126a54e5053bb1029d566621",
+      "gitBlob": "67d40e17744068470d3d30da8d0330dc4d822bad"
+    },
+    {
+      "source": "tests/protocol/drift-test.js",
+      "target": "drift-test.js",
+      "testedFilesystemSha256": "d90e34812dc26b58e24133d0329138a5db0ca6218dd6cabbd5c0abcaf20b2d81",
+      "gitBlob": "a8eb06878da98db37d2c277d4cd95f955f53ad4d"
+    },
+    {
+      "source": "tests/protocol/econ-test.js",
+      "target": "econ-test.js",
+      "testedFilesystemSha256": "b6867a2e5395fcad0cb06feeabb8566278db4467c32787ccf3f07077ee73da39",
+      "gitBlob": "8ebd236ec474d63b08b52b766df7b7e260015c3e"
+    },
+    {
+      "source": "tests/protocol/ev-test.js",
+      "target": "ev-test.js",
+      "testedFilesystemSha256": "db9f6275851ca1227343e7c4c7d05b4493f08807947513569def4716cc086abc",
+      "gitBlob": "d704b1045795b30360345b86a9e513d80b54787f"
+    },
+    {
+      "source": "tests/protocol/fish-safety-test.js",
+      "target": "fish-safety-test.js",
+      "testedFilesystemSha256": "6a92b9599e6e81a7d776bb721d68bf1572c866112486331ce5e65b3ae473e870",
+      "gitBlob": "2b87a05eb1b74baf09ccbd5543a47772a820c13f"
+    },
+    {
+      "source": "tests/protocol/fish-test.js",
+      "target": "fish-test.js",
+      "testedFilesystemSha256": "c8487da634d57373a2219630e844554a0ac9e77457fd9bf33af272e59da22573",
+      "gitBlob": "6514998a86c46fbb79e628c858905e31aff12801"
+    },
+    {
+      "source": "tests/protocol/hack-test.js",
+      "target": "hack-test.js",
+      "testedFilesystemSha256": "5d6158e7f7d10c7284b8e9c1eddd0ecd40a7f74f35528f244baee214eea24d63",
+      "gitBlob": "f61996473d270c43ad1e048ffc385bc2cd83e280"
+    },
+    {
+      "source": "tests/protocol/haven-test.js",
+      "target": "haven-test.js",
+      "testedFilesystemSha256": "a198a5d7676f92c51af31e5d14775482b2efce569225df6eff8e762fc7785d8b",
+      "gitBlob": "6c9addc0a036e648c01e3fe3cda7a997df215706"
+    },
+    {
+      "source": "tests/protocol/hub-test.js",
+      "target": "hub-test.js",
+      "testedFilesystemSha256": "8155dedeede0add06510b54d3c71107024afa58cfbe714118a622ef6133e67a6",
+      "gitBlob": "f89fbe9e24495cd2c0e2646a0567ef745c077a97"
+    },
+    {
+      "source": "tests/protocol/hull-test.js",
+      "target": "hull-test.js",
+      "testedFilesystemSha256": "b7c621bab119198e32cf9dd680668505a4b8df94203b32ca46d4e54034b1bc61",
+      "gitBlob": "8406d425520aeef5deb41d11b90b3e2bf1f69bf8"
+    },
+    {
+      "source": "tests/protocol/hunter-test.js",
+      "target": "hunter-test.js",
+      "testedFilesystemSha256": "e2f7f02bf1077fdf7bd53b7c5000515f8772aca537cad27affc8ad50a92f6ce3",
+      "gitBlob": "8df1243ecfc95ee2de0dc0dd65424e03fc366cf2"
+    },
+    {
+      "source": "tests/protocol/race-test.js",
+      "target": "race-test.js",
+      "testedFilesystemSha256": "e19ec8a3e4d9e0eb091ee526db62535b53c1bfba9a0ed90ca67b7afac09ae8aa",
+      "gitBlob": "6ada0de29bc04587445b9c51bf21918d3abf6f0f"
+    },
+    {
+      "source": "tests/protocol/ram-test.js",
+      "target": "ram-test.js",
+      "testedFilesystemSha256": "a9a12662e6aed1aeb1e129bf48daa0dccc57c44eb04c56890da59855258a0315",
+      "gitBlob": "c882bcccd5b712bb2522b76303cdd96aaa9bd06e"
+    },
+    {
+      "source": "tests/protocol/rim-test.js",
+      "target": "rim-test.js",
+      "testedFilesystemSha256": "ac13e58a0d8a384616f42847f0350a24bcf3f687343869ffe8e3cd4cfff21546",
+      "gitBlob": "01504c316954770c05969b51755d4b024dfa770d"
+    },
+    {
+      "source": "tests/protocol/test-runner.cjs",
+      "target": "test-runner.cjs",
+      "testedFilesystemSha256": "5a418834339525880a4b144dfce00b728c0b4f206c1027988127484f80e25e51",
+      "gitBlob": "05568afdce34521e481351a50872a17c71cb616d"
+    },
+    {
+      "source": "tests/protocol/tier-test.js",
+      "target": "tier-test.js",
+      "testedFilesystemSha256": "a231973e981b232bfcd951b46c98af16a7fa17beff2b068cf620f5d537aa33ac",
+      "gitBlob": "f1c80720b686fc32a5aacc7cb37eaa6c304ddb6e"
+    },
+    {
+      "source": "tests/unit/fishing-clouds.test.js",
+      "target": "fishing-clouds.test.js",
+      "testedFilesystemSha256": "f3e661ed764800c85da800dca1de2d04875b7ceeb4d164ba569f4a4d53be9994",
+      "gitBlob": "15fcc4af4c6efef17e7fa1f92dfab5ceb078ace4"
+    },
+    {
+      "source": "tests/unit/fishing.test.js",
+      "target": "fishing.test.js",
+      "testedFilesystemSha256": "edd482e91b61d2eca628d4363122b4613ef1500b259cdfbdd146068474f5cd6a",
+      "gitBlob": "6face761c928d1f9c6c1c445b7c1b85c3d7496d6"
+    },
+    {
+      "source": "tests/unit/fishvox.test.cjs",
+      "target": "fishvox.test.cjs",
+      "testedFilesystemSha256": "63deefec020ec81cc42f6781b4f40495b8842a138a39fd1679c343fe01102dbb",
+      "gitBlob": "50cf052b0f0c0c564590df439d12fb7518ae4e5d"
+    },
+    {
+      "source": "tests/unit/guidance.test.cjs",
+      "target": "guidance.test.cjs",
+      "testedFilesystemSha256": "74a778ac6141e1d21278359833de4c8285348b29087077853dbce17b258d32a7",
+      "gitBlob": "ef7456c99bd85e875ea4371d4673cf9371ba3ae2"
+    },
+    {
+      "source": "tests/unit/hub-first-flight.test.cjs",
+      "target": "hub-first-flight.test.cjs",
+      "testedFilesystemSha256": "7547a7e2d7b8176c4c7c6bd30be7e9c4960020b5768cefd0dd1555fcd4159de5",
+      "gitBlob": "555f41994a18175b9503c2cfd6ed1d3efd2e2440"
+    },
+    {
+      "source": "tests/unit/living-world.test.cjs",
+      "target": "living-world.test.cjs",
+      "testedFilesystemSha256": "26bf518a2d0b7cc6149137457e22df73f30198d06d924f8a70f28b99cef35d67",
+      "gitBlob": "9490b3acb668803b3f57aceb24da7df4696f1f3e"
+    },
+    {
+      "source": "tests/unit/monitor.test.cjs",
+      "target": "monitor.test.cjs",
+      "testedFilesystemSha256": "1da10be6cd6e22d9e4af38dbd1db7d266d4d63fef97045123dcf3a4b3b9a15c6",
+      "gitBlob": "3080844889b41beab199228c12d850770ed6b3f5"
+    },
+    {
+      "source": "tests/unit/progression.test.cjs",
+      "target": "progression.test.cjs",
+      "testedFilesystemSha256": "b0d1324c1f6b9f3e5517312f44f099fb53ad0ac0312bce7ac33e35511b4c261d",
+      "gitBlob": "8fe195c74257a9e8a9da0f06c6bc379931e0cf8b"
+    },
+    {
+      "source": "tests/unit/quiet-hub.test.cjs",
+      "target": "quiet-hub.test.cjs",
+      "testedFilesystemSha256": "8ca5a825480e3f42cdc799751c1bfe3f779f5444521d5e2faccb1ce1daf4fead",
+      "gitBlob": "b1e1a1090854f43a47dafaa843684b1d8e271ab7"
+    },
+    {
+      "source": "tests/unit/racing.test.js",
+      "target": "racing.test.js",
+      "testedFilesystemSha256": "6649561ef880bbd3e134f58f4b236d999b91e5be8ab75f2c5f16583750e74850",
+      "gitBlob": "78e0039c0833c5b30f08649f0dc154fdb1ee6c94"
+    }
+  ],
+  "contentPreservation": {
+    "existingTestAndFixtureGitBlobsUnchanged": 66,
+    "runtimeFileHashesUnchanged": 42
+  },
+  "assetTools": {
+    "passed": true,
+    "tools": [
+      "tools/assets/build-garden.cjs",
+      "tools/assets/prepare-music.cjs"
+    ],
+    "syntheticInputs": true,
+    "outputsByteIdenticalToOriginalTools": [
+      "_garden.js",
+      "qub3menumusic.wav",
+      "qub3spacemusic.wav"
+    ],
+    "runFromUnrelatedWorkingDirectory": true
+  },
+  "imageTool": {
+    "passed": true,
+    "runFromUnrelatedWorkingDirectory": true,
+    "results": [
+      {
+        "name": "sample.png",
+        "meanAbsoluteChannelError": 0,
+        "pixelsChangedOver8Percent": 0,
+        "maximumChannelError": 0
+      }
+    ]
+  },
+  "fullRunPassed": false,
+  "supportSha256": {
+    "test-support/run.cjs": "c009c6ca77dc65bd7e63db4c6529ee80eebf2edc8fc84963232577918757db43",
+    "test-support/browser.cjs": "3ac07483753ea9819a96aa2dcf11b4848274c68251e20b31aeb0c36af13fcd71",
+    "test-support/stage-tests.cjs": "7facad91bcf39f473a7065838694b583002d8b6a0e0042f6d23006be600d3956",
+    "test-support/staging.test.cjs": "737df2e317a907febda263fbc7fe6ef20e540027c9c4c6753620b0e310a33cfb",
+    "tests/fixtures/site-stub-for-tests.js": "fefdf9c8cdbe64cf7f3a5818960f664ee93dc1521838693dbbf9cc0793f84b61"
+  },
+  "attempts": [
+    {
+      "command": "node test-support/run.cjs --all",
+      "passed": false,
+      "sourceUnchanged": true,
+      "results": [
+        {
+          "name": "unit",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.4,
+          "log": "logs\\unit.log"
+        },
+        {
+          "name": "build-save-safety",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-save-safety.log"
+        },
+        {
+          "name": "save-safety",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 15.2,
+          "log": "logs\\save-safety.log"
+        },
+        {
+          "name": "build-creature-art",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-creature-art.log"
+        },
+        {
+          "name": "creature-art",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.2,
+          "log": "logs\\creature-art.log"
+        },
+        {
+          "name": "build-creature-browser",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-creature-browser.log"
+        },
+        {
+          "name": "creature-browser",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 10.6,
+          "log": "logs\\creature-browser.log"
+        },
+        {
+          "name": "physics",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 1,
+          "log": "logs\\physics.log"
+        },
+        {
+          "name": "world-routes",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.6,
+          "log": "logs\\world-routes.log"
+        },
+        {
+          "name": "build-startup",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-startup.log"
+        },
+        {
+          "name": "startup",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 11.4,
+          "log": "logs\\startup.log"
+        },
+        {
+          "name": "build-leaderboards",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-leaderboards.log"
+        },
+        {
+          "name": "leaderboards",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 4.9,
+          "log": "logs\\leaderboards.log"
+        },
+        {
+          "name": "build-landing-gear",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-landing-gear.log"
+        },
+        {
+          "name": "landing-gear",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 12.4,
+          "log": "logs\\landing-gear.log"
+        },
+        {
+          "name": "build-quiet-flight",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-quiet-flight.log"
+        },
+        {
+          "name": "quiet-flight",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 13.4,
+          "log": "logs\\quiet-flight.log"
+        },
+        {
+          "name": "build-music",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-music.log"
+        },
+        {
+          "name": "music",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 4.5,
+          "log": "logs\\music.log"
+        },
+        {
+          "name": "build-monitor",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-monitor.log"
+        },
+        {
+          "name": "monitor",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 5.3,
+          "log": "logs\\monitor.log"
+        },
+        {
+          "name": "build-production-client",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-production-client.log"
+        },
+        {
+          "name": "production-client",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 4.9,
+          "log": "logs\\production-client.log"
+        },
+        {
+          "name": "build-fishing-protocol",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-fishing-protocol.log"
+        },
+        {
+          "name": "fishing-protocol",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 80.4,
+          "log": "logs\\fishing-protocol.log"
+        },
+        {
+          "name": "build-fishing-rope",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-fishing-rope.log"
+        },
+        {
+          "name": "fishing-rope",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 5.1,
+          "log": "logs\\fishing-rope.log"
+        },
+        {
+          "name": "build-social",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-social.log"
+        },
+        {
+          "name": "social",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 58.6,
+          "log": "logs\\social.log"
+        },
+        {
+          "name": "build-social-edge",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-social-edge.log"
+        },
+        {
+          "name": "social-edge",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 5.1,
+          "log": "logs\\social-edge.log"
+        },
+        {
+          "name": "build-living-world",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-living-world.log"
+        },
+        {
+          "name": "living-world",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 28.8,
+          "log": "logs\\living-world.log"
+        },
+        {
+          "name": "build-fishing-browser",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-fishing-browser.log"
+        },
+        {
+          "name": "fishing-browser",
+          "passed": false,
+          "exitCode": 1,
+          "seconds": 20.1,
+          "log": "logs\\fishing-browser.log"
+        },
+        {
+          "name": "build-chat-access",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-chat-access.log"
+        },
+        {
+          "name": "chat-access",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 19.9,
+          "log": "logs\\chat-access.log"
+        },
+        {
+          "name": "build-onboarding",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-onboarding.log"
+        },
+        {
+          "name": "onboarding",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 8.4,
+          "log": "logs\\onboarding.log"
+        },
+        {
+          "name": "build-station",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-station.log"
+        },
+        {
+          "name": "station",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 8.3,
+          "log": "logs\\station.log"
+        },
+        {
+          "name": "build-cockpit",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.2,
+          "log": "logs\\build-cockpit.log"
+        },
+        {
+          "name": "cockpit",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 32,
+          "log": "logs\\cockpit.log"
+        },
+        {
+          "name": "build-hub-first-flight",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.2,
+          "log": "logs\\build-hub-first-flight.log"
+        },
+        {
+          "name": "hub-first-flight",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 48.5,
+          "log": "logs\\hub-first-flight.log"
+        },
+        {
+          "name": "build-three-render",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.2,
+          "log": "logs\\build-three-render.log"
+        },
+        {
+          "name": "three-render",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 11.9,
+          "log": "logs\\three-render.log"
+        },
+        {
+          "name": "build-esc-menu",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-esc-menu.log"
+        },
+        {
+          "name": "esc-menu",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 17.5,
+          "log": "logs\\esc-menu.log"
+        },
+        {
+          "name": "build-graphics-matrix",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-graphics-matrix.log"
+        },
+        {
+          "name": "graphics-matrix",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 124.6,
+          "log": "logs\\graphics-matrix.log"
+        },
+        {
+          "name": "build-guidance",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-guidance.log"
+        },
+        {
+          "name": "guidance",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.2,
+          "log": "logs\\guidance.log"
+        },
+        {
+          "name": "build-pacing-review",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-pacing-review.log"
+        },
+        {
+          "name": "pacing-review",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\pacing-review.log"
+        },
+        {
+          "name": "build-network-review",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-network-review.log"
+        },
+        {
+          "name": "network-review",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 100.8,
+          "log": "logs\\network-review.log"
+        },
+        {
+          "name": "build-docking-review",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-docking-review.log"
+        },
+        {
+          "name": "docking-review",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 10.4,
+          "log": "logs\\docking-review.log"
+        },
+        {
+          "name": "build-cockpit-fov",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-cockpit-fov.log"
+        },
+        {
+          "name": "cockpit-fov",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 30,
+          "log": "logs\\cockpit-fov.log"
+        },
+        {
+          "name": "build-performance",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-performance.log"
+        },
+        {
+          "name": "performance",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 102.3,
+          "log": "logs\\performance.log"
+        },
+        {
+          "name": "build-webgpu",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-webgpu.log"
+        },
+        {
+          "name": "webgpu",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 158.1,
+          "log": "logs\\webgpu.log"
+        },
+        {
+          "name": "build-webgpu-production",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-webgpu-production.log"
+        },
+        {
+          "name": "webgpu-production",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 5.3,
+          "log": "logs\\webgpu-production.log"
+        },
+        {
+          "name": "build-visuals",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-visuals.log"
+        },
+        {
+          "name": "visuals",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 136.2,
+          "log": "logs\\visuals.log"
+        },
+        {
+          "name": "build-visualfx",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-visualfx.log"
+        },
+        {
+          "name": "visualfx",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 128.6,
+          "log": "logs\\visualfx.log"
+        },
+        {
+          "name": "build-visualfx-load",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-visualfx-load.log"
+        },
+        {
+          "name": "visualfx-load",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 33.3,
+          "log": "logs\\visualfx-load.log"
+        },
+        {
+          "name": "build-visuals-production",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-visuals-production.log"
+        },
+        {
+          "name": "visuals-production",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 7.6,
+          "log": "logs\\visuals-production.log"
+        },
+        {
+          "name": "build-onboarding-audit",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-onboarding-audit.log"
+        },
+        {
+          "name": "onboarding-audit",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 10.1,
+          "log": "logs\\onboarding-audit.log"
+        }
+      ]
+    },
+    {
+      "command": "node test-support/run.cjs --suite=fishing-browser",
+      "passed": true,
+      "sourceUnchanged": true,
+      "results": [
+        {
+          "name": "build-fishing-browser",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-fishing-browser.log"
+        },
+        {
+          "name": "fishing-browser",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 33.2,
+          "log": "logs\\fishing-browser.log"
+        }
+      ]
+    }
+  ],
+  "verification": "39/40 groups passed in the full run; fishing-browser passed on a focused rerun with identical source and assertions",
+  "commands": [
+    "node test-support/run.cjs --all",
+    "node test-support/run.cjs --suite=fishing-browser"
+  ],
+  "observedFailure": {
+    "suite": "fishing-browser",
+    "message": "10-second timeout waiting for the hook to begin towing through gas; unchanged test passed on focused rerun.",
+    "assertionsChanged": false
+  }
+}

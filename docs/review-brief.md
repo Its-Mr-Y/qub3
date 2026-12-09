@@ -4,9 +4,9 @@ QUB3 has grown quickly from a voxel dogfighter into a persistent space game. I a
 
 ## Highest-value questions
 
-1. **Server tick cost:** Can fishing routing or world updates monopolize simulation under multiple players? Where would you measure p95/p99 duration and deferred work? Start with `server.js`, `shared.js`, and `fishing-rope-protocol.cjs`.
-2. **Networking:** Are prediction, interpolation, reconnect, and transactions consistent under delayed delivery? What failures are missing from the relay tests? Start with `network-review.cjs` and client/server command handling.
-3. **Persistence:** Which crash or partial-write cases remain around flushed replacement, previous-save retention, and shutdown? Start with `server.js` and `safety-fixes.test.cjs`; use disposable data.
+1. **Server tick cost:** Can fishing routing or world updates monopolize simulation under multiple players? Where would you measure p95/p99 duration and deferred work? Start with `server.js`, `shared.js`, and `tests/integration/fishing-rope-protocol.cjs`.
+2. **Networking:** Are prediction, interpolation, reconnect, and transactions consistent under delayed delivery? What failures are missing from the relay tests? Start with `tests/performance/network-review.cjs` and client/server command handling.
+3. **Persistence:** Which crash or partial-write cases remain around flushed replacement, previous-save retention, and shutdown? Start with `server.js` and `tests/integration/safety-fixes.test.cjs`; use disposable data.
 4. **Code boundaries:** Which single extraction would most improve reasoning and testing? Include its dependencies and behavior to preserve.
 5. **Rendering:** Which measurements distinguish CPU preparation, draw-call overhead, shader cost, and frame pacing? Review effects and cockpit without treating capped samples as a hardware benchmark.
 6. **Test credibility:** Which checks depend too strongly on debug hooks, seeded state, or implementation details? What small black-box check adds confidence?

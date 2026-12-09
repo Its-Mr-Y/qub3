@@ -11,6 +11,8 @@
 | `art/creatures/` | Local creation/reference resources; retained locally, omitted from runnable review copy |
 | Completed test-run music copies | Redundant fixture inputs; removable after exact hash comparison |
 
+Optional regeneration helpers are under `tools/assets/`; see [tooling](../tools/README.md).
+
 This preparation preserves runtime bytes. It does not re-encode audio, regenerate artwork, or change loading.
 
 ## Attribution and publication

@@ -8,4 +8,4 @@ Keep proposed code changes narrow, explain behavior preserved, and run relevant 
 
 Use synthetic local data. Exclude `.env`, saves, tester identities, session logs, credentials, and deployment records. Do not test against or deploy to production as part of review.
 
-The repository is being prepared locally; templates are ready for a future GitHub destination. Licensing and acceptance terms remain an owner decision before publication or accepting contributions. Feedback does not authorize deployment.
+The private repository includes Developer review and Reproducible bug issue templates. See [test organization](tests/README.md) when adding a check. Licensing and acceptance terms remain an owner decision before publication or accepting contributions. Feedback does not authorize deployment.

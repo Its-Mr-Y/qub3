@@ -36,7 +36,10 @@ The server advances authoritative simulation at a nominal 30 Hz. Clients send co
 | `fishvox.js`, `public/_fishart.js` | Creature geometry and collection/catch artwork |
 | `public/_head.html` | HTML structure and styling |
 | `build.cjs` | Ordered client assembly and source-derived build identifier |
+| `tests/` | Unit, integration, browser, protocol, performance and fixture source groups |
 | `test-support/run.cjs` | Fixture isolation, suite selection and source-integrity checks |
+| `test-support/stage-tests.cjs` | Collision-checked test staging and source-to-fixture map |
+| `tools/` | Asset preparation and offline review utilities |
 
 ## Assembly and state boundaries
 
