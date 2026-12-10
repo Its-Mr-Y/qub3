@@ -114,7 +114,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.screenshot({ path: path.join(out, 'hub-startup-flight.png') });
       const before = position;
       await page.keyboard.down('w');
-      await sleep(1200);
+      for (let n = 0; n < 100 && !position.some((v, j) => Math.abs(v - before[j]) > 1); n++) await sleep(50);
       await page.keyboard.up('w');
       assert.ok(throttle > 0, 'flight input works immediately');
       assert.ok(

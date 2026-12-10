@@ -2,7 +2,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'quiet-hub.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -59,18 +59,47 @@ server.stdout.on('data', d => (log += d));
 server.stderr.on('data', d => (log += d));
 const sleep = ms => new Promise(r => setTimeout(r, ms)),
   errors = [];
+const authoritative = new WeakMap();
+async function untilState(page, predicate) {
+  for (let n = 0; n < 600; n++) {
+    const state = authoritative.get(page);
+    if (state && predicate(state)) return state;
+    await sleep(50);
+  }
+  throw Error('Authoritative flight state timed out: ' + JSON.stringify(authoritative.get(page)));
+}
 async function pilot(token) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('pageerror', e => errors.push(e.stack));
-  await page.addInitScript(t => {
-    localStorage.setItem('qub3_tok', JSON.stringify(t));
-    localStorage.setItem(
-      'qub3_me',
-      JSON.stringify({
-        set: { quality: 'high', preset: 'high', scale: 1, aa: true, bgMute: false, music: 0, fpsCap: 60 },
+  page.on('websocket', ws =>
+    ws.on('framereceived', ({ payload }) => {
+      const m = JSON.parse(payload);
+      if (m.t === 'm') authoritative.set(page, m);
+    }),
+  );
+  await page.addInitScript(
+    ({ token: t, graphics }) => {
+      localStorage.setItem('qub3_tok', JSON.stringify(t));
+      localStorage.setItem(
+        'qub3_me',
+        JSON.stringify({
+          set: graphics,
+        }),
+      );
+    },
+    {
+      token,
+      graphics: fixtureGraphics({
+        quality: 'high',
+        preset: 'high',
+        scale: 1,
+        aa: true,
+        bgMute: false,
+        music: 0,
+        fpsCap: 60,
       }),
-    );
-  }, token);
+    },
+  );
   await page.route('**/play', async route => {
     const response = await route.fetch();
     let html = await response.text();
@@ -152,10 +181,10 @@ async function tp(page, p) {
   await a.waitForFunction(() => __q3.P.vel.length() > 45);
   await a.keyboard.press('x');
   await a.waitForFunction(() => __q3.P.engineOff);
-  await sleep(400);
-  const coast = await a.evaluate(() => ({ v: __q3.P.vel.toArray(), p: __q3.P.pos.toArray() }));
-  await sleep(2000);
-  const later = await a.evaluate(() => ({ v: __q3.P.vel.toArray(), p: __q3.P.pos.toArray() }));
+  // Measure two seconds of acknowledged simulation, independent of software GPU FPS.
+  const coast = await untilState(a, m => m.eo && Math.hypot(...m.v) > 40);
+  const later = await untilState(a, m => m.eo && m.ack >= coast.ack + 120);
+  await a.waitForFunction(v => __q3.P.vel.distanceTo(new THREE.Vector3(...v)) < 0.01, later.v, { polling: 50 });
   assert.ok(Math.hypot(...coast.v) > 40);
   assert.ok(
     Math.hypot(...coast.v.map((v, i) => v - later.v[i])) < 0.01,

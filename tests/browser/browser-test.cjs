@@ -2,7 +2,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('assert/strict'),
   { spawn, spawnSync } = require('child_process');
-const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const root = __dirname,
   out = path.resolve(root, '../test-results'),
   db = path.join(out, 'browser.json');
@@ -33,17 +33,17 @@ let browser;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function pageFor(token) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  await context.addInitScript(token => {
-    localStorage.setItem('qub3_tok', JSON.stringify(token));
-    localStorage.setItem(
-      'qub3_me',
-      JSON.stringify({ picked: true, set: { preset: 'high', quality: 'high', aa: true, scale: 1, fpsCap: 60 } }),
-    );
-  }, token);
+  await context.addInitScript(
+    ({ token, graphics }) => {
+      localStorage.setItem('qub3_tok', JSON.stringify(token));
+      localStorage.setItem('qub3_me', JSON.stringify({ picked: true, set: graphics }));
+    },
+    { token, graphics: fixtureGraphics({ preset: 'high', quality: 'high', aa: true, scale: 1, fpsCap: 60 }) },
+  );
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(e.stack));
   await page.goto('http://127.0.0.1:8102/play');
-  await page.waitForFunction(() => window.__q3?.N.pid, { timeout: 60000 });
+  await page.waitForFunction(() => window.__q3?.N.pid, null, { timeout: 60000 });
   await page.evaluate(() => __q3.send({ t: 'sector' }));
   await page.waitForFunction(
     () => __q3.P && __q3.G.state === 'match' && Number.isFinite(__q3.P.spawnAt) && __q3.G.cd <= 0,
@@ -122,7 +122,7 @@ async function pageFor(token) {
   await b.evaluate(() => {
     __q3.K.Mouse0 = true;
   });
-  await b.waitForFunction(() => __q3.G.fish?.ph === 'wait', { timeout: 5000 });
+  await b.waitForFunction(() => __q3.G.fish?.ph === 'wait', null, { timeout: 5000, polling: 50 });
   await b.evaluate(() => {
     __q3.K.Mouse0 = false;
   });
@@ -157,12 +157,34 @@ async function pageFor(token) {
   await b.evaluate(() => {
     if (__q3.G.engineOff) __q3.toggleEngine();
     __q3.P.thr = -0.08;
+    // Maintain the fixture's gentle tow through authoritative reconciliation.
+    __q3.tow = setInterval(() => (__q3.P.thr = -0.08), 20);
   });
-  await b.waitForFunction(() => __q3.G.fish?.gas && __q3.G.fish?.drag, null, { timeout: 10000 });
-  await b.waitForFunction(() => __q3.G.fish?.ph === 'bite', null, { timeout: 25000 });
-  await b.screenshot({ path: path.join(out, 'fishing-bite.png') });
+  await b.waitForFunction(() => __q3.G.fish?.gas && __q3.G.fish?.drag, null, { timeout: 10000, polling: 50 });
+  await b
+    // CPU rendering batches input steps, so tow exposure accrues more slowly.
+    // Keep the native deadline; this software run checks the same catch outcome.
+    .waitForFunction(() => __q3.G.fish?.ph === 'bite', null, {
+      timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 100000 : 25000,
+      polling: 50,
+    })
+    .catch(async error => {
+      console.log(
+        'BITE STATE',
+        await b.evaluate(() => ({
+          fish: __q3.G.fish,
+          position: __q3.P.pos.toArray(),
+          velocity: __q3.P.vel.toArray(),
+          throttle: __q3.P.thr,
+          engineOff: __q3.P.engineOff,
+          pendingInputs: __q3.N.pend.length,
+        })),
+      );
+      throw error;
+    });
   await b.evaluate(() => {
     const q = __q3;
+    clearInterval(q.tow);
     q.P.thr = 0;
     q.K.Mouse0 = true;
     q.auto = setInterval(() => {
@@ -177,6 +199,7 @@ async function pageFor(token) {
     }, 35);
   });
   await b.waitForFunction(() => __q3.G.fish?.ph === 'reel', null, { timeout: 4000 });
+  await b.screenshot({ path: path.join(out, 'fishing-hooked.png') });
   await sleep(2500);
   await b.screenshot({ path: path.join(out, 'fishing-reel.png') });
   await b.waitForFunction(() => document.querySelector('#fishcard').classList.contains('on'), null, { timeout: 60000 });

@@ -3,7 +3,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process'),
-  { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+  { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/creatures'),
   token = 'c'.repeat(48);
 fs.mkdirSync(out, { recursive: true });
@@ -63,13 +63,13 @@ const check = (v, n) => {
   });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(t => {
-    localStorage.setItem('qub3_tok', JSON.stringify(t));
-    localStorage.setItem(
-      'qub3_me',
-      JSON.stringify({ set: { preset: 'high', quality: 'high', music: 0, fpsCap: 60, scale: 1, aa: true } }),
-    );
-  }, token);
+  await page.addInitScript(
+    ({ token: t, graphics }) => {
+      localStorage.setItem('qub3_tok', JSON.stringify(t));
+      localStorage.setItem('qub3_me', JSON.stringify({ set: graphics }));
+    },
+    { token, graphics: fixtureGraphics({ preset: 'high', quality: 'high', music: 0, fpsCap: 60, scale: 1, aa: true }) },
+  );
   await page.goto('http://127.0.0.1:8300/play?renderer=webgpu');
   await page.waitForFunction(() => window.__q3?.P?.alive);
   check(

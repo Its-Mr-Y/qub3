@@ -2,7 +2,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'living-world.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -70,17 +70,31 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
 async function pilot(token) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('pageerror', e => errors.push(e.stack));
-  await page.addInitScript(t => {
-    localStorage.setItem('qub3_tok', JSON.stringify(t));
-    localStorage.setItem(
-      'qub3_me',
-      JSON.stringify({
-        set: { quality: 'high', preset: 'high', scale: 1, aa: true, bgMute: false, music: 0, fpsCap: 60 },
+  await page.addInitScript(
+    ({ token: t, graphics }) => {
+      localStorage.setItem('qub3_tok', JSON.stringify(t));
+      localStorage.setItem(
+        'qub3_me',
+        JSON.stringify({
+          set: graphics,
+        }),
+      );
+    },
+    {
+      token,
+      graphics: fixtureGraphics({
+        quality: 'high',
+        preset: 'high',
+        scale: 1,
+        aa: true,
+        bgMute: false,
+        music: 0,
+        fpsCap: 60,
       }),
-    );
-  }, token);
+    },
+  );
   await page.goto('http://127.0.0.1:8118/play');
-  await page.waitForFunction(() => window.__q3?.G.state === 'match', { timeout: 60000 });
+  await page.waitForFunction(() => window.__q3?.G.state === 'match', null, { timeout: 60000 });
   await page.evaluate(() => {
     __q3.P.thr = 0;
   });

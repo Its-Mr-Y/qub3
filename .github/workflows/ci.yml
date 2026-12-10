@@ -18,6 +18,9 @@ concurrency:
 jobs:
   regression:
     name: Full regression (software WebGL)
+    # PRs validate the integration tree before merging. Main's delivery workflow
+    # independently repeats the full suite before publishing its exact artifact.
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

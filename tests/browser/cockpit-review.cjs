@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
   { spawn } = require('node:child_process');
-const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/cockpit');
 fs.mkdirSync(out, { recursive: true });
 // This second pilot is a rendering fixture only, separate from the earned playthrough.
@@ -55,8 +55,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],
     });
     const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
-    await context.addInitScript(() =>
-      localStorage.setItem('qub3_me', JSON.stringify({ set: { quality: 'high', fpsCap: 60, music: 0 } })),
+    await context.addInitScript(
+      graphics => localStorage.setItem('qub3_me', JSON.stringify({ set: graphics })),
+      fixtureGraphics({ quality: 'high', fpsCap: 60, music: 0 }),
     );
     const page = await context.newPage();
     page.on('pageerror', e => errors.push(e.message));
@@ -175,7 +176,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.keyboard.press('KeyV');
     await page.locator('#hud.cockpit').waitFor();
     assert.equal(await page.evaluate(() => __q3.cockpitReadouts().abilities[0].key), 'B');
-    await page.waitForFunction(() => __q3.cockpitReadouts().abilities[0].state === 'READY', null, { timeout: 22000 });
+    await page.waitForFunction(() => __q3.cockpitReadouts().abilities[0].state === 'READY', null, {
+      timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 120000 : 22000,
+    });
     await page.keyboard.press('KeyB');
     await page.waitForFunction(() => __q3.cockpitReadouts().abilities[0].remaining > 0);
     checks.push('Settings rebind updates the projection and the real new key fires; cooldown returns to READY');

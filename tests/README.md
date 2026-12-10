@@ -41,3 +41,5 @@ When adding a suite, place its source in the appropriate folder and register it 
 ## Software rendering in CI
 
 Linux CI sets `QUB3_SOFTWARE_WEBGL=1` and runs `node test-support/check-browser.cjs` before the full suite. This explicitly opts the shared browser launcher into SwiftShader for trusted local fixtures, verifies WebGL 2 rendering, and leaves native developer launches unchanged. It is not a hardware performance or physical-device test. Use the same environment setting locally to reproduce CI rendering.
+
+Selected gameplay fixtures use the existing low preset and 0.5 render scale in software mode. Dedicated renderer quality checks retain their explicit settings. Coasting uses acknowledged simulation time; CPU-only fishing-bite and cockpit-cooldown observation deadlines account for slower input-driven simulation. Native fixture settings and those deadlines are unchanged. Run the full native suite as well when validating renderer changes; a software pass does not certify hardware performance.

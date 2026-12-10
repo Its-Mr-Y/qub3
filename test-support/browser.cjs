@@ -20,8 +20,15 @@ function launchBrowser(options = {}) {
     ...options,
     args: [
       ...(options.args || []),
-      ...(software ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
+      ...(software ? ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'] : []),
     ],
   });
 }
-module.exports = { chromium, launchBrowser, browserExecutable };
+// Gameplay fixtures need a responsive simulation on CPU-only runners. Dedicated
+// renderer/quality-matrix suites keep their explicit high/low settings.
+function fixtureGraphics(settings) {
+  return process.env.QUB3_SOFTWARE_WEBGL === '1'
+    ? { ...settings, preset: 'low', quality: 'low', scale: 0.5, aa: false }
+    : settings;
+}
+module.exports = { chromium, launchBrowser, browserExecutable, fixtureGraphics };

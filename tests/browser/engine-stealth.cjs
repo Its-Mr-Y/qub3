@@ -206,7 +206,15 @@ async function until(fn, label) {
     await until(() => snapshots.at(-1)?.s.find(s => s[0] === bot)?.[19] === pid, 'Drift pirate target');
     await page.evaluate(() => __q3.toggleEngine());
     await page.waitForFunction(() => __q3.P.engineOff);
-    await sleep(250);
+    await until(() => states.at(-1)?.eo, 'authoritative Drift engine shutdown');
+    await until(
+      () =>
+        snapshots
+          .at(-1)
+          ?.s.filter(s => s[0] !== pid)
+          .every(s => s[19] !== pid),
+      'Drift pirate lock cleared',
+    );
     const quietAt = snapshots.length;
     await sleep(1600);
     assert.ok(snapshots.length > quietAt + 10);
