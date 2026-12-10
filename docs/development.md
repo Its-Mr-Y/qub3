@@ -15,6 +15,12 @@ node build.cjs
 
 `build.cjs` is the canonical assembler. `build.py` delegates to it. It writes `public/_client.js` and `public/index.html`; edit their source fragments instead. Generated files are included so the test runner's source-integrity check has a baseline.
 
+## Formatting
+
+JavaScript and CSS are formatted with Prettier (pinned in `package.json`, settings in `.prettierrc.json`). Run `pnpm format` before committing and `pnpm format:check` to verify. Generated files (`public/_client.js`, `public/index.html`, `public/_garden.js`) and HTML are excluded; see `.prettierignore`. Rebuild with `node build.cjs` after formatting client fragments.
+
+The build and a few browser tests patch the assembled client by exact text (for example the debug `window.__q3` hook). Each patch must match exactly once, so if a formatting or source change moves a target, the build or test fails loudly; update the target string rather than the formatting.
+
 ## Run locally
 
 Copy `.env.example` to `.env`. It selects localhost ports 8080/8081, isolated data under `data/local-review`, and a clearly local-only tester password. Node loads this file only with `--env-file=.env`; `pnpm start` alone does not load it.
