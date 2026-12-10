@@ -51,16 +51,22 @@ For browser checks, install Chromium with `pnpm exec playwright install chromium
 
 The code reflects rapid prototype growth: large modules, short identifiers, and shared client scope remain. Those are explicit review topics. JavaScript/CSS formatting uses the pinned Prettier configuration.
 
-## Unified GitHub candidate
+## Current release
 
-**This branch prepares the next local QoL + Pulse Laser update.** It carries the
-pending flight/graphics/controller changes and the continuous laser onto the
-deployed base below. See [integration scope and fixes](docs/validation/qol-pulse-integration-2026-12-09.md).
-It has not been deployed; the following release remains live.
+**Live build c16c2415f3**, runtime commit `851aa12`, was deployed at **9:23 p.m.
+America/New_York on December 9, 2026**. GitHub main contains the deployed runtime.
+The release combines flight/graphics/controller QoL, continuous Pulse Laser and
+nine crafting illustrations with the previously merged crash, persistence,
+skybox and monitor improvements.
 
-The December 9 candidate builds as **65eeefa9da**. It combines the formatting, malformed-request crash fix, persistence extraction, and live-server sync branches, including the required Hub panorama/star assets. See [candidate status](docs/status.md) for scope and validation. A client build ID does not identify server-only changes; use the candidate commit and runtime hashes as well.
+The final candidate passed all 31 default groups in one clean run, including 98
+unit tests, plus isolated production Node 20 checks. Both connected players
+received a restart warning; 26 pilots and 11 accounts were preserved exactly at
+startup. [Deployment and verification](docs/validation/qol-pulse-deployment-2026-12-09.md).
 
-That baseline was deployed on December 9 at 8:24 p.m. America/New_York; see the [deployment record](docs/validation/github-unified-deployment-2026-12-09.md). QoL and Pulse Laser were excluded from that deployment and are combined locally on this branch. Mecha ship concepts remain deferred.
+Human balance and physical-device checks remain unverified. Experimental WebGPU
+remains disabled in production. Database-backend changes and mecha concepts are
+deferred. Earlier build `65eeefa9da` is retained in the release history.
 
 ## Publication status
 

@@ -1,5 +1,9 @@
 # QoL and Pulse Laser integration — December 9, 2026
 
+**Deployment follow-up:** this candidate was merged into GitHub main and deployed
+at 9:23 p.m. EST on December 9. See [the release record](qol-pulse-deployment-2026-12-09.md).
+The preparation details below preserve their original checkpoint status.
+
 Client build: **c16c2415f3**. This is the next **local candidate**, based on deployed GitHub main `b3d6d91`
 (runtime `c508786`, live build `65eeefa9da`). It has not been deployed or merged
 into main. The old QoL archive is retained as historical evidence.
