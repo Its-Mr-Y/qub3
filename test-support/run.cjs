@@ -25,24 +25,8 @@ const dir = fs.mkdtempSync(path.join(runs, 'run-')),
 fs.mkdirSync(stage);
 fs.mkdirSync(logs);
 fs.mkdirSync(path.join(dir, 'test-results'));
-const env = { ...process.env };
-for (const k of Object.keys(env))
-  if (
-    k.startsWith('QUB3_') ||
-    ['LAG_MS', 'URL', 'PORT', 'ADMIN_PORT', 'HOST', 'STUB_OPEN', 'PIRATES', 'RIM_HUNTERS'].includes(k)
-  )
-    delete env[k];
-Object.assign(env, {
-  HOST: '127.0.0.1',
-  QUB3_SMTP_HOST: '',
-  QUB3_SMTP_USER: '',
-  QUB3_SMTP_PASS: '',
-  QUB3_DATA: path.join(dir, 'default-data', 'qub3.json'),
-  QUB3_LEDGER: path.join(dir, 'default-data', 'ledger.jsonl'),
-  // every server a suite starts checks its own saves (store.js verify mode); findings fail the suite
-  QUB3_STORE_VERIFY: '1',
-  QUB3_STORE_VERIFY_LOG: path.join(dir, 'store-verify.log'),
-});
+// Keep production settings out of disposable fixtures; retain only explicit test options.
+const env = require('./environment.cjs').isolatedEnvironment(process.env, dir);
 const storeFindings = () => {
   try {
     return fs.readFileSync(env.QUB3_STORE_VERIFY_LOG, 'utf8').split('\n').filter(Boolean).length;
@@ -60,6 +44,7 @@ const jobs = [
     args: [
       '--test',
       'test-support/staging.test.cjs',
+      'test-support/environment.test.cjs',
       'fishing.test.js',
       'fishing-clouds.test.js',
       'racing.test.js',
@@ -164,6 +149,9 @@ const protectedFiles = [
 protectedFiles.push(
   'test-support/run.cjs',
   'test-support/browser.cjs',
+  'test-support/check-browser.cjs',
+  'test-support/environment.cjs',
+  'test-support/environment.test.cjs',
   'test-support/stage-tests.cjs',
   'test-support/staging.test.cjs',
   authFixture,

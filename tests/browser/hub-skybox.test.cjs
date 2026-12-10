@@ -94,6 +94,11 @@ const assets = {
       __q3.scene.getObjectByName('Hub rotating starbox')?.material.uniforms.starMap.value?.image?.width > 0,
   );
   assert.equal(await page.evaluate(() => __q3.G.sector), 'hub');
+  const skySize = await page.evaluate(() => ({
+    width: __q3.scene.background.image.width,
+    height: __q3.scene.background.image.height,
+  }));
+  assert.deepEqual(skySize, { width: 3413, height: 2048 }, 'panorama GPU allocation stays bounded');
   const initialAngle = await page.evaluate(
     () => __q3.scene.getObjectByName('Hub rotating starbox').material.uniforms.angle.value,
   );
