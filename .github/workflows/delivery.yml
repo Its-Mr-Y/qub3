@@ -1,0 +1,58 @@
+name: Prepare delivery artifact
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: delivery-main
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Require green main CI, run full regression and package committed runtime
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/deploy/package.cjs
+      - name: Validate deployment failure handling
+        run: node --test tools/deploy/deploy.test.cjs
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          package-manager-cache: false
+      - name: Smoke boot the exact bundle on production Node 20
+        run: node tools/deploy/verify-bundle.cjs release/qub3-$(git rev-parse HEAD).tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qub3-delivery-${{ github.sha }}
+          path: |
+            release/qub3-*.tar.gz
+            release/qub3-*.json
+            tools/deploy/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: delivery-test-logs
+          path: .test-runs/run-*/logs/
+          include-hidden-files: true
+          retention-days: 7

@@ -7,6 +7,7 @@ QUB3 is an actively developed prototype. This repository is being prepared for *
 ## Start here
 
 - [Developer setup](docs/development.md) — build, run locally, and use isolated tests.
+- [Delivery and deployment](docs/deployment.md) — prepare verified artifacts, stage, approve, install and recover without restoring player data.
 - [Architecture and source map](docs/architecture.md) — where the important systems live.
 - [Review brief](docs/review-brief.md) — focused questions for other developers.
 - [Current status](docs/status.md) — recorded baseline and validation limits.

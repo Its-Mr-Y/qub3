@@ -72,7 +72,7 @@ const jobs = [
       'pulse-beam.test.cjs',
     ],
   },
-  { name: 'save-safety', args: ['--test', 'safety-fixes.test.cjs'], ports: [8391, 8392] },
+  { name: 'save-safety', args: ['--test', 'safety-fixes.test.cjs'], ports: [] },
   { name: 'creature-art', args: ['--test', 'fishvox.test.cjs'] },
   { name: 'creature-browser', args: ['creature-browser.cjs'], debug: true, ports: [8300, 8301] },
   { name: 'physics', args: ['quiet-hub.test.cjs'] },

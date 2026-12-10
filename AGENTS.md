@@ -32,3 +32,4 @@ Rules for anyone changing QUB3, people and coding agents alike. `CLAUDE.md` poin
 - Deploy only a commit that is on `main` and has passed CI.
 - Deploying needs the owner's explicit go-ahead for that release.
 - Record the deployed commit and build in `docs/status.md`.
+- Every deployment must use the single pipeline in `docs/deployment.md` (`pnpm release`, then `pnpm deploy stage/apply`). Do not copy files or restart the service outside this pipeline. Never restore player data as part of code rollback. The delivery workflow prepares artifacts only; it does not authorize or perform a deployment.

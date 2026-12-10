@@ -1,11 +1,12 @@
 // Checks for the two December 9 safety fixes: the per-tick cap on new fishing-line detours, and safe saves.
-// Run from the qub3 folder: node --test safety-fixes.test.cjs   (uses ports 8391-8392 and a temp folder)
+// Run through test-support/run.cjs --suite=save-safety (uses available localhost ports and a temp folder).
 'use strict';
 const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path'),
+  net = require('node:net'),
   { spawn } = require('node:child_process');
 const T = require('three'),
   S = require('./shared.js')(T);
@@ -74,13 +75,26 @@ test('rope cap: no cap set means no change (the client never sets one)', () => {
 
 // ---- saves: start the real server against a temp data file
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-safety-'));
-function run(data, extra = {}, onUp, inject = '') {
-  return new Promise(res => {
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port;
+      server.close(() => resolve(port));
+    });
+  });
+async function run(data, extra = {}, onUp, inject = '') {
+  // Each subprocess gets fresh ports: Windows can retain a just-exited listener's address.
+  const port = await freePort();
+  let adminPort = await freePort();
+  while (adminPort === port) adminPort = await freePort();
+  return new Promise((res, reject) => {
     const env = {
       ...process.env,
       HOST: '127.0.0.1',
-      PORT: '8391',
-      ADMIN_PORT: '8392',
+      PORT: String(port),
+      ADMIN_PORT: String(adminPort),
       QUB3_DATA: data,
       QUB3_LEDGER: path.join(dir, 'ledger.jsonl'),
       QUB3_SMTP_HOST: '',
@@ -95,7 +109,8 @@ function run(data, extra = {}, onUp, inject = '') {
     let out = '';
     p.stdout.on('data', d => (out += d));
     p.stderr.on('data', d => (out += d));
-    p.on('exit', c => res({ code: c, out }));
+    p.once('error', reject);
+    p.on('close', c => res({ code: c, out }));
   });
 }
 const pilots = {
