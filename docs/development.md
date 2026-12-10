@@ -57,9 +57,12 @@ node test-support/run.cjs
 
 The runner creates `.test-runs/run-*/source`, copies source/assets, links installed dependencies, clears inherited game/mail configuration, and uses synthetic data. A lock prevents overlapping runs. Occupied ports cause failure without stopping unrelated processes. Logs and `summary.json` are retained; `.test-runs/latest.json` points to the latest run. The final summary checks source integrity.
 
+Every server a suite starts runs with `QUB3_STORE_VERIFY=1`: each save re-checks every pilot and compares the assembled file with a plain `JSON.stringify`. A pilot changed without `save(tok)` while not in play is recorded in the run's `store-verify.log`, and the suite fails.
+
 | Concern | Focused command |
 | --- | --- |
 | Save failure behavior | `node test-support/run.cjs --suite=save-safety` |
+| Store (saves, change tracking, ledger) | `node test-support/run.cjs --unit` (`store.test.cjs`) |
 | Fishing chain protocol | `node test-support/run.cjs --suite=fishing-rope` |
 | Authentication/chat | `node test-support/run.cjs --suite=chat-access` |
 | First outing | `node test-support/run.cjs --suite=onboarding` |

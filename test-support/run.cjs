@@ -39,7 +39,17 @@ Object.assign(env, {
   QUB3_SMTP_PASS: '',
   QUB3_DATA: path.join(dir, 'default-data', 'qub3.json'),
   QUB3_LEDGER: path.join(dir, 'default-data', 'ledger.jsonl'),
+  // every server a suite starts checks its own saves (store.js verify mode); findings fail the suite
+  QUB3_STORE_VERIFY: '1',
+  QUB3_STORE_VERIFY_LOG: path.join(dir, 'store-verify.log'),
 });
+const storeFindings = () => {
+  try {
+    return fs.readFileSync(env.QUB3_STORE_VERIFY_LOG, 'utf8').split('\n').filter(Boolean).length;
+  } catch (e) {
+    return 0;
+  }
+};
 const args = process.argv.slice(2),
   unitOnly = args.includes('--unit'),
   all = args.includes('--all'),
@@ -56,6 +66,7 @@ const jobs = [
       'monitor.test.cjs',
       'progression.test.cjs',
       'hub-first-flight.test.cjs',
+      'store.test.cjs',
     ],
   },
   { name: 'save-safety', args: ['--test', 'safety-fixes.test.cjs'], ports: [8391, 8392] },
@@ -109,6 +120,7 @@ const chosen = selected
 const hash = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const protectedFiles = [
   'server.js',
+  'store.js',
   'shared.js',
   'accounts.js',
   'monitor.js',
@@ -256,7 +268,15 @@ async function execute(name, argv, timeout = 300000) {
         process.exitCode = 1;
         break;
       }
+      const findingsBefore = storeFindings();
       if (!(await execute(job.name, job.args))) process.exitCode = 1;
+      const findings = storeFindings() - findingsBefore;
+      if (findings) {
+        console.log(
+          `FAIL ${job.name}: ${findings} save finding(s) from store.js verify mode; see ${env.QUB3_STORE_VERIFY_LOG}`,
+        );
+        process.exitCode = 1;
+      }
     }
   } catch (e) {
     console.error(e.stack);
