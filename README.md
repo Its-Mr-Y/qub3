@@ -37,7 +37,7 @@ node test-support/run.cjs --unit
 
 For an interactive local server, follow [local setup](docs/development.md#run-locally). Real authentication remains enabled. Tests stage disposable fixtures and need no production access.
 
-For browser checks, install Chromium with `pnpm exec playwright install chromium`, or set `CHROME_PATH` to an installed browser. Run the full suite with `node test-support/run.cjs`.
+For browser checks, run `pnpm exec playwright install chromium`. On Windows the tests use the bundled headless shell so flight controls keep the desktop mouse free. Other platforms support `CHROME_PATH` for a custom Chromium executable. Run the full suite with `node test-support/run.cjs`.
 
 ## Implementation at a glance
 
