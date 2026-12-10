@@ -22,8 +22,10 @@ const LOBBY_MS = +process.env.LOBBY_MS || 20000,
   STEP = S.STEP;
 const LAG_MS = +process.env.LAG_MS || 0,
   TESTHOOK = process.env.QUB3_TEST === '1';
-// lag compensation: a human's bolts are hit-tested against where targets were on that player's screen, at most MAXREW ms ago
-const MAXREW = process.env.MAXREW !== undefined ? +process.env.MAXREW : 450,
+// Human beams/bolts use the targets on the shooter's screen. At 150 ms each way,
+// 130 ms interpolation + 300 ms transit + up to two 33 ms batching/tick waits needs 496 ms.
+// Keep the rewind bounded and inside the 16 snapshots (~1 second) already retained.
+const MAXREW = process.env.MAXREW !== undefined ? +process.env.MAXREW : 500,
   HIST = 16,
   HITLOG = !!process.env.HITLOG; // HITLOG: test only
 const _bn = new T.Vector3(),
@@ -3094,8 +3096,11 @@ class Match {
           continue;
         }
         if (cl < S.RAM_MIN) continue;
-        const ka = (cl * S.RAM_K * mb) / (ma + mb),
-          kb = (cl * S.RAM_K * ma) / (ma + mb);
+        // Light Interceptor contacts lose less energy to hull damage. Keep mass weighting,
+        // bounce and other hull pairs unchanged; active Breacher Ram is handled above.
+        const k = S.RAM_K * (a.lo.hull === 'interceptor' || b.lo.hull === 'interceptor' ? 0.5 : 1),
+          ka = (cl * k * mb) / (ma + mb),
+          kb = (cl * k * ma) / (ma + mb);
         this.damage(a, { k: ka, hull: true }, b);
         if (b.alive) this.damage(b, { k: kb, hull: true }, a);
       }
