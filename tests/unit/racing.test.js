@@ -32,7 +32,15 @@ test('gateCrossing: zero-length segment is null', () => {
 });
 
 test('newRacer shape', () => {
-  assert.deepEqual(newRacer(3), { laps: 3, lap: 1, next: 1, lapStart: 0, lapTimes: [], finished: false, finishTime: null });
+  assert.deepEqual(newRacer(3), {
+    laps: 3,
+    lap: 1,
+    next: 1,
+    lapStart: 0,
+    lapTimes: [],
+    finished: false,
+    finishTime: null,
+  });
 });
 
 // A 3-gate track along -z: start/finish at z=0, then z=-100, z=-200. Racers loop back to z=0 by teleport in tests.
@@ -89,16 +97,19 @@ test('raceStep: two laps record two lap times and start lap 2 at the line', () =
 });
 
 test('rankRacers: finished first by time, then laps, gates, distance, id', () => {
-  const st = (o) => Object.assign(newRacer(3), o);
-  const order = rankRacers([
-    { id: 'e', state: st({ lap: 2, next: 1 }), distToNext: 50 },
-    { id: 'b', state: st({ finished: true, finishTime: 90, lap: 3, next: 0 }), distToNext: 0 },
-    { id: 'd', state: st({ lap: 2, next: 2 }), distToNext: 300 },
-    { id: 'a', state: st({ finished: true, finishTime: 80, lap: 3, next: 0 }), distToNext: 0 },
-    { id: 'c', state: st({ lap: 2, next: 0 }), distToNext: 900 },
-    { id: 'g', state: st({ lap: 2, next: 1 }), distToNext: 50 },
-    { id: 'f', state: st({ lap: 2, next: 1 }), distToNext: 10 },
-  ], 3);
+  const st = o => Object.assign(newRacer(3), o);
+  const order = rankRacers(
+    [
+      { id: 'e', state: st({ lap: 2, next: 1 }), distToNext: 50 },
+      { id: 'b', state: st({ finished: true, finishTime: 90, lap: 3, next: 0 }), distToNext: 0 },
+      { id: 'd', state: st({ lap: 2, next: 2 }), distToNext: 300 },
+      { id: 'a', state: st({ finished: true, finishTime: 80, lap: 3, next: 0 }), distToNext: 0 },
+      { id: 'c', state: st({ lap: 2, next: 0 }), distToNext: 900 },
+      { id: 'g', state: st({ lap: 2, next: 1 }), distToNext: 50 },
+      { id: 'f', state: st({ lap: 2, next: 1 }), distToNext: 10 },
+    ],
+    3,
+  );
   assert.deepEqual(order, ['a', 'b', 'c', 'd', 'f', 'e', 'g']);
 });
 
@@ -166,16 +177,27 @@ test('final line stops processing the remaining segment', () => {
 });
 test('unfinished rankings prioritize lap, wraparound progress, distance, then id', () => {
   const racers = [
-    ['z', 1, 0, 0], ['a', 2, 1, 10], ['b', 2, 2, 20],
-    ['c', 2, 0, 100], ['d', 2, 2, 10], ['A', 2, 2, 10]
+    ['z', 1, 0, 0],
+    ['a', 2, 1, 10],
+    ['b', 2, 2, 20],
+    ['c', 2, 0, 100],
+    ['d', 2, 2, 10],
+    ['A', 2, 2, 10],
   ].map(([id, lap, next, distToNext]) => ({ id, state: { ...newRacer(3), lap, next }, distToNext }));
   assert.deepEqual(rankRacers(racers, 3), ['c', 'A', 'd', 'b', 'a', 'z']);
 });
 test('rankings are independent of input order, including finish ties', () => {
-  const racers = ['z', 'a', 'm'].map(id => ({ id, state: { ...newRacer(1), finished: true, finishTime: 5 }, distToNext: 0 }));
+  const racers = ['z', 'a', 'm'].map(id => ({
+    id,
+    state: { ...newRacer(1), finished: true, finishTime: 5 },
+    distToNext: 0,
+  }));
   assert.deepEqual(rankRacers(racers, 3), ['a', 'm', 'z']);
   assert.deepEqual(rankRacers([...racers].reverse(), 3), ['a', 'm', 'z']);
-  assert.deepEqual(racers.map(r => r.id), ['z', 'a', 'm']);
+  assert.deepEqual(
+    racers.map(r => r.id),
+    ['z', 'a', 'm'],
+  );
 });
 test('frozen nested inputs support crossing, lap completion, and ranking', () => {
   const freeze = value => {
@@ -187,7 +209,8 @@ test('frozen nested inputs support crossing, lap completion, and ranking', () =>
   };
   const s = freeze({ ...newRacer(2), next: 0 });
   const course = freeze({ gates: [G(0), G(-1), G(-2)] });
-  const p0 = freeze([0, 0, 1]), p1 = freeze([0, 0, -1.5]);
+  const p0 = freeze([0, 0, 1]),
+    p1 = freeze([0, 0, -1.5]);
   const out = raceStep(s, p0, p1, 0, 5, course);
   assert.equal(out.lap, 2);
   assert.equal(out.next, 2);
@@ -218,6 +241,7 @@ test('every finite nonnegative time remains printable, even beyond multiplicatio
   assert.match(formatRaceTime(Number.MAX_VALUE), /^\d+:\d{2}\.\d{3}$/);
 });
 test('fresh racers never share lapTimes', () => {
-  const a = newRacer(2), b = newRacer(2);
+  const a = newRacer(2),
+    b = newRacer(2);
   assert.notEqual(a.lapTimes, b.lapTimes);
 });

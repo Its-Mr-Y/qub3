@@ -1,67 +1,255 @@
 // Real station actions against disposable players; run through test-support/run.cjs.
-const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),{spawn}=require('child_process');
-const {chromium,browserExecutable}=require('./test-support/browser.cjs');
-const out=path.resolve(__dirname,'../test-results/station');fs.mkdirSync(out,{recursive:true});
-const db=path.join(out,'players.json'),token='8'.repeat(48),base='http://127.0.0.1:8188';
-fs.writeFileSync(db,JSON.stringify({players:{[token]:{callsign:'WorkshopPilot',named:true,picked:true,tutDone:true,tutOffer:false,owned:{hull:['fighter'],wep:['laser'],shd:['adaptive']},lo:{hull:'fighter',wep:'laser',shd:'adaptive'},fitMoved:1,vault:{ferrite:15,plate:1,mlaser2:1,plaser1:1}}}}));
-const server=spawn(process.execPath,['server.js'],{cwd:__dirname,windowsHide:true,env:{...process.env,HOST:'127.0.0.1',PORT:'8188',ADMIN_PORT:'8189',QUB3_DATA:db,QUB3_LEDGER:path.join(out,'ledger.jsonl'),QUB3_ACCOUNTS:'off',STUB_OPEN:'1',QUB3_TEST:'0',QUB3_SMTP_USER:'',QUB3_SMTP_PASS:'',PIRATES:'0',RIM_HUNTERS:'0'}});
-let log='',browser;server.stdout.on('data',d=>log+=d);server.stderr.on('data',d=>log+=d);const errors=[],checks=[],sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const check=(ok,message)=>{assert.ok(ok,message);checks.push(message)};
-(async()=>{
- for(let i=0;i<100&&!log.includes('QUB3 server on');i++)await sleep(100);assert.match(log,/QUB3 server on/);
- browser=await chromium.launch({headless:true,executablePath:browserExecutable,args:['--enable-webgl','--ignore-gpu-blocklist']});
- const context=await browser.newContext({viewport:{width:1440,height:1000}});await context.addInitScript(t=>{localStorage.setItem('qub3_tok',JSON.stringify(t));localStorage.setItem('qub3_me',JSON.stringify({set:{preset:'low',quality:'low',music:0,aa:false,fpsCap:60}}))},token);
- const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/play');await page.locator('#hud.on').waitFor();await page.keyboard.press('Escape');await page.locator('[data-go="station"]').click();
- check(await page.locator('#stpane-craft').isVisible(),'Station opens on Craft');
- await page.waitForFunction(()=>[...document.querySelectorAll('#stcraft .equipmentart img')].every(img=>img.complete&&img.naturalWidth>0));
- check(await page.locator('#stcraft .equipmentart img').count()===2,'Workshop equipment art loads through the server asset routes');
- check(await page.locator('[data-craft="rig1"]').isDisabled(),'Missing materials prevent crafting');
- check(/1 \/ 2/.test(await page.locator('[data-craft="rig1"]').locator('..').locator('..').innerText()),'Recipe shows owned and required materials');
- await page.screenshot({animations:'disabled',path:path.join(out,'workshop-materials.png')});
- await page.locator('[data-station-nav="refine"]').first().click();
- check(await page.locator('[data-refine="plate"]').count()===1,'Each refinery recipe has one action');
- check(await page.locator('[data-refine-qty="plate"]').inputValue()==='3','Refinery defaults to all available');await page.locator('[data-refine-qty="plate"]').selectOption('1');await page.locator('[data-refine="plate"]').click();await page.waitForFunction(()=>__q3.me.vault.plate===2);
- check(/Refined/.test(await page.locator('#stnote').innerText()),'Server confirmation survives inventory refresh');
- await page.locator('[data-stab="craft"]').click();await page.locator('[data-craft="rig1"]').click();await page.waitForFunction(()=>__q3.me.vault.rig1===1);
- check(await page.locator('[data-equip="rig1"]').isVisible(),'Crafting reveals Equip on the same card');
- await page.locator('[data-equip="rig1"]').click();await page.waitForFunction(()=>__q3.me.fit.tool==='rig1'&&__q3.me.vault.rig1===0);
- check(await page.locator('.isfitted').count()===1,'Fitted gear is marked on its recipe');check(/Equipped Fishing Rig/.test(await page.locator('#stnote').innerText()),'Equipping announces the server-confirmed result');
- await page.screenshot({animations:'disabled',path:path.join(out,'workshop-desktop.png')});
- await page.locator('[data-equip="mlaser2"]').click();await page.waitForFunction(()=>__q3.me.fit.tool==='mlaser2'&&__q3.me.vault.rig1===1);
- check(true,'Quick equip returns the previous tool to the vault');
- await page.locator('[data-ctier="rig"]').selectOption('5');check(await page.locator('[data-craft="rig5"]').isDisabled(),'Locked high-tier recipes remain unavailable');
- check(await page.locator('[data-ctier="rig"]').evaluate(e=>e===document.activeElement),'Version selector retains keyboard focus');
- await page.screenshot({animations:'disabled',path:path.join(out,'workshop-tier-v.png')});await page.locator('[data-ctier="rig"]').selectOption('1');
- await page.locator('[data-cfilter="weapons"]').click();await page.locator('[data-equip-slot="plaser1"]').selectOption('gun2');await page.locator('[data-equip="plaser1"]').click();await page.waitForFunction(()=>__q3.me.fit.gun2==='plaser1'&&!__q3.me.fit.gun1);check(true,'Quick equip honors the chosen weapon slot');await page.screenshot({animations:'disabled',path:path.join(out,'workshop-weapons.png')});
- await page.locator('[data-stab="equip"]').click();await page.locator('[data-fit="tool"]').selectOption('');await page.waitForFunction(()=>!__q3.me.fit.tool&&__q3.me.vault.mlaser2===1);check(/Standard mining laser/.test(await page.locator('#stfit').innerText()),'Unequipped tools clearly fall back to the standard laser');
- await page.locator('[data-fit="tool"]').selectOption('rig1');await page.waitForFunction(()=>__q3.me.fit.tool==='rig1');await page.screenshot({animations:'disabled',path:path.join(out,'equipment-desktop.png')});
- await page.locator('[data-browse-craft="tools"]').click();check(await page.locator('#stpane-craft').isVisible(),'Equipment slots link to the relevant crafting category');
- await page.locator('#sttab-craft').focus();await page.keyboard.press('ArrowRight');check(await page.locator('#sttab-equip').getAttribute('aria-selected')==='true','Station tabs support arrow keys');
- await page.locator('[data-stab="refine"]').click();await page.locator('[data-refine-qty="plate"]').selectOption('2');await page.locator('[data-refine="plate"]').click();await page.waitForFunction(()=>__q3.me.vault.plate===2&&__q3.me.vault.ferrite===0);check(true,'Refinery All quantity consumes only the selected batch');
- check(await page.locator('[data-stab="skills"]').count()===0,'Workshop has no duplicate Skills tab');await page.keyboard.press('Escape');await page.locator('#menu [data-go="skills"]').click();check(await page.locator('#skills.on').isVisible(),'Skills opens from Flightdeck');
- check(await page.locator('#sklist [data-skill]').count()===7,'Skill box contains all seven real skills');
- await page.locator('#sklist [data-skill="engineering"]').click();
- const engineeringXP=await page.evaluate(()=>Math.floor(__q3.me.skills.engineering));
- check((await page.locator('#skdetail .xp').innerText()).includes(engineeringXP+' total XP'),'Skill details show XP earned through refinery and crafting transactions');
- check(await page.locator('#sklist [data-skill="engineering"]').evaluate(e=>document.activeElement===e),'Skill selection preserves keyboard focus');
- check(await page.locator('#sklist .sktotal b').evaluate(e=>parseInt(e.textContent)=== [...document.querySelectorAll('#sklist .sklevels b')].reduce((n,b)=>n+Number(b.textContent),0)),'Total level matches the seven displayed levels');
- await page.screenshot({animations:'disabled',path:path.join(out,'skills-desktop.png')});
- await page.locator('#sklist [data-skill="fishing"]').click();check(await page.locator('#skdetail .flog').isVisible(),'Fishing skill opens its collection and guide');
- await page.keyboard.press('Escape');await page.locator('#menu [data-go="station"]').click();
- for(const width of [1280,390,320]){
-  await page.setViewportSize({width,height:width>700?800:844});await page.locator('[data-stab="craft"]').click();await page.evaluate(()=>document.querySelector('.stationpanel').scrollTop=0);
-  for(const tab of ['craft','equip','refine','vault','sell']){
-   await page.locator('[data-stab="'+tab+'"]').click();
-   const geometry=await page.locator('.stationpanel').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,rect:e.getBoundingClientRect().toJSON()}));
-   check(geometry.scroll<=geometry.width+1&&geometry.rect.x>=0&&geometry.rect.right<=width,'No horizontal overflow: '+tab+' at '+width+'px');
-   if(tab==='skills'){await page.evaluate(()=>document.querySelector('.stationpanel').scrollTop=0);await page.screenshot({animations:'disabled',path:path.join(out,'skills-'+width+'.png')})}
+const fs = require('fs'),
+  path = require('path'),
+  assert = require('node:assert/strict'),
+  { spawn } = require('child_process');
+const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const out = path.resolve(__dirname, '../test-results/station');
+fs.mkdirSync(out, { recursive: true });
+const db = path.join(out, 'players.json'),
+  token = '8'.repeat(48),
+  base = 'http://127.0.0.1:8188';
+fs.writeFileSync(
+  db,
+  JSON.stringify({
+    players: {
+      [token]: {
+        callsign: 'WorkshopPilot',
+        named: true,
+        picked: true,
+        tutDone: true,
+        tutOffer: false,
+        owned: { hull: ['fighter'], wep: ['laser'], shd: ['adaptive'] },
+        lo: { hull: 'fighter', wep: 'laser', shd: 'adaptive' },
+        fitMoved: 1,
+        vault: { ferrite: 15, plate: 1, mlaser2: 1, plaser1: 1 },
+      },
+    },
+  }),
+);
+const server = spawn(process.execPath, ['server.js'], {
+  cwd: __dirname,
+  windowsHide: true,
+  env: {
+    ...process.env,
+    HOST: '127.0.0.1',
+    PORT: '8188',
+    ADMIN_PORT: '8189',
+    QUB3_DATA: db,
+    QUB3_LEDGER: path.join(out, 'ledger.jsonl'),
+    QUB3_ACCOUNTS: 'off',
+    STUB_OPEN: '1',
+    QUB3_TEST: '0',
+    QUB3_SMTP_USER: '',
+    QUB3_SMTP_PASS: '',
+    PIRATES: '0',
+    RIM_HUNTERS: '0',
+  },
+});
+let log = '',
+  browser;
+server.stdout.on('data', d => (log += d));
+server.stderr.on('data', d => (log += d));
+const errors = [],
+  checks = [],
+  sleep = ms => new Promise(r => setTimeout(r, ms));
+const check = (ok, message) => {
+  assert.ok(ok, message);
+  checks.push(message);
+};
+(async () => {
+  for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
+  assert.match(log, /QUB3 server on/);
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: browserExecutable,
+    args: ['--enable-webgl', '--ignore-gpu-blocklist'],
+  });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  await context.addInitScript(t => {
+    localStorage.setItem('qub3_tok', JSON.stringify(t));
+    localStorage.setItem(
+      'qub3_me',
+      JSON.stringify({ set: { preset: 'low', quality: 'low', music: 0, aa: false, fpsCap: 60 } }),
+    );
+  }, token);
+  const page = await context.newPage();
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(base + '/play');
+  await page.locator('#hud.on').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-go="station"]').click();
+  check(await page.locator('#stpane-craft').isVisible(), 'Station opens on Craft');
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('#stcraft .equipmentart img')].every(img => img.complete && img.naturalWidth > 0),
+  );
+  check(
+    (await page.locator('#stcraft .equipmentart img').count()) === 2,
+    'Workshop equipment art loads through the server asset routes',
+  );
+  check(await page.locator('[data-craft="rig1"]').isDisabled(), 'Missing materials prevent crafting');
+  check(
+    /1 \/ 2/.test(await page.locator('[data-craft="rig1"]').locator('..').locator('..').innerText()),
+    'Recipe shows owned and required materials',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'workshop-materials.png') });
+  await page.locator('[data-station-nav="refine"]').first().click();
+  check((await page.locator('[data-refine="plate"]').count()) === 1, 'Each refinery recipe has one action');
+  check((await page.locator('[data-refine-qty="plate"]').inputValue()) === '3', 'Refinery defaults to all available');
+  await page.locator('[data-refine-qty="plate"]').selectOption('1');
+  await page.locator('[data-refine="plate"]').click();
+  await page.waitForFunction(() => __q3.me.vault.plate === 2);
+  check(/Refined/.test(await page.locator('#stnote').innerText()), 'Server confirmation survives inventory refresh');
+  await page.locator('[data-stab="craft"]').click();
+  await page.locator('[data-craft="rig1"]').click();
+  await page.waitForFunction(() => __q3.me.vault.rig1 === 1);
+  check(await page.locator('[data-equip="rig1"]').isVisible(), 'Crafting reveals Equip on the same card');
+  await page.locator('[data-equip="rig1"]').click();
+  await page.waitForFunction(() => __q3.me.fit.tool === 'rig1' && __q3.me.vault.rig1 === 0);
+  check((await page.locator('.isfitted').count()) === 1, 'Fitted gear is marked on its recipe');
+  check(
+    /Equipped Fishing Rig/.test(await page.locator('#stnote').innerText()),
+    'Equipping announces the server-confirmed result',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'workshop-desktop.png') });
+  await page.locator('[data-equip="mlaser2"]').click();
+  await page.waitForFunction(() => __q3.me.fit.tool === 'mlaser2' && __q3.me.vault.rig1 === 1);
+  check(true, 'Quick equip returns the previous tool to the vault');
+  await page.locator('[data-ctier="rig"]').selectOption('5');
+  check(await page.locator('[data-craft="rig5"]').isDisabled(), 'Locked high-tier recipes remain unavailable');
+  check(
+    await page.locator('[data-ctier="rig"]').evaluate(e => e === document.activeElement),
+    'Version selector retains keyboard focus',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'workshop-tier-v.png') });
+  await page.locator('[data-ctier="rig"]').selectOption('1');
+  await page.locator('[data-cfilter="weapons"]').click();
+  await page.locator('[data-equip-slot="plaser1"]').selectOption('gun2');
+  await page.locator('[data-equip="plaser1"]').click();
+  await page.waitForFunction(() => __q3.me.fit.gun2 === 'plaser1' && !__q3.me.fit.gun1);
+  check(true, 'Quick equip honors the chosen weapon slot');
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'workshop-weapons.png') });
+  await page.locator('[data-stab="equip"]').click();
+  await page.locator('[data-fit="tool"]').selectOption('');
+  await page.waitForFunction(() => !__q3.me.fit.tool && __q3.me.vault.mlaser2 === 1);
+  check(
+    /Standard mining laser/.test(await page.locator('#stfit').innerText()),
+    'Unequipped tools clearly fall back to the standard laser',
+  );
+  await page.locator('[data-fit="tool"]').selectOption('rig1');
+  await page.waitForFunction(() => __q3.me.fit.tool === 'rig1');
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'equipment-desktop.png') });
+  await page.locator('[data-browse-craft="tools"]').click();
+  check(await page.locator('#stpane-craft').isVisible(), 'Equipment slots link to the relevant crafting category');
+  await page.locator('#sttab-craft').focus();
+  await page.keyboard.press('ArrowRight');
+  check(
+    (await page.locator('#sttab-equip').getAttribute('aria-selected')) === 'true',
+    'Station tabs support arrow keys',
+  );
+  await page.locator('[data-stab="refine"]').click();
+  await page.locator('[data-refine-qty="plate"]').selectOption('2');
+  await page.locator('[data-refine="plate"]').click();
+  await page.waitForFunction(() => __q3.me.vault.plate === 2 && __q3.me.vault.ferrite === 0);
+  check(true, 'Refinery All quantity consumes only the selected batch');
+  check((await page.locator('[data-stab="skills"]').count()) === 0, 'Workshop has no duplicate Skills tab');
+  await page.keyboard.press('Escape');
+  await page.locator('#menu [data-go="skills"]').click();
+  check(await page.locator('#skills.on').isVisible(), 'Skills opens from Flightdeck');
+  check((await page.locator('#sklist [data-skill]').count()) === 7, 'Skill box contains all seven real skills');
+  await page.locator('#sklist [data-skill="engineering"]').click();
+  const engineeringXP = await page.evaluate(() => Math.floor(__q3.me.skills.engineering));
+  check(
+    (await page.locator('#skdetail .xp').innerText()).includes(engineeringXP + ' total XP'),
+    'Skill details show XP earned through refinery and crafting transactions',
+  );
+  check(
+    await page.locator('#sklist [data-skill="engineering"]').evaluate(e => document.activeElement === e),
+    'Skill selection preserves keyboard focus',
+  );
+  check(
+    await page
+      .locator('#sklist .sktotal b')
+      .evaluate(
+        e =>
+          parseInt(e.textContent) ===
+          [...document.querySelectorAll('#sklist .sklevels b')].reduce((n, b) => n + Number(b.textContent), 0),
+      ),
+    'Total level matches the seven displayed levels',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'skills-desktop.png') });
+  await page.locator('#sklist [data-skill="fishing"]').click();
+  check(await page.locator('#skdetail .flog').isVisible(), 'Fishing skill opens its collection and guide');
+  await page.keyboard.press('Escape');
+  await page.locator('#menu [data-go="station"]').click();
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: width > 700 ? 800 : 844 });
+    await page.locator('[data-stab="craft"]').click();
+    await page.evaluate(() => (document.querySelector('.stationpanel').scrollTop = 0));
+    for (const tab of ['craft', 'equip', 'refine', 'vault', 'sell']) {
+      await page.locator('[data-stab="' + tab + '"]').click();
+      const geometry = await page
+        .locator('.stationpanel')
+        .evaluate(e => ({ width: e.clientWidth, scroll: e.scrollWidth, rect: e.getBoundingClientRect().toJSON() }));
+      check(
+        geometry.scroll <= geometry.width + 1 && geometry.rect.x >= 0 && geometry.rect.right <= width,
+        'No horizontal overflow: ' + tab + ' at ' + width + 'px',
+      );
+      if (tab === 'skills') {
+        await page.evaluate(() => (document.querySelector('.stationpanel').scrollTop = 0));
+        await page.screenshot({ animations: 'disabled', path: path.join(out, 'skills-' + width + '.png') });
+      }
+    }
+    await page.locator('[data-stab="craft"]').click();
+    await page.evaluate(() => (document.querySelector('.stationpanel').scrollTop = 0));
+    await page.screenshot({ animations: 'disabled', path: path.join(out, 'workshop-' + width + '.png') });
+    await page.evaluate(() => (document.querySelector('.stationpanel').scrollTop = 9999));
+    const top = await page.locator('#stationfly').boundingBox();
+    check(top.y >= 0 && top.y + top.height < 844, 'Flight action stays visible while scrolling at ' + width + 'px');
   }
-  await page.locator('[data-stab="craft"]').click();await page.evaluate(()=>document.querySelector('.stationpanel').scrollTop=0);await page.screenshot({animations:'disabled',path:path.join(out,'workshop-'+width+'.png')});
-  await page.evaluate(()=>document.querySelector('.stationpanel').scrollTop=9999);const top=await page.locator('#stationfly').boundingBox();check(top.y>=0&&top.y+top.height<844,'Flight action stays visible while scrolling at '+width+'px');
- }
- await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>{__q3.G.sector='haven';__q3.renderStation()});
- check(await page.locator('#station [data-craft]:enabled,#station [data-equip]:enabled,#station [data-refine]:enabled,#station [data-fit]:enabled,#station [data-sell]:enabled').count()===0,'Station actions are disabled outside the Hub');
- await page.evaluate(()=>{__q3.G.sector='hub';__q3.renderStation()});await page.locator('#stationfly').click();await page.waitForFunction(()=>!document.querySelector('#station').classList.contains('on'));check(true,'Return to flight closes the station');
- await page.keyboard.press('Escape');await page.locator('#menu.on').waitFor();await page.locator('#menu [data-go="skills"]').click();await page.locator('#skills.on').waitFor();check(await page.locator('#sklist [data-skill]').count()===7,'Main-menu Skills retains the shared skill box');await page.locator('#sklist [data-skill="mining"]').click();check(/Mining/.test(await page.locator('#skdetail').innerText()),'Standalone skill selection still updates its detail panel');
- assert.deepEqual(errors,[]);assert.doesNotMatch(log,/handler error|match step error/);console.log(JSON.stringify(checks,null,2));
-})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(browser)await browser.close();const ended=new Promise(r=>server.once('exit',r));server.kill();await ended;fs.writeFileSync(path.join(out,'server.log'),log);fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({checks,errors},null,2))});
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => {
+    __q3.G.sector = 'haven';
+    __q3.renderStation();
+  });
+  check(
+    (await page
+      .locator(
+        '#station [data-craft]:enabled,#station [data-equip]:enabled,#station [data-refine]:enabled,#station [data-fit]:enabled,#station [data-sell]:enabled',
+      )
+      .count()) === 0,
+    'Station actions are disabled outside the Hub',
+  );
+  await page.evaluate(() => {
+    __q3.G.sector = 'hub';
+    __q3.renderStation();
+  });
+  await page.locator('#stationfly').click();
+  await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
+  check(true, 'Return to flight closes the station');
+  await page.keyboard.press('Escape');
+  await page.locator('#menu.on').waitFor();
+  await page.locator('#menu [data-go="skills"]').click();
+  await page.locator('#skills.on').waitFor();
+  check((await page.locator('#sklist [data-skill]').count()) === 7, 'Main-menu Skills retains the shared skill box');
+  await page.locator('#sklist [data-skill="mining"]').click();
+  check(
+    /Mining/.test(await page.locator('#skdetail').innerText()),
+    'Standalone skill selection still updates its detail panel',
+  );
+  assert.deepEqual(errors, []);
+  assert.doesNotMatch(log, /handler error|match step error/);
+  console.log(JSON.stringify(checks, null, 2));
+})()
+  .catch(e => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    if (browser) await browser.close();
+    const ended = new Promise(r => server.once('exit', r));
+    server.kill();
+    await ended;
+    fs.writeFileSync(path.join(out, 'server.log'), log);
+    fs.writeFileSync(path.join(out, 'checks.json'), JSON.stringify({ checks, errors }, null, 2));
+  });
