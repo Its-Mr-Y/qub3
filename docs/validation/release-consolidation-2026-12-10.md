@@ -21,10 +21,13 @@ The version endpoint checks only manifest-listed files on disk. It is not artifa
 ## Validation
 
 - Frozen dependency install, production build and formatting/generated-output checks passed. Client build remains c16c2415f3; no generated client or gameplay changes.
-- Hook regression and release/deployment safety tests passed locally. The Linux-only permissions case is skipped on Windows and passed in CI.
+- Hook regression and all 33 release/deployment tests passed in Linux CI on Node 20 and Node 24. Locally, the Windows-compatible tests passed; the Linux-only permissions case is explicitly skipped.
 - The final committed 50-file archive (protected host files excluded) booted with real authentication; public routes/assets, WebSocket rejection and exact /api/version identity/integrity passed. A second real boot rejected malformed metadata.
-- Node 20 and Node 24 CI passed for integrated commit 00033b7: https://github.com/Its-Mr-Y/qub3/actions/runs/48588639848 . This is validation CI, not a deployment workflow.
-- Initial review full default regression passed 31/31 groups (59 runner jobs), including 98 unit tests, with source integrity preserved: qub3-release-review/qub3/.test-runs/run-Wqq0NZ. The final integrated full run with pinned Chromium is running; its result will be recorded before completion.
+- Node 20 and Node 24 CI passed for integrated code/test commit b7a1d8a: https://github.com/Its-Mr-Y/qub3/actions/runs/48589406042 . This is validation CI, not a deployment workflow.
+- Initial review full default regression passed 31/31 groups (59 runner jobs), including 98 unit tests, with source integrity preserved: qub3-release-review/qub3/.test-runs/run-Wqq0NZ. Final integrated full regression with pinned Chromium also passed 31/31 groups, all 59 runner jobs and 98 unit tests, with zero persistence findings and unchanged source: qub3-release-pr7/qub3/.test-runs/run-xXg8vk. This run started at 00033b7; b7a1d8a only adds deployment-tool tests and this report, leaving every runtime/default-suite input unchanged.
+
+- The actual pnpm release --full command rejected this non-main checkout before tests/packaging and created no release directory. No deployable artifact was published from a branch.
+- The final evidence update is documentation-only; CI also validates its published head.
 
 ## Remaining operational limits
 
