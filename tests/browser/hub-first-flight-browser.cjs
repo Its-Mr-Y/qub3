@@ -3,7 +3,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/hub-first-flight');
 fs.mkdirSync(out, { recursive: true });
 const server = spawn(process.execPath, ['server.js'], {
@@ -39,8 +39,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],
     });
     const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
-    await context.addInitScript(() =>
-      localStorage.setItem('qub3_me', JSON.stringify({ set: { quality: 'low', fpsCap: 60, music: 0 } })),
+    await context.addInitScript(
+      graphics => localStorage.setItem('qub3_me', JSON.stringify({ set: graphics })),
+      fixtureGraphics({ quality: 'low', fpsCap: 60, music: 0 }),
     );
     const page = await context.newPage();
     page.on('pageerror', e => errors.push(e.message));

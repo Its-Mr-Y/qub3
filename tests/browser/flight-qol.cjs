@@ -111,7 +111,9 @@ server.stderr.on('data', d => (log += d));
     const start = sent.length;
     await page.keyboard.down('KeyW');
     await page.keyboard.down('Space');
-    await page.waitForTimeout(600);
+    await page.waitForFunction(cam => __q3.cam.position.distanceTo(new THREE.Vector3(...cam)) > 20, before.cam, {
+      timeout: 5000,
+    });
     await page.keyboard.up('Space');
     await page.keyboard.up('KeyW');
     await page.keyboard.press('KeyC');

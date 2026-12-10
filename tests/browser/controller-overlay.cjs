@@ -106,12 +106,14 @@ server.stderr.on('data', d => (log += d));
     assert.equal(await key('gear').textContent(), 'View+D↓');
     checks.push('Controller buttons and both sticks show their bindings and highlight actual flight input');
     await pad([10], [0, -0.8, 0.6, 0]);
+    await page.waitForFunction(() => __q3.N.lastC.boost && Math.abs(__q3.N.lastC.yaw) > 0.1);
     assert.ok(
       await page.evaluate(() => __q3.N.lastC.boost && Math.abs(__q3.N.lastC.yaw) > 0.1),
       'L3 boosts while right stick steers',
     );
     await pad([2, 10]);
     await held('brake');
+    await page.waitForFunction(() => __q3.N.lastC.brake && !__q3.N.lastC.boost && __q3.P.thr === 0);
     assert.ok(
       await page.evaluate(() => __q3.N.lastC.brake && !__q3.N.lastC.boost && __q3.P.thr === 0),
       'X brakes and overrides boost',

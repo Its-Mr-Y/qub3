@@ -29,6 +29,7 @@ let log = '',
 server.stdout.on('data', d => (log += d));
 server.stderr.on('data', d => (log += d));
 const errors = [];
+const gasTowObserved = new WeakMap();
 let browser;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function pageFor(token) {
@@ -42,6 +43,12 @@ async function pageFor(token) {
   );
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(e.stack));
+  page.on('websocket', ws =>
+    ws.on('framereceived', ({ payload }) => {
+      const m = JSON.parse(payload);
+      if (m.t === 'fs' && m.gas && m.drag) gasTowObserved.set(page, true);
+    }),
+  );
   await page.goto('http://127.0.0.1:8102/play');
   await page.waitForFunction(() => window.__q3?.N.pid, null, { timeout: 60000 });
   await page.evaluate(() => __q3.send({ t: 'sector' }));
@@ -72,6 +79,8 @@ async function pageFor(token) {
   await a.locator('[data-sell="all"]').click();
   await a.waitForFunction(() => __q3.me.credits === 36);
   console.log('PASS browser craft, equip and sell all');
+  // This pilot has no further assertions; release its renderer before fishing.
+  await a.context().close();
   const b = await pageFor('e'.repeat(47) + '2');
   await b.evaluate(() => {
     const q = __q3;
@@ -154,16 +163,17 @@ async function pageFor(token) {
   await b.evaluate(() => {
     __q3.view = null;
   });
+  gasTowObserved.set(b, false);
   await b.evaluate(() => {
     if (__q3.G.engineOff) __q3.toggleEngine();
     __q3.P.thr = -0.08;
     // Maintain the fixture's gentle tow through authoritative reconciliation.
     __q3.tow = setInterval(() => (__q3.P.thr = -0.08), 20);
   });
-  await b.waitForFunction(() => __q3.G.fish?.gas && __q3.G.fish?.drag, null, { timeout: 10000, polling: 50 });
+  // Observe every authoritative update; a frame-based poll can miss transient drag.
+  for (let n = 0; n < 200 && !gasTowObserved.get(b); n++) await sleep(50);
+  assert.ok(gasTowObserved.get(b), 'authoritative line is towing through gas');
   await b
-    // CPU rendering batches input steps, so tow exposure accrues more slowly.
-    // Keep the native deadline; this software run checks the same catch outcome.
     .waitForFunction(() => __q3.G.fish?.ph === 'bite', null, {
       timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 100000 : 25000,
       polling: 50,

@@ -28,7 +28,11 @@ Coasting measures 120 acknowledged simulation steps instead of two wall-clock se
 
 The protocol fishing fixture rounds its 60 Hz interval upward and bounds unacknowledged input commands, avoiding a growing queue of delayed hook presses. It cancels accidental empty-line retrieval using normal input. Its original three catches within 150 seconds, cargo, identity, XP and ledger-facing assertions remain.
 
-Focused follow-up checks are in progress. Current integration checks and subsequent exact-main preparation are tracked in [PR #9](https://github.com/Its-Mr-Y/qub3/pull/9). Successful Linux CI, fresh full native regression and exact-main preparation are required before release readiness; local results alone are not a release receipt.
+Browser fishing releases the completed crafting client's renderer and observes every authoritative gas/tow update, avoiding a frame poll that can miss transient drag. Freecam/controller checks wait for their requested movement/input state before retaining the original assertions.
+
+Focused local software follow-ups passed: coasting (`run-NrujeC`), living-world (`run-pI7anp`), cockpit (`run-iMh2zq`), engine stealth (`run-JHEtRS`), creature rendering with the original sample count (`run-0jLxIp`), startup (`run-nu130w`), protocol fishing (`run-Jh9p6j`, three catches in 72 seconds), flight QoL (`run-0miNJV`), controller overlay (`run-Lk75X5`), route flight (`run-QogioC`) and browser fishing (`run-HvCJmo`). Source remained unchanged in each run. Full native regression and Linux CI are running on the final fixture changes.
+
+Current integration checks and subsequent exact-main preparation are tracked in [PR #9](https://github.com/Its-Mr-Y/qub3/pull/9). Successful Linux CI, fresh full native regression and exact-main preparation are required before release readiness; focused results alone are not a release receipt.
 
 ## Branch cleanup
 
