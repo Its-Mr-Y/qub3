@@ -306,6 +306,42 @@ function build() {
   } catch (e) {}
   return BUILD.b;
 }
+// What this server is running. tools/release.cjs writes release.json into each release bundle: the commit it was
+// built from and a sha256 of every file. A dev checkout has none (commit: null). The files are re-hashed at most
+// once a minute (reads are async, so the simulation never waits on them), so a file changed on the server after a
+// release shows up as unchanged: false.
+const RELEASE_FILE = path.join(__dirname, 'release.json');
+let REL = { at: 0, p: null };
+function releaseInfo() {
+  if (!REL.p || Date.now() - REL.at >= 60e3) REL = { at: Date.now(), p: readRelease() };
+  return REL.p;
+}
+async function readRelease() {
+  let r;
+  try {
+    r = JSON.parse(await fs.promises.readFile(RELEASE_FILE, 'utf8'));
+  } catch (e) {
+    return { commit: null, builtAt: null, unchanged: null, changedFiles: 0 }; // no release.json: a dev checkout
+  }
+  const files = r && typeof r.files === 'object' && r.files ? Object.entries(r.files) : [];
+  let changed = 0;
+  for (const [f, sum] of files) {
+    let now = null;
+    try {
+      now = crypto
+        .createHash('sha256')
+        .update(await fs.promises.readFile(path.join(__dirname, f)))
+        .digest('hex');
+    } catch (e) {}
+    if (now !== sum) changed++;
+  }
+  return {
+    commit: typeof r.commit === 'string' ? r.commit : null,
+    builtAt: typeof r.builtAt === 'string' ? r.builtAt : null,
+    unchanged: files.length ? changed === 0 : null,
+    changedFiles: changed,
+  };
+}
 // qub3.dev is a coming-soon page; the game itself lives at /play/ (testing, and what the desktop app loads)
 const GAME = [path.join(PUB, 'index.html'), 'text/html; charset=utf-8', 0];
 const THREE_VERSION = require('./package.json').dependencies.three,
@@ -534,6 +570,20 @@ function httpRoute(req, res, u) {
   if (u.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'text/plain' });
     return res.end('ok');
+  }
+  if (u.pathname === '/api/version') {
+    releaseInfo().then(
+      v => {
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ build: build(), ...v }));
+      },
+      e => {
+        log('version check failed', e.message);
+        res.writeHead(500);
+        res.end();
+      },
+    );
+    return;
   }
   let f = FILES[u.pathname];
   if (u.pathname === '/' && /Electron\//.test(req.headers['user-agent'] || '')) f = GAME; // desktop builds from before /play

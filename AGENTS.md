@@ -29,6 +29,8 @@ Rules for anyone changing QUB3, people and coding agents alike. `CLAUDE.md` poin
 
 ## Deploying
 
-- Deploy only a commit that is on `main` and has passed CI.
+- Build every release with `pnpm release`. It refuses unless the checkout is clean and exactly `origin/main`, runs the checks and tests, bundles the runtime files with a `release.json` manifest into `release/`, and boots the bundle to confirm it. Do not repeat these steps by hand, and do not build releases from a working folder any other way.
+- Deploy only a bundle from `pnpm release`, for a commit that has passed CI.
+- After deploying, `/api/version` on the server must report that commit with `"unchanged": true`. `false` means files on the server differ from the release: find out why, and fix it through `main`.
 - Deploying needs the owner's explicit go-ahead for that release.
 - Record the deployed commit and build in `docs/status.md`.
