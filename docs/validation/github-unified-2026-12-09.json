@@ -1,0 +1,406 @@
+{
+  "build": "65eeefa9da",
+  "run": "run-GZxtrQ",
+  "defaultGroups": 27,
+  "unitTests": 82,
+  "storeVerificationFindings": 0,
+  "passed": true,
+  "sourceUnchanged": true,
+  "sourceHashes": {
+    "server.js": "d76fa7779994d29ab4fe3fb28e8722c9bcf8c13f7cc129f808751f19c0750c1a",
+    "store.js": "1b5d127215cecd10f0b183f7625bd2354522cf6747fc4ae98cbda912d577aa63",
+    "public/monitor-app.js": "bb30f3da5bab4a340ae6bdea4d9cb58768732e5d2e0c74edd4a8f799e6b2a2af",
+    "public/media/qub3testskybox3-v1.jpg": "fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead",
+    "public/media/qub3-starbox-v1.png": "75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25",
+    "shared.js": "ae085579eb0c81d0dddca090328590ea053e6bfb4fb92f6905634ec61db6dd7f",
+    "accounts.js": "7f8b940bd641038b863d349c524357d355a04babd5089142352b21e72479a5f6",
+    "monitor.js": "1590df9afb3b6661dd65857e911dc7d6e25e2dad28b600340a9f3bccedf4a1a3",
+    "progression.js": "4eabbdc0e9cfa35ddb7b4e16f03cd153caa8768c7a8463b86f105f29985bc6b3",
+    "racing.js": "1adcb66a1ce466b0aefe9269db9c84ccbc3ee013cdd668e35ddc7623cb6ddb23",
+    "site.js": "65d37b883767c6c4ac92a33aec7ee1c43f78ea2a39663d7830af56a0ced42c91",
+    "testers.js": "543f375a0fddc8904c9d4b6bbdcfd71dcd4df88fdfcaf42ca135c357df965527",
+    "public/_head.html": "9690549a77852eb530127e785a995eb8ff3aff9335fe4a80a316ca4745915f2e",
+    "public/_partA.js": "e28c035b3c24d5320f78c1974cfb9c78b8ab5decfb7d02d6591694bf5842ba1f",
+    "public/_partB.js": "e6d87de2f88ee54316abc15c364b05fd46043e2dab248b6ca7fd46e1795f100b",
+    "public/_partC.js": "bae58b7535c00a7ca68ac098505acdc654d3901885258eeee66b59b345fc6631",
+    "public/_world.js": "a09d78e1f9d9adf0f4f4283eaab8fbd862f9eb9fcdd5ad5f4074b4dd375a547f",
+    "public/_cockpit.js": "457d6216a402477fde13c1ac441ff6d5bd3a3ae3fc93cec7b6cb48eb57eeb4d9",
+    "public/_visuals.js": "33d5d1b1dc0366f82e54d62a54abe59194b64c5288c0dd77d7d0b254784afa3c",
+    "public/_visualfx.js": "01bada753482c559a94011010d00d95d6b5863faada9040849004bfa676a7333",
+    "public/_fishart.js": "bc6ede090e95a37ff1b81a4e0a81719f4344d73f61206ef6be3c9d4101cbebc6",
+    "fishvox.js": "2908add361a564b122c06fa2a9599f3941e72702417280a91b7b06582dce979d",
+    "guidance.js": "23c038c0bb0adc3a7b7eba3187cfd26112613a04fe935a52960e727415cb2a72",
+    "public/_guidance.js": "fcdf1f08de1168e2e2af9d0029b13be028a6d537ea239367cfb594c20227133d",
+    "public/_garden.js": "67d46fc53d8b365f1a79bbfa28073297f98d6d20b14b4f6f8a7bf7bbcede9d74",
+    "public/index.html": "52cea2b0954be30c0a0e5f2c0eb095eb16c10ee345cce1f63a2eef87564da704",
+    "public/_client.js": "1108d8677cec53ec186cec080715932b32415f4df1cff448e4174638e5341bce",
+    "build.cjs": "d6ee52a6b1411d59874d3863d09b72fe736f7de1b91e1f7b8cd282971e51d94f",
+    "package.json": "f19d4998bed717d0cf5164c9fed0acab3bbba0af18b183a33d544ab1aa9c1a76",
+    "pnpm-lock.yaml": "ba5b11f84569ab11666e142503cbd119f24e45e916d84e56c5917ccfc84a4fd8",
+    "test-support/run.cjs": "50496695d1d3dc7f7e5bfb98b900ce0a45e324a2cb8a4c0c83b582e9dbd7a615",
+    "test-support/browser.cjs": "62ae689a81fbb9358458cb35c9963772716d6a79b2713cd7d238568c475652d4",
+    "test-support/stage-tests.cjs": "7facad91bcf39f473a7065838694b583002d8b6a0e0042f6d23006be600d3956",
+    "test-support/staging.test.cjs": "834dc11e6477357c87a3112950f8b6ff4499f00ab06eecf0a799cd2a7b88bcba",
+    "tests/fixtures/site-stub-for-tests.js": "7118ebeef5cfa6053e46e0b4c6935a548970c9a934cccf7383cbd4b1e5b7cbba"
+  },
+  "testSourceMap": "test-source-map.json",
+  "results": [
+    {
+      "name": "unit",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.4,
+      "log": "logs\\unit.log"
+    },
+    {
+      "name": "build-save-safety",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-save-safety.log"
+    },
+    {
+      "name": "save-safety",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 15.4,
+      "log": "logs\\save-safety.log"
+    },
+    {
+      "name": "build-creature-art",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-creature-art.log"
+    },
+    {
+      "name": "creature-art",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.2,
+      "log": "logs\\creature-art.log"
+    },
+    {
+      "name": "build-creature-browser",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-creature-browser.log"
+    },
+    {
+      "name": "creature-browser",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 7.8,
+      "log": "logs\\creature-browser.log"
+    },
+    {
+      "name": "physics",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.9,
+      "log": "logs\\physics.log"
+    },
+    {
+      "name": "world-routes",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.6,
+      "log": "logs\\world-routes.log"
+    },
+    {
+      "name": "build-startup",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-startup.log"
+    },
+    {
+      "name": "startup",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 11.5,
+      "log": "logs\\startup.log"
+    },
+    {
+      "name": "build-leaderboards",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-leaderboards.log"
+    },
+    {
+      "name": "leaderboards",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 5.3,
+      "log": "logs\\leaderboards.log"
+    },
+    {
+      "name": "build-landing-gear",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-landing-gear.log"
+    },
+    {
+      "name": "landing-gear",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 13.5,
+      "log": "logs\\landing-gear.log"
+    },
+    {
+      "name": "build-quiet-flight",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-quiet-flight.log"
+    },
+    {
+      "name": "quiet-flight",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 13.2,
+      "log": "logs\\quiet-flight.log"
+    },
+    {
+      "name": "build-music",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-music.log"
+    },
+    {
+      "name": "music",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 5.8,
+      "log": "logs\\music.log"
+    },
+    {
+      "name": "build-monitor",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-monitor.log"
+    },
+    {
+      "name": "monitor",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 4.7,
+      "log": "logs\\monitor.log"
+    },
+    {
+      "name": "build-hub-skybox",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-hub-skybox.log"
+    },
+    {
+      "name": "hub-skybox",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 9.1,
+      "log": "logs\\hub-skybox.log"
+    },
+    {
+      "name": "build-production-client",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-production-client.log"
+    },
+    {
+      "name": "production-client",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 4.6,
+      "log": "logs\\production-client.log"
+    },
+    {
+      "name": "build-fishing-protocol",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-fishing-protocol.log"
+    },
+    {
+      "name": "fishing-protocol",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 84.7,
+      "log": "logs\\fishing-protocol.log"
+    },
+    {
+      "name": "build-fishing-rope",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-fishing-rope.log"
+    },
+    {
+      "name": "fishing-rope",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 5.1,
+      "log": "logs\\fishing-rope.log"
+    },
+    {
+      "name": "build-social",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-social.log"
+    },
+    {
+      "name": "social",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 58.6,
+      "log": "logs\\social.log"
+    },
+    {
+      "name": "build-social-edge",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-social-edge.log"
+    },
+    {
+      "name": "social-edge",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 5.1,
+      "log": "logs\\social-edge.log"
+    },
+    {
+      "name": "build-living-world",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-living-world.log"
+    },
+    {
+      "name": "living-world",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 25.7,
+      "log": "logs\\living-world.log"
+    },
+    {
+      "name": "build-fishing-browser",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-fishing-browser.log"
+    },
+    {
+      "name": "fishing-browser",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 34.8,
+      "log": "logs\\fishing-browser.log"
+    },
+    {
+      "name": "build-chat-access",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-chat-access.log"
+    },
+    {
+      "name": "chat-access",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 20.8,
+      "log": "logs\\chat-access.log"
+    },
+    {
+      "name": "build-malformed-requests",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-malformed-requests.log"
+    },
+    {
+      "name": "malformed-requests",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 1.4,
+      "log": "logs\\malformed-requests.log"
+    },
+    {
+      "name": "build-onboarding",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-onboarding.log"
+    },
+    {
+      "name": "onboarding",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 8.7,
+      "log": "logs\\onboarding.log"
+    },
+    {
+      "name": "build-station",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-station.log"
+    },
+    {
+      "name": "station",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 6.4,
+      "log": "logs\\station.log"
+    },
+    {
+      "name": "build-cockpit",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-cockpit.log"
+    },
+    {
+      "name": "cockpit",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 28.7,
+      "log": "logs\\cockpit.log"
+    },
+    {
+      "name": "build-hub-first-flight",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-hub-first-flight.log"
+    },
+    {
+      "name": "hub-first-flight",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 45.9,
+      "log": "logs\\hub-first-flight.log"
+    },
+    {
+      "name": "build-three-render",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.1,
+      "log": "logs\\build-three-render.log"
+    },
+    {
+      "name": "three-render",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 7.5,
+      "log": "logs\\three-render.log"
+    }
+  ]
+}

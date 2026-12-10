@@ -12,7 +12,7 @@ const dir = fs.mkdtempSync(path.join(out, 'browser-')),
   now = Date.now(),
   DB = { players: {}, accounts: {}, sessions: {}, users: {} },
   cookie = crypto.randomBytes(32).toString('base64url');
-const labels = ['Astra', 'Moss', 'Orbit', 'New invite'];
+const labels = ['Astra', 'Moss', 'Orbit', 'tester-99'];
 const registry = {
   testers: labels.map((label, i) => ({ id: i === 0 ? 't1' : i === 1 ? 't2' : 'fixture' + i, label })),
 };
@@ -60,6 +60,13 @@ for (let i = 0; i < 3; i++) {
 }
 DB.players['9'.repeat(48)] = { ...DB.players['1'.repeat(48)], callsign: 'Mr_Y', playSec: 12345 };
 DB.accounts.legacy = { ...DB.accounts.account0, id: 'legacy', user: 'legacy', disabled: true, pilot: '9'.repeat(48) };
+DB.accounts.orphan = {
+  id: 'orphan',
+  user: 'historical',
+  tester: 'removed',
+  testerLabel: 'Former tester',
+  disabled: true,
+};
 DB.sessions[crypto.createHash('sha256').update(cookie).digest('hex')] = { a: 'account0', exp: now + 864e5, at: now };
 fs.writeFileSync(path.join(dir, 'qub3.json'), JSON.stringify(DB));
 fs.writeFileSync(path.join(dir, 'testers.json'), JSON.stringify(registry));
@@ -121,7 +128,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(base + '/monitor');
   await page.waitForSelector('[data-tester]');
-  assert.equal(await page.locator('[data-tester]').count(), 4);
+  assert.equal(await page.locator('[data-tester]').count(), 3);
+  assert.doesNotMatch(await page.locator('#rows').innerText(), /tester-99|Former tester/);
+  const initial = await (await context.request.get(base + '/api/monitor')).json();
+  assert.equal(initial.summary.testers, 4, 'the registered count still includes the unassigned code');
+  assert.equal(initial.testers.find(t => t.label === 'Former tester').registered, false);
+  assert.equal(initial.testers.find(t => t.label === 'tester-99').registered, true);
+  assert.equal(
+    await page.locator('#metrics .metric').filter({ hasText: 'Registered testers' }).locator('strong').innerText(),
+    '4',
+  );
   assert.equal(await page.locator('#status').isVisible(), false);
   await page.screenshot({ path: path.join(out, 'dashboard-desktop.png'), fullPage: true });
   await page.locator('#search').fill('Moss');

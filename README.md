@@ -46,16 +46,16 @@ For browser checks, install Chromium with `pnpm exec playwright install chromium
 | Shared rules | JavaScript with Three.js math, consumed by server and client |
 | Rendering | Three.js r187, WebGL 2 |
 | Client assembly | Ordered source fragments assembled by `build.cjs` |
-| Persistence | JSON save and transaction ledger; flushed replacement and previous-save retention |
+| Persistence | `store.js`: JSON save/ledger, pilot change tracking, flushed replacement and previous-save retention |
 | Verification | Node tests and Playwright, staged by one isolated runner |
 
-The code reflects rapid prototype growth: large modules, compact formatting, and shared client scope remain. Those are explicit review topics.
+The code reflects rapid prototype growth: large modules, short identifiers, and shared client scope remain. Those are explicit review topics. JavaScript/CSS formatting uses the pinned Prettier configuration.
 
-## Review snapshot
+## Unified GitHub candidate
 
-The recorded client baseline is **7be7b9d46d**, December 9, 2026. The preceding combined release passed 34 validation groups; the later menu-only change passed targeted menu and production checks. These are historical results, not certification of every environment.
+The December 9 candidate builds as **65eeefa9da**. It combines the formatting, malformed-request crash fix, persistence extraction, and live-server sync branches, including the required Hub panorama/star assets. See [candidate status](docs/status.md) for scope and validation. A client build ID does not identify server-only changes; use the candidate commit and runtime hashes as well.
 
-For the rest of December 9, gameplay patches are paused unless a glaring issue appears. Current work is organization and developer-review preparation. Mecha ship concepts remain deferred.
+This candidate has not been deployed. Local-only QoL and Pulse Laser prototypes are separate work and are not included. Mecha ship concepts remain deferred.
 
 ## Publication status
 

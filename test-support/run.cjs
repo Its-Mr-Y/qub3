@@ -80,6 +80,7 @@ const jobs = [
   { name: 'quiet-flight', args: ['quiet-hub-browser.cjs'] },
   { name: 'music', args: ['music-playlist.test.cjs'] },
   { name: 'monitor', args: ['monitor-browser.test.cjs'] },
+  { name: 'hub-skybox', args: ['hub-skybox.test.cjs'], auth: true, debug: true, ports: [8400, 8401] },
   { name: 'production-client', args: ['production-smoke.cjs'] },
   { name: 'fishing-protocol', args: ['test-runner.cjs', 'fish'] },
   { name: 'fishing-rope', args: ['fishing-rope-protocol.cjs'], ports: [8274, 8275] },
@@ -121,6 +122,9 @@ const hash = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest(
 const protectedFiles = [
   'server.js',
   'store.js',
+  'public/monitor-app.js',
+  'public/media/qub3testskybox3-v1.jpg',
+  'public/media/qub3-starbox-v1.png',
   'shared.js',
   'accounts.js',
   'monitor.js',

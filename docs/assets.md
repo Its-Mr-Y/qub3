@@ -5,6 +5,8 @@
 | `public/_garden.js` | Checked-in Garden Squadron voxel data; included; normal builds do not regenerate it |
 | `fishvox.js`, `public/_fishart.js` | Procedural creatures/junk and browser artwork; included |
 | `public/assets/` | Workshop/interface art; included at existing paths |
+| `public/media/qub3testskybox3-v1.jpg` | User-supplied third Hub panorama, preserved byte-for-byte; SHA-256 `fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead` |
+| `public/media/qub3-starbox-v1.png` | Generated stars-only layer, preserved byte-for-byte; SHA-256 `75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25` |
 | `public/qub3menumusic.wav` | Menu music, about 36.5 MB; one canonical copy included |
 | `public/qub3spacemusic.wav` | Flight music, about 29.6 MB; one canonical copy included |
 | `public/_client.js`, `public/index.html` | Generated outputs; included for test baseline; rebuild with `node build.cjs` |

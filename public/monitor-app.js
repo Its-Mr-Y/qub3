@@ -16,6 +16,7 @@ function filtered() {
   const q = $('#search').value.trim().toLowerCase(),
     p = $('#presence').value;
   return data.testers
+    .filter(t => t.registered && !/^tester-\d+$/i.test(t.label))
     .filter(
       t =>
         (p === 'all' || (p === 'online') === t.online > 0) &&
