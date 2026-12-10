@@ -33,6 +33,10 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Verify software WebGL 2
         run: node test-support/check-browser.cjs
+      - name: Verify game shaders before the full suite
+        env:
+          DEBUG: pw:browser
+        run: node test-support/run.cjs --suite=three-render
       - name: Run every default regression group
         run: node test-support/run.cjs
       - name: Preserve regression evidence

@@ -14,7 +14,9 @@ A real WebGL 2 preflight verifies a context, rendered pixel, zero GL errors and 
 
 The braking fixture now holds its normal brake input until an authoritative zero-velocity sample arrives, instead of releasing on client prediction and allowing only 100 ms for confirmation. Its existing stopping/intermediate-speed assertions remain. Fishing retains its three-catch assertion and time budget; failure output now includes the final line/position/throttle state to diagnose the unreproduced timeout.
 
-Local validation with pinned Chromium 151.0.7922.34 and explicit SwiftShader passed the WebGL preflight and 30/31 full groups (`run-HnDWu4`), including 98 unit tests and fishing. Only the brake-confirmation race failed; after the fixture correction, focused flight QoL passed (`run-WAx0Je`). Both runs preserved source integrity. Formatting/generated-output checks passed. Linux CI and exact-main release preparation still need to pass; this is not a successful release receipt.
+Initial local validation with pinned Chromium 151.0.7922.34 and explicit SwiftShader passed 30/31 groups (`run-HnDWu4`). After the brake correction, focused flight QoL passed (`run-WAx0Je`) and the final full run passed all 31 groups, 59 jobs and 98 unit tests (`run-zGQj1a`, 595.8 seconds). Source integrity and formatting/generated-output checks passed.
+
+PR #9's first Linux full run still reported additional-context failures despite passing the small WebGL preflight. Linux had selected Playwright's separate headless shell, unlike the passing local full Chromium run. The follow-up explicitly selects the full pinned Chromium when no developer executable is configured, and runs the actual game shader suite with browser diagnostics before the full suite. Current integration checks and subsequent exact-main preparation are tracked in [PR #9](https://github.com/Its-Mr-Y/qub3/pull/9). Successful Linux CI and exact-main preparation are required before release readiness; local results alone are not a release receipt.
 
 ## Branch cleanup
 
