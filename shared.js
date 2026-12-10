@@ -194,19 +194,22 @@
     DTNAME = { l: 'Laser', k: 'Kinetic', x: 'Explosive' };
   const WEAPONS = {
     // each weapon has a job: autocannon shreds up close, rockets sit in the middle, laser and mag driver reach far (the mag driver slowest of all)
+    // beam: a continuous hitscan beam while fire is held. rof is its damage tick (dmg per tick), range its reach; spd/life only drive Engineer turret bolts
     laser: {
       name: 'Pulse Laser',
       type: 'Laser',
-      blurb: 'Long-range laser bolts. Easy to land, lighter damage.',
-      dmg: 24,
+      blurb: 'Long-range continuous beam. Hits instantly while held, lighter damage.',
+      dmg: 17,
       mix: { l: 1, k: 0, x: 0 },
-      rof: 0.095,
+      rof: 0.1,
       spd: 700,
       life: 1.22,
-      heat: 0.036,
-      spread: 0.003,
+      heat: 0.038,
+      spread: 0,
       col: 0x9ff4ff,
       size: 0.35,
+      beam: true,
+      range: 850,
     },
     kinetic: {
       name: 'Autocannon',
@@ -490,7 +493,9 @@
   // flight tuning: side/vertical thrust as a share of top speed, how quickly velocity reaches its target, reverse throttle limit
   const THRUST = 0.7,
     ACCEL = 3.2,
-    THR_MIN = -0.45;
+    THR_MIN = -0.45,
+    BRAKE_RATE = 0.6,
+    BOOST_RECOVERY = 0.8;
   const RAM_MIN = 25,
     RAM_K = 2.2,
     massOf = s => (s.capital ? 1000000 : HULLS[s.lo.hull].hp),
@@ -702,8 +707,84 @@
   };
   const wrange = (lo, slot) => {
     const w = wepOf(lo, slot);
-    return w.spd * w.life;
+    return w.beam ? w.range : w.spd * w.life;
   };
+  // ---------- beams (Pulse Laser): instant along the aim; the server ticks damage at the weapon's rof while fire is held
+  const BEAM_SPD = 1e6; // "shot speed" for aim and lead maths: a beam needs no lead
+  const _bA = new T.Vector3(),
+    _bB = new T.Vector3(),
+    _bC = new T.Vector3(),
+    _bOne = [null];
+  // distance along the ray o + d*t (d unit) to the first rock it enters, or range. Same bodies hitsWorld tests for bolts.
+  function beamWorld(o, d, range, rocks, mined) {
+    let best = range;
+    for (const a of rocks) {
+      if (a.c && a.r) {
+        _bC.subVectors(a.c, o);
+        const t = _bC.dot(d);
+        if (t < -a.r || t > best + a.r) continue;
+        const perp = _bC.lengthSq() - t * t;
+        if (perp > a.r * a.r) continue;
+        if (!a.idx && !a.hubShape && !a.hubHalo && !a.hubBox) {
+          const t0 = Math.max(0, t - Math.sqrt(a.r * a.r - perp));
+          if (t0 < best) best = t0;
+          continue;
+        }
+      } // plain sphere: exact
+      // voxel rocks and Hub structures: segment test, then bisect to the entry point (~0.1 m at 850 m)
+      _bOne[0] = a;
+      _bA.copy(o).addScaledVector(d, best);
+      if (!hitsWorld(_bA, _bOne, mined, o)) continue;
+      let lo = 0,
+        hi = best;
+      for (let i = 0; i < 13; i++) {
+        const m = (lo + hi) / 2;
+        _bA.copy(o).addScaledVector(d, m);
+        if (hitsWorld(_bA, _bOne, mined, o)) hi = m;
+        else lo = m;
+      }
+      best = hi;
+    }
+    _bOne[0] = null;
+    return best;
+  }
+  // first enemy ship the ray enters before maxT. posOf(ship) gives where to test it (the server's rewound position), or null to skip it.
+  function beamSphere(o, d, center, radius, maxT) {
+    _bB.subVectors(center, o);
+    const along = _bB.dot(d),
+      perp = _bB.lengthSq() - along * along;
+    if (perp > radius * radius || along < -radius) return Infinity;
+    const t = Math.max(0, along - Math.sqrt(Math.max(0, radius * radius - perp)));
+    return t <= maxT ? t : Infinity;
+  }
+  function beamWall(o, d, wall, maxT) {
+    const denom = d.dot(wall.n);
+    if (Math.abs(denom) < 1e-9) return Infinity;
+    const t = _bB.subVectors(wall.p, o).dot(wall.n) / denom;
+    if (t < 0 || t > maxT) return Infinity;
+    _bB.copy(o).addScaledVector(d, t).sub(wall.p);
+    return Math.abs(_bB.dot(wall.r)) <= WL_W / 2 && Math.abs(_bB.dot(wall.u)) <= WL_H / 2 ? t : Infinity;
+  }
+  function beamShips(o, d, maxT, ships, team, self, posOf) {
+    let best = maxT,
+      hit = null;
+    for (const s of ships) {
+      if (s === self || !s.alive || s.team === team) continue;
+      const p = posOf ? posOf(s) : s.pos;
+      if (!p) continue;
+      _bB.subVectors(p, o);
+      const t = _bB.dot(d);
+      if (t < -s.r || t > best + s.r) continue;
+      const perp = _bB.lengthSq() - t * t;
+      if (perp > s.r * s.r) continue;
+      const t0 = Math.max(0, t - Math.sqrt(s.r * s.r - perp));
+      if (t0 < best) {
+        best = t0;
+        hit = s;
+      }
+    }
+    return { t: best, s: hit };
+  }
   const skillOf = r => clamp((r - 700) / 1700, 0.08, 1);
   function expected(a, b) {
     return 1 / (1 + 10 ** ((b - a) / 400));
@@ -794,6 +875,7 @@
         caps: 0,
         up: {},
         boostE: 1,
+        boostCooldown: 0,
         free: 0,
         alive: false,
         respawn: 0,
@@ -882,6 +964,7 @@
     s.alive = true;
     s.prot = 2.5;
     s.boostE = 1;
+    s.boostCooldown = 0;
     s.free = 0;
     s.thr = 0.8;
     if (spot && spot.stationary) {
@@ -1273,7 +1356,10 @@
                     : 0;
   }
   // bolt speed of a ship's gun right now (Siege Mode makes it faster): use it for leading targets
-  const pspd = (s, slot) => wepOf(s.lo, slot).spd * (s.sgT > 0 ? SG_PROJ : 1),
+  const pspd = (s, slot) => {
+      const w = wepOf(s.lo, slot);
+      return w.beam ? BEAM_SPD : w.spd * (s.sgT > 0 ? SG_PROJ : 1);
+    },
     srange = (s, slot) => wrange(s.lo, slot) * (s.sgT > 0 ? SG_PROJ : 1);
   // ---------- lock-on: keep your target near the nose and in range for LOCK_T to lock it. Locked rockets home in.
   const LOCK_T = 0.9,
@@ -1283,10 +1369,14 @@
   function lockRange(s) {
     return Math.max(srange(s, 0), srange(s, 1)) * (s.lo.hull === 'recon' ? 1.25 : s.lo.hull === 'harpoon' ? 1.32 : 1.1);
   }
+  function targetable(s) {
+    return !!s && s.alive && !s.engineOff && !(s.ckT > 0);
+  }
   function lockStep(s, dt) {
+    if (s.tgt && s.tgt.engineOff) s.tgt = null;
     const t = s.tgt;
     let ok = false;
-    if (t && t.alive && s.alive && t.team !== s.team && !(t.flareT > 0) && !(t.ckT > 0)) {
+    if (targetable(t) && s.alive && t.team !== s.team && !(t.flareT > 0)) {
       _d.subVectors(t.pos, s.pos);
       const dist = _d.length();
       fwdOf(s, _f);
@@ -4686,7 +4776,11 @@
     return null;
   }
   function fly(s, dt, c) {
-    if (s.hub) s.boostE = 1;
+    s.boostCooldown = Math.max(0, (s.boostCooldown || 0) - dt);
+    if (s.hub) {
+      s.boostE = 1;
+      s.boostCooldown = 0;
+    } else if (s.free <= 0 && s.boostE <= 0 && !s.boostCooldown) s.boostCooldown = BOOST_RECOVERY;
     if (c.engineOff !== undefined) s.engineOff = !!c.engineOff;
     if (c.gearDown !== undefined) s.gearDown = !!c.gearDown;
     if (s.engineOff) {
@@ -4730,14 +4824,39 @@
     _e.set(s.av.x * dt, s.av.y * dt, s.av.z * dt);
     _q.setFromEuler(_e);
     s.q.multiply(_q).normalize();
+    // Brakes remove speed at a steady rate without changing the direction of drift.
+    // Integrate the stopping portion of the step exactly; never reverse or creep.
+    if (c.brake && !(s.dashT > 0) && !rm) {
+      s.thr = 0;
+      s.boosting = false;
+      s.boostE = Math.min(1, s.boostE + dt * 0.13);
+      const speed = s.vel.length();
+      if (speed > 0) {
+        const decel = st.spd * BRAKE_RATE,
+          t = Math.min(dt, speed / decel);
+        s.pos.addScaledVector(s.vel, t - (0.5 * decel * t * t) / speed);
+        s.vel.multiplyScalar(Math.max(0, speed - decel * dt) / speed);
+      }
+      return;
+    }
     s.boosting =
-      !c.brake && !sg && !rm && !th && (s.dashT > 0 || (c.boost && (s.boostE > 0.02 || s.free > 0) && s.thr > 0));
+      !c.brake &&
+      !sg &&
+      !rm &&
+      !th &&
+      (s.dashT > 0 || (c.boost && (s.free > 0 || (s.boostE > 0.02 && s.boostCooldown <= 0)) && s.thr > 0));
     let spd = st.spd * s.thr * sm;
     if (rm) spd = st.spd * RM_X;
     else if (s.dashT > 0 && !th) spd = st.spd * DASH_X;
     else if (s.boosting) {
       spd = st.spd * 1.65;
-      if (!s.hub && s.free <= 0) s.boostE = Math.max(0, s.boostE - dt * 0.3);
+      if (!s.hub && s.free <= 0) {
+        s.boostE = Math.max(0, s.boostE - dt * 0.3);
+        if (s.boostE <= 0.02) {
+          s.boostE = 0;
+          s.boostCooldown = BOOST_RECOVERY;
+        }
+      }
     } else s.boostE = Math.min(1, s.boostE + dt * 0.13);
     if (th) spd = Math.min(spd, st.spd * TH_CAP);
     fwdOf(s, _gv);
@@ -4753,11 +4872,7 @@
       _gd.subVectors(s.thBy.pos, s.pos);
       const L = _gd.length();
       if (L > 1) _t.addScaledVector(_gd, TH_PULL / L);
-    }
-    if (c.brake && !(s.dashT > 0) && !rm) {
-      _t.set(0, 0, 0);
-      s.thr = 0;
-    } // air brake (Y): bleed off all speed; turning still works
+    } // Dash and ramming keep their existing committed movement.
     s.vel.lerp(_t, 1 - Math.exp(-dt * (c.brake ? ACCEL * 3 : rm ? ACCEL * 1.6 : ACCEL)));
     s.pos.addScaledVector(s.vel, dt);
   }
@@ -5016,7 +5131,7 @@
       bs = 1e9;
     fwdOf(b, _f);
     for (const e of ships) {
-      if (!e.alive || e.team === b.team || e.ckT > 0 || (e.decoy && b.ai.gh && b.ai.gh.has(e.id))) continue;
+      if (!targetable(e) || e.team === b.team || (e.decoy && b.ai.gh && b.ai.gh.has(e.id))) continue;
       _d.subVectors(e.pos, b.pos);
       const dist = _d.length(),
         ang = 1 - _f.dot(_d.divideScalar(dist || 1));
@@ -5066,7 +5181,7 @@
     } else ai.gT = 0;
     ai.t -= dt;
     ai.m -= dt;
-    if (ai.t <= 0 || !b.tgt || !b.tgt.alive || b.tgt.ckT > 0) {
+    if (ai.t <= 0 || !targetable(b.tgt)) {
       ai.t = R(1.2, 2.4) - sk * 0.6;
       const nt = chooseTgt(b, M.ships);
       fwdOf(b, _f);
@@ -5369,6 +5484,9 @@
     return c;
   }
   return {
+    targetable,
+    BRAKE_RATE,
+    BOOST_RECOVERY,
     fishHookWindow,
     fishAnchor,
     fishRope,
@@ -5605,6 +5723,11 @@
     through,
     dps,
     wrange,
+    BEAM_SPD,
+    beamWorld,
+    beamShips,
+    beamSphere,
+    beamWall,
     skillOf,
     expected,
     rng,

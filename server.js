@@ -31,10 +31,13 @@ const _bn = new T.Vector3(),
 const _aim = new T.Vector3(),
   _mo = new T.Vector3(),
   _mv = new T.Vector3(),
-  _tp = new T.Vector3();
+  _tp = new T.Vector3(),
+  _bd = new T.Vector3(),
+  _be = new T.Vector3();
 const TZERO = new T.Vector3(),
   TUR_LO = { wep: 'laser', wep2: 'laser' },
-  TUR_W = S.WEAPONS.laser; // Engineer turret guns
+  TUR_W = S.WEAPONS.laser,
+  TUR_DMUL = 16.8 / S.WEAPONS.laser.dmg; // Engineer turret guns: still laser bolts, 16.8 damage each (as before the Pulse Laser became a beam)
 // history = the snapshot samples clients interpolate between (same times, same rounding), so a rewind reproduces their screen
 function histPush(s, t, p, v) {
   if (!s.hist) {
@@ -833,7 +836,7 @@ class Match {
     S.skillTick(s, dt);
     if (s.npcKind !== 'dreadnought') return;
     const target = this.ships
-      .filter(x => x.human && x.alive && x.prot <= 0 && !(x.ckT > 0) && x.pos.distanceTo(s.pos) < 900)
+      .filter(x => x.human && S.targetable(x) && x.prot <= 0 && x.pos.distanceTo(s.pos) < 900)
       .sort((a, b) => a.pos.distanceToSquared(s.pos) - b.pos.distanceToSquared(s.pos))[0];
     s.tgt = target || null;
     if (target) {
@@ -1187,10 +1190,21 @@ class Match {
     const e = S.expected(avg(0), avg(1));
     return team ? 1 - e : e;
   }
+  // damage multiplier of one shot or beam tick: crafted gun tier and fit, Siege, cloak ambush, Spectrum Shift, Furnace heat
+  dmulOf(s, slot) {
+    return (
+      (s.fb ? s.fb.dmg * ((slot ? s.fb.g2 : s.fb.g1) || 1) : 1) *
+      (s.sgT > 0 ? S.SG_DMG : 1) *
+      (s.ambT > 0 ? S.AMB_X : 1) *
+      (s.lo.hull === 'prism' && s.actT > 0 ? S.PS_DMG : 1) *
+      (s.lo.hull === 'furnace' && (s.heat > 0.6 || s.heat2 > 0.6) ? 1.1 : 1)
+    );
+  }
   fire(s, dir, slot, rand, off, sq) {
     const w = S.gunFire(s, dir, slot, rand || Math.random, _mo, _mv);
     if (!w) return;
     if (s.capital) _mo.copy(s.pos).addScaledVector(dir, s.r + 2);
+    if (w.beam) return this.beamTick(s, dir, slot, w, off, sq);
     this.projs.push({
       p: _mo.clone(),
       q: _mo.clone(),
@@ -1205,17 +1219,70 @@ class Match {
       t0: off ? Date.now() - off : 0,
       age: 0,
       sq: sq || 0,
-      hm: w.rocket && s.lk && s.lk.alive ? s.lk : null,
+      hm: w.rocket && S.targetable(s.lk) ? s.lk : null,
       hA: 0,
-      dmul:
-        (s.fb ? s.fb.dmg * ((slot ? s.fb.g2 : s.fb.g1) || 1) : 1) *
-        (s.sgT > 0 ? S.SG_DMG : 1) *
-        (s.ambT > 0 ? S.AMB_X : 1) *
-        (s.lo.hull === 'prism' && s.actT > 0 ? S.PS_DMG : 1) *
-        (s.lo.hull === 'furnace' && (s.heat > 0.6 || s.heat2 > 0.6) ? 1.1 : 1),
+      dmul: this.dmulOf(s, slot),
     });
     if (s.ghosts && s.ghosts.length) this.ghostFire(s, w, slot);
-    this.ev.push(['f', s.id, v3(_mo), [v3(_mv)], slot, w.rocket && s.lk && s.lk.alive ? s.lk.id : 0]);
+    this.ev.push(['f', s.id, v3(_mo), [v3(_mv)], slot, w.rocket && S.targetable(s.lk) ? s.lk.id : 0]);
+  }
+  // Pulse Laser: one damage tick of a held beam (gunFire already applied the tick rate and heat). Instant hit along the aim from the
+  // muzzle: rocks first, then enemy ships where they were on the shooter's screen (rewound by off, capped at MAXREW like bolts),
+  // then Barrier Walls, turrets and mines on the way. 'bz' tells clients to draw the beam: dir, length, ship hit.
+  beamTick(s, dir, slot, w, off, sq) {
+    const o = _mo,
+      d = _bd.copy(dir).normalize(),
+      range = w.range * (s.sgT > 0 ? S.SG_PROJ : 1),
+      at = off ? Date.now() - off : 0;
+    let L = S.beamWorld(o, d, range, this.rocks, this.mined);
+    const h = S.beamShips(o, d, L, this.ships, s.team, s, at ? x => posAt(x, at, _tA) : null);
+    let tgt = h.s;
+    L = h.t;
+    // Resolve the nearest surface before applying any damage. A full-length ray
+    // must not inherit the projectile helpers' first-array-entry ordering.
+    let obstacle = null;
+    const damageObjects = !this.sector || this.cfg.pve;
+    for (const item of this.objs || []) {
+      if (item.team === s.team || item.hp <= 0) continue;
+      const t =
+        item.k === 'w'
+          ? S.beamWall(o, d, item, L)
+          : damageObjects
+            ? S.beamSphere(o, d, item.p, item.k === 'm' ? 2.5 : 3.5, L)
+            : Infinity;
+      if (t < L) {
+        L = t;
+        obstacle = item;
+        tgt = null;
+      }
+    }
+    if (damageObjects)
+      for (const item of this.tur || []) {
+        if (item.team === s.team || item.hp <= 0) continue;
+        const t = S.beamSphere(o, d, item.p, S.TUR_SIZE, L);
+        if (t < L) {
+          L = t;
+          obstacle = item;
+          tgt = null;
+        }
+      }
+    const packet = S.packet(s.lo, this.dmulOf(s, slot), slot);
+    if (obstacle) {
+      _be.copy(o).addScaledVector(d, L);
+      if (obstacle.k === 'm') {
+        this.dropObj(obstacle);
+        this.ev.push(['b', 0, ...v3(_be), 4]);
+      } else {
+        obstacle.hp -= (packet.l + packet.k + packet.x) * (obstacle.k === 'w' ? 0.67 : 1);
+        if (obstacle.k === 'w') this.ev.push(['b', 0, ...v3(_be), 2]);
+      }
+    }
+    if (tgt) {
+      if (HITLOG && sq && s.human && tgt.prot <= 0) this.ev.push(['bh', s.id, sq]);
+      this.damage(tgt, packet, s, slot);
+    }
+    this.ev.push(['bz', s.id, slot, r4(d.x), r4(d.y), r4(d.z), Math.round(L * 10) / 10, tgt ? tgt.id : 0]);
+    if (s.ghosts && s.ghosts.length) this.ghostFire(s, w, slot);
   }
   // ---------- Haven
   // sector stats: the pilot's loadout plus their crafted fit (armor plating, shield booster...)
@@ -2262,12 +2329,12 @@ class Match {
     const L = this.ships,
       en = o => o.alive && o.team !== s.team;
     if (k === 'tether') {
-      let t = s.lk && en(s.lk) && s.lk.pos.distanceTo(s.pos) < S.TH_R ? s.lk : null;
+      let t = S.targetable(s.lk) && en(s.lk) && s.lk.pos.distanceTo(s.pos) < S.TH_R ? s.lk : null;
       if (!t) {
         S.fwdOf(s, _x1);
         let bd = S.TH_R;
         for (const o of L) {
-          if (!en(o) || o.ckT > 0) continue;
+          if (!en(o) || !S.targetable(o)) continue;
           const d = o.pos.distanceTo(s.pos);
           if (
             d < bd &&
@@ -2281,7 +2348,7 @@ class Match {
           }
         }
       }
-      if (!t || t.flareT > 0 || t.ckT > 0) {
+      if (!S.targetable(t) || t.flareT > 0) {
         s.cd[2] = 0.5;
         s.actT = 0;
         return this.note(s, 'Tether Line needs a target within 300 m, close to your nose.');
@@ -2413,6 +2480,11 @@ class Match {
   ghostFire(s, w, slot) {
     for (const g of s.ghosts) {
       if (!g.alive) continue;
+      if (w.beam) {
+        S.fwdOf(g, _x4);
+        this.ev.push(['bz', g.id, slot, r4(_x4.x), r4(_x4.y), r4(_x4.z), w.range, 0]);
+        continue;
+      }
       const gm = (slot ? S.GUNS2 : S.GUNS)[g.lo.hull];
       _x3
         .set(gm[0] * S.VOX, gm[1] * S.VOX, gm[2] * S.VOX)
@@ -2624,7 +2696,7 @@ class Match {
         !this.ships.includes(t) ||
         s.actT <= 0 ||
         t.flareT > 0 ||
-        t.ckT > 0 ||
+        !S.targetable(t) ||
         t.pos.distanceTo(s.pos) > S.TH_BREAK
       ) {
         t.thT = 0;
@@ -2746,7 +2818,7 @@ class Match {
         const d = o.pos.distanceTo(u.p);
         if (o.team === u.team) {
           if (d < S.TUR_HR && this.cd <= 0) o.hp = Math.min(o.st.hp, o.hp + o.st.hp * S.TUR_HEAL * dt);
-        } else if (!(o.ckT > 0) && o.prot <= 0 && d < bd) {
+        } else if (S.targetable(o) && o.prot <= 0 && d < bd) {
           bd = d;
           best = o;
         }
@@ -2777,7 +2849,7 @@ class Match {
           sq: 0,
           hm: null,
           hA: 0,
-          dmul: 0.7,
+          dmul: TUR_DMUL,
         });
         this.ev.push(['tf', u.id, v3(u.p), v3(_mv)]);
       }
@@ -3230,12 +3302,12 @@ class Match {
       }
     }
     for (const s of this.ships) if (s.lk) s.lk.lockedN++;
-    for (const b of this.projs) if (b.hm && b.hm.alive && b.hm.pos.distanceTo(b.p) < 350) b.hm.missileIn = true;
+    for (const b of this.projs) if (S.targetable(b.hm) && b.hm.pos.distanceTo(b.p) < 350) b.hm.missileIn = true;
     for (let i = this.projs.length - 1; i >= 0; i--) {
       const b = this.projs[i];
       if (b.hm) {
         b.hA += dt;
-        if (!b.hm.alive || b.hm.flareT > 0) b.hm = null;
+        if (!S.targetable(b.hm) || b.hm.flareT > 0) b.hm = null;
         else if (b.hA > S.HOME_DELAY) {
           const tp = b.t0 ? posAt(b.hm, b.t0 + b.age * 1000, _tH) : b.hm.pos;
           if (!tp || !S.homeStep(b, tp, dt)) b.hm = null;
@@ -3325,6 +3397,7 @@ class Match {
             v: [s.vel.x, s.vel.y, s.vel.z],
             av: [s.av.x, s.av.y, s.av.z],
             be: s.boostE,
+            bcd: s.boostCooldown || 0,
             thr: s.thr,
             eo: !!s.engineOff,
             gd: !!s.gearDown,
@@ -4495,7 +4568,7 @@ function handle(c, m) {
     if (s.inQ.length > 90) s.inQ.splice(0, s.inQ.length - 90);
     if (num(m.tg)) {
       const t = M.ships.find(x => x.id === m.tg);
-      s.tgt = t && t.team !== s.team ? t : null;
+      s.tgt = S.targetable(t) && t.team !== s.team ? t : null;
     }
     return;
   }

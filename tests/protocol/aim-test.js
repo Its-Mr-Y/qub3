@@ -66,8 +66,19 @@ function apply(c, replay) {
   if (c[8])
     for (const sl of [0, 1])
       if (c[8] & (1 << sl)) {
-        const w = S.gunFire(me, S.cmdAim(me, c, 10 + sl * 3, _a), sl, S.shotRand(c[0], sl), _o, _v);
-        if (w && !replay) {
+        const aim = S.cmdAim(me, c, 10 + sl * 3, _a),
+          w = S.gunFire(me, aim, sl, S.shotRand(c[0], sl), _o, _v);
+        if (w && !replay && w.beam) {
+          st.shots++;
+          const sq = c[0] * 2 + sl,
+            L = S.beamWorld(_o, aim, S.srange(me, sl), rocks, null),
+            h = S.beamShips(_o, aim, L, [...others.values()], me.team, me, null);
+          DIST.set(sq, tgt ? tgt.pos.distanceTo(me.pos) : -1);
+          if (h.s && !h.s.prot) {
+            LH.add(sq);
+            LHT.set(sq, [Date.now(), h.s.id, h.s.lo.hull, h.s.fl, Math.round(h.s.vel.length())]);
+          }
+        } else if (w && !replay) {
           st.shots++;
           bolts.push({
             p: _o.clone(),
@@ -173,6 +184,7 @@ ws.on('message', d => {
     me.vel.set(...m.v);
     me.av.set(...m.av);
     me.boostE = m.be;
+    me.boostCooldown = m.bcd || 0;
     me.thr = m.thr;
     const w = m.w;
     me.heat = w[0];
@@ -239,7 +251,7 @@ const iv = setInterval(() => {
     let c = [++seq, 0, 0, 0, 0, 0, 0.45, false];
     if (tgt) {
       const w = S.wepOf(me.lo, 0);
-      S.leadPt(me, tgt, w.spd, _l);
+      S.leadPt(me, tgt, S.pspd(me, 0), _l);
       _a.subVectors(_l, me.pos).normalize();
       _iq.copy(me.q).invert();
       const loc = _a.clone().applyQuaternion(_iq);

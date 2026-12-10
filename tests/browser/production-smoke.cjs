@@ -71,6 +71,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   await page.locator('[data-tab=video]').click();
   assert.match(await page.locator('#setbody').innerText(), /Renderer: WebGL/);
   assert.equal(await page.locator('#setbody a').count(), 0);
+  assert.equal(await page.locator('[data-visuals]').isChecked(), true);
+  await page.keyboard.press('F8');
+  assert.equal(await page.locator('[data-visuals]').isChecked(), true);
+  assert.doesNotMatch(await page.locator('#setbody').innerText(), /F8|BEFORE|AFTER|comparison/);
+  await page.locator('[data-set=showFps]').check();
+  await page.waitForTimeout(1100);
+  assert.doesNotMatch(await page.locator('#fps').innerText(), /BEFORE|AFTER/);
   if (process.argv.includes('--visuals')) {
     assert.equal(await page.locator('[data-visuals]').isChecked(), true);
     await page.locator('[data-visuals]').uncheck();

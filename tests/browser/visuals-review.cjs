@@ -185,14 +185,10 @@ async function sample(page, duration) {
     await page.goto('http://127.0.0.1:8240/play');
     await page.waitForFunction(() => window.__q3?.P?.alive, null, { timeout: 60000 });
     assert.equal(await page.evaluate(() => __q3.RENDERER.active), 'webgl');
-    assert.equal(await page.evaluate(() => __q3.VIS.active), false);
+    assert.equal(await page.evaluate(() => __q3.VIS.active), true);
     await page.keyboard.press('F8');
-    await page.waitForFunction(() => __q3.VIS.active);
-    await page.waitForFunction(() => __q3.VIS.stats.after, null, { timeout: 15000 });
-    await page.keyboard.press('F8');
-    await page.waitForFunction(() => !__q3.VIS.active);
-    await page.waitForFunction(() => __q3.VIS.stats.before, null, { timeout: 15000 });
-    checks.push('Default WebGL/before; live F8 toggles after/before and collects both performance samples');
+    assert.equal(await page.evaluate(() => __q3.VIS.active), true);
+    checks.push('Enhanced graphics default on; F8 does not toggle graphics');
     await page.evaluate(() => document.querySelector('#opensettings').click());
     await page.locator('[data-tab=video]').click();
     await page.locator('[data-visuals]').check();
@@ -200,11 +196,23 @@ async function sample(page, duration) {
     await page.screenshot({ path: path.join(out, 'settings.png') });
     await page.locator('[data-visuals]').uncheck();
     await page.locator('#setclose').click();
-    checks.push('Video settings toggle and comparison readout work');
+    checks.push('Video settings toggle works');
     await page.evaluate(async () => {
       const q = __q3;
       __pauseFrames = true;
       await new Promise(r => setTimeout(r, 80));
+      const stars = q.scene.getObjectByName('Hub rotating starbox');
+      if (stars) {
+        stars.onBeforeRender();
+        const angle = stars.material.uniforms.angle.value;
+        await new Promise(r => setTimeout(r, 30));
+        stars.onBeforeRender();
+        if (stars.material.uniforms.angle.value === angle) throw Error('Star rotation stopped');
+        stars.onBeforeRender = () => {
+          stars.material.uniforms.angle.value = 0.5;
+        };
+        stars.onBeforeRender();
+      }
       q.N.noRetry = true;
       q.N.ws.onclose = null;
       q.N.ws.onmessage = null;

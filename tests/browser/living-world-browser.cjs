@@ -214,6 +214,14 @@ async function tp(page, p) {
   await a.evaluate(() => {
     __q3.K.Mouse0 = false;
   });
+  // QoL deliberately prevents the boss from targeting a powered-down ship.
+  await a.waitForFunction(() => __q3.P.engineOff);
+  await a.waitForTimeout(300);
+  assert.equal(await a.evaluate(() => __q3.G.ships.find(s => s.capital).tgt?.id === __q3.P.id), false);
+  await a.evaluate(() => {
+    __q3.G.engineOff = false;
+  });
+  await a.waitForFunction(() => !__q3.P.engineOff);
   await a.waitForFunction(() => __q3.P.sh < 400);
   console.log('PASS actual player fire damages capital shields and the boss returns fire');
   const xp = await a.evaluate(() => __q3.me.skills.piloting);

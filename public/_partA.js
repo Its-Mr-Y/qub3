@@ -92,6 +92,7 @@ me.set = Object.assign(
     fpsCap: 0,
     aa: true,
     quality: 'high',
+    visuals: true,
     fov: 70,
     showFps: false,
     dynRes: false,
@@ -651,7 +652,11 @@ function quads(cells, s, solid, o) {
   return { body: mk(B), glow: mk(L) };
 }
 function addQuads(grp, q) {
-  if (q.body) grp.add(new T.Mesh(q.body, MAT_BODY));
+  if (q.body) {
+    const m = new T.Mesh(q.body, MAT_BODY);
+    m.userData.visualSurface = true;
+    grp.add(m);
+  }
   if (q.glow) grp.add(new T.Mesh(q.glow, MAT_GLOW));
   return grp;
 }
@@ -2224,6 +2229,138 @@ function newProj(o, v, w, team, mine, slot, wep) {
   b.sm = 0;
   projs.push(b);
   return b;
+}
+// Pulse Laser beams: one entry per ship gun while its beam is held. The direction is kept in the ship's own frame so the beam turns with
+// the ship between damage ticks. Your own beam is predicted (length traced here against what you see); others come from 'bz' events.
+const BEAMS = new Map(),
+  BEAM_TTL = 0.18,
+  _bmL = new T.Vector3(),
+  _bmM = new T.Vector3(),
+  _bmE = new T.Vector3(),
+  _bmD = new T.Vector3(),
+  _bmQ = new T.Quaternion(),
+  _bmWall = { p: null, n: new T.Vector3(), r: new T.Vector3(), u: new T.Vector3() },
+  _bmC = new T.Color(),
+  _bmW = new T.Color(1, 1, 1);
+function beamSet(s, slot, dir, len, hit, q) {
+  const k = s.id * 2 + slot;
+  let e = BEAMS.get(k);
+  if (!e) {
+    e = { s, slot, loc: new T.Vector3(), len: 0, hit: 0, ttl: 0 };
+    BEAMS.set(k, e);
+  }
+  e.s = s;
+  e.loc.copy(dir).applyQuaternion(_bmQ.copy(q || s.q).invert());
+  e.len = len;
+  e.hit = hit;
+  e.ttl = BEAM_TTL;
+  return e;
+}
+// your own held beam between ticks: keep it aimed where the latest input points
+function beamHold(s, slot, dir) {
+  const e = BEAMS.get(s.id * 2 + slot);
+  if (e && e.ttl > 0 && !(slot ? s.oh2 : s.oh)) {
+    e.loc.copy(dir).applyQuaternion(_bmQ.copy(s.q).invert());
+    e.ttl = Math.max(e.ttl, BEAM_TTL * 0.6);
+  }
+}
+function beamTrace(s, slot, o, dir) {
+  const L = S.beamWorld(o, dir, S.srange(s, slot), rocks, G.sector ? G.mined : null),
+    h = S.beamShips(o, dir, L, G.ships, s.team, s, x => (x.hid ? null : x.pos));
+  for (const item of G.obj?.values() || []) {
+    const a = item.a;
+    if (!['w', 'm', 'b'].includes(item.k) || (item.k === 'w' ? a[11] : a[5]) === s.team) continue;
+    let t;
+    if (item.k === 'w') {
+      if (a[12] <= 0) continue;
+      _bmWall.p = item.m.position;
+      _bmWall.n.set(a[5], a[6], a[7]);
+      _bmWall.u.set(a[8], a[9], a[10]);
+      _bmWall.r.crossVectors(_bmWall.u, _bmWall.n);
+      t = S.beamWall(o, dir, _bmWall, h.t);
+    } else t = S.beamSphere(o, dir, item.m.position, item.k === 'm' ? 2.5 : 3.5, h.t);
+    if (t < h.t) {
+      h.t = t;
+      h.s = null;
+    }
+  }
+  for (const item of G.tur?.values() || []) {
+    if (item.team === s.team || item.hp <= 0) continue;
+    const t = S.beamSphere(o, dir, item.m.position, S.TUR_SIZE, h.t);
+    if (t < h.t) {
+      h.t = t;
+      h.s = null;
+    }
+  }
+  return h;
+}
+// where a beam starts and ends this frame; writes the centre muzzle to _bmM and the end point to _bmE
+function beamEnds(e) {
+  const s = e.s,
+    pos = s === P ? P.vpos : s.pos,
+    q = s === P ? P.vq : s.q;
+  _bmD.copy(e.loc).applyQuaternion(q);
+  const g = (e.slot ? GUNS2 : GUNS)[s.lo && s.lo.hull];
+  if (g)
+    _bmM
+      .set(0, g[1] * VOX, g[2] * VOX)
+      .multiplyScalar(s.def ? s.def.size : 1)
+      .applyQuaternion(q)
+      .add(pos);
+  else _bmM.copy(pos).addScaledVector(_bmD, (s.r || 4) + 2);
+  _bmE.copy(_bmM).addScaledVector(_bmD, e.len);
+  return g;
+}
+function beamFx(e, w) {
+  beamEnds(e);
+  if (e.hit || e.len < S.srange(e.s, e.slot) - 1) {
+    flash(_bmE, e.hit ? 2.6 : 1.6, w.col, 0.09);
+    for (let i = 0; i < 2; i++)
+      spawnP(_bmE, _bmL.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(18), 0.25, 0.22, w.col, 2);
+  }
+}
+// draws every live beam into the bolt instances from index n; returns the next free index
+function beamDraw(dt, n) {
+  for (const [k, e] of BEAMS) {
+    e.ttl -= dt;
+    const s = e.s;
+    if (e.ttl <= 0 || !s.alive || s.hid || !G.byId.has(s.id)) {
+      BEAMS.delete(k);
+      continue;
+    }
+    const w = S.wepOf(s.lo, e.slot);
+    if (!w || !w.beam) {
+      BEAMS.delete(k);
+      continue;
+    }
+    const g = beamEnds(e),
+      fade = Math.min(1, e.ttl / (BEAM_TTL * 0.4)),
+      fl = 0.85 + 0.15 * Math.sin(G.t * 55 + k);
+    const sides = g && g[0] ? [-1, 1] : [0];
+    for (const sd of sides) {
+      if (n + 2 > BMAX) return n;
+      _bmL
+        .set(g ? g[0] * sd * VOX : 0, 0, 0)
+        .multiplyScalar(s.def ? s.def.size : 1)
+        .applyQuaternion(s === P ? P.vq : s.q)
+        .add(_bmM);
+      const len = _bmL.distanceTo(_bmE);
+      if (len < 0.5) continue;
+      dummy.position.copy(_bmL).add(_bmE).multiplyScalar(0.5);
+      dummy.lookAt(_bmE);
+      dummy.scale.set(0.55 * fl, 0.55 * fl, len);
+      dummy.updateMatrix();
+      bolts.setMatrixAt(n, dummy.matrix);
+      bolts.setColorAt(n, _bmC.setHex(w.col).multiplyScalar(0.5 * fade));
+      n++;
+      dummy.scale.set(0.17, 0.17, len);
+      dummy.updateMatrix();
+      bolts.setMatrixAt(n, dummy.matrix);
+      bolts.setColorAt(n, _bmC.copy(_bmW).multiplyScalar(0.9 * fade));
+      n++;
+    }
+  }
+  return n;
 }
 const MISG = new T.BoxGeometry(0.55, 0.55, 2.4),
   MAT_MIS = new T.MeshBasicMaterial({ color: 0xfff2d0 });

@@ -22,7 +22,7 @@ QUB3 is an actively developed prototype. This repository is being prepared for *
 - Server-controlled fishing with chain collisions, wrapping, catches, and a creature collection.
 - Station navigation, docking guidance, and first-outing objectives.
 - Accounts, tester access, persistent pilot data, and in-game feedback.
-- WebGL rendering with optional enhanced effects. WebGPU remains an experimental debug-build option.
+- WebGL rendering with enhanced graphics enabled for unset/new profiles and adjustable in Video settings. WebGPU remains an experimental debug-build option with known Hub sky-material/texture limitations.
 
 ## Build and test
 
@@ -53,9 +53,14 @@ The code reflects rapid prototype growth: large modules, short identifiers, and 
 
 ## Unified GitHub candidate
 
+**This branch prepares the next local QoL + Pulse Laser update.** It carries the
+pending flight/graphics/controller changes and the continuous laser onto the
+deployed base below. See [integration scope and fixes](docs/validation/qol-pulse-integration-2026-12-09.md).
+It has not been deployed; the following release remains live.
+
 The December 9 candidate builds as **65eeefa9da**. It combines the formatting, malformed-request crash fix, persistence extraction, and live-server sync branches, including the required Hub panorama/star assets. See [candidate status](docs/status.md) for scope and validation. A client build ID does not identify server-only changes; use the candidate commit and runtime hashes as well.
 
-This candidate was deployed on December 9 at 8:24 p.m. America/New_York; see the [deployment record](docs/validation/github-unified-deployment-2026-12-09.md). Local-only QoL and Pulse Laser prototypes are separate work and are not included. Mecha ship concepts remain deferred.
+That baseline was deployed on December 9 at 8:24 p.m. America/New_York; see the [deployment record](docs/validation/github-unified-deployment-2026-12-09.md). QoL and Pulse Laser were excluded from that deployment and are combined locally on this branch. Mecha ship concepts remain deferred.
 
 ## Publication status
 

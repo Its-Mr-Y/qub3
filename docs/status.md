@@ -1,5 +1,9 @@
 # Unified GitHub candidate status
 
+**Branch note:** this checkout prepares the next QoL + Pulse Laser candidate;
+see [its integration record](validation/qol-pulse-integration-2026-12-09.md).
+The deployed baseline described below remains unchanged in production.
+
 Recorded December 9, 2026. The unified GitHub candidate was deployed at 8:24 p.m. America/New_York after explicit authorization and validation.
 
 | Item | State |

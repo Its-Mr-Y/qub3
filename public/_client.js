@@ -1052,6 +1052,7 @@ me.set = Object.assign(
     fpsCap: 0,
     aa: true,
     quality: 'high',
+    visuals: true,
     fov: 70,
     showFps: false,
     dynRes: false,
@@ -1611,7 +1612,11 @@ function quads(cells, s, solid, o) {
   return { body: mk(B), glow: mk(L) };
 }
 function addQuads(grp, q) {
-  if (q.body) grp.add(new T.Mesh(q.body, MAT_BODY));
+  if (q.body) {
+    const m = new T.Mesh(q.body, MAT_BODY);
+    m.userData.visualSurface = true;
+    grp.add(m);
+  }
   if (q.glow) grp.add(new T.Mesh(q.glow, MAT_GLOW));
   return grp;
 }
@@ -3185,6 +3190,138 @@ function newProj(o, v, w, team, mine, slot, wep) {
   projs.push(b);
   return b;
 }
+// Pulse Laser beams: one entry per ship gun while its beam is held. The direction is kept in the ship's own frame so the beam turns with
+// the ship between damage ticks. Your own beam is predicted (length traced here against what you see); others come from 'bz' events.
+const BEAMS = new Map(),
+  BEAM_TTL = 0.18,
+  _bmL = new T.Vector3(),
+  _bmM = new T.Vector3(),
+  _bmE = new T.Vector3(),
+  _bmD = new T.Vector3(),
+  _bmQ = new T.Quaternion(),
+  _bmWall = { p: null, n: new T.Vector3(), r: new T.Vector3(), u: new T.Vector3() },
+  _bmC = new T.Color(),
+  _bmW = new T.Color(1, 1, 1);
+function beamSet(s, slot, dir, len, hit, q) {
+  const k = s.id * 2 + slot;
+  let e = BEAMS.get(k);
+  if (!e) {
+    e = { s, slot, loc: new T.Vector3(), len: 0, hit: 0, ttl: 0 };
+    BEAMS.set(k, e);
+  }
+  e.s = s;
+  e.loc.copy(dir).applyQuaternion(_bmQ.copy(q || s.q).invert());
+  e.len = len;
+  e.hit = hit;
+  e.ttl = BEAM_TTL;
+  return e;
+}
+// your own held beam between ticks: keep it aimed where the latest input points
+function beamHold(s, slot, dir) {
+  const e = BEAMS.get(s.id * 2 + slot);
+  if (e && e.ttl > 0 && !(slot ? s.oh2 : s.oh)) {
+    e.loc.copy(dir).applyQuaternion(_bmQ.copy(s.q).invert());
+    e.ttl = Math.max(e.ttl, BEAM_TTL * 0.6);
+  }
+}
+function beamTrace(s, slot, o, dir) {
+  const L = S.beamWorld(o, dir, S.srange(s, slot), rocks, G.sector ? G.mined : null),
+    h = S.beamShips(o, dir, L, G.ships, s.team, s, x => (x.hid ? null : x.pos));
+  for (const item of G.obj?.values() || []) {
+    const a = item.a;
+    if (!['w', 'm', 'b'].includes(item.k) || (item.k === 'w' ? a[11] : a[5]) === s.team) continue;
+    let t;
+    if (item.k === 'w') {
+      if (a[12] <= 0) continue;
+      _bmWall.p = item.m.position;
+      _bmWall.n.set(a[5], a[6], a[7]);
+      _bmWall.u.set(a[8], a[9], a[10]);
+      _bmWall.r.crossVectors(_bmWall.u, _bmWall.n);
+      t = S.beamWall(o, dir, _bmWall, h.t);
+    } else t = S.beamSphere(o, dir, item.m.position, item.k === 'm' ? 2.5 : 3.5, h.t);
+    if (t < h.t) {
+      h.t = t;
+      h.s = null;
+    }
+  }
+  for (const item of G.tur?.values() || []) {
+    if (item.team === s.team || item.hp <= 0) continue;
+    const t = S.beamSphere(o, dir, item.m.position, S.TUR_SIZE, h.t);
+    if (t < h.t) {
+      h.t = t;
+      h.s = null;
+    }
+  }
+  return h;
+}
+// where a beam starts and ends this frame; writes the centre muzzle to _bmM and the end point to _bmE
+function beamEnds(e) {
+  const s = e.s,
+    pos = s === P ? P.vpos : s.pos,
+    q = s === P ? P.vq : s.q;
+  _bmD.copy(e.loc).applyQuaternion(q);
+  const g = (e.slot ? GUNS2 : GUNS)[s.lo && s.lo.hull];
+  if (g)
+    _bmM
+      .set(0, g[1] * VOX, g[2] * VOX)
+      .multiplyScalar(s.def ? s.def.size : 1)
+      .applyQuaternion(q)
+      .add(pos);
+  else _bmM.copy(pos).addScaledVector(_bmD, (s.r || 4) + 2);
+  _bmE.copy(_bmM).addScaledVector(_bmD, e.len);
+  return g;
+}
+function beamFx(e, w) {
+  beamEnds(e);
+  if (e.hit || e.len < S.srange(e.s, e.slot) - 1) {
+    flash(_bmE, e.hit ? 2.6 : 1.6, w.col, 0.09);
+    for (let i = 0; i < 2; i++)
+      spawnP(_bmE, _bmL.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(18), 0.25, 0.22, w.col, 2);
+  }
+}
+// draws every live beam into the bolt instances from index n; returns the next free index
+function beamDraw(dt, n) {
+  for (const [k, e] of BEAMS) {
+    e.ttl -= dt;
+    const s = e.s;
+    if (e.ttl <= 0 || !s.alive || s.hid || !G.byId.has(s.id)) {
+      BEAMS.delete(k);
+      continue;
+    }
+    const w = S.wepOf(s.lo, e.slot);
+    if (!w || !w.beam) {
+      BEAMS.delete(k);
+      continue;
+    }
+    const g = beamEnds(e),
+      fade = Math.min(1, e.ttl / (BEAM_TTL * 0.4)),
+      fl = 0.85 + 0.15 * Math.sin(G.t * 55 + k);
+    const sides = g && g[0] ? [-1, 1] : [0];
+    for (const sd of sides) {
+      if (n + 2 > BMAX) return n;
+      _bmL
+        .set(g ? g[0] * sd * VOX : 0, 0, 0)
+        .multiplyScalar(s.def ? s.def.size : 1)
+        .applyQuaternion(s === P ? P.vq : s.q)
+        .add(_bmM);
+      const len = _bmL.distanceTo(_bmE);
+      if (len < 0.5) continue;
+      dummy.position.copy(_bmL).add(_bmE).multiplyScalar(0.5);
+      dummy.lookAt(_bmE);
+      dummy.scale.set(0.55 * fl, 0.55 * fl, len);
+      dummy.updateMatrix();
+      bolts.setMatrixAt(n, dummy.matrix);
+      bolts.setColorAt(n, _bmC.setHex(w.col).multiplyScalar(0.5 * fade));
+      n++;
+      dummy.scale.set(0.17, 0.17, len);
+      dummy.updateMatrix();
+      bolts.setMatrixAt(n, dummy.matrix);
+      bolts.setColorAt(n, _bmC.copy(_bmW).multiplyScalar(0.9 * fade));
+      n++;
+    }
+  }
+  return n;
+}
 const MISG = new T.BoxGeometry(0.55, 0.55, 2.4),
   MAT_MIS = new T.MeshBasicMaterial({ color: 0xfff2d0 });
 // Living-world visuals. Shared collision surfaces and motion remain in shared.js.
@@ -3830,6 +3967,7 @@ function cockpitReadouts() {
     hull: Math.max(0, P.hp / P.st.hp),
     shield: Math.max(0, P.sh / P.st.sh),
     boost: P.boostE,
+    boostCooldown: P.boostCooldown || 0,
     engineOff: !!G.engineOff,
     gearDown: !!G.gearDown,
     park: P.park,
@@ -3978,7 +4116,13 @@ function cockpitInstruments() {
       text('THR ' + d.throttle + '%', w - 278, 137, 35, cyan);
       bar('HULL', d.hull, 211, d.hull < 0.3 ? amber : cyan);
       bar('SHIELD', d.shield, 276);
-      bar(d.hubBoost ? 'BOOST / HUB' : 'BOOST', d.boost, 341, cyan, d.hubBoost ? '∞' : null);
+      bar(
+        d.hubBoost ? 'BOOST / HUB' : d.boostCooldown > 0 ? 'BOOST / RECOVER' : 'BOOST',
+        d.boost,
+        341,
+        cyan,
+        d.hubBoost ? '∞' : d.boostCooldown > 0 ? d.boostCooldown.toFixed(1) + 's' : null,
+      );
       text(d.keys.engine + '  ENGINE ' + (d.engineOff ? 'OFF' : 'ON'), 32, 398, 28, d.engineOff ? amber : cyan);
       text(d.keys.gear + '  GEAR ' + (d.gearDown ? 'DOWN' : 'UP'), w - 310, 398, 28, d.gearDown ? amber : dim);
       wrap(
@@ -4840,6 +4984,7 @@ function obClear() {
   if (G.ghIds) G.ghIds.clear();
 }
 function cleanup() {
+  stopFreecam(false);
   const b = $('#forfeit');
   G.dockPad = null;
   G.leaveArm = 0;
@@ -5525,7 +5670,10 @@ function applyCmd(s, c, replay) {
     for (const sl of [0, 1])
       if (c[8] & (1 << sl) & gm) {
         const w = S.gunFire(s, S.cmdAim(s, c, 10 + sl * 3, _aimC), sl, S.shotRand(c[0], sl), _moC, _mvC);
-        if (w && !replay) shotFx(s, w, sl, _moC, _mvC);
+        if (!replay) {
+          if (w) shotFx(s, w, sl, _moC, _mvC, _aimC);
+          else beamHold(s, sl, _aimC);
+        }
       }
 }
 // authoritative state from the server: rewind to it, replay the inputs it hasn't processed yet, and blend away any visible jump
@@ -5537,6 +5685,7 @@ function reconcile(m) {
   P.vel.set(...m.v);
   P.av.set(...m.av);
   P.boostE = m.be;
+  P.boostCooldown = m.bcd || 0;
   P.thr = m.thr;
   P.engineOff = !!m.eo;
   P.gearDown = !!m.gd;
@@ -5771,6 +5920,13 @@ function onSnap(m) {
     s.rmT = fl & 1024 ? 1 : 0;
     s.thT = fl & 2048 ? 1 : 0;
     s.engineOff = !!(fl & 4096);
+    if (s.engineOff) {
+      if (P.tgt === s) P.tgt = null;
+      if (P.lk === s || P.lkTo === s) {
+        P.lk = P.lkTo = null;
+        P.lkT = 0;
+      }
+    }
     s.gearDown = !!(fl & 8192);
     s.thr = a[14];
     if (!(fl & 1) && s.alive) killLocal(s, null, 0);
@@ -5888,6 +6044,14 @@ function onEvent(e) {
     }
     sfx(wsfx(w), o);
     if (Math.random() < 0.3) flash(o, w.size * 5, w.col, 0.08);
+  } else if (k === 'bz') {
+    if (!s || s === P || !s.alive) return;
+    const w = S.wepOf(s.lo, e[2]);
+    if (!w || !w.beam) return;
+    const be = beamSet(s, e[2], _v2.set(e[3], e[4], e[5]), e[6], e[7]);
+    beamFx(be, w);
+    sfx('laser', s.pos);
+    return;
   } else if (k === 'sp') {
     if (!s) return;
     s.pos.set(e[2], e[3], e[4]);
@@ -5930,6 +6094,7 @@ function onEvent(e) {
       G.engineOff = false;
       G.gearDown = false;
       P.boostE = 1;
+      P.boostCooldown = 0;
       P.free = 0;
       P.thr = Number.isFinite(e[11]) ? e[11] : 0.8;
       P.tgt = null;
@@ -6214,6 +6379,10 @@ function unlockPointer() {
   } catch (e) {}
 }
 function release() {
+  if (G.freecam) {
+    stopFreecam();
+    return;
+  }
   if (G.state !== 'match') return;
   if (G.sector) {
     G.released = true;
@@ -6236,7 +6405,11 @@ function toggleGear() {
   }
   G.gearDown = !G.gearDown;
   P.gearDown = G.gearDown;
-  centerMsg(G.gearDown ? 'Landing gear down' : 'Landing gear up', keyName(BK.gear) + ' · landing gear', 2);
+  centerMsg(
+    G.gearDown ? 'Landing gear down' : 'Landing gear up',
+    (PAD.active ? padName(BP.gear) : keyName(BK.gear)) + ' · landing gear',
+    2,
+  );
 }
 function toggleEngine() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
@@ -6246,11 +6419,14 @@ function toggleEngine() {
   audioOn();
   centerMsg(
     G.engineOff ? 'Engines off' : 'Engines online',
-    G.engineOff ? 'Coasting quietly · ' + keyName(BK.gear) + ' gear down to land' : 'Throttle up to fly',
+    G.engineOff
+      ? 'Untargetable · coasting · ' + (PAD.active ? padName(BP.gear) : keyName(BK.gear)) + ' gear down to land'
+      : 'Throttle up to fly',
     2.5,
   );
 }
 function takeStick(captureMouse = true) {
+  stopFreecam(false);
   if (tutorialComplete()) return;
   audioOn();
   $('#pause').classList.remove('on');
@@ -6496,7 +6672,7 @@ function pickTarget(s) {
     cur = 1e9;
   const prev = s.tgt;
   for (const e of G.ships) {
-    if (!e.alive || e.team === s.team || e.hid) continue;
+    if (!S.targetable(e) || e.team === s.team || e.hid) continue;
     _d.subVectors(e.pos, s.pos);
     const dist = _d.length(),
       ang = Math.acos(clamp(_f.dot(_d.divideScalar(dist || 1)), -1, 1));
@@ -6518,10 +6694,10 @@ const SKB = [
 ];
 // skill presses are latched when they happen, so a tap shorter than a frame still counts
 function latchSkill(code, pad) {
-  for (const [a, bit] of SKB) if (pad ? BP[a] === code : BK[a] === code) G.skLatch |= bit;
-  if (pad ? BP.mode === code : BK.mode === code) toggleMode();
-  if (pad ? BP.pov === code : BK.pov === code) togglePov();
-  if (pad ? BP.hack === code : BK.hack === code) tryHack();
+  for (const [a, bit] of SKB) if (pad ? a === code : BK[a] === code) G.skLatch |= bit;
+  if (pad ? code === 'mode' : BK.mode === code) toggleMode();
+  if (pad ? code === 'pov' : BK.pov === code) togglePov();
+  if (pad ? code === 'hack' : BK.hack === code) tryHack();
 }
 function skillFx(s, k) {
   const pos = s === P ? P.vpos : s.pos,
@@ -6633,9 +6809,17 @@ function skillFx(s, k) {
     sfx('bulwark', at);
   }
 }
-function shotFx(s, w, slot, o, v) {
+function shotFx(s, w, slot, o, v, aim) {
+  if (w.beam) {
+    const h = beamTrace(s, slot, o, aim),
+      be = beamSet(s, slot, aim, h.t, h.s ? h.s.id : 0);
+    beamFx(be, w);
+    if (slot ? s.oh2 && s.heat2 >= 1 : s.oh && s.heat >= 1) sfx('oh');
+    sfx('laser');
+    return;
+  }
   const pb = newProj(o, v, w, s.team, true, slot, slot ? s.lo.wep2 : s.lo.wep);
-  if (w.rocket && s.lk && s.lk.alive) pb.hm = s.lk;
+  if (w.rocket && S.targetable(s.lk)) pb.hm = s.lk;
   if (slot ? s.oh2 && s.heat2 >= 1 : s.oh && s.heat >= 1) sfx('oh');
   sfx(wsfx(w));
   flash(o, w.size * 5, w.col, 0.08);
@@ -6884,7 +7068,8 @@ function update(dt) {
       N.acc = Math.min(N.acc + dt, 0.25);
       while (N.acc >= STEP) {
         N.acc -= STEP;
-        c = G.released ? ZERO : playerCtl(P, STEP);
+        c = G.freecam ? { ...ZERO, brake: true } : G.released ? ZERO : playerCtl(P, STEP);
+        if (G.freecam) P.thr = 0;
         const q3 = x => Math.round(x * 1000) / 1000;
         if (G.hack) P.thr = 0; // hacking holds the ship still
         const cmd = [++N.seq, q3(c.yaw), q3(c.pitch), q3(c.roll), q3(c.strafe), q3(c.lift), q3(P.thr), !!c.boost],
@@ -7059,7 +7244,7 @@ function update(dt) {
     const b = projs[i];
     if (b.hm) {
       b.hA += dt;
-      if (!b.hm.alive || b.hm.flareT > 0) b.hm = null;
+      if (!S.targetable(b.hm) || b.hm.flareT > 0) b.hm = null;
       else {
         if (b.hA > S.HOME_DELAY && !S.homeStep(b, b.hm === P ? P.vpos : b.hm.pos, dt)) b.hm = null;
         else if (b.hm === P && !b.mine && b.p.distanceTo(P.pos) < 450) G.missile = true;
@@ -7160,6 +7345,7 @@ function updFx(dt) {
     bolts.setColorAt(n, b.col);
     n++;
   }
+  n = beamDraw(dt, n);
   bolts.count = n;
   bolts.instanceMatrix.needsUpdate = true;
   if (bolts.instanceColor) bolts.instanceColor.needsUpdate = true;
@@ -7260,7 +7446,7 @@ COCK.visible = false;
 scene.add(COCK);
 buildLivingCockpit(COCK);
 const cockpitOn = () =>
-  !!(G.state === 'match' && P && P.alive && (me.set.cockpit || (typeof XR !== 'undefined' && XR.on)));
+  !!(!G.freecam && G.state === 'match' && P && P.alive && (me.set.cockpit || (typeof XR !== 'undefined' && XR.on)));
 function togglePov() {
   if (G.state !== 'match' || !P) return;
   if (typeof XR !== 'undefined' && XR.on) {
@@ -7288,6 +7474,7 @@ function specTarget() {
 }
 function camUpdate(dt) {
   COCK.visible = false;
+  if (G.freecam && freecamUpdate(dt)) return;
   if (G.state === 'menu' || !P) {
     const h = HULLS[me.lo.hull],
       r = h.r * h.size,
@@ -7515,7 +7702,7 @@ function radar() {
   };
   G.bc.forEach((b, i) => plot(_c.set(...BEACONS[i].p), bcLook(b), 0, BEACONS[i].n));
   for (const s of G.ships) {
-    if (s === P || !s.alive || s.hid) continue;
+    if (s === P || !s.alive || s.hid || (s.engineOff && s.team !== G.myTeam)) continue;
     plot(s.pos, s.team === G.myTeam ? ALLYC : ENEMYC, s === P.tgt ? 6 : 4);
   }
   if (G.tur) for (const u of G.tur.values()) plot(u.m.position, u.team === G.myTeam ? ALLYC : ENEMYC, 3);
@@ -7556,13 +7743,20 @@ function drawHUD() {
   ctx.setTransform(HDPR, 0, 0, HDPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
   HUDL.length = 0;
-  if (!P || G.state !== 'match' || (overlayOn() && !S.SECTORS[G.sector].pve)) return;
+  if (G.freecam || !P || G.state !== 'match' || (overlayOn() && !S.SECTORS[G.sector].pve)) return;
   cam.updateMatrixWorld();
   ctx.font = '12px "Chakra Petch",sans-serif';
   ctx.textAlign = 'center';
   drawTurrets();
   for (const s of G.ships) {
-    if (s === P || !s.alive || s.hid || (G.mode === 'tut' && G.tut && G.tut.i < 2)) continue;
+    if (
+      s === P ||
+      !s.alive ||
+      s.hid ||
+      (s.engineOff && s.team !== P.team) ||
+      (G.mode === 'tut' && G.tut && G.tut.i < 2)
+    )
+      continue;
     const en = s.team !== P.team,
       col = en ? (s.scM ? '#ffd23d' : ENEMYC) : ALLYC;
     _c.copy(s.pos).applyMatrix4(cam.matrixWorldInverse);
@@ -7663,7 +7857,7 @@ function drawHUD() {
   radar();
   if (!P.alive) return;
   if (P.tgt && P.tgt.alive) {
-    S.leadPt(P, P.tgt, WEAPONS[P.lo.wep].spd, _l);
+    S.leadPt(P, P.tgt, S.pspd(P, 0), _l);
     _c.copy(_l).applyMatrix4(cam.matrixWorldInverse);
     if (_c.z < 0) {
       toScreen(_l);
@@ -7982,8 +8176,16 @@ function hudDOM(dt) {
     el.bhp.style.background = hb;
   }
   setW(el.bbo, P.boostE * 100);
-  setT(el.vbo, G.sector === 'hub' ? '∞' : Math.round(P.boostE * 100) + '%');
-  el.vbo.title = G.sector === 'hub' ? 'Unlimited boost in the Hub' : 'Boost energy';
+  setT(
+    el.vbo,
+    G.sector === 'hub'
+      ? '∞'
+      : P.boostCooldown > 0
+        ? P.boostCooldown.toFixed(1) + 's'
+        : Math.round(P.boostE * 100) + '%',
+  );
+  el.vbo.title =
+    G.sector === 'hub' ? 'Unlimited boost in the Hub' : P.boostCooldown > 0 ? 'Boost recovering' : 'Boost energy';
   setT(el.vsp, Math.round(P.vel.length()));
   setT(el.vth, `throttle ${Math.round(P.thr * 100)}%`);
   const W0 = WEAPONS[P.lo.wep],
@@ -8132,6 +8334,7 @@ function overlayOn() {
   return inSector() && $$('.screen').some(s => s.classList.contains('on'));
 }
 function show(id) {
+  if (id) stopFreecam(false);
   if (inSector() && id) {
     if (!G.released) release();
     $$('.screen').forEach(s => {
@@ -8423,8 +8626,9 @@ function renderSkills(inStation = false) {
     (k === 'fishing' ? fishLog() : '');
   if (focused) list.querySelector('[data-skill="' + focused + '"]').focus();
 }
-// Flight key map follows rebinding and uses the same held-key map as flight input.
+// Flight prompts follow the active device, saved bindings and stick configuration.
 const CTLMAP = [
+  ['Steer', 'steer'],
   ['Throttle', 'thrUp', 'thrDown'],
   ['Boost', 'boost'],
   ['Strafe', 'strafeL', 'strafeR'],
@@ -8447,34 +8651,39 @@ function controlsHUD() {
   e.classList.toggle('on', on);
   $('#hud').classList.toggle('controls', on);
   if (!on) return;
-  const controls = CTLMAP.filter(x =>
-    (G.tut
-      ? [['Throttle'], ['Air brake'], ['Fire'], ['Ship skill'], []][G.tut.i] || []
-      : G.sector
-        ? ['Throttle', 'Air brake', 'Fire', 'Tool', 'Boost', 'View', 'Engines', 'Landing gear']
-        : ['Throttle', 'Air brake', 'Fire', 'Boost', 'Flares', 'Repair']
-    ).includes(x[0]),
+  const visible = G.tut
+    ? [['Throttle'], ['Air brake'], ['Fire'], ['Ship skill'], []][G.tut.i] || []
+    : G.sector
+      ? ['Throttle', 'Air brake', 'Fire', 'Tool', 'Boost', 'View', 'Engines', 'Landing gear']
+      : ['Throttle', 'Air brake', 'Fire', 'Boost', 'Flares', 'Repair'];
+  const controls = CTLMAP.filter(
+    x => visible.includes(x[0]) || (PAD.active && ['Steer', 'Strafe', 'Roll', 'Up/down'].includes(x[0])),
   );
-  const sig = controls.map(([, ...a]) => a.map(k => BK[k]).join(',')).join('|');
+  const name = a =>
+    PAD.active
+      ? padActionName(a, true)
+      : {
+          'Mouse0': 'LMB',
+          'Mouse2': 'RMB',
+          'ShiftLeft': 'Shift',
+          'ShiftRight': 'Shift',
+          'ControlLeft': 'Ctrl',
+          'ControlRight': 'Ctrl',
+        }[BK[a]] || keyName(BK[a]);
+  const device = PAD.active ? 'controller' : 'keyboard',
+    sig = device + '|' + controls.map(([label, ...a]) => label + ':' + a.map(name).join(',')).join('|');
   if (e._s !== sig) {
     e._s = sig;
-    const name = k =>
-      ({
-        'Mouse0': 'LMB',
-        'Mouse2': 'RMB',
-        'ShiftLeft': 'Shift',
-        'ShiftRight': 'Shift',
-        'ControlLeft': 'Ctrl',
-        'ControlRight': 'Ctrl',
-      })[k] || keyName(k);
+    e.dataset.device = device;
+    e.setAttribute('aria-label', PAD.active ? 'Controller flight controls' : 'Keyboard and mouse flight controls');
     e.innerHTML = controls
       .map(
         ([label, ...a]) =>
-          `<div>${a.map(k => `<kbd data-held="${k}">${esc(name(BK[k]))}</kbd>`).join('/')} ${label}</div>`,
+          `<div>${a.map(k => `<kbd data-held="${k}" title="${esc(PAD.active ? padActionName(k) : keyName(BK[k]))}">${esc(name(k))}</kbd>`).join('/')} ${label}</div>`,
       )
       .join('');
   }
-  for (const k of e.querySelectorAll('[data-held]')) k.classList.toggle('on', !!K[BK[k.dataset.held]]);
+  for (const k of e.querySelectorAll('[data-held]')) k.classList.toggle('on', controlHeld(k.dataset.held));
 }
 function engineHUD() {
   const h = $('#landinghint'),
@@ -8482,7 +8691,7 @@ function engineHUD() {
   h.textContent = d
     ? `BERTH ${String(d.number).padStart(2, '0')} · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads automatically below 80 m' : ''}`
     : P?.alive && G.engineOff
-      ? 'Quiet running · ' + keyName(BK.engine) + ' to restart'
+      ? 'Untargetable · ' + (PAD.active ? padName(BP.engine) : keyName(BK.engine)) + ' to restart'
       : '';
 }
 // ---------- the station: vault, refinery, crafting, sector fit
@@ -8642,6 +8851,11 @@ function badge(r) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="${t[2]}" opacity=".18"/><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="none" stroke="${t[2]}" stroke-width="2.5"/><path d="M32 15 47 24v16l-15 9-15-9V24Z" fill="${t[2]}"/><text x="32" y="38" text-anchor="middle" font-family="Oxanium" font-weight="800" font-size="13" fill="#0a0e16">${t[1][0]}</text></svg>`;
 }
 function renderMenu() {
+  const fc = $('#freecam');
+  fc.disabled = !freecamAvailable();
+  fc.title = fc.disabled
+    ? 'Join a sector to use Freecam.'
+    : 'Explore with a detached camera. Your ship stays in the live world.';
   const t = tier(me.rating),
     nx = TIERS.find(x => x[0] > me.rating);
   const pct = nx ? ((me.rating - t[0]) / (nx[0] - t[0])) * 100 : 100;
@@ -8808,7 +9022,8 @@ function renderStarter() {
 function renderHangar() {
   renderGardenOptions();
   const l = me.lo,
-    wx = o => `${o.type} · ${Math.round(o.dmg / o.rof)} dps · ${Math.round(o.spd * o.life)} m`,
+    wx = o =>
+      `${o.type} · ${Math.round(o.dmg / o.rof)} dps · ${Math.round(o.beam ? o.range : o.spd * o.life)} m${o.beam ? ' beam' : ''}`,
     tab = G.htab || 'ship';
   $('#hcr').textContent = `${me.credits} credits`;
   $$('[data-htab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.htab === tab)));
@@ -9536,6 +9751,110 @@ document.addEventListener('keydown', e => {
   stationTab(tabs[n].dataset.stab);
   tabs[n].focus();
 });
+// Local camera only. The real ship remains in the server simulation.
+const FREECAM = { pos: new T.Vector3(), angles: new T.Euler(0, 0, 0, 'YXZ'), move: new T.Vector3(), sector: null };
+function freecamAvailable() {
+  return !!(R && N.ok && G.state === 'match' && P?.alive && G.sector && !G.tut && !G.hack && G.cd <= 0 && !XR.on);
+}
+function freecamClearInput() {
+  for (const k in K) K[k] = false;
+  G.skLatch = 0;
+  G.skPrev = {};
+  G.cur.x = G.cur.y = 0;
+  PAD.steer = false;
+  PAD.b.forEach((held, i) => {
+    if (held) PAD.used.add(i);
+  });
+}
+function startFreecam() {
+  if (!freecamAvailable()) return;
+  G.released = true;
+  G.freecam = true;
+  FREECAM.sector = G.sector;
+  P.thr = 0;
+  freecamClearInput();
+  $$('.screen').forEach(e => e.classList.remove('on', 'ov'));
+  $('#pause').classList.remove('on');
+  $('#freecam-panel').hidden = false;
+  $('#hud').classList.add('freecam');
+  FREECAM.pos
+    .set(0, P.r + 5, P.r * 4 + 12)
+    .applyQuaternion(P.vq)
+    .add(P.vpos);
+  FREECAM.angles.setFromQuaternion(P.vq, 'YXZ');
+  cam.position.copy(FREECAM.pos);
+  cam.quaternion.setFromEuler(FREECAM.angles);
+  cam.fov = me.set.fov;
+  cam.updateProjectionMatrix();
+  COCK.visible = false;
+  preview.visible = false;
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  unlockPointer();
+  freecamHint();
+}
+function stopFreecam(menu = true) {
+  if (!G.freecam) return;
+  G.freecam = false;
+  freecamClearInput();
+  $('#freecam-panel').hidden = true;
+  $('#hud').classList.remove('freecam');
+  unlockPointer();
+  if (P) {
+    G.camQ = P.vq.clone();
+    cam.fov = me.set.fov;
+    cam.updateProjectionMatrix();
+  }
+  if (menu && G.state === 'match' && P?.alive) show('menu');
+}
+function freecamLook(dx, dy) {
+  FREECAM.angles.y -= dx * 0.002 * me.set.sens;
+  FREECAM.angles.x = clamp(
+    FREECAM.angles.x - dy * 0.002 * me.set.sens * (me.set.inv ? -1 : 1),
+    -Math.PI * 0.49,
+    Math.PI * 0.49,
+  );
+}
+function freecamHint() {
+  const key = a => (PAD.active ? padActionName(a, true) : keyName(BK[a]));
+  const text = `${PAD.active ? steerStick() : 'Drag mouse'} to look · ${key('thrUp')}/${key('thrDown')} forward/back · ${key('strafeL')}/${key('strafeR')} strafe · ${key('up')}/${key('down')} rise/lower · ${key('boost')} faster · ${PAD.active ? padName(BP.menu) : 'Esc'} exit`;
+  setT($('#freecam-controls'), text);
+  setT(
+    $('#freecam-ship'),
+    G.engineOff
+      ? 'Your ship is coasting with engines off. The world keeps running.'
+      : `Your ship is braking · ${Math.round(P.vel.length())} m/s. The world keeps running.`,
+  );
+}
+function freecamUpdate(dt) {
+  if (!freecamAvailable() || G.sector !== FREECAM.sector) {
+    stopFreecam(false);
+    return false;
+  }
+  FREECAM.angles.y -= PAD.rx * dt * 1.8 * me.set.padSens;
+  FREECAM.angles.x = clamp(
+    FREECAM.angles.x - PAD.ry * dt * 1.8 * me.set.padSens * (me.set.padInv ? -1 : 1),
+    -Math.PI * 0.49,
+    Math.PI * 0.49,
+  );
+  cam.quaternion.setFromEuler(FREECAM.angles);
+  FREECAM.move.set(
+    clamp((act('strafeR') ? 1 : 0) - (act('strafeL') ? 1 : 0) + PAD.lx, -1, 1),
+    (act('up') ? 1 : 0) - (act('down') ? 1 : 0),
+    clamp((act('thrDown') ? 1 : 0) - (act('thrUp') ? 1 : 0) + PAD.ly, -1, 1),
+  );
+  if (FREECAM.move.lengthSq() > 1) FREECAM.move.normalize();
+  FREECAM.move.applyQuaternion(cam.quaternion);
+  FREECAM.pos.addScaledVector(FREECAM.move, dt * (act('boost') ? 240 : 60));
+  const limit = G.bound || S.ARENA;
+  if (FREECAM.pos.length() > limit) FREECAM.pos.setLength(limit);
+  cam.position.copy(FREECAM.pos);
+  COCK.visible = false;
+  preview.visible = false;
+  freecamHint();
+  return true;
+}
+$('#freecam').addEventListener('click', startFreecam);
+$('#freecam-exit').addEventListener('click', () => stopFreecam());
 // Shared, culled creature geometry. GPU resources live in a bounded 45-entry cache;
 // each hooked instance only owns its Group, so removing it cannot invalidate icons.
 const FISH_ART = { meshes: new Map(), icons: new Map(), renderer: null, scene: null, halo: null };
@@ -9712,11 +10031,11 @@ function fishCreatureTick(s, f, dt) {
     Math.sin(f.creatureAge * 4) * 0.12,
   );
 }
-// Local WebGL appearance comparison. No gameplay or collision changes.
+// WebGL graphics settings. No gameplay or collision changes.
 const VIS_FEATURES = {
   materials: 'Ship finishes',
   bloom: 'Selective bloom',
-  shadows: 'Landing-pad shadows',
+  shadows: 'Ship + asteroid shadows',
   combat: 'Engine exhaust + shield impacts',
   atmosphere: 'Nebula + cloud atmosphere',
   detail: 'Crevice shading + surface detail',
@@ -9741,6 +10060,31 @@ const VIS_BASE = {
   sunPosition: sun.position.clone(),
   sunTarget: sun.target.position.clone(),
 };
+// One local sun map, bounded independently of render scale or sector size.
+const VIS_SHADOW_LEVELS = {
+  low: { radius: 96, map: 1024, hz: 30, calls: 48, triangles: 100000 },
+  medium: { radius: 144, map: 2048, hz: 45, calls: 96, triangles: 240000 },
+  high: { radius: 192, map: 2048, hz: 60, calls: 160, triangles: 500000 },
+};
+const VIS_SHADOW = {
+  quality: '',
+  sector: null,
+  last: -Infinity,
+  updates: 0,
+  calls: 0,
+  triangles: 0,
+  candidates: 0,
+  skipped: 0,
+  casters: [],
+  center: new T.Vector3(),
+  sphere: new T.Sphere(),
+  offset: new T.Vector3(),
+  direction: VIS_BASE.sunPosition.clone().sub(VIS_BASE.sunTarget).normalize(),
+  right: new T.Vector3(),
+  up: new T.Vector3(),
+};
+VIS_SHADOW.right.crossVectors(new T.Vector3(0, 1, 0), VIS_SHADOW.direction).normalize();
+VIS_SHADOW.up.crossVectors(VIS_SHADOW.direction, VIS_SHADOW.right);
 const VIS_MATS = [
   new T.MeshPhysicalMaterial({
     vertexColors: true,
@@ -9832,13 +10176,19 @@ function visualSync() {
       if (!cloaked) body.material = o.userData.visualMaterial || MAT_BODY;
       o.traverse(m => {
         if (m.isMesh) {
-          m.castShadow = on && VIS.features.shadows && !cloaked && !m.userData.visualFX;
-          m.receiveShadow = m.castShadow;
+          const solid =
+            !m.userData.visualFX &&
+            (Array.isArray(m.material) ? m.material : [m.material]).some(
+              mat => !mat.isMeshBasicMaterial && !mat.transparent,
+            );
+          m.userData.visualShadowShip = solid && !cloaked;
+          m.receiveShadow = on && VIS.features.shadows && solid && !cloaked;
+          if (!m.receiveShadow) m.castShadow = false;
         }
       });
     } else if (o.userData.visualSurface) {
-      o.castShadow = on && VIS.features.shadows;
-      o.receiveShadow = o.castShadow;
+      o.receiveShadow = on && VIS.features.shadows;
+      if (!o.receiveShadow) o.castShadow = false;
     }
   });
   if (on) {
@@ -9851,12 +10201,106 @@ function visualSync() {
   }
 }
 function visualShadow() {
+  const state = VIS_SHADOW,
+    on = VIS.active && VIS.features.shadows;
+  if (!on) {
+    sun.castShadow = false;
+    state.last = -Infinity;
+    state.calls = state.triangles = state.candidates = state.skipped = 0;
+    for (const m of state.casters) m.castShadow = false;
+    state.casters.length = 0;
+    VIS.shadowPad = -1;
+    return;
+  }
+  const quality = VIS_SHADOW_LEVELS[me.set.quality] ? me.set.quality : 'high',
+    cfg = VIS_SHADOW_LEVELS[quality],
+    now = performance.now(),
+    focus = G.freecam ? cam.position : P?.pos || cam.position;
+  const changed = state.quality !== quality || state.sector !== G.sector;
+  // Never move the light between map refreshes. Refresh immediately after jumps,
+  // sector/quality changes or re-enabling, even when the low-quality timer is held.
+  if (!changed && now - state.last < 1000 / cfg.hz && state.center.distanceToSquared(focus) < (cfg.radius * 0.25) ** 2)
+    return;
+  if (state.quality !== quality) {
+    if (sun.shadow.map && sun.shadow.map.width !== cfg.map) {
+      sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
+    sun.shadow.mapSize.set(cfg.map, cfg.map);
+    Object.assign(sun.shadow.camera, {
+      left: -cfg.radius,
+      right: cfg.radius,
+      top: cfg.radius,
+      bottom: -cfg.radius,
+      near: 1,
+      far: cfg.radius * 6,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+  }
+  state.quality = quality;
+  state.sector = G.sector;
+  state.last = now;
+  state.updates++;
+  state.center.copy(focus);
+  // Snap in light-space, so flying does not crawl the texel grid over surfaces.
+  const texel = (2 * cfg.radius) / cfg.map;
+  for (const axis of [state.right, state.up]) {
+    const d = state.center.dot(axis);
+    state.center.addScaledVector(axis, Math.round(d / texel) * texel - d);
+  }
+  sun.castShadow = true;
+  sun.target.position.copy(state.center);
+  sun.position.copy(state.center).addScaledVector(state.direction, cfg.radius * 3);
+  sun.target.updateMatrixWorld();
+  scene.updateMatrixWorld(true);
+  for (const m of state.casters) m.castShadow = false;
+  state.casters.length = 0;
+  const candidates = [];
+  scene.traverseVisible(m => {
+    if (!m.isMesh || !m.receiveShadow || !(m.userData.visualShadowShip || m.userData.visualSurface)) return;
+    const source = m.isInstancedMesh ? m : m.geometry;
+    if (!source.boundingSphere) source.computeBoundingSphere();
+    state.sphere.copy(source.boundingSphere).applyMatrix4(m.matrixWorld);
+    const r = state.sphere.radius,
+      d = state.offset.copy(state.sphere.center).sub(state.center);
+    // Include offscreen sunward occluders, but exclude distant/lateral geometry.
+    if (
+      Math.abs(d.dot(state.right)) > cfg.radius + r ||
+      Math.abs(d.dot(state.up)) > cfg.radius + r ||
+      Math.abs(d.dot(state.direction)) > cfg.radius * 3 + r
+    )
+      return;
+    const g = m.geometry,
+      triangles = ((g.index ? g.index.count : g.attributes.position.count) / 3) * (m.isInstancedMesh ? m.count : 1),
+      calls = Array.isArray(m.material) ? g.groups.length : 1;
+    candidates.push({
+      m,
+      triangles,
+      calls,
+      ship: !!m.userData.visualShadowShip,
+      distance: Math.max(0, d.length() - r),
+    });
+  });
+  candidates.sort((a, b) => Number(b.ship) - Number(a.ship) || a.distance - b.distance || a.m.id - b.m.id);
+  state.calls = state.triangles = state.skipped = 0;
+  state.candidates = candidates.length;
+  for (const c of candidates) {
+    if (state.calls + c.calls > cfg.calls || state.triangles + c.triangles > cfg.triangles) {
+      state.skipped++;
+      continue;
+    }
+    c.m.castShadow = true;
+    state.casters.push(c.m);
+    state.calls += c.calls;
+    state.triangles += c.triangles;
+  }
+  R.shadowMap.needsUpdate = true;
+  // Retain the pad diagnostic for older local review tools; it no longer gates shadows.
   let index = -1;
-  if (VIS.features.shadows && G.sector === 'hub') {
-    const p = P?.pos || cam.position;
+  if (G.sector === 'hub') {
     let distance = 180 * 180;
     S.HUB_PADS.forEach((pad, i) => {
-      const d = (p.x - pad.x) ** 2 + (p.z - pad.z) ** 2 + (p.y - pad.y) ** 2;
+      const d = (focus.x - pad.x) ** 2 + (focus.z - pad.z) ** 2 + (focus.y - pad.y) ** 2;
       if (d < distance) {
         distance = d;
         index = i;
@@ -9864,18 +10308,6 @@ function visualShadow() {
     });
   }
   VIS.shadowPad = index;
-  sun.castShadow = index >= 0;
-  if (index >= 0) {
-    const p = S.HUB_PADS[index];
-    sun.target.position.set(p.x, p.y, p.z);
-    sun.position.copy(VIS_BASE.sunPosition).normalize().multiplyScalar(230).add(sun.target.position);
-    sun.target.updateMatrixWorld();
-    R.shadowMap.needsUpdate = true;
-  } else {
-    sun.position.copy(VIS_BASE.sunPosition);
-    sun.target.position.copy(VIS_BASE.sunTarget);
-    sun.target.updateMatrixWorld();
-  }
 }
 const VIS_VERTEX = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 function visualPipeline() {
@@ -10055,20 +10487,18 @@ function visualRender() {
 function setVisualMode(enabled, persist = true) {
   enabled = !!enabled;
   if (enabled && !visualSupported()) {
-    VIS.error = 'This comparison uses WebGL outside VR.';
+    VIS.error = 'Enhanced graphics require WebGL outside VR.';
     return false;
   }
   if (enabled === VIS.active) return true;
   try {
     if (enabled && !VIS.ready) {
       VIS.pipe = visualPipeline();
-      sun.shadow.mapSize.set(2048, 2048);
-      Object.assign(sun.shadow.camera, { left: -64, right: 64, top: 64, bottom: -64, near: 1, far: 500 });
-      sun.shadow.camera.updateProjectionMatrix();
-      sun.shadow.bias = -0.0002;
+      sun.shadow.bias = -0.0001;
       sun.shadow.normalBias = 0.08;
       VIS.ready = true;
     }
+    VIS_SHADOW.last = -Infinity;
     VIS.active = enabled;
     VIS.error = '';
     VIS.sector = null;
@@ -10093,6 +10523,7 @@ function setVisualMode(enabled, persist = true) {
     }
     visualSync();
     if (enabled) visualResize();
+    else visualShadow();
     // Shadow-map enable/disable changes shader defines even when material identity is shared.
     scene.traverse(o => {
       if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
@@ -10102,14 +10533,8 @@ function setVisualMode(enabled, persist = true) {
     VIS.cpu = [];
     if (persist) {
       me.set.visuals = enabled;
-      me.set.showFps = true;
       saveMe();
-      const u = new URL(location.href);
-      if (u.searchParams.has('visuals')) {
-        u.searchParams.set('visuals', enabled ? 'after' : 'before');
-        history.replaceState(null, '', u);
-      }
-      notice(enabled ? 'AFTER · enhanced WebGL graphics' : 'BEFORE · original WebGL look');
+      notice(enabled ? 'Enhanced graphics on' : 'Enhanced graphics off');
     }
     return true;
   } catch (e) {
@@ -10130,13 +10555,14 @@ function setVisualFeature(key, enabled) {
   VIS.times = [];
   VIS.cpu = [];
   VIS.skipUntil = performance.now() + 1200;
+  VIS_SHADOW.last = -Infinity;
   visualSync();
   scene.traverse(o => {
     if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
   });
 }
 function visualSettingsHTML() {
-  return `<div class="sg"><h3>Local visual comparison</h3><label class="sr"><span>Enhanced graphics</span><input type="checkbox" data-visuals ${VIS.active ? 'checked' : ''}${visualSupported() ? '' : ' disabled'}><span class="v">${VIS.active ? 'AFTER' : 'BEFORE'}</span></label><p class="note">F8 switches the original and enhanced look instantly; the camera stays in place. Switching enables the frame-rate readout. Keep the same view and graphics settings when comparing.</p>${Object.entries(
+  return `<div class="sg"><h3>Graphics effects</h3><label class="sr"><span>Enhanced graphics</span><input type="checkbox" data-visuals ${VIS.active ? 'checked' : ''}${visualSupported() ? '' : ' disabled'}><span class="v">${VIS.active ? 'ON' : 'OFF'}</span></label><p class="note">Enhanced graphics are on by default. Adjust the preset, effects quality and render scale below to balance detail and performance, or disable individual effects here.</p>${Object.entries(
     VIS_FEATURES,
   )
     .map(
@@ -10145,7 +10571,7 @@ function visualSettingsHTML() {
     )
     .join(
       '',
-    )}<p class="note">Surface detail adds baked voxel crevice shading and fine material grain. Atmosphere uses animated shaders; shield ripples respond to impacts. These effects do not change gameplay.</p><p class="note" id="visual-summary">${visualSummary()}</p>${VIS.error ? `<p class="note">${esc(VIS.error)}</p>` : ''}</div>`;
+    )}<p class="note">Shadows follow your ship in every sector; Video quality controls their range and cost. Surface detail adds baked voxel crevice shading and fine material grain. Atmosphere uses animated shaders; shield ripples respond to impacts. These effects do not change gameplay.</p>${VIS.error ? `<p class="note">${esc(VIS.error)}</p>` : ''}</div>`;
 }
 function visualSummary() {
   return ['before', 'after']
@@ -10175,8 +10601,7 @@ function visualMeasure(raw, cpu) {
   if (e) e.textContent = visualSummary();
 }
 function visualInit() {
-  const choice = new URLSearchParams(location.search).get('visuals');
-  if (choice === 'after' || (choice !== 'before' && me.set.visuals)) setVisualMode(true, false);
+  if (me.set.visuals) setVisualMode(true, false);
 }
 // Optional WebGL appearance only. Shared game rules remain untouched.
 const VIS_TIME = { value: 0 },
@@ -10509,7 +10934,7 @@ const ACTIONS = [
   ['down', 'Thrust down', 'ControlLeft', 1],
   ['rollL', 'Roll left', 'KeyQ', 4],
   ['rollR', 'Roll right', 'KeyE', 5],
-  ['boost', 'Boost', 'ShiftLeft', 2],
+  ['boost', 'Boost', 'ShiftLeft', 10],
   ['flare', 'Flares', 'KeyF', 3],
   ['repair', 'Repair kit', 'KeyR', 12],
   ['skill', 'Ship skill', 'KeyC', 14],
@@ -10518,9 +10943,9 @@ const ACTIONS = [
   ['chat', 'Chat (sector)', 'Enter', null],
   ['invite', 'Invite aimed pilot to party', 'KeyG', null],
   ['accept', 'Accept party invite', 'KeyU', null],
-  ['brake', 'Air brake (full stop)', 'KeyY', null],
-  ['engine', 'Engines on / off', 'KeyX', null],
-  ['gear', 'Landing gear up / down', 'KeyN', null],
+  ['brake', 'Air brake (hold to slow to a stop)', 'KeyY', 2],
+  ['engine', 'Engines on / off', 'KeyX', [8, 12]],
+  ['gear', 'Landing gear up / down', 'KeyN', [8, 13]],
   ['pov', 'Switch view (cockpit / chase)', 'KeyV', 11],
   ['board', 'Scoreboard (hold)', 'Tab', 8],
   ['menu', 'Release controls', 'Escape', 9],
@@ -10546,12 +10971,23 @@ const PADNAMES = [
 ];
 const BK = {},
   BP = {};
+function samePadBind(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 function refreshBinds() {
   for (const [a, , k, p] of ACTIONS) {
     const o = me.set.binds[a] || {};
     BK[a] = o.k !== undefined ? o.k : k;
     BP[a] = o.p !== undefined ? o.p : p;
   }
+  // New defaults must not steal an explicitly saved custom button assignment.
+  for (const [a] of ACTIONS)
+    if (
+      me.set.binds[a]?.p === undefined &&
+      BP[a] != null &&
+      ACTIONS.some(([b]) => b !== a && me.set.binds[b]?.p !== undefined && samePadBind(BP[a], BP[b]))
+    )
+      BP[a] = null;
   if (me.set.binds.gear?.k === undefined && ACTIONS.some(([a]) => a !== 'gear' && BK[a] === BK.gear))
     BK.gear = ['KeyN', 'KeyJ', 'KeyB', 'KeyM'].find(k => !ACTIONS.some(([a]) => a !== 'gear' && BK[a] === k)) || '';
 }
@@ -10579,12 +11015,67 @@ const keyName = c =>
               Enter: 'Enter',
               Backquote: '`',
             }[c] || c.replace(/^Arrow/, 'Arrow ');
-const padName = i => (i === null || i === undefined ? '—' : PADNAMES[i] || 'Button ' + i);
-const PAD = { gp: null, b: [], prev: [], lx: 0, ly: 0, rx: 0, ry: 0, name: '', active: false, navT: 0 };
+const padName = i =>
+  Array.isArray(i)
+    ? i.map(padName).join(' + ')
+    : i === null || i === undefined
+      ? 'Unbound'
+      : PADNAMES[i] || 'Button ' + i;
+const PAD = {
+  gp: null,
+  b: [],
+  prev: [],
+  used: new Set(),
+  lx: 0,
+  ly: 0,
+  rx: 0,
+  ry: 0,
+  name: '',
+  active: false,
+  navT: 0,
+};
+function padDown(binding, buttons) {
+  return binding != null && (Array.isArray(binding) ? binding.every(i => buttons[i]) : !!buttons[binding]);
+}
+function padHeld(binding) {
+  return padDown(binding, PAD.b) && (Array.isArray(binding) || !PAD.used.has(binding));
+}
+function padBindingEdge(binding) {
+  return padHeld(binding) && !padDown(binding, PAD.prev);
+}
+const moveStick = () => (me.set.padSwap ? 'Right stick' : 'Left stick');
+const steerStick = () => (me.set.padSwap ? 'Left stick' : 'Right stick');
+function padActionName(a, compact = false) {
+  const direction = { thrUp: '↑', thrDown: '↓', strafeL: '←', strafeR: '→' }[a],
+    stick = compact ? (me.set.padSwap ? 'RS' : 'LS') : moveStick();
+  if (a === 'steer') return compact ? (me.set.padSwap ? 'LS' : 'RS') : steerStick();
+  const button = padName(BP[a]),
+    name = compact
+      ? button
+          .replaceAll('Left stick press', 'L3')
+          .replaceAll('Right stick press', 'R3')
+          .replaceAll(' + ', '+')
+          .replaceAll('D-pad up', 'D↑')
+          .replaceAll('D-pad down', 'D↓')
+          .replaceAll('D-pad left', 'D←')
+          .replaceAll('D-pad right', 'D→')
+      : button;
+  return direction ? stick + ' ' + direction + (BP[a] == null ? '' : ' / ' + name) : name;
+}
+function controlHeld(a) {
+  if (!PAD.active) return !!K[BK[a]];
+  return !!(
+    padHeld(BP[a]) ||
+    (a === 'thrUp' && PAD.ly < 0) ||
+    (a === 'thrDown' && PAD.ly > 0) ||
+    (a === 'strafeL' && PAD.lx < 0) ||
+    (a === 'strafeR' && PAD.lx > 0) ||
+    (a === 'steer' && (PAD.rx || PAD.ry))
+  );
+}
 function act(a) {
-  const k = BK[a],
-    p = BP[a];
-  return !!((k && K[k]) || (p !== null && p !== undefined && PAD.b[p]));
+  const k = BK[a];
+  return !!((k && K[k]) || padHeld(BP[a]));
 }
 const padEdge = i => PAD.b[i] && !PAD.prev[i];
 function rumble(strong, weak, ms) {
@@ -10617,16 +11108,22 @@ function pollPad(dt) {
   PAD.gp = gp;
   if (!gp) {
     PAD.b = [];
+    PAD.used.clear();
     PAD.lx = PAD.ly = PAD.rx = PAD.ry = 0;
     PAD.name = '';
+    PAD.active = false;
+    PAD.steer = false;
     return;
   }
   PAD.name = gp.id.replace(/\(.*?\)/g, '').trim() || 'Controller';
   PAD.b = gp.buttons.map(b => b.pressed || b.value > 0.35);
-  if (G.state === 'match' && !G.released)
-    PAD.b.forEach((v, i) => {
-      if (v && !PAD.prev[i]) latchSkill(i, true);
-    });
+  // A combination consumes its component buttons until each is released. This
+  // prevents repair/hack/scoreboard from firing during or after a utility chord.
+  for (const i of PAD.used) if (!PAD.b[i]) PAD.used.delete(i);
+  for (const binding of Object.values(BP))
+    if (Array.isArray(binding) && padDown(binding, PAD.b)) for (const i of binding) PAD.used.add(i);
+  if (G.state === 'match' && !G.released && !topOverlay())
+    for (const [a] of ACTIONS) if (padBindingEdge(BP[a])) latchSkill(a, true);
   const ax = gp.axes,
     sw = me.set.padSwap;
   let [lx, ly] = dead(ax[sw ? 2 : 0] || 0, ax[sw ? 3 : 1] || 0),
@@ -10636,6 +11133,10 @@ function pollPad(dt) {
   PAD.rx = rx;
   PAD.ry = ry;
   if (PAD.b.some(x => x) || lx || ly || rx || ry) PAD.active = true;
+  if (G.freecam) {
+    if (padBindingEdge(BP.menu) || padEdge(9)) stopFreecam();
+    return;
+  }
   // menu navigation when you're not flying
   const flying = G.state === 'match' && !G.released && !topOverlay();
   if (!flying && !capture && !(G.state === 'match' && G.released && !topOverlay())) {
@@ -10672,9 +11173,9 @@ function pollPad(dt) {
     return;
   }
   if (G.state === 'match') {
-    if (!G.released && padEdge(BP.engine)) toggleEngine();
-    if (!G.released && padEdge(BP.gear)) toggleGear();
-    if (padEdge(BP.menu)) {
+    if (flying && padBindingEdge(BP.engine)) toggleEngine();
+    if (flying && padBindingEdge(BP.gear)) toggleGear();
+    if (padBindingEdge(BP.menu)) {
       if (G.released && !topOverlay('setov')) takeStick();
       else if (!G.released && G.cd <= COUNTDOWN) release();
     }
@@ -10723,7 +11224,6 @@ function padBack() {
     show('menu');
 }
 addEventListener('gamepadconnected', () => {
-  PAD.active = true;
   if ($('#setov').classList.contains('on')) renderSettings();
 });
 addEventListener('gamepaddisconnected', () => {
@@ -10754,10 +11254,10 @@ function renderSettings() {
   let h = '';
   if (setTab === 'controls') {
     h += `<div class="sg"><h3>Mouse</h3>${range('sens', 'Mouse sensitivity', 0.2, 3, 0.05, v => (+v).toFixed(2))}${check('inv', 'Invert Y')}${check('showControls', 'Show controls')}</div>
-  <div class="sg"><h3>Controller</h3><p class="note">${PAD.gp ? `Connected: ${esc(PAD.name)}` : 'No controller detected. Press any button on it to connect.'} Right stick steers, left stick throttles and strafes.</p>
+  <div class="sg"><h3>Controller</h3><p class="note">${PAD.gp ? `Connected: ${esc(PAD.name)}` : 'No controller detected. Press any button on it to connect.'} ${steerStick()} steers; ${moveStick().toLowerCase()} throttles and strafes. LS / RS mean left / right stick; L3 / R3 mean stick press. Button labels use the standard Xbox layout.</p>
   ${range('padSens', 'Stick sensitivity', 0.4, 2, 0.1, v => (+v).toFixed(1))}${range('padDead', 'Stick deadzone', 0.05, 0.35, 0.01, pct)}${check('padInv', 'Invert pitch on controller')}${check('padSwap', 'Swap sticks')}${check('rumble', 'Vibration')}</div>
-  <div class="sg"><h3>Bindings</h3><table class="binds"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press a controller button…' : BP[a] == null && ['thrUp', 'thrDown', 'strafeL', 'strafeR'].includes(a) ? 'Left stick' : padName(BP[a])}</button></td></tr>`).join('')}</tbody></table>
-  <p class="note">Steering is always the mouse or the right stick. Mouse wheel also changes throttle.</p><div><button class="btn" id="resetbinds">Reset bindings to defaults</button></div></div>`;
+  <div class="sg"><h3>Bindings</h3><table class="binds"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press buttons together, then release…' : padActionName(a)}</button></td></tr>`).join('')}</tbody></table>
+  <p class="note">Steering is always the mouse or the ${steerStick().toLowerCase()}. Mouse wheel also changes throttle. Default utility bindings: hold View, then press D-pad up for engines or D-pad down for landing gear. To rebind, press a button or combination together, then release all buttons. Unbound actions need an assignment here.</p><div><button class="btn" id="resetbinds">Reset bindings to defaults</button></div></div>`;
   } else if (setTab === 'audio') {
     h += `<div class="sg">${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
   } else {
@@ -10802,6 +11302,10 @@ function applySetting(k) {
     saveMe();
     const ps = document.querySelector('[data-preset]');
     if (ps) ps.value = 'custom';
+  }
+  if (k === 'padSwap') {
+    renderSettings();
+    return;
   }
   if (k === 'aa') {
     needReload = me.set.aa !== AA_BOOT;
@@ -10887,7 +11391,7 @@ document.addEventListener('change', e => {
 function setBind(a, dev, val) {
   const key = dev === 'k' ? 'k' : 'p';
   for (const [o] of ACTIONS)
-    if (o !== a && (dev === 'k' ? BK[o] : BP[o]) === val) {
+    if (o !== a && (dev === 'k' ? BK[o] === val : samePadBind(BP[o], val))) {
       me.set.binds[o] = Object.assign({}, me.set.binds[o], { [key]: dev === 'k' ? '' : null });
     }
   me.set.binds[a] = Object.assign({}, me.set.binds[a], { [key]: val });
@@ -10897,14 +11401,18 @@ function setBind(a, dev, val) {
   renderSettings();
 }
 function captureTick() {
-  if (!capture || capture.dev !== 'p') return;
-  if (!PAD.gp) return;
-  for (let i = 0; i < PAD.b.length; i++)
-    if (PAD.b[i] && !capture.held[i]) {
-      setBind(capture.a, 'p', i);
-      return;
-    }
-  capture.held = PAD.b.slice();
+  if (!capture || capture.dev !== 'p' || !PAD.gp) return;
+  if (!capture.buttons) {
+    if (capture.held.some((held, i) => held && PAD.b[i])) return;
+    capture.buttons = new Set();
+  }
+  PAD.b.forEach((held, i) => {
+    if (held) capture.buttons.add(i);
+  });
+  if (capture.buttons.size && !PAD.b.some(Boolean)) {
+    const buttons = [...capture.buttons].sort((a, b) => a - b);
+    setBind(capture.a, 'p', buttons.length === 1 ? buttons[0] : buttons);
+  }
 }
 
 // ---------- input
@@ -11330,6 +11838,10 @@ addEventListener('mousedown', e => {
     setBind(capture.a, 'k', 'Mouse' + e.button);
     return;
   }
+  if (G.freecam) {
+    if (e.target === cv) e.preventDefault();
+    return;
+  }
   if (G.state !== 'match') return;
   if (e.target !== cv && !e.target.closest('#hud')) return;
   if (e.target.closest('#tutp')) return;
@@ -11366,12 +11878,21 @@ addEventListener('contextmenu', e => {
 addEventListener(
   'wheel',
   e => {
+    if (e.deltaY) PAD.active = false;
     if (G.state === 'match' && P && !G.released) P.thr = clamp(P.thr - Math.sign(e.deltaY) * 0.1, S.THR_MIN, 1);
   },
   { passive: true },
 );
 addEventListener('mousemove', e => {
+  if (G.freecam) {
+    if ((e.buttons || G.locked) && (e.target === cv || G.locked)) {
+      PAD.active = false;
+      freecamLook(e.movementX, e.movementY);
+    }
+    return;
+  }
   if (G.state !== 'match' || G.released) return;
+  if (e.movementX || e.movementY) PAD.active = false;
   PAD.steer = false;
   const Rm = cursorR();
   if (G.locked) {
@@ -11402,6 +11923,7 @@ document.addEventListener('pointerlockchange', () => {
   if (was && !G.locked && G.state === 'match') release();
 }); // Esc (the browser eats the key) still opens the menu; zone changes keep the lock
 addEventListener('keydown', e => {
+  PAD.active = false;
   if (
     e.target instanceof Element &&
     e.target.matches('[data-stab]') &&
@@ -11442,12 +11964,13 @@ addEventListener('keydown', e => {
     (e.target.tagName === 'INPUT' && e.target.type === 'text')
   )
     return;
-  if (e.code === 'F8' && !Object.values(BK).includes('F8')) {
+  if (G.freecam) {
     e.preventDefault();
-    if (!e.repeat) {
-      setVisualMode(!VIS.active);
-      if ($('#setov').classList.contains('on')) renderSettings();
+    if (e.code === 'Escape' || e.code === BK.menu) {
+      if (!e.repeat) stopFreecam();
+      return;
     }
+    K[e.code] = true;
     return;
   }
   // Escape is also the browser's pointer-unlock key. Resume without capturing on
@@ -11548,6 +12071,7 @@ addEventListener('beforeunload', e => {
   }
 });
 addEventListener('blur', () => {
+  if (G.freecam) stopFreecam();
   for (const k in K) K[k] = false;
   applyAudio();
 });
@@ -11610,7 +12134,7 @@ async function enterVR() {
     return;
   }
   if (VIS.active) {
-    notice('Switch to BEFORE in Video settings before entering VR.');
+    notice('Turn off Enhanced graphics in Video settings before entering VR.');
     return;
   }
   let s;
@@ -11690,7 +12214,7 @@ function xrHud() {
 // VR controllers as a standard gamepad (used by pollPad when no real controller is connected)
 const XRMAP = [
   [0, 7, 6],
-  [1, 2, 3],
+  [1, 10, 3],
   [3, 9, 11],
   [4, 14, 0],
   [5, 12, 15],
@@ -11814,7 +12338,7 @@ function frame(now) {
         f = x => (x / n).toFixed(2),
         ri = R ? R.info.render : { calls: 0, triangles: 0 };
       $('#fps').textContent =
-        `${Math.round((fpsN * 1000) / fpsT)} fps · ${RENDERER.active} · ${VIS.active ? 'AFTER' : 'BEFORE'}${DYN.k < 1 ? ` · res ${Math.round(DYN.k * 100)}%` : ''} · ${(fpsT / fpsN).toFixed(1)} ms avg · ${fpsWorst.toFixed(1)} ms worst\nCPU ms  sim ${f(PROF.sim)} · fx ${f(PROF.fx)} · render ${f(PROF.ren)} · hud ${f(PROF.hud)} · ${ri.drawCalls ?? ri.calls} draws · ${Math.round(ri.triangles / 1000)}k tris\n${visualSummary()}`;
+        `${Math.round((fpsN * 1000) / fpsT)} fps · ${RENDERER.active} · ${VIS.active ? 'Enhanced' : 'Standard'}${DYN.k < 1 ? ` · res ${Math.round(DYN.k * 100)}%` : ''} · ${(fpsT / fpsN).toFixed(1)} ms avg · ${fpsWorst.toFixed(1)} ms worst\nCPU ms  sim ${f(PROF.sim)} · fx ${f(PROF.fx)} · render ${f(PROF.ren)} · hud ${f(PROF.hud)} · ${ri.drawCalls ?? ri.calls} draws · ${Math.round(ri.triangles / 1000)}k tris`;
       fpsN = 0;
       fpsT = 0;
       fpsWorst = 0;

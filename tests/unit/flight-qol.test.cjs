@@ -1,0 +1,129 @@
+const { test } = require('node:test'),
+  assert = require('node:assert/strict'),
+  T = require('three'),
+  S = require('./shared')(T);
+const idle = { yaw: 0, pitch: 0, roll: 0, strafe: 0, lift: 0, boost: false, brake: false };
+function ship(hull = 'fighter') {
+  const s = S.newShip({ lo: { ...S.DEFLO, hull } });
+  S.spawnAt(s, () => 0.5);
+  s.pos.set(0, 0, 0);
+  s.q.identity();
+  s.thr = 1;
+  return s;
+}
+test('braking is gradual, monotonic and reaches exact rest for every hull and direction', () => {
+  for (const hull of Object.keys(S.HULLS))
+    for (const direction of [
+      [0, 0, -1],
+      [0, 0, 1],
+      [1, 1, 1],
+    ]) {
+      const s = ship(hull),
+        axis = new T.Vector3(...direction).normalize(),
+        speed = s.st.spd * 1.65;
+      s.vel.copy(axis).multiplyScalar(speed);
+      S.fly(s, S.STEP, { ...idle, brake: true, boost: true, strafe: 1, lift: 1 });
+      assert.ok(s.vel.length() > speed * 0.98 && s.vel.length() < speed);
+      assert.equal(s.thr, 0);
+      assert.equal(s.boosting, false);
+      let previous = s.vel.length();
+      for (let i = 0; i < 240; i++) {
+        S.fly(s, S.STEP, { ...idle, brake: true });
+        const v = s.vel.length();
+        assert.ok(v <= previous + 1e-9);
+        assert.ok(s.vel.dot(axis) >= 0);
+        previous = v;
+      }
+      assert.equal(s.vel.length(), 0);
+      const p = s.pos.clone();
+      for (let i = 0; i < 60; i++) S.fly(s, S.STEP, { ...idle, brake: true });
+      assert.deepEqual(s.pos.toArray(), p.toArray());
+    }
+});
+test('braking distance is independent of timestep and speed cannot cross through zero', () => {
+  for (const speed of [0.01, 10, 80, 132]) {
+    const positions = [];
+    for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
+      const s = ship();
+      s.vel.set(speed, 0, 0);
+      for (let t = 0; t < 5; t += dt) S.fly(s, dt, { ...idle, brake: true });
+      assert.equal(s.vel.length(), 0);
+      const expected = (speed * speed) / (2 * s.st.spd * S.BRAKE_RATE);
+      assert.ok(Math.abs(s.pos.x - expected) < 1e-8);
+      positions.push(s.pos.x);
+    }
+    assert.ok(Math.max(...positions) - Math.min(...positions) < 1e-8);
+  }
+});
+test('turning still works while braking; engine-off coasting and committed skills remain', () => {
+  const s = ship();
+  s.vel.set(0, 0, -80);
+  const q = s.q.clone();
+  S.fly(s, 0.1, { ...idle, brake: true, yaw: 1 });
+  assert.ok(s.q.angleTo(q) > 0);
+  assert.equal(s.vel.x, 0);
+  const coast = ship();
+  coast.vel.set(12, 3, -40);
+  const v = coast.vel.clone();
+  S.fly(coast, 0.5, { ...idle, engineOff: true, brake: true });
+  assert.deepEqual(coast.vel.toArray(), v.toArray());
+  for (const skill of ['dashT', 'rmT']) {
+    const a = ship();
+    a[skill] = 1;
+    a.vel.set(0, 0, 0);
+    S.fly(a, 0.1, { ...idle, brake: true });
+    assert.ok(a.vel.length() > 0, skill);
+  }
+});
+test('holding boost through depletion yields recovery windows, not one-frame sputtering', () => {
+  for (const dt of [1 / 30, 1 / 60, 1 / 120]) {
+    const s = ship();
+    s.boostE = 0.06;
+    let recoveries = 0,
+      lastEmpty = null,
+      run = 0,
+      minRun = Infinity;
+    for (let i = 0; i < Math.round(6 / dt); i++) {
+      const prior = s.boostCooldown;
+      S.fly(s, dt, { ...idle, boost: true });
+      if (s.boostCooldown > prior + 0.5) {
+        recoveries++;
+        lastEmpty = i * dt;
+        if (run) minRun = Math.min(minRun, run);
+        run = 0;
+      } else if (s.boostCooldown > 0) {
+        assert.equal(s.boosting, false);
+      } else if (s.boosting && lastEmpty !== null) {
+        assert.ok(i * dt - lastEmpty >= S.BOOST_RECOVERY - dt - 1e-8);
+        run += dt;
+      }
+    }
+    assert.ok(recoveries >= 3 && recoveries <= 7);
+    assert.ok(minRun > 0.15);
+    assert.ok(s.boostE >= 0 && s.boostE <= 1);
+  }
+});
+test('releasing boost or cycling engines does not clear recovery; Hub/free boost and respawn work', () => {
+  const s = ship();
+  s.boostE = 0.021;
+  S.fly(s, S.STEP, { ...idle, boost: true });
+  assert.equal(s.boostCooldown, S.BOOST_RECOVERY);
+  S.fly(s, 0.2, { ...idle, engineOff: true });
+  assert.ok(s.boostCooldown > 0);
+  S.fly(s, 0.1, { ...idle, engineOff: false, boost: true });
+  assert.equal(s.boosting, false);
+  s.free = 1;
+  s.thr = 1;
+  S.fly(s, S.STEP, { ...idle, boost: true });
+  assert.equal(s.boosting, true);
+  s.free = 0;
+  s.hub = true;
+  S.fly(s, S.STEP, { ...idle, boost: true });
+  assert.equal(s.boostE, 1);
+  assert.equal(s.boostCooldown, 0);
+  s.hub = false;
+  s.boostCooldown = 0.8;
+  S.spawnAt(s, () => 0.5);
+  assert.equal(s.boostCooldown, 0);
+  assert.equal(s.boostE, 1);
+});
