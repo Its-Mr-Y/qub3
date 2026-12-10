@@ -139,7 +139,11 @@ async function until(fn, label) {
       const q = __q3;
       q.send({ t: 'tp', p: [0, 1800, 120], q: [0, 0, 0, 1] });
       q.P.thr = 0;
-      q.G.released = true;
+      // Keep braking through authoritative reconciliation; a one-time throttle
+      // assignment can be replaced by an older snapshot and fly past the peer.
+      q.G.released = false;
+      q.G.cur.x = q.G.cur.y = 0;
+      q.K.KeyY = true;
       q.show(null);
     });
     await sleep(300);
@@ -149,6 +153,7 @@ async function until(fn, label) {
       if (q.P.tgt?.id !== id) throw Error('Client failed to select powered target');
     }, info.id);
     await until(() => states.at(-1)?.my === info.id, 'server lock');
+    await page.waitForFunction(id => __q3.P.lk?.id === id, info.id);
     assert.equal(await page.evaluate(() => __q3.P.lk?.id), info.id);
     off = true;
     await page.waitForFunction(id => __q3.G.byId.get(id)?.engineOff, info.id);

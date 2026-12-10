@@ -229,6 +229,9 @@ server.stderr.on('data', d => (log += d));
       }
       return samples;
     });
+    // Wait for authoritative samples, not a screenshot/render-dependent wall-clock budget.
+    for (let i = 0; i < 100 && states.slice(boostAt).filter(s => s.bcd > 0).length <= 20; i++)
+      await page.waitForTimeout(100);
     await page.keyboard.up('ShiftLeft');
     const recovering = samples.filter(s => s.cd > 0.05 && s.cd < 0.75);
     assert.ok(recovering.length > 30 && recovering.every(s => !s.boost));

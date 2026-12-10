@@ -72,8 +72,13 @@ server.stderr.on('data', d => (log += d));
       );
       await page.waitForTimeout(120);
     };
-    const held = async (a, on = true) =>
+    const held = async (a, on = true) => {
+      await page.waitForFunction(
+        ({ a, on }) => document.querySelector('#controls [data-held="' + a + '"]').classList.contains('on') === on,
+        { a, on },
+      );
       assert.equal(await key(a).evaluate(e => e.classList.contains('on')), on, a + ' highlight');
+    };
     await device('keyboard');
     assert.equal(await key('thrUp').textContent(), 'W');
     await pad([], [0.05, 0.05, 0.05, 0.05]);
