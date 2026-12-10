@@ -55,6 +55,7 @@ const jobs = [
       'flight-qol.test.cjs',
       'engine-stealth.test.cjs',
       'pulse-beam.test.cjs',
+      'balance-hitreg.test.cjs',
     ],
   },
   { name: 'save-safety', args: ['--test', 'safety-fixes.test.cjs'], ports: [] },
