@@ -2,7 +2,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'quiet-hub.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -59,18 +59,47 @@ server.stdout.on('data', d => (log += d));
 server.stderr.on('data', d => (log += d));
 const sleep = ms => new Promise(r => setTimeout(r, ms)),
   errors = [];
+const authoritative = new WeakMap();
+async function untilState(page, predicate) {
+  for (let n = 0; n < 600; n++) {
+    const state = authoritative.get(page);
+    if (state && predicate(state)) return state;
+    await sleep(50);
+  }
+  throw Error('Authoritative flight state timed out: ' + JSON.stringify(authoritative.get(page)));
+}
 async function pilot(token) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('pageerror', e => errors.push(e.stack));
-  await page.addInitScript(t => {
-    localStorage.setItem('qub3_tok', JSON.stringify(t));
-    localStorage.setItem(
-      'qub3_me',
-      JSON.stringify({
-        set: { quality: 'high', preset: 'high', scale: 1, aa: true, bgMute: false, music: 0, fpsCap: 60 },
+  page.on('websocket', ws =>
+    ws.on('framereceived', ({ payload }) => {
+      const m = JSON.parse(payload);
+      if (m.t === 'm') authoritative.set(page, m);
+    }),
+  );
+  await page.addInitScript(
+    ({ token: t, graphics }) => {
+      localStorage.setItem('qub3_tok', JSON.stringify(t));
+      localStorage.setItem(
+        'qub3_me',
+        JSON.stringify({
+          set: graphics,
+        }),
+      );
+    },
+    {
+      token,
+      graphics: fixtureGraphics({
+        quality: 'high',
+        preset: 'high',
+        scale: 1,
+        aa: true,
+        bgMute: false,
+        music: 0,
+        fpsCap: 60,
       }),
-    );
-  }, token);
+    },
+  );
   await page.route('**/play', async route => {
     const response = await route.fetch();
     let html = await response.text();
@@ -110,6 +139,7 @@ async function pilot(token) {
   return page;
 }
 async function tp(page, p) {
+  await page.keyboard.down('y');
   await page.evaluate(p => {
     const q = __q3;
     q.G.engineOff = false;
@@ -117,11 +147,13 @@ async function tp(page, p) {
     q.P.thr = 0;
     q.send({ t: 'tp', p, q: [0, 0, 0, 1] });
   }, p);
-  await sleep(400);
+  await untilState(page, m => !m.eo && Math.hypot(...m.p.map((v, i) => v - p[i])) < 5);
+  await page.waitForFunction(p => !__q3.P.engineOff && __q3.P.pos.distanceTo(new THREE.Vector3(...p)) < 5, p);
+  await page.keyboard.up('y');
 }
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: [
@@ -146,16 +178,16 @@ async function tp(page, p) {
     document.querySelector('#hud2d').style.opacity = 1;
   });
   await tp(a, [0, 1400, 0]);
-  await a.evaluate(() => {
-    __q3.P.thr = 1;
-  });
+  await a.keyboard.down('w');
+  await untilState(a, m => !m.eo && Math.hypot(...m.v) > 45);
   await a.waitForFunction(() => __q3.P.vel.length() > 45);
+  await a.keyboard.up('w');
   await a.keyboard.press('x');
   await a.waitForFunction(() => __q3.P.engineOff);
-  await sleep(400);
-  const coast = await a.evaluate(() => ({ v: __q3.P.vel.toArray(), p: __q3.P.pos.toArray() }));
-  await sleep(2000);
-  const later = await a.evaluate(() => ({ v: __q3.P.vel.toArray(), p: __q3.P.pos.toArray() }));
+  // Measure two seconds of acknowledged simulation, independent of software GPU FPS.
+  const coast = await untilState(a, m => m.eo && Math.hypot(...m.v) > 40);
+  const later = await untilState(a, m => m.eo && m.ack >= coast.ack + 120);
+  await a.waitForFunction(v => __q3.P.vel.distanceTo(new THREE.Vector3(...v)) < 0.01, later.v, { polling: 50 });
   assert.ok(Math.hypot(...coast.v) > 40);
   assert.ok(
     Math.hypot(...coast.v.map((v, i) => v - later.v[i])) < 0.01,
@@ -179,7 +211,8 @@ async function tp(page, p) {
   const p = await a.evaluate(() => __q3.P.pos.toArray());
   await a.keyboard.down('w');
   await a.keyboard.down('Shift');
-  await sleep(600);
+  const landedStep = await a.evaluate(() => __q3.N.seq);
+  await a.waitForFunction(step => __q3.N.seq >= step + 36, landedStep);
   await a.keyboard.up('w');
   await a.keyboard.up('Shift');
   assert.ok(await a.evaluate(p => __q3.P.pos.distanceTo(new THREE.Vector3(...p)) < 0.5, p));
@@ -198,7 +231,9 @@ async function tp(page, p) {
   await a.waitForFunction(() => !__q3.P.engineOff && !__q3.P.park && __q3.P.pos.y > QUB3.landingHeight(__q3.P.lo) + 8);
   await b.waitForFunction(id => __q3.nearbyEngines.has(id), aid);
   await a.keyboard.down('w');
-  await sleep(400);
+  // The client samples held keys once per simulated step (60 Hz).
+  const takeoffStep = await a.evaluate(() => __q3.N.seq);
+  await a.waitForFunction(step => __q3.N.seq >= step + 24, takeoffStep);
   await a.keyboard.up('w');
   assert.ok(await a.evaluate(() => __q3.P.vel.length() > 5));
   await a.keyboard.press('Escape');

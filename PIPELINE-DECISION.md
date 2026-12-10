@@ -2,6 +2,8 @@
 
 December 10, 2026. PR #7 consolidates PRs #5 and #6. The user explicitly put deployment on hold and authorized coordination of the two review chats. Earlier handoff authorization to deploy is superseded by that hold. No merge or deployment is part of this review.
 
+Later checkpoint: the owner authorized merge/deployment/branch cleanup, and PR #7 merged as `7dc5049`. Exact-main delivery then failed Linux full regression without publishing an artifact. The owner renewed the deployment hold before any live staging, install or restart. See [the Linux validation follow-up](docs/validation/linux-release-validation-2026-12-10.md); the review evidence below describes its earlier checkpoint.
+
 ## Final implementation
 
 - One pnpm release entry point delegates to tools/deploy/package.cjs; operator and delivery CI use the same committed-byte packager, archive layout, runtime manifest, archive checksum and readiness receipt. Full default regression is mandatory. Clean current main and successful latest push CI are checked before and after tests and again before shipping.

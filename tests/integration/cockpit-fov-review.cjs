@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const root = __dirname,
   out = path.resolve(__dirname, '../test-results/cockpit-fov'),
   port = 8292;
-const { chromium, browserExecutable } = require(path.join(root, 'test-support/browser.cjs'));
+const { launchBrowser, browserExecutable } = require(path.join(root, 'test-support/browser.cjs'));
 fs.mkdirSync(out, { recursive: true });
 const data = path.join(out, '_data');
 fs.mkdirSync(data, { recursive: true });
@@ -52,7 +52,7 @@ const report = [];
   try {
     for (let i = 0; i < 150 && !log.includes('QUB3 server on'); i++) await sleep(100);
     if (!log.includes('QUB3 server on')) throw Error('server: ' + log);
-    browser = await chromium.launch({
+    browser = await launchBrowser({
       headless: true,
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],

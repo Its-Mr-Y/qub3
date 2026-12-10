@@ -3,7 +3,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'hub-startup.json');
 fs.mkdirSync(out, { recursive: true });
@@ -67,7 +67,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
   assert.ok(log.includes('QUB3 server on'), 'local server starts');
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],
@@ -77,26 +77,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       page = await context.newPage(),
       errors = [];
     let mode = null,
-      position = null,
-      throttle = 0;
+      state = null;
     page.on('pageerror', e => errors.push(e.message));
     page.on('websocket', ws =>
       ws.on('framereceived', ({ payload }) => {
         const m = JSON.parse(payload);
         if (m.t === 'match') mode = m.mode;
-        if (m.t === 'm') {
-          position = m.p;
-          throttle = m.thr;
-        }
+        if (m.t === 'm') state = m;
       }),
     );
-    await page.addInitScript(token => {
-      localStorage.setItem('qub3_tok', JSON.stringify(token));
-      localStorage.setItem(
-        'qub3_me',
-        JSON.stringify({ picked: false, set: { preset: 'low', quality: 'low', scale: 1, aa: false, fpsCap: 60 } }),
-      );
-    }, c.token);
+    await page.addInitScript(
+      ({ token, graphics }) => {
+        localStorage.setItem('qub3_tok', JSON.stringify(token));
+        localStorage.setItem('qub3_me', JSON.stringify({ picked: false, set: graphics }));
+      },
+      { token: c.token, graphics: fixtureGraphics({ preset: 'low', quality: 'low', scale: 1, aa: false, fpsCap: 60 }) },
+    );
     await page.goto('http://127.0.0.1:8112/play');
     if (c.named === false) {
       await page.waitForSelector('#pname.on', { timeout: 60000 });
@@ -112,15 +108,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (i === 0) {
       await page.waitForFunction(() => document.querySelector('#center').textContent.includes('Esc for menu'));
       await page.screenshot({ path: path.join(out, 'hub-startup-flight.png') });
-      const before = position;
+      assert.ok(state, 'server reported starting position');
+      const before = state;
+      const moved = () => state.p.some((v, j) => Math.abs(v - before.p[j]) > 1);
       await page.keyboard.down('w');
-      await sleep(1200);
+      // The server advances this ship by client input commands. A software
+      // renderer can take longer to produce one second of those inputs.
+      const deadline = Date.now() + (process.env.QUB3_SOFTWARE_WEBGL === '1' ? 30000 : 5000);
+      while ((!moved() || state.thr <= 0) && state.ack - before.ack < 60 && Date.now() < deadline) await sleep(50);
+      const motion = {
+        throttle: state.thr,
+        moved: moved(),
+        from: before.p,
+        to: state.p,
+        steps: state.ack - before.ack,
+      };
       await page.keyboard.up('w');
-      assert.ok(throttle > 0, 'flight input works immediately');
-      assert.ok(
-        position.some((v, j) => Math.abs(v - before[j]) > 1),
-        'ship moves',
-      );
+      assert.ok(motion.throttle > 0, 'flight input works immediately: ' + JSON.stringify(motion));
+      assert.ok(motion.moved, 'ship moves: ' + JSON.stringify(motion));
     }
     await page.keyboard.press('Escape');
     await page.waitForSelector('#menu.on.ov');

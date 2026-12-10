@@ -2,7 +2,8 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
+const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'living-world.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -68,19 +69,37 @@ server.stderr.on('data', d => (log += d));
 const sleep = ms => new Promise(r => setTimeout(r, ms)),
   errors = [];
 async function pilot(token) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+    deviceScaleFactor: software ? 0.5 : 1,
+  });
   page.on('pageerror', e => errors.push(e.stack));
-  await page.addInitScript(t => {
-    localStorage.setItem('qub3_tok', JSON.stringify(t));
-    localStorage.setItem(
-      'qub3_me',
-      JSON.stringify({
-        set: { quality: 'high', preset: 'high', scale: 1, aa: true, bgMute: false, music: 0, fpsCap: 60 },
+  await page.addInitScript(
+    ({ token: t, graphics }) => {
+      localStorage.setItem('qub3_tok', JSON.stringify(t));
+      localStorage.setItem(
+        'qub3_me',
+        JSON.stringify({
+          set: graphics,
+        }),
+      );
+    },
+    {
+      token,
+      graphics: fixtureGraphics({
+        quality: 'high',
+        preset: 'high',
+        scale: 1,
+        aa: true,
+        bgMute: false,
+        visuals: !software,
+        music: 0,
+        fpsCap: 60,
       }),
-    );
-  }, token);
+    },
+  );
   await page.goto('http://127.0.0.1:8118/play');
-  await page.waitForFunction(() => window.__q3?.G.state === 'match', { timeout: 60000 });
+  await page.waitForFunction(() => window.__q3?.G.state === 'match', null, { timeout: 60000 });
   await page.evaluate(() => {
     __q3.P.thr = 0;
   });
@@ -100,7 +119,7 @@ async function tp(page, p) {
 }
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
@@ -132,6 +151,8 @@ async function tp(page, p) {
   await a.locator('[data-g="skin"][data-k="frog"]').click();
   await a.waitForFunction(() => __q3.P.lo.skin === 'frog');
   await b.waitForFunction(() => __q3.G.ships.some(s => s.name === 'Reco' && s.lo.skin === 'frog'));
+  // The visitor has observed the remote skin. Release its renderer before the landing and boss checks.
+  await b.close();
   await a.keyboard.press('Escape');
   await a.keyboard.press('Escape');
   await a.waitForFunction(() => !document.querySelector('.screen.on') && !__q3.G.released);
@@ -210,7 +231,7 @@ async function tp(page, p) {
   await a.evaluate(() => {
     __q3.K.Mouse0 = true;
   });
-  await a.waitForFunction(() => __q3.G.ships.find(s => s.capital).sh < 5900, { timeout: 12000 });
+  await a.waitForFunction(() => __q3.G.ships.find(s => s.capital).sh < 5900, null, { timeout: 12000 });
   await a.evaluate(() => {
     __q3.K.Mouse0 = false;
   });

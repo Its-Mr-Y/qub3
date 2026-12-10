@@ -2,7 +2,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.join(__dirname, 'test-results', 'social-browser'),
   db = path.join(out, 'players.json');
 fs.mkdirSync(out, { recursive: true });
@@ -70,7 +70,7 @@ async function menu(p) {
 (async () => {
   for (let i = 0; i < 120 && !log.includes('QUB3 server on'); i++) await new Promise(r => setTimeout(r, 100));
   assert.match(log, /QUB3 server on/);
-  browser = await chromium.launch({ headless: true, executablePath: browserExecutable });
+  browser = await launchBrowser({ headless: true, executablePath: browserExecutable });
   const a = await page(1),
     b = await page(2);
   await a.locator('#projectmenu summary').click();

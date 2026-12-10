@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
   { spawn } = require('node:child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/controller-overlay');
 fs.mkdirSync(out, { recursive: true });
 const server = spawn(process.execPath, ['server.js'], {
@@ -31,7 +31,7 @@ server.stderr.on('data', d => (log += d));
   try {
     for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await new Promise(r => setTimeout(r, 100));
     assert.match(log, /QUB3 server on/);
-    browser = await chromium.launch({
+    browser = await launchBrowser({
       headless: true,
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],
@@ -40,18 +40,26 @@ server.stderr.on('data', d => (log += d));
     page.on('pageerror', e => errors.push(e.message));
     const sent = [];
     page.on('websocket', ws => ws.on('framesent', ({ payload }) => sent.push(JSON.parse(payload))));
-    await page.addInitScript(() => {
-      if (!localStorage.getItem('qub3_me'))
-        localStorage.setItem('qub3_me', JSON.stringify({ set: { quality: 'low', fpsCap: 60, music: 0 } }));
-      window.testPad = {
-        id: 'Standard test controller',
-        mapping: 'standard',
-        connected: true,
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
-      };
-      Object.defineProperty(navigator, 'getGamepads', { value: () => (testPad.connected ? [testPad] : []) });
-    });
+    await page.addInitScript(
+      graphics => {
+        if (!localStorage.getItem('qub3_me')) localStorage.setItem('qub3_me', JSON.stringify({ set: graphics }));
+        window.padReads = 0;
+        window.testPad = {
+          id: 'Standard test controller',
+          mapping: 'standard',
+          connected: true,
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+        };
+        Object.defineProperty(navigator, 'getGamepads', {
+          value: () => {
+            window.padReads++;
+            return testPad.connected ? [testPad] : [];
+          },
+        });
+      },
+      fixtureGraphics({ quality: 'low', fpsCap: 60, music: 0 }),
+    );
     await page.goto('http://127.0.0.1:8360/play');
     await page.locator('#pnin').fill('ControllerCheck');
     await page.locator('#pnform button').click();
@@ -60,17 +68,19 @@ server.stderr.on('data', d => (log += d));
     const key = a => page.locator('#controls [data-held="' + a + '"]');
     const device = d => page.waitForFunction(d => document.querySelector('#controls').dataset.device === d, d);
     const pad = async (buttons = [], axes = [0, 0, 0, 0]) => {
-      await page.evaluate(
+      const reads = await page.evaluate(
         ({ buttons, axes }) => {
           testPad.axes = axes;
           testPad.buttons.forEach((b, i) => {
             b.pressed = buttons.includes(i);
             b.value = b.pressed ? 1 : 0;
           });
+          return window.padReads;
         },
         { buttons, axes },
       );
-      await page.waitForTimeout(120);
+      // Hold this input through two real controller polls, including edge and held states.
+      await page.waitForFunction(reads => window.padReads >= reads + 2, reads);
     };
     const held = async (a, on = true) => {
       await page.waitForFunction(
@@ -106,12 +116,14 @@ server.stderr.on('data', d => (log += d));
     assert.equal(await key('gear').textContent(), 'View+D↓');
     checks.push('Controller buttons and both sticks show their bindings and highlight actual flight input');
     await pad([10], [0, -0.8, 0.6, 0]);
+    await page.waitForFunction(() => __q3.N.lastC.boost && Math.abs(__q3.N.lastC.yaw) > 0.1);
     assert.ok(
       await page.evaluate(() => __q3.N.lastC.boost && Math.abs(__q3.N.lastC.yaw) > 0.1),
       'L3 boosts while right stick steers',
     );
     await pad([2, 10]);
     await held('brake');
+    await page.waitForFunction(() => __q3.N.lastC.brake && !__q3.N.lastC.boost && __q3.P.thr === 0);
     assert.ok(
       await page.evaluate(() => __q3.N.lastC.brake && !__q3.N.lastC.boost && __q3.P.thr === 0),
       'X brakes and overrides boost',

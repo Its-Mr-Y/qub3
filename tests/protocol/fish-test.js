@@ -76,6 +76,7 @@ function pilot(name, tok) {
     name,
     tok,
     seq: 0,
+    ack: 0,
     notes: [],
     mode: null,
     id: 0,
@@ -112,6 +113,7 @@ function pilot(name, tok) {
           P.q = new T.Quaternion(...me.q);
         }
         if (m.t === 'm') {
+          P.ack = m.ack;
           P.pos = new T.Vector3(...m.p);
           P.q = new T.Quaternion(...m.q);
           P.sp = m.sp;
@@ -138,6 +140,8 @@ function pilot(name, tok) {
   // hold still facing P.aim; P.fire = tool fire held this step
   P.tick = () => {
     if (!P.ws || P.ws.readyState !== 1 || !P.mode || !P.pos) return;
+    // Keep hook/reel edges close to server time even if timer scheduling drifts.
+    if (P.seq - P.ack >= 6) return;
     const c = [++P.seq, 0, 0, 0, 0, 0, S.THR_MIN, false];
     if (P.aim) {
       const d = P.aim.clone().sub(P.pos).normalize(),
@@ -176,10 +180,13 @@ const facing = P => {
 (async () => {
   const A = pilot('A', TA),
     B = pilot('B', TB);
-  setInterval(() => {
-    A.tick();
-    B.tick();
-  }, 1000 / 60);
+  setInterval(
+    () => {
+      A.tick();
+      B.tick();
+    },
+    Math.ceil(1000 / 60),
+  );
   // ---- A: craft, fit, sell
   await A.connect();
   await until(() => A.mode && A.cg, 4000);
@@ -241,6 +248,14 @@ const facing = P => {
   const xp0 = B.cg.skills.fishing,
     t0 = Date.now();
   while (landed < 3 && Date.now() - t0 < 150000) {
+    if (B.fs?.ph === 'retrieve') {
+      // A late hook press can start retrieval after the bite expires. Cancel it
+      // through the normal input edge instead of towing an empty line forever.
+      B.thr = 0;
+      await tap(B);
+      await until(() => !B.fs, 1500);
+      continue;
+    }
     if (!B.fs) {
       B.ws.send(JSON.stringify({ t: 'tp', p: SPOT.toArray(), q: [0, 0, 0, 1] }));
       await sleep(150);
@@ -280,6 +295,7 @@ const facing = P => {
     }
     await sleep(50);
   }
+  if (landed < 3) console.log('Catch timeout state:', JSON.stringify({ fish: B.fs, position: B.pos, throttle: B.thr }));
   ok(landed >= 3, `landed 3 catches in ${((Date.now() - t0) / 1000).toFixed(0)} s (snaps: ${snaps})`);
   const kept = B.catches.filter(c => c.kept),
     cargoFish = S.FISH_KEYS.reduce((n, k) => n + (B.cg.cargo[k] || 0), 0);

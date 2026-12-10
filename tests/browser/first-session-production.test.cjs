@@ -2,7 +2,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.join(__dirname, 'test-results', 'first-session'),
   db = path.join(out, 'production-db.json');
 fs.mkdirSync(out, { recursive: true });
@@ -33,7 +33,7 @@ server.stderr.on('data', d => (log += d));
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await new Promise(r => setTimeout(r, 100));
   assert.match(log, /QUB3 server on/);
-  browser = await chromium.launch({ headless: true, executablePath: browserExecutable });
+  browser = await launchBrowser({ headless: true, executablePath: browserExecutable });
   const p = await browser.newPage({ viewport: { width: 1440, height: 1000 } }),
     errors = [];
   p.on('pageerror', e => errors.push(e.message));

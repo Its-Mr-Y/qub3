@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
   { spawn } = require('node:child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/music-playlist'),
   base = 'http://127.0.0.1:8126';
 fs.mkdirSync(out, { recursive: true });
@@ -45,7 +45,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.equal((await suffix.arrayBuffer()).byteLength, 6);
     assert.equal((await fetch(base + '/' + name, { headers: { Range: 'bytes=' + size + '-' } })).status, 416);
   }
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],

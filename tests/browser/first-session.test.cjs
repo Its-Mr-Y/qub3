@@ -4,7 +4,7 @@ const fs = require('fs'),
   assert = require('assert/strict'),
   { spawn, spawnSync } = require('child_process'),
   WS = require('ws');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.join(__dirname, 'test-results', 'first-session');
 fs.mkdirSync(out, { recursive: true });
 const db = path.join(out, 'players.json'),
@@ -152,7 +152,7 @@ async function pageFor(i) {
   for (const p of [a, b, c]) p.send({ t: 'pleave' });
   pass('a large party facing only bots cannot create a rated match');
   for (const p of clients) p.ws.close();
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],

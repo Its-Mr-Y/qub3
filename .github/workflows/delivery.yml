@@ -15,7 +15,10 @@ jobs:
   package:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The exact-main release runs all software-rendered suites sequentially.
+    timeout-minutes: 150
+    env:
+      QUB3_SOFTWARE_WEBGL: '1'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -29,6 +32,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Verify software WebGL 2
+        run: node test-support/check-browser.cjs
       - name: Require green main CI, run full regression and package committed runtime
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -53,6 +58,9 @@ jobs:
         if: failure()
         with:
           name: delivery-test-logs
-          path: .test-runs/run-*/logs/
+          path: |
+            .test-runs/run-*/summary.json
+            .test-runs/run-*/results.json
+            .test-runs/run-*/logs/
           include-hidden-files: true
           retention-days: 7

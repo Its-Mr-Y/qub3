@@ -4,7 +4,7 @@ const fs = require('node:fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('node:child_process'),
   WS = require('ws');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/pulse-beam');
 fs.mkdirSync(out, { recursive: true });
 const tokens = ['9'.repeat(48), 'b'.repeat(48)],
@@ -65,7 +65,7 @@ async function until(fn, label) {
 (async () => {
   try {
     await until(() => log.includes('QUB3 server on'), 'server');
-    browser = await chromium.launch({
+    browser = await launchBrowser({
       headless: true,
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],

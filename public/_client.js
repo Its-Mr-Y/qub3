@@ -1336,6 +1336,17 @@ new T.TextureLoader().load(
 new T.TextureLoader().load(
   '/media/qub3testskybox3-v1.jpg',
   texture => {
+    // Three converts panoramas into six square faces based on image height.
+    // The 6000px source can exceed 1 GiB with mipmaps and lose the GL context.
+    // Keep the original asset intact; bound only its in-memory sky texture.
+    if (texture.image.height > 2048) {
+      const image = document.createElement('canvas');
+      image.height = 2048;
+      image.width = Math.round((texture.image.width * image.height) / texture.image.height);
+      image.getContext('2d').drawImage(texture.image, 0, 0, image.width, image.height);
+      texture.image = image;
+      texture.needsUpdate = true;
+    }
     texture.mapping = T.EquirectangularReflectionMapping;
     // Preserve the artwork's display values in QUB3's unmanaged linear-output renderer.
     texture.colorSpace = T.NoColorSpace;

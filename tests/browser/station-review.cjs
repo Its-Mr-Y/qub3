@@ -3,7 +3,8 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
+const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
 const out = path.resolve(__dirname, '../test-results/station');
 fs.mkdirSync(out, { recursive: true });
 const db = path.join(out, 'players.json'),
@@ -56,23 +57,30 @@ const errors = [],
 const check = (ok, message) => {
   assert.ok(ok, message);
   checks.push(message);
+  console.log('PASS', message);
 };
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
   assert.match(log, /QUB3 server on/);
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],
   });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  await context.addInitScript(t => {
-    localStorage.setItem('qub3_tok', JSON.stringify(t));
-    localStorage.setItem(
-      'qub3_me',
-      JSON.stringify({ set: { preset: 'low', quality: 'low', music: 0, aa: false, fpsCap: 60 } }),
-    );
-  }, token);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    deviceScaleFactor: software ? 0.5 : 1,
+  });
+  await context.addInitScript(
+    ({ token, graphics }) => {
+      localStorage.setItem('qub3_tok', JSON.stringify(token));
+      localStorage.setItem('qub3_me', JSON.stringify({ set: graphics }));
+    },
+    {
+      token,
+      graphics: fixtureGraphics({ preset: 'low', quality: 'low', music: 0, aa: false, fpsCap: 60, visuals: !software }),
+    },
+  );
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(base + '/play');
@@ -280,7 +288,7 @@ const check = (ok, message) => {
   );
   assert.deepEqual(errors, []);
   assert.doesNotMatch(log, /handler error|match step error/);
-  console.log(JSON.stringify(checks, null, 2));
+  console.log('PASS all', checks.length, 'station checks');
 })()
   .catch(e => {
     console.error(e);

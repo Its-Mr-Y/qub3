@@ -4,7 +4,7 @@ const fs = require('node:fs'),
   crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.join(__dirname, 'test-results', 'hub-skybox');
 fs.mkdirSync(out, { recursive: true });
 const base = 'http://127.0.0.1:8400',
@@ -70,7 +70,7 @@ const assets = {
       hash,
     );
   }
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],
@@ -94,6 +94,11 @@ const assets = {
       __q3.scene.getObjectByName('Hub rotating starbox')?.material.uniforms.starMap.value?.image?.width > 0,
   );
   assert.equal(await page.evaluate(() => __q3.G.sector), 'hub');
+  const skySize = await page.evaluate(() => ({
+    width: __q3.scene.background.image.width,
+    height: __q3.scene.background.image.height,
+  }));
+  assert.deepEqual(skySize, { width: 3413, height: 2048 }, 'panorama GPU allocation stays bounded');
   const initialAngle = await page.evaluate(
     () => __q3.scene.getObjectByName('Hub rotating starbox').material.uniforms.angle.value,
   );

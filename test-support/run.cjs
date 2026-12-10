@@ -25,24 +25,8 @@ const dir = fs.mkdtempSync(path.join(runs, 'run-')),
 fs.mkdirSync(stage);
 fs.mkdirSync(logs);
 fs.mkdirSync(path.join(dir, 'test-results'));
-const env = { ...process.env };
-for (const k of Object.keys(env))
-  if (
-    k.startsWith('QUB3_') ||
-    ['LAG_MS', 'URL', 'PORT', 'ADMIN_PORT', 'HOST', 'STUB_OPEN', 'PIRATES', 'RIM_HUNTERS'].includes(k)
-  )
-    delete env[k];
-Object.assign(env, {
-  HOST: '127.0.0.1',
-  QUB3_SMTP_HOST: '',
-  QUB3_SMTP_USER: '',
-  QUB3_SMTP_PASS: '',
-  QUB3_DATA: path.join(dir, 'default-data', 'qub3.json'),
-  QUB3_LEDGER: path.join(dir, 'default-data', 'ledger.jsonl'),
-  // every server a suite starts checks its own saves (store.js verify mode); findings fail the suite
-  QUB3_STORE_VERIFY: '1',
-  QUB3_STORE_VERIFY_LOG: path.join(dir, 'store-verify.log'),
-});
+// Keep production settings out of disposable fixtures; retain only explicit test options.
+const env = require('./environment.cjs').isolatedEnvironment(process.env, dir);
 const storeFindings = () => {
   try {
     return fs.readFileSync(env.QUB3_STORE_VERIFY_LOG, 'utf8').split('\n').filter(Boolean).length;
@@ -53,13 +37,15 @@ const storeFindings = () => {
 const args = process.argv.slice(2),
   unitOnly = args.includes('--unit'),
   all = args.includes('--all'),
-  selected = args.find(x => x.startsWith('--suite='))?.slice(8);
+  selected = args.find(x => x.startsWith('--suite='))?.slice(8),
+  shard = args.find(x => x.startsWith('--shard='));
 const jobs = [
   {
     name: 'unit',
     args: [
       '--test',
       'test-support/staging.test.cjs',
+      'test-support/environment.test.cjs',
       'fishing.test.js',
       'fishing-clouds.test.js',
       'racing.test.js',
@@ -70,6 +56,7 @@ const jobs = [
       'flight-qol.test.cjs',
       'engine-stealth.test.cjs',
       'pulse-beam.test.cjs',
+      'balance-hitreg.test.cjs',
     ],
   },
   { name: 'save-safety', args: ['--test', 'safety-fixes.test.cjs'], ports: [] },
@@ -89,13 +76,13 @@ const jobs = [
   { name: 'fishing-rope', args: ['fishing-rope-protocol.cjs'], ports: [8274, 8275] },
   { name: 'social', args: ['social.test.cjs'] },
   { name: 'social-edge', args: ['social-edge.test.cjs'] },
-  { name: 'living-world', args: ['living-world-browser.cjs'], debug: true },
+  { name: 'living-world', args: ['living-world-browser.cjs'], debug: true, softwareTimeout: 600000 },
   { name: 'fishing-browser', args: ['browser-test.cjs'], debug: true },
   { name: 'chat-access', args: ['chat-access.test.cjs'], auth: true },
   { name: 'malformed-requests', args: ['--test', 'malformed-requests.test.cjs'], auth: true, ports: [8393, 8394] },
   { name: 'onboarding', args: ['onboarding-review.cjs'], debug: true, ports: [8188, 8189] },
-  { name: 'station', args: ['station-review.cjs'], debug: true, ports: [8188, 8189] },
-  { name: 'cockpit', args: ['cockpit-review.cjs'], debug: true },
+  { name: 'station', args: ['station-review.cjs'], debug: true, ports: [8188, 8189], softwareTimeout: 600000 },
+  { name: 'cockpit', args: ['cockpit-review.cjs'], debug: true, softwareTimeout: 600000 },
   { name: 'engine-stealth', args: ['engine-stealth.cjs'], debug: true, ports: [8368, 8369] },
   { name: 'flight-qol', args: ['flight-qol.cjs'], debug: true, ports: [8366, 8367] },
   { name: 'pulse-beam', args: ['pulse-beam-browser.cjs'], debug: true, ports: [8370, 8371] },
@@ -119,7 +106,7 @@ const jobs = [
   { name: 'visuals-production', args: ['production-smoke.cjs', '--visuals'], optional: true, ports: [8102, 8103] },
   { name: 'onboarding-audit', args: ['onboarding-review.cjs', '--audit'], debug: true, optional: true },
 ];
-const chosen = selected
+let chosen = selected
   ? jobs.filter(j => j.name === selected)
   : unitOnly
     ? jobs.filter(j => ['unit', 'physics', 'world-routes', 'creature-art'].includes(j.name))
@@ -164,6 +151,9 @@ const protectedFiles = [
 protectedFiles.push(
   'test-support/run.cjs',
   'test-support/browser.cjs',
+  'test-support/check-browser.cjs',
+  'test-support/environment.cjs',
+  'test-support/environment.test.cjs',
   'test-support/stage-tests.cjs',
   'test-support/staging.test.cjs',
   authFixture,
@@ -241,8 +231,17 @@ async function execute(name, argv, timeout = 300000) {
 }
 (async () => {
   try {
-    if ([!!selected, unitOnly, all].filter(Boolean).length > 1)
-      throw Error('Choose only one of --suite, --unit or --all');
+    if ([!!selected, unitOnly, all, !!shard].filter(Boolean).length > 1)
+      throw Error('Choose only one of --suite, --unit, --all or --shard');
+    if (shard) {
+      const match = /^--shard=([1-9]\d*)\/([1-9]\d*)$/.exec(shard);
+      if (!match || Number(match[1]) > Number(match[2]) || Number(match[2]) > chosen.length)
+        throw Error('Expected --shard=INDEX/COUNT, with 1 <= INDEX <= COUNT <= the number of default suites');
+      const index = Number(match[1]) - 1;
+      const count = Number(match[2]);
+      chosen = chosen.filter((_, i) => i % count === index);
+      console.log('Running ' + shard + ': ' + chosen.map(job => job.name).join(', '));
+    }
     if (!chosen.length) throw Error('Unknown suite ' + selected);
     const legacyPorts = chosen.some(j => !j.ports)
       ? [
@@ -283,7 +282,8 @@ async function execute(name, argv, timeout = 300000) {
         break;
       }
       const findingsBefore = storeFindings();
-      if (!(await execute(job.name, job.args))) process.exitCode = 1;
+      const timeout = env.QUB3_SOFTWARE_WEBGL === '1' ? job.softwareTimeout : undefined;
+      if (!(await execute(job.name, job.args, timeout))) process.exitCode = 1;
       const findings = storeFindings() - findingsBefore;
       if (findings) {
         console.log(

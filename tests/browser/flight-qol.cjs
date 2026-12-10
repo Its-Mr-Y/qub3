@@ -3,7 +3,8 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
   { spawn } = require('node:child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
 const out = path.resolve(__dirname, '../test-results/flight-qol');
 fs.mkdirSync(out, { recursive: true });
 const tokens = ['c'.repeat(48), 'e'.repeat(48)],
@@ -53,7 +54,7 @@ server.stderr.on('data', d => (log += d));
   try {
     for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await new Promise(r => setTimeout(r, 100));
     assert.match(log, /QUB3 server on/);
-    browser = await chromium.launch({
+    browser = await launchBrowser({
       headless: true,
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],
@@ -67,28 +68,41 @@ server.stderr.on('data', d => (log += d));
       ws.on('framesent', ({ payload }) => sent.push(JSON.parse(payload)));
       ws.on('framereceived', ({ payload }) => {
         const m = JSON.parse(payload);
-        if (m.t === 'm') states.push({ time: Date.now(), v: m.v, be: m.be, bcd: m.bcd });
+        if (m.t === 'm') states.push({ ack: m.ack, v: m.v, be: m.be, bcd: m.bcd });
       });
     });
     await page.route('**/favicon.ico', r => r.fulfill({ status: 204, body: '' }));
     await page.route('**/download/QUB3-win-x64.zip', r => r.fulfill({ status: 200, body: '' }));
-    await page.addInitScript(token => {
-      if (!localStorage.getItem('qub3_tok')) {
-        localStorage.setItem('qub3_tok', JSON.stringify(token));
-        localStorage.setItem(
-          'qub3_me',
-          JSON.stringify({ set: { quality: 'high', fpsCap: 60, music: 0, master: 0, cockpit: true } }),
-        );
-      }
-      window.testPad = {
-        id: 'Standard QoL controller',
-        mapping: 'standard',
-        connected: false,
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
-      };
-      Object.defineProperty(navigator, 'getGamepads', { value: () => (testPad.connected ? [testPad] : []) });
-    }, tokens[0]);
+    await page.addInitScript(
+      ({ token, software }) => {
+        if (!localStorage.getItem('qub3_tok')) {
+          localStorage.setItem('qub3_tok', JSON.stringify(token));
+          localStorage.setItem(
+            'qub3_me',
+            JSON.stringify({
+              set: {
+                quality: 'high',
+                fpsCap: 60,
+                music: 0,
+                master: 0,
+                cockpit: true,
+                // Keep enhanced graphics and high-quality shadows, including their assertions below.
+                ...(software && { preset: 'custom', scale: 0.5, aa: false }),
+              },
+            }),
+          );
+        }
+        window.testPad = {
+          id: 'Standard QoL controller',
+          mapping: 'standard',
+          connected: false,
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+        };
+        Object.defineProperty(navigator, 'getGamepads', { value: () => (testPad.connected ? [testPad] : []) });
+      },
+      { token: tokens[0], software },
+    );
     await page.goto('http://127.0.0.1:8366/play');
     await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'hub', null, { timeout: 60000 });
     const deck = async () => {
@@ -111,7 +125,9 @@ server.stderr.on('data', d => (log += d));
     const start = sent.length;
     await page.keyboard.down('KeyW');
     await page.keyboard.down('Space');
-    await page.waitForTimeout(600);
+    await page.waitForFunction(cam => __q3.cam.position.distanceTo(new THREE.Vector3(...cam)) > 20, before.cam, {
+      timeout: 5000,
+    });
     await page.keyboard.up('Space');
     await page.keyboard.up('KeyW');
     await page.keyboard.press('KeyC');
@@ -157,7 +173,7 @@ server.stderr.on('data', d => (log += d));
       testPad.connected = true;
       testPad.axes = [0.8, -0.8, 0.7, 0];
     });
-    await page.waitForTimeout(500);
+    await page.waitForFunction(() => document.querySelector('#freecam-controls').textContent.includes('Right stick'));
     assert.equal(await page.evaluate(() => !!__q3.G.freecam), true);
     assert.match(await page.locator('#freecam-controls').textContent(), /Right stick/);
     await page.evaluate(() => {
@@ -187,57 +203,107 @@ server.stderr.on('data', d => (log += d));
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.keyboard.press('Escape');
     await page.keyboard.down('KeyW');
-    await page.waitForTimeout(1100);
-    await page.keyboard.up('KeyW');
     await page.waitForFunction(() => __q3.P.vel.length() > 60);
-    const speed = await page.evaluate(() => __q3.P.vel.length());
+    await page.keyboard.up('KeyW');
     const brakeAt = states.length;
+    // Sample client prediction on real input steps. A 4s CPU render window may
+    // generate far fewer than 4s of the fixed 60 Hz simulation.
+    await page.evaluate(() => {
+      addEventListener(
+        'keydown',
+        () => {
+          const start = __q3.N.seq;
+          const trace = (window.brakeTrace = [{ step: 0, speed: __q3.P.vel.length() }]);
+          function record() {
+            const step = __q3.N.seq - start;
+            if (step > trace.at(-1).step) trace.push({ step, speed: __q3.P.vel.length() });
+            if (step < 240 && trace.at(-1).speed > 0) requestAnimationFrame(record);
+          }
+          requestAnimationFrame(record);
+        },
+        { once: true },
+      );
+    });
     await page.keyboard.down('KeyY');
-    await page.waitForTimeout(200);
-    const slowing = await page.evaluate(() => __q3.P.vel.length());
-    assert.ok(slowing > speed * 0.5 && slowing < speed);
-    await page.waitForFunction(() => __q3.P.vel.length() === 0, null, { timeout: 4000 });
+    await page.waitForFunction(
+      () => {
+        const last = window.brakeTrace?.at(-1);
+        return last && (last.speed === 0 || last.step >= 240);
+      },
+      null,
+      { timeout: 30000 },
+    );
+    const trace = await page.evaluate(() => brakeTrace);
+    const speed = trace[0].speed;
+    const early = trace.find(s => s.step >= 12);
+    assert.ok(speed > 60 && early && early.speed > speed * 0.5 && early.speed < speed, JSON.stringify(trace));
+    assert.ok(trace.at(-1).speed === 0 && trace.at(-1).step <= 240, JSON.stringify(trace));
+    // Keep braking until the next authoritative snapshot confirms rest.
+    for (let i = 0; i < 80 && !states.slice(brakeAt).some(s => Math.hypot(...s.v) === 0); i++)
+      await page.waitForTimeout(50);
     await page.keyboard.up('KeyY');
     await page.waitForTimeout(100);
     const brakeStates = states.slice(brakeAt);
     assert.ok(brakeStates.some(s => Math.hypot(...s.v) > 20 && Math.hypot(...s.v) < speed - 2));
     assert.ok(brakeStates.some(s => Math.hypot(...s.v) === 0));
-    checks.push({ braking: { initialSpeed: speed, speedAfter200ms: slowing, authoritativeRest: true } });
+    checks.push({
+      braking: {
+        initialSpeed: speed,
+        firstSampleAfter12Steps: early,
+        restStep: trace.at(-1).step,
+        authoritativeRest: true,
+      },
+    });
     // Reload with a separate Haven pilot to exercise finite boost on the real server.
     await page.evaluate(token => localStorage.setItem('qub3_tok', JSON.stringify(token)), tokens[1]);
     await page.reload();
     await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'haven');
     await page.keyboard.down('KeyW');
-    await page.waitForTimeout(1000);
+    await page.waitForFunction(() => __q3.P.vel.length() > 60);
     await page.keyboard.up('KeyW');
     const boostAt = states.length;
-    await page.keyboard.down('ShiftLeft');
-    await page.waitForFunction(() => __q3.P.boostCooldown > 0, null, { timeout: 7000 });
-    await page.screenshot({ path: path.join(out, 'boost-recovery.png') });
-    const samples = await page.evaluate(async () => {
-      const samples = [];
-      for (let i = 0; i < 100; i++) {
-        const q = __q3;
-        samples.push({
-          time: performance.now(),
-          cd: q.P.boostCooldown,
-          energy: q.P.boostE,
-          boost: q.P.boosting,
-          error: q.N.err.max,
-        });
-        await new Promise(r => setTimeout(r, 25));
+    await page.evaluate(() => {
+      // Start at exhaustion and keep sampling during screenshot capture.
+      window.boostSamples = [];
+      function record() {
+        const q = __q3,
+          samples = window.boostSamples;
+        if ((samples.length || q.P.boostCooldown > 0) && samples.at(-1)?.step !== q.N.seq)
+          samples.push({
+            step: q.N.seq,
+            cd: q.P.boostCooldown,
+            energy: q.P.boostE,
+            boost: q.P.boosting,
+            error: q.N.err.max,
+          });
+        if (samples.length < 100) requestAnimationFrame(record);
       }
-      return samples;
+      requestAnimationFrame(record);
     });
+    await page.keyboard.down('ShiftLeft');
+    await page.waitForFunction(() => window.boostSamples.length > 0, null, { timeout: software ? 35000 : 7000 });
+    await page.screenshot({ path: path.join(out, 'boost-recovery.png') });
+    await page.waitForFunction(() => window.boostSamples.length === 100, null, { timeout: software ? 60000 : 15000 });
+    const samples = await page.evaluate(() => window.boostSamples);
     // Wait for authoritative samples, not a screenshot/render-dependent wall-clock budget.
-    for (let i = 0; i < 100 && states.slice(boostAt).filter(s => s.bcd > 0).length <= 20; i++)
+    for (
+      let i = 0;
+      i < 100 &&
+      new Set(
+        states
+          .slice(boostAt)
+          .filter(s => s.bcd > 0)
+          .map(s => s.ack),
+      ).size <= 20;
+      i++
+    )
       await page.waitForTimeout(100);
     await page.keyboard.up('ShiftLeft');
     const recovering = samples.filter(s => s.cd > 0.05 && s.cd < 0.75);
     assert.ok(recovering.length > 30 && recovering.every(s => !s.boost));
     assert.ok(samples.some(s => s.cd === 0 && s.boost));
     const serverCooldown = states.slice(boostAt).filter(s => s.bcd > 0);
-    assert.ok(serverCooldown.length > 20 && serverCooldown.every(s => s.bcd <= 0.8));
+    assert.ok(new Set(serverCooldown.map(s => s.ack)).size > 20 && serverCooldown.every(s => s.bcd <= 0.8));
     assert.ok(serverCooldown.some(s => s.be > 0.05));
     checks.push({
       boostRecovery: {

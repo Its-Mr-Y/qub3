@@ -3,7 +3,8 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
+const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
 const out = path.resolve(__dirname, '../test-results/onboarding');
 fs.mkdirSync(out, { recursive: true });
 const S = require('./shared')(require('three')),
@@ -61,18 +62,30 @@ const errors = [],
   findings = [],
   sleep = ms => new Promise(r => setTimeout(r, ms));
 async function pageFor(token) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await context.addInitScript(t => {
-    if (t) localStorage.setItem('qub3_tok', JSON.stringify(t));
-    localStorage.setItem(
-      'qub3_me',
-      JSON.stringify({ set: { preset: 'low', quality: 'low', music: 0, aa: false, fpsCap: 60 } }),
-    );
-  }, token);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: software ? 0.5 : 1,
+  });
+  await context.addInitScript(
+    ({ token, graphics }) => {
+      if (token) localStorage.setItem('qub3_tok', JSON.stringify(token));
+      localStorage.setItem('qub3_me', JSON.stringify({ set: graphics }));
+    },
+    {
+      token,
+      graphics: fixtureGraphics({ preset: 'low', quality: 'low', music: 0, aa: false, fpsCap: 60, visuals: !software }),
+    },
+  );
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(base + '/play');
   return { page, context };
+}
+async function waitForFlight(page, sector) {
+  // Each pilot starts a fresh renderer and preloads the sectors before connecting.
+  await page.locator('#hud.on').waitFor({ timeout: software ? 60000 : 30000 });
+  assert.equal(await page.evaluate(() => __q3.G.sector), sector);
+  console.log('Entered', sector, 'with the flight HUD visible');
 }
 function check(ok, message) {
   findings.push({ passed: !!ok, message });
@@ -81,7 +94,7 @@ function check(ok, message) {
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
   assert.match(log, /QUB3 server on/);
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],
@@ -90,7 +103,7 @@ function check(ok, message) {
   await page.locator('#pname.on').waitFor();
   await page.locator('#pnin').fill('FreshMorningPilot');
   await page.locator('#pnform button').click();
-  await page.locator('#hud.on').waitFor();
+  await waitForFlight(page, 'hub');
   await page.locator('#journeyhud.on').waitFor();
   assert.match(await page.locator('#journeyhud').innerText(), /10 Ferrite/);
   await page.screenshot({ path: path.join(out, 'fresh-hub.png') });
@@ -106,7 +119,7 @@ function check(ok, message) {
   });
   await context.close();
   ({ page, context } = await pageFor(tok(1)));
-  await page.locator('#hud.on').waitFor();
+  await waitForFlight(page, 'hub');
   await page.keyboard.press('Escape');
   await page.locator('#journeyaction').waitFor();
   const refineText = await page.locator('#journeytext').innerText();
@@ -131,7 +144,7 @@ function check(ok, message) {
   });
   await context.close();
   ({ page, context } = await pageFor(tok(2)));
-  await page.locator('#hud.on').waitFor();
+  await waitForFlight(page, 'haven');
   await page.locator('#journeyhud.on').waitFor();
   const fishText = await page.locator('#journeyhud').innerText();
   findings.push({ checkpoint: 'first-fish', text: fishText });

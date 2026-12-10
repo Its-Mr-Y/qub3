@@ -15,7 +15,9 @@ America/New_York** after explicit authorization and a chat/on-screen warning.
 | Deferred | Database-backend proposals and mecha concepts |
 | Evidence | [Deployment record](validation/qol-pulse-deployment-2026-12-09.md), [integration details](validation/qol-pulse-integration-2026-12-09.md) |
 
-Use `main` as the consolidated GitHub source. PR #4's agent rules and CI were merged after fixing partial-staging checks and passing both Node 20/24 jobs. Six merged remote branches were pruned; historical local checkouts and evidence were retained. Release tooling from PRs #5 and #6 is consolidated in PR #7. It remains review/preparation work, with deployment explicitly on hold; production remains at the runtime recorded above.
+Use `main` as the consolidated GitHub source. PR #4's agent rules and CI were merged after fixing partial-staging checks and passing both Node 20/24 jobs. Release tooling from PRs #5 and #6 was consolidated in PR #7 and merged as `7dc5049e06df5026eba04921a4488e35b78d1fe3` on December 10 under explicit authorization. Its Node 20/24 CI passed, but the first exact-main delivery run failed full Linux regression and published no release artifact. A follow-up configures software WebGL explicitly and brings full regression into PR CI. Deployment is on hold under the owner's subsequent instruction; no staging, install or restart occurred. Production remains at the runtime recorded above, and balance PR #8 remains open for review.
+
+Four merged remote release branches were pruned with ancestry and exact-tip checks. Historical clean worktrees were preserved detached; dirty local work and the unmerged balance branch were retained. [Release preparation follow-up](validation/linux-release-validation-2026-12-10.md).
 
 The candidate includes real authentication and the disposable test runner. It excludes production databases, registries, credentials and deployment configuration. Fresh setup uses the pinned dependency install followed by `node build.cjs` and `node test-support/run.cjs`.
 
