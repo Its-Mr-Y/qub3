@@ -3,7 +3,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/performance');
 fs.mkdirSync(out, { recursive: true });
 const rows = [],
@@ -69,7 +69,7 @@ async function sample(page, label) {
 }
 
 (async () => {
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],

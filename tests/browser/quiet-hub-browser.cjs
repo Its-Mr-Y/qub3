@@ -2,7 +2,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'quiet-hub.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -121,7 +121,7 @@ async function tp(page, p) {
 }
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: [

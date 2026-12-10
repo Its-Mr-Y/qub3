@@ -6,7 +6,7 @@ const fs = require('fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process'),
   WS = require('ws'),
-  { chromium, browserExecutable } = require('./test-support/browser.cjs');
+  { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/network-review');
 fs.mkdirSync(out, { recursive: true });
 const token = 'a'.repeat(48),
@@ -145,7 +145,7 @@ async function sample(page) {
     for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
     assert.match(log, /QUB3 server on/);
     await new Promise(r => relay.listen(8352, '127.0.0.1', r));
-    browser = await chromium.launch({
+    browser = await launchBrowser({
       headless: true,
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],

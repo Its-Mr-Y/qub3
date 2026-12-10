@@ -2,7 +2,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('assert/strict'),
   { spawn, spawnSync } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const root = __dirname,
   out = path.resolve(root, '../test-results'),
   db = path.join(out, 'browser.json');
@@ -52,7 +52,7 @@ async function pageFor(token) {
 }
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],

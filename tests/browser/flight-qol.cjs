@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
   { spawn } = require('node:child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/flight-qol');
 fs.mkdirSync(out, { recursive: true });
 const tokens = ['c'.repeat(48), 'e'.repeat(48)],
@@ -53,7 +53,7 @@ server.stderr.on('data', d => (log += d));
   try {
     for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await new Promise(r => setTimeout(r, 100));
     assert.match(log, /QUB3 server on/);
-    browser = await chromium.launch({
+    browser = await launchBrowser({
       headless: true,
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],
@@ -197,6 +197,10 @@ server.stderr.on('data', d => (log += d));
     const slowing = await page.evaluate(() => __q3.P.vel.length());
     assert.ok(slowing > speed * 0.5 && slowing < speed);
     await page.waitForFunction(() => __q3.P.vel.length() === 0, null, { timeout: 4000 });
+    // Prediction may stop before the next authoritative snapshot arrives. Keep
+    // braking until the server confirms rest, including on software-rendered CI.
+    for (let i = 0; i < 80 && !states.slice(brakeAt).some(s => Math.hypot(...s.v) === 0); i++)
+      await page.waitForTimeout(50);
     await page.keyboard.up('KeyY');
     await page.waitForTimeout(100);
     const brakeStates = states.slice(brakeAt);

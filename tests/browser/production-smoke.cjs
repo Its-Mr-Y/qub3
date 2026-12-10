@@ -3,7 +3,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('assert/strict'),
   { spawn, spawnSync } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'production-smoke.json');
 spawnSync(process.execPath, ['fish-test.js', '--seed', db], { cwd: __dirname });
@@ -32,7 +32,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   errors = [];
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],

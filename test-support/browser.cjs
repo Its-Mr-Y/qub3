@@ -10,4 +10,16 @@ const configured = process.env.CHROME_PATH;
 if (configured && !fs.existsSync(configured)) throw Error('CHROME_PATH does not exist: ' + configured);
 const installed = process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined;
 const browserExecutable = configured || (installed && fs.existsSync(installed) ? installed : undefined);
-module.exports = { chromium, browserExecutable };
+// CI has no hardware GPU. Opt in only for disposable tests of this repository's
+// trusted content; keep normal developer/browser launches on their native GPU.
+function launchBrowser(options = {}) {
+  const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
+  return chromium.launch({
+    ...options,
+    args: [
+      ...(options.args || []),
+      ...(software ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
+    ],
+  });
+}
+module.exports = { chromium, launchBrowser, browserExecutable };

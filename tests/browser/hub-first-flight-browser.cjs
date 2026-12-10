@@ -3,7 +3,7 @@ const fs = require('fs'),
   path = require('path'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/hub-first-flight');
 fs.mkdirSync(out, { recursive: true });
 const server = spawn(process.execPath, ['server.js'], {
@@ -33,7 +33,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   try {
     for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
     assert.match(log, /QUB3 server on/);
-    browser = await chromium.launch({
+    browser = await launchBrowser({
       headless: true,
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],

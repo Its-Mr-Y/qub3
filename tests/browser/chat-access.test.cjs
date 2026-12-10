@@ -156,8 +156,8 @@ async function checkChat(blocked, a, b) {
   assert.equal(blocked.welcome.chatDisabled, true);
   pass('new login and rotated tester code preserve restriction');
   // Production browser: hidden controls, keyboard blocked, and normal chat still opens.
-  const { chromium, browserExecutable } = require('./test-support/browser.cjs');
-  browser = await chromium.launch({
+  const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],

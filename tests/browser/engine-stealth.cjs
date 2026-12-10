@@ -4,7 +4,7 @@ const fs = require('node:fs'),
   assert = require('node:assert/strict'),
   WS = require('ws'),
   { spawn } = require('node:child_process'),
-  { chromium, browserExecutable } = require('./test-support/browser.cjs');
+  { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/engine-stealth');
 fs.mkdirSync(out, { recursive: true });
 const tokens = ['6'.repeat(48), '7'.repeat(48), '8'.repeat(48)],
@@ -68,7 +68,7 @@ async function until(fn, label) {
 (async () => {
   try {
     await until(() => log.includes('QUB3 server on'), 'server');
-    browser = await chromium.launch({
+    browser = await launchBrowser({
       headless: true,
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],

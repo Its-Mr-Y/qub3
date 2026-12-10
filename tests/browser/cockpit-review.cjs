@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
   { spawn } = require('node:child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/cockpit');
 fs.mkdirSync(out, { recursive: true });
 // This second pilot is a rendering fixture only, separate from the earned playthrough.
@@ -49,7 +49,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   try {
     for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
     assert.match(log, /QUB3 server on/);
-    browser = await chromium.launch({
+    browser = await launchBrowser({
       headless: true,
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],

@@ -4,7 +4,7 @@ const fs = require('node:fs'),
   crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.join(__dirname, 'test-results', 'hub-skybox');
 fs.mkdirSync(out, { recursive: true });
 const base = 'http://127.0.0.1:8400',
@@ -70,7 +70,7 @@ const assets = {
       hash,
     );
   }
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],

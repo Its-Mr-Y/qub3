@@ -4,7 +4,7 @@ const fs = require('fs'),
   assert = require('node:assert/strict'),
   crypto = require('crypto'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const S = require('./shared')(require('three')),
   out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'leaderboards.json');
@@ -112,7 +112,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   console.log(
     'PASS API: all skills, XP sorting and stable ties, levels, separate 1v1 rating, no zero-progress entries or bots',
   );
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],

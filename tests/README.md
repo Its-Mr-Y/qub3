@@ -37,3 +37,7 @@ Each run writes `test-source-map.json`, linking a staged filename back to its so
 `tests/fixtures/site-stub-for-tests.js` is excluded from general staging. The runner alone selects it for ordinary gameplay fixtures and restores real root `site.js` for authentication suites. Source/runtime integrity checks also cover the test inputs and runner support files.
 
 When adding a suite, place its source in the appropriate folder and register it in `test-support/run.cjs`. The runner's arguments use the staged basename, not the grouped source path. Keep generated data in the disposable fixture. The staging safeguards have separate tests in `test-support/staging.test.cjs`.
+
+## Software rendering in CI
+
+Linux CI sets `QUB3_SOFTWARE_WEBGL=1` and runs `node test-support/check-browser.cjs` before the full suite. This explicitly opts the shared browser launcher into SwiftShader for trusted local fixtures, verifies WebGL 2 rendering, and leaves native developer launches unchanged. It is not a hardware performance or physical-device test. Use the same environment setting locally to reproduce CI rendering.

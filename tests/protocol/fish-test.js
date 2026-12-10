@@ -280,6 +280,7 @@ const facing = P => {
     }
     await sleep(50);
   }
+  if (landed < 3) console.log('Catch timeout state:', JSON.stringify({ fish: B.fs, position: B.pos, throttle: B.thr }));
   ok(landed >= 3, `landed 3 catches in ${((Date.now() - t0) / 1000).toFixed(0)} s (snaps: ${snaps})`);
   const kept = B.catches.filter(c => c.kept),
     cargoFish = S.FISH_KEYS.reduce((n, k) => n + (B.cg.cargo[k] || 0), 0);

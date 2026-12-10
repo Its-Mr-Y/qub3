@@ -4,7 +4,7 @@ const fs = require('fs'),
   crypto = require('crypto'),
   assert = require('assert/strict'),
   { spawn } = require('child_process');
-const { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
 const out = path.join(__dirname, 'test-results');
 fs.mkdirSync(out, { recursive: true });
 const dir = fs.mkdtempSync(path.join(out, 'browser-')),
@@ -116,7 +116,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
   assert.match(logs, /QUB3 server on/);
   assert.equal((await fetch(base + '/api/monitor')).status, 401);
-  browser = await chromium.launch({
+  browser = await launchBrowser({
     headless: true,
     executablePath: browserExecutable,
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],

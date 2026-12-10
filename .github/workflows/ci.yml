@@ -16,6 +16,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  regression:
+    name: Full regression (software WebGL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      QUB3_SOFTWARE_WEBGL: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Verify software WebGL 2
+        run: node test-support/check-browser.cjs
+      - name: Run every default regression group
+        run: node test-support/run.cjs
+      - name: Preserve regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-regression-evidence
+          path: |
+            .test-runs/run-*/summary.json
+            .test-runs/run-*/results.json
+            .test-runs/run-*/logs/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+
   check:
     name: Checks and unit tests (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
