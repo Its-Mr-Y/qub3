@@ -43,6 +43,7 @@ const server = spawn(process.execPath, ['server.js'], {
   },
 });
 let browser,
+  page,
   peer,
   timer,
   log = '',
@@ -58,8 +59,9 @@ const checks = [],
   sleep = ms => new Promise(r => setTimeout(r, ms));
 server.stdout.on('data', d => (log += d));
 server.stderr.on('data', d => (log += d));
-async function until(fn, label) {
-  for (let i = 0; i < 150; i++) {
+async function until(fn, label, timeout = 7500) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
     if (fn()) return;
     await sleep(50);
   }
@@ -73,7 +75,7 @@ async function until(fn, label) {
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],
     });
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.on('pageerror', e => errors.push(e.message));
     page.on('websocket', ws =>
       ws.on('framereceived', ({ payload }) => {
@@ -130,24 +132,29 @@ async function until(fn, label) {
     });
     await until(() => info, 'peer');
     const send = m => peer.send(JSON.stringify(m));
-    send({ t: 'tp', p: [0, 1800, 0], q: [0, 1, 0, 0] });
     timer = setInterval(
       () => send({ t: 'in', sp: info.sp, tg: peerTarget, c: [[++seq, 0, 0, 0, 0, 0, 0, false, 64 | (off ? 128 : 0)]] }),
       1000 / 60,
     );
-    await page.evaluate(() => {
+    await page.waitForFunction(id => __q3.G.sector === 'rim' && __q3.G.byId.get(id)?.alive, info.id);
+    const brakeSeq = await page.evaluate(() => {
       const q = __q3;
-      q.send({ t: 'tp', p: [0, 1800, 120], q: [0, 0, 0, 1] });
-      q.P.thr = 0;
-      // Keep braking through authoritative reconciliation; a one-time throttle
-      // assignment can be replaced by an older snapshot and fly past the peer.
+      q.show(null);
       q.G.released = false;
       q.G.cur.x = q.G.cur.y = 0;
       q.K.KeyY = true;
-      q.show(null);
+      return q.N.seq + 1;
     });
-    // Both teleports travel through server snapshots. Wait for the head-on
-    // geometry to reach the client before testing its actual selection logic.
+    // Old steering and throttle commands can still be queued after the menus
+    // close. Stop both pilots before positioning the stationary lock fixture.
+    const stopped = m => m && !m.thr && Math.hypot(...m.v) < 0.1 && Math.hypot(...m.av) < 0.05;
+    await until(
+      () => states.at(-1)?.ack >= brakeSeq && stopped(states.at(-1)) && stopped(peerState),
+      'both pilots stopped',
+      30000,
+    );
+    send({ t: 'tp', p: [0, 1800, 0], q: [0, 1, 0, 0] });
+    await page.evaluate(() => __q3.send({ t: 'tp', p: [0, 1800, 120], q: [0, 0, 0, 1] }));
     await page.waitForFunction(id => {
       const pilot = __q3.P,
         peer = __q3.G.byId.get(id);
@@ -237,6 +244,27 @@ async function until(fn, label) {
     console.log(JSON.stringify({ passed: true, checks }, null, 2));
   } catch (e) {
     console.error(e);
+    if (peerState) {
+      console.error(
+        'client',
+        await page
+          .evaluate(id => {
+            const q = __q3,
+              other = q.G.byId.get(id);
+            return {
+              sector: q.G.sector,
+              pilot: [q.P?.id, q.P?.pos.toArray(), q.P?.q.toArray()],
+              peer: other && [other.id, other.pos.toArray(), other.q.toArray(), other.alive, other.hid],
+              released: q.G.released,
+              brake: q.K.KeyY,
+            };
+          }, info.id)
+          .catch(e => e.message),
+      );
+      for (const [label, m] of Object.entries({ pilot: states.at(-1), peer: peerState })) {
+        if (m) console.error(label, { p: m.p, q: m.q, v: m.v, av: m.av, thr: m.thr, eo: m.eo, ack: m.ack });
+      }
+    }
     process.exitCode = 1;
   } finally {
     if (timer) clearInterval(timer);
