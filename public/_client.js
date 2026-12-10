@@ -4208,11 +4208,27 @@ let AC = null,
   ENG = null;
 const lastS = {};
 // One repeating playlist, uninterrupted by menus, sectors, or matches.
-const MUSIC_TRACKS = ['/qub3menumusic.wav', '/qub3spacemusic.wav'];
+const MUSIC_TRACKS = [
+  { title: 'Menu theme', src: '/qub3menumusic.wav' },
+  { title: 'Flight theme', src: '/qub3spacemusic.wav' },
+];
 let menuMusic = null,
   musicIndex = 0,
-  musicPending = false,
+  musicPending = null,
   musicBlocked = false;
+function updateMusicReadout() {
+  const title = $('#music-track');
+  if (!title) return;
+  title.textContent = MUSIC_TRACKS[musicIndex].title;
+  $('#music-state').textContent = menuMusic && !menuMusic.paused ? 'Now playing' : 'Selected track';
+}
+function nextMusicTrack() {
+  musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
+  musicPending = null;
+  if (menuMusic) menuMusic.src = MUSIC_TRACKS[musicIndex].src;
+  musicOn();
+  updateMusicReadout();
+}
 function syncMusic() {
   if (!menuMusic) return;
 
@@ -4223,26 +4239,24 @@ function syncMusic() {
     return;
   }
   if (menuMusic.paused && !musicPending && !musicBlocked) {
-    musicPending = true;
-    menuMusic
-      .play()
-      .catch(e => {
-        if (e.name !== 'AbortError') musicBlocked = true;
+    const request = menuMusic.play();
+    musicPending = request;
+    request
+      .catch(error => {
+        if (musicPending === request && error.name !== 'AbortError') musicBlocked = true;
       })
       .finally(() => {
-        musicPending = false;
+        if (musicPending === request) musicPending = null;
       });
   }
 }
 function musicOn() {
   if (!menuMusic) {
-    menuMusic = new Audio(MUSIC_TRACKS[musicIndex]);
+    menuMusic = new Audio(MUSIC_TRACKS[musicIndex].src);
     menuMusic.preload = 'none';
-    menuMusic.addEventListener('ended', () => {
-      musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
-      menuMusic.src = MUSIC_TRACKS[musicIndex];
-      syncMusic();
-    });
+    menuMusic.addEventListener('ended', nextMusicTrack);
+    menuMusic.addEventListener('play', updateMusicReadout);
+    menuMusic.addEventListener('pause', updateMusicReadout);
   }
   musicBlocked = false;
   syncMusic();
@@ -8780,8 +8794,12 @@ function renderStation() {
             `<div class="material${(v[c] || 0) < n ? ' short' : ''}"><span>${esc(nm(c))}</span><b>${v[c] || 0} / ${n}</b></div>`,
         )
         .join('');
+  const craftableOnly = $('#craftable-only').checked;
+  const meetsRequirements = it =>
+    L('engineering') >= it.eng && Object.entries(it.cost).every(([key, needed]) => (v[key] || 0) >= needed);
+  const showRecipe = it => !craftableOnly || (G.sector === 'hub' && meetsRequirements(it));
   const card = (k, it, tabs) => {
-    const ok = L('engineering') >= it.eng && Object.entries(it.cost).every(([c, n]) => (v[c] || 0) >= n),
+    const ok = meetsRequirements(it),
       fitted = Object.values(fit).includes(k),
       fl = S.FLAVOR[k] || (it.fam && (S.FLAVOR[it.fam + '1'] || S.FLAVOR[it.fam + '2']));
     const slots = S.FIT_SLOTS.filter(sl => S.fitsSlot(it, sl)),
@@ -8819,8 +8837,9 @@ function renderStation() {
       })
       .map(f => {
         const list = Object.entries(S.CRAFT)
-          .filter(([, it]) => it.fam === f)
+          .filter(([, it]) => it.fam === f && showRecipe(it))
           .sort((x, y) => x[1].tier - y[1].tier);
+        if (!list.length) return '';
         let t = G2[f];
         if (!t)
           t = (list.find(([key]) => Object.values(fit).includes(key)) ||
@@ -8832,9 +8851,10 @@ function renderStation() {
       })
       .join('') +
     Object.entries(S.CRAFT)
-      .filter(([, it]) => it.part && cf === 'components')
+      .filter(([, it]) => it.part && cf === 'components' && showRecipe(it))
       .map(([k, it]) => card(k, it, '<span class="tiers"><span class="note">Component</span></span>'))
       .join('');
+  $('#craft-empty').hidden = !craftableOnly || $('#stcraft').childElementCount > 0;
   $('#stfit').innerHTML = S.FIT_SLOTS.map(sl => {
     const own = Object.entries(S.CRAFT).filter(([k, it]) => S.fitsSlot(it, sl) && (v[k] || fit[sl] === k));
     const base =
@@ -8875,11 +8895,6 @@ function badge(r) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="${t[2]}" opacity=".18"/><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="none" stroke="${t[2]}" stroke-width="2.5"/><path d="M32 15 47 24v16l-15 9-15-9V24Z" fill="${t[2]}"/><text x="32" y="38" text-anchor="middle" font-family="Oxanium" font-weight="800" font-size="13" fill="#0a0e16">${t[1][0]}</text></svg>`;
 }
 function renderMenu() {
-  const fc = $('#freecam');
-  fc.disabled = !freecamAvailable();
-  fc.title = fc.disabled
-    ? 'Join a sector to use Freecam.'
-    : 'Explore with a detached camera. Your ship stays in the live world.';
   const t = tier(me.rating),
     nx = TIERS.find(x => x[0] > me.rating);
   const pct = nx ? ((me.rating - t[0]) / (nx[0] - t[0])) * 100 : 100;
@@ -9493,24 +9508,23 @@ function renderFishMarket(v, esc) {
 // the fish log, under the Fishing skill: every creature you've landed, by sector; the rest stay as silhouettes
 function fishLog() {
   const lg = me.flog || {},
-    n = S.FISH_KEYS.filter(k => lg[k]).length;
+    caught = key => lg[key] > 0,
+    n = S.FISH_KEYS.filter(caught).length;
   return `<div class="flog"><h4>Fish log · ${n} of ${S.FISH_KEYS.length}</h4><p class="note">Craft Mk I at the Hub with 2 Ferrite plates (10 Ferrite ore). Equip it in Tool, fly to Haven and switch to tool mode. Cast in any direction, release fire and tow the hook through a gas cloud. Keep moving for bites, then press fire when you hear one. Hold to reel; release to ease strain. Return through the gate and unload to sell.</p>${[
     'haven',
     'drift',
     'rim',
   ]
-    .map(
-      sec =>
-        `<div class="flsec"><span class="note">${S.SECTORS[sec].name}</span><div class="flgrid">${S.FISH_KEYS.filter(
-          k => S.FISH[k].s === sec,
-        )
-          .map(k => {
-            const f = S.FISH[k],
-              got = lg[k];
-            return `<div class="fl${got ? '' : ' unk'}" title="${got ? esc(`${f.n} · ${RARNAME[f.r]} · caught ${got}× · ${f.f}`) : `Unknown · Fishing ${f.l}`}">${fishSprite(k, 40, !got)}<span>${got ? esc(f.n) : '???'}</span></div>`;
-          })
-          .join('')}</div></div>`,
-    )
+    .map(sec => {
+      const species = S.FISH_KEYS.filter(key => S.FISH[key].s === sec);
+      return `<div class="flsec" data-fish-sector="${sec}"><span class="note">${S.SECTORS[sec].name} · ${species.filter(caught).length} of ${species.length}</span><div class="flgrid">${species
+        .map(k => {
+          const f = S.FISH[k],
+            got = lg[k];
+          return `<div class="fl${got ? '' : ' unk'}" title="${got ? esc(`${f.n} · ${RARNAME[f.r]} · caught ${got}× · ${f.f}`) : `Unknown · Fishing ${f.l}`}">${fishSprite(k, 40, !got)}<span>${got ? esc(f.n) : '???'}</span></div>`;
+        })
+        .join('')}</div></div>`;
+    })
     .join('')}</div>`;
 }
 // ---------- the hacking puzzle (same generator as the server, from the seed it sent)
@@ -9780,6 +9794,20 @@ const FREECAM = { pos: new T.Vector3(), angles: new T.Euler(0, 0, 0, 'YXZ'), mov
 function freecamAvailable() {
   return !!(R && N.ok && G.state === 'match' && P?.alive && G.sector && !G.tut && !G.hack && G.cd <= 0 && !XR.on);
 }
+function freecamShortcutAvailable() {
+  return (
+    freecamAvailable() &&
+    !capture &&
+    !topOverlay() &&
+    (!overlayOn() || $('#menu').classList.contains('on')) &&
+    !$('#suggestiondialog').open &&
+    !document.activeElement?.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')
+  );
+}
+function toggleFreecam() {
+  if (G.freecam) takeStick(false);
+  else if (freecamShortcutAvailable()) startFreecam();
+}
 function freecamClearInput() {
   for (const k in K) K[k] = false;
   G.skLatch = 0;
@@ -9840,14 +9868,12 @@ function freecamLook(dx, dy) {
 }
 function freecamHint() {
   const key = a => (PAD.active ? padActionName(a, true) : keyName(BK[a]));
-  const text = `${PAD.active ? steerStick() : 'Drag mouse'} to look · ${key('thrUp')}/${key('thrDown')} forward/back · ${key('strafeL')}/${key('strafeR')} strafe · ${key('up')}/${key('down')} rise/lower · ${key('boost')} faster · ${PAD.active ? padName(BP.menu) : 'Esc'} exit`;
+  const text = `${PAD.active ? steerStick() : 'Drag mouse'} to look · ${key('thrUp')}/${key('thrDown')} forward/back · ${key('strafeL')}/${key('strafeR')} strafe · ${key('up')}/${key('down')} rise/lower · ${key('boost')} faster · ${PAD.active ? (BP.freecam == null ? '' : padName(BP.freecam) + ' return to ship · ') : keyName(BK.freecam) + ' return to ship · '}${PAD.active ? padName(BP.menu) : 'Esc'} flight deck`;
+  const distance = FREECAM.pos.distanceTo(P.vpos);
+  const range = distance < 1000 ? Math.round(distance) + ' m' : (distance / 1000).toFixed(1) + ' km';
+  const status = G.engineOff ? 'Coasting with engines off' : 'Braking · ' + Math.round(P.vel.length()) + ' m/s';
   setT($('#freecam-controls'), text);
-  setT(
-    $('#freecam-ship'),
-    G.engineOff
-      ? 'Your ship is coasting with engines off. The world keeps running.'
-      : `Your ship is braking · ${Math.round(P.vel.length())} m/s. The world keeps running.`,
-  );
+  setT($('#freecam-ship'), 'Ship distance: ' + range + ' · ' + status + '. The world keeps running.');
 }
 function freecamUpdate(dt) {
   if (!freecamAvailable() || G.sector !== FREECAM.sector) {
@@ -9877,7 +9903,6 @@ function freecamUpdate(dt) {
   freecamHint();
   return true;
 }
-$('#freecam').addEventListener('click', startFreecam);
 $('#freecam-exit').addEventListener('click', () => stopFreecam());
 // Shared, culled creature geometry. GPU resources live in a bounded 45-entry cache;
 // each hooked instance only owns its Group, so removing it cannot invalidate icons.
@@ -10186,9 +10211,30 @@ function visualEnvironment(name) {
   VIS.envs.set(name, target);
   return target.texture;
 }
+// The main camera omits this layer. The sun can still see the pilot's hull in cockpit view.
+const PILOT_SHADOW_LAYER = 4;
+let cockpitCaster = null;
+function shadowReceivers(root, enabled) {
+  if (root.userData.visualShip) {
+    const cloaked = root.children[0].material === MAT_CLOAK;
+    root.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const solid =
+        !cloaked && !mesh.userData.visualFX && materials.some(mat => !mat.isMeshBasicMaterial && !mat.transparent);
+      mesh.userData.visualShadowShip = solid;
+      mesh.receiveShadow = enabled && solid;
+      if (!mesh.receiveShadow) mesh.castShadow = false;
+    });
+  } else if (root.userData.visualSurface) {
+    root.receiveShadow = enabled;
+    if (!enabled) root.castShadow = false;
+  }
+}
 function visualSync() {
   const on = VIS.active,
-    finishes = on && VIS.features.materials;
+    finishes = on && VIS.features.materials,
+    shadows = visualSupported() && VIS.features.shadows;
   visualExtrasSync();
   scene.traverse(o => {
     const sg = o.userData.visualShip;
@@ -10198,22 +10244,8 @@ function visualSync() {
       o.userData.visualMaterial = finishes ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : null;
       body.geometry = finishes ? visualFinish(sg) : sg.body;
       if (!cloaked) body.material = o.userData.visualMaterial || MAT_BODY;
-      o.traverse(m => {
-        if (m.isMesh) {
-          const solid =
-            !m.userData.visualFX &&
-            (Array.isArray(m.material) ? m.material : [m.material]).some(
-              mat => !mat.isMeshBasicMaterial && !mat.transparent,
-            );
-          m.userData.visualShadowShip = solid && !cloaked;
-          m.receiveShadow = on && VIS.features.shadows && solid && !cloaked;
-          if (!m.receiveShadow) m.castShadow = false;
-        }
-      });
-    } else if (o.userData.visualSurface) {
-      o.receiveShadow = on && VIS.features.shadows;
-      if (!o.receiveShadow) o.castShadow = false;
     }
+    shadowReceivers(o, shadows);
   });
   if (on) {
     const sector = G.sector || 'arena';
@@ -10226,8 +10258,10 @@ function visualSync() {
 }
 function visualShadow() {
   const state = VIS_SHADOW,
-    on = VIS.active && VIS.features.shadows;
+    on = visualSupported() && VIS.features.shadows;
+  if (R && !R.isWebGPURenderer) R.shadowMap.enabled = on;
   if (!on) {
+    if (cockpitCaster) cockpitCaster.visible = false;
     sun.castShadow = false;
     state.last = -Infinity;
     state.calls = state.triangles = state.candidates = state.skipped = 0;
@@ -10240,7 +10274,17 @@ function visualShadow() {
     cfg = VIS_SHADOW_LEVELS[quality],
     now = performance.now(),
     focus = G.freecam ? cam.position : P?.pos || cam.position;
-  const changed = state.quality !== quality || state.sector !== G.sector;
+  const pilot = P?.mesh,
+    body = pilot?.children[0];
+  const cockpitHull =
+    pilot && cockpitOn() && !P.hid && body?.material !== MAT_CLOAK && !pilot.visible
+      ? pilot.userData.visualShip.body
+      : null;
+  const changed =
+    state.quality !== quality ||
+    state.sector !== G.sector ||
+    !!cockpitCaster?.visible !== !!cockpitHull ||
+    (cockpitHull && cockpitCaster?.geometry !== cockpitHull);
   // Never move the light between map refreshes. Refresh immediately after jumps,
   // sector/quality changes or re-enabling, even when the low-quality timer is held.
   if (!changed && now - state.last < 1000 / cfg.hz && state.center.distanceToSquared(focus) < (cfg.radius * 0.25) ** 2)
@@ -10276,12 +10320,34 @@ function visualShadow() {
   sun.target.position.copy(state.center);
   sun.position.copy(state.center).addScaledVector(state.direction, cfg.radius * 3);
   sun.target.updateMatrixWorld();
+  if (!VIS.active) scene.traverseVisible(root => shadowReceivers(root, true));
+  if (cockpitHull && !cockpitCaster) {
+    cockpitCaster = new T.Mesh(cockpitHull, MAT_BODY);
+    cockpitCaster.name = 'Pilot hull shadow';
+    cockpitCaster.layers.set(PILOT_SHADOW_LAYER);
+    cockpitCaster.matrixAutoUpdate = false;
+    cockpitCaster.userData.visualShadowShip = true;
+    scene.add(cockpitCaster);
+  }
+  if (cockpitCaster) {
+    cockpitCaster.visible = !!cockpitHull;
+    if (cockpitHull) {
+      body.updateWorldMatrix(true, false);
+      cockpitCaster.geometry = cockpitHull;
+      cockpitCaster.matrix.copy(body.matrixWorld);
+      cockpitCaster.matrixWorldNeedsUpdate = true;
+    }
+  }
   scene.updateMatrixWorld(true);
   for (const m of state.casters) m.castShadow = false;
   state.casters.length = 0;
   const candidates = [];
   scene.traverseVisible(m => {
-    if (!m.isMesh || !m.receiveShadow || !(m.userData.visualShadowShip || m.userData.visualSurface)) return;
+    if (
+      !m.isMesh ||
+      (m !== cockpitCaster && (!m.receiveShadow || !(m.userData.visualShadowShip || m.userData.visualSurface)))
+    )
+      return;
     const source = m.isInstancedMesh ? m : m.geometry;
     if (!source.boundingSphere) source.computeBoundingSphere();
     state.sphere.copy(source.boundingSphere).applyMatrix4(m.matrixWorld);
@@ -10301,11 +10367,18 @@ function visualShadow() {
       m,
       triangles,
       calls,
+      pilot: m === body || m === cockpitCaster,
       ship: !!m.userData.visualShadowShip,
       distance: Math.max(0, d.length() - r),
     });
   });
-  candidates.sort((a, b) => Number(b.ship) - Number(a.ship) || a.distance - b.distance || a.m.id - b.m.id);
+  candidates.sort(
+    (a, b) =>
+      Number(b.pilot) - Number(a.pilot) ||
+      Number(b.ship) - Number(a.ship) ||
+      a.distance - b.distance ||
+      a.m.id - b.m.id,
+  );
   state.calls = state.triangles = state.skipped = 0;
   state.candidates = candidates.length;
   for (const c of candidates) {
@@ -10427,6 +10500,7 @@ function visualRender() {
   if (!R) return;
   if (!VIS.active) {
     if (R.isWebGPURenderer) R.info.reset();
+    else visualShadow();
     R.render(scene, cam);
     return;
   }
@@ -10518,17 +10592,12 @@ function setVisualMode(enabled, persist = true) {
   try {
     if (enabled && !VIS.ready) {
       VIS.pipe = visualPipeline();
-      sun.shadow.bias = -0.0001;
-      sun.shadow.normalBias = 0.08;
       VIS.ready = true;
     }
     VIS_SHADOW.last = -Infinity;
     VIS.active = enabled;
     VIS.error = '';
     VIS.sector = null;
-    R.shadowMap.enabled = enabled;
-    R.shadowMap.type = T.PCFShadowMap;
-    R.shadowMap.autoUpdate = !enabled;
     if (!enabled) {
       scene.environment = VIS_BASE.environment;
       scene.environmentIntensity = VIS_BASE.environmentIntensity;
@@ -10591,11 +10660,11 @@ function visualSettingsHTML() {
   )
     .map(
       ([k, label]) =>
-        `<label class="sr"><span>${label}</span><input type="checkbox" data-visual-feature="${k}" ${VIS.features[k] ? 'checked' : ''}${VIS.active ? '' : ' disabled'}><span class="v">${VIS.features[k] ? 'ON' : 'OFF'}</span></label>`,
+        `<label class="sr"><span>${label}</span><input type="checkbox" data-visual-feature="${k}" ${VIS.features[k] ? 'checked' : ''}${(k === 'shadows' ? visualSupported() : VIS.active) ? '' : ' disabled'}><span class="v">${VIS.features[k] ? 'ON' : 'OFF'}</span></label>`,
     )
     .join(
       '',
-    )}<p class="note">Shadows follow your ship in every sector; Video quality controls their range and cost. Surface detail adds baked voxel crevice shading and fine material grain. Atmosphere uses animated shaders; shield ripples respond to impacts. These effects do not change gameplay.</p>${VIS.error ? `<p class="note">${esc(VIS.error)}</p>` : ''}</div>`;
+    )}<p class="note">Flight shadows work in every sector with either graphics mode. Video quality controls their range and cost. Surface detail adds baked voxel crevice shading and fine material grain. Atmosphere uses animated shaders; shield ripples respond to impacts. These effects do not change gameplay.</p>${VIS.error ? `<p class="note">${esc(VIS.error)}</p>` : ''}</div>`;
 }
 function visualSummary() {
   return ['before', 'after']
@@ -10625,6 +10694,13 @@ function visualMeasure(raw, cpu) {
   if (e) e.textContent = visualSummary();
 }
 function visualInit() {
+  if (R && !R.isWebGPURenderer) {
+    R.shadowMap.type = T.PCFShadowMap;
+    R.shadowMap.autoUpdate = false;
+    sun.shadow.bias = -0.0001;
+    sun.shadow.normalBias = 0.08;
+    sun.shadow.camera.layers.enable(PILOT_SHADOW_LAYER);
+  }
   if (me.set.visuals) setVisualMode(true, false);
 }
 // Optional WebGL appearance only. Shared game rules remain untouched.
@@ -10967,10 +11043,11 @@ const ACTIONS = [
   ['chat', 'Chat (sector)', 'Enter', null],
   ['invite', 'Invite aimed pilot to party', 'KeyG', null],
   ['accept', 'Accept party invite', 'KeyU', null],
-  ['brake', 'Air brake (hold to slow to a stop)', 'KeyY', 2],
-  ['engine', 'Engines on / off', 'KeyX', [8, 12]],
+  ['brake', 'Air brake (hold to slow to a stop)', 'KeyX', 2],
+  ['engine', 'Engines on / off', 'KeyY', [8, 12]],
   ['gear', 'Landing gear up / down', 'KeyN', [8, 13]],
   ['pov', 'Switch view (cockpit / chase)', 'KeyV', 11],
+  ['freecam', 'Toggle freecam', 'KeyB', null],
   ['board', 'Scoreboard (hold)', 'Tab', 8],
   ['menu', 'Release controls', 'Escape', 9],
 ];
@@ -11012,8 +11089,19 @@ function refreshBinds() {
       ACTIONS.some(([b]) => b !== a && me.set.binds[b]?.p !== undefined && samePadBind(BP[a], BP[b]))
     )
       BP[a] = null;
+  // Let legacy custom keys take priority when applying the swapped keyboard defaults.
+  for (const [action, previousKey] of [
+    ['brake', 'KeyY'],
+    ['engine', 'KeyX'],
+  ]) {
+    if (me.set.binds[action]?.k !== undefined) continue;
+    const taken = key => ACTIONS.some(([other]) => other !== action && BK[other] === key);
+    if (taken(BK[action])) BK[action] = taken(previousKey) ? '' : previousKey;
+  }
   if (me.set.binds.gear?.k === undefined && ACTIONS.some(([a]) => a !== 'gear' && BK[a] === BK.gear))
     BK.gear = ['KeyN', 'KeyJ', 'KeyB', 'KeyM'].find(k => !ACTIONS.some(([a]) => a !== 'gear' && BK[a] === k)) || '';
+  if (me.set.binds.freecam?.k === undefined && ACTIONS.some(([a]) => a !== 'freecam' && BK[a] === BK.freecam))
+    BK.freecam = '';
 }
 refreshBinds();
 const keyName = c =>
@@ -11157,6 +11245,10 @@ function pollPad(dt) {
   PAD.rx = rx;
   PAD.ry = ry;
   if (PAD.b.some(x => x) || lx || ly || rx || ry) PAD.active = true;
+  if (padBindingEdge(BP.freecam) && (G.freecam || freecamShortcutAvailable())) {
+    toggleFreecam();
+    return;
+  }
   if (G.freecam) {
     if (padBindingEdge(BP.menu) || padEdge(9)) stopFreecam();
     return;
@@ -11256,7 +11348,8 @@ addEventListener('gamepaddisconnected', () => {
 
 // ---------- settings overlay
 let setTab = 'controls',
-  capture = null;
+  capture = null,
+  bindingQuery = '';
 function openSettings() {
   if (G.state === 'match') release();
   $('#setov').classList.add('on');
@@ -11265,6 +11358,7 @@ function openSettings() {
 }
 function closeSettings() {
   capture = null;
+  bindingQuery = '';
   $('#setov').classList.remove('on');
   $('#fps').style.visibility = 'visible';
 }
@@ -11273,6 +11367,18 @@ const range = (k, l, min, max, step, fmt) =>
 const check = (k, l, note) =>
   `<label class="sr"><span>${l}</span><input type="checkbox" data-set="${k}" ${me.set[k] ? 'checked' : ''}><span class="v">${note || ''}</span></label>`;
 const pct = v => Math.round(v * 100) + '%';
+function filterBindingRows() {
+  const query = bindingQuery.trim().toLowerCase();
+  let count = 0;
+  for (const row of $$('#binding-list tbody tr')) {
+    const action = row.dataset.action;
+    const labels = [row.cells[0].textContent, keyName(BK[action]), padActionName(action)];
+    row.hidden = !labels.some(label => label.toLowerCase().includes(query));
+    if (!row.hidden) count++;
+  }
+  $('#binding-list').hidden = count === 0;
+  $('#binding-empty').hidden = count !== 0;
+}
 function renderSettings() {
   $$('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === setTab)));
   let h = '';
@@ -11280,10 +11386,10 @@ function renderSettings() {
     h += `<div class="sg"><h3>Mouse</h3>${range('sens', 'Mouse sensitivity', 0.2, 3, 0.05, v => (+v).toFixed(2))}${check('inv', 'Invert Y')}${check('showControls', 'Show controls')}</div>
   <div class="sg"><h3>Controller</h3><p class="note">${PAD.gp ? `Connected: ${esc(PAD.name)}` : 'No controller detected. Press any button on it to connect.'} ${steerStick()} steers; ${moveStick().toLowerCase()} throttles and strafes. LS / RS mean left / right stick; L3 / R3 mean stick press. Button labels use the standard Xbox layout.</p>
   ${range('padSens', 'Stick sensitivity', 0.4, 2, 0.1, v => (+v).toFixed(1))}${range('padDead', 'Stick deadzone', 0.05, 0.35, 0.01, pct)}${check('padInv', 'Invert pitch on controller')}${check('padSwap', 'Swap sticks')}${check('rumble', 'Vibration')}</div>
-  <div class="sg"><h3>Bindings</h3><table class="binds"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press buttons together, then release…' : padActionName(a)}</button></td></tr>`).join('')}</tbody></table>
+  <div class="sg"><h3>Bindings</h3><label class="f">Search bindings<input type="text" role="searchbox" id="binding-search" aria-controls="binding-list" placeholder="Action, key or controller button" autocomplete="off" spellcheck="false"></label><p id="binding-empty" class="note" role="status" hidden>No matching bindings.</p><table class="binds" id="binding-list"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr data-action="${a}"><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press buttons together, then release…' : padActionName(a)}</button></td></tr>`).join('')}</tbody></table>
   <p class="note">Steering is always the mouse or the ${steerStick().toLowerCase()}. Mouse wheel also changes throttle. Default utility bindings: hold View, then press D-pad up for engines or D-pad down for landing gear. To rebind, press a button or combination together, then release all buttons. Unbound actions need an assignment here.</p><div><button class="btn" id="resetbinds">Reset bindings to defaults</button></div></div>`;
   } else if (setTab === 'audio') {
-    h += `<div class="sg">${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
+    h += `<div class="sg"><div class="row"><span><span id="music-state"></span> · <strong id="music-track"></strong></span><button class="btn" id="next-track" type="button">Next track</button></div>${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
   } else {
     const nat = NATIVE && NCFG;
     h += visualSettingsHTML();
@@ -11313,6 +11419,15 @@ function renderSettings() {
    ${needRestart || needReload ? `<div class="row"><button class="btn pri" id="applyrestart">${NATIVE ? 'Restart QUB3 now' : 'Reload now'}</button></div><p class="note">${needRestart ? 'VSync' : 'Anti-aliasing'} changes take effect after a restart.${G.state === 'match' && !G.practice ? ' Restarting mid-match counts as leaving it.' : ''}</p>` : ''}`;
   }
   $('#setbody').innerHTML = h;
+  if (setTab === 'controls') {
+    const search = $('#binding-search');
+    search.value = bindingQuery;
+    search.oninput = () => {
+      bindingQuery = search.value;
+      filterBindingRows();
+    };
+    filterBindingRows();
+  } else if (setTab === 'audio') updateMusicReadout();
 }
 function rendererURL(mode) {
   const u = new URL(location.href);
@@ -11440,6 +11555,13 @@ function captureTick() {
 }
 
 // ---------- input
+$('#craftable-only').addEventListener('change', renderStation);
+$('#craft-show-all').addEventListener('click', () => {
+  const filter = $('#craftable-only');
+  filter.checked = false;
+  renderStation();
+  filter.focus();
+});
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.matches('select[data-ctier]')) {
@@ -11657,6 +11779,10 @@ document.addEventListener('click', e => {
     closeSettings();
     return;
   }
+  if (id === 'next-track') {
+    nextMusicTrack();
+    return;
+  }
   if (id === 'vrgo') {
     XR.on ? exitVR() : enterVR();
     return;
@@ -11862,6 +11988,15 @@ addEventListener('mousedown', e => {
     setBind(capture.a, 'k', 'Mouse' + e.button);
     return;
   }
+  if (
+    'Mouse' + e.button === BK.freecam &&
+    (G.freecam || freecamShortcutAvailable()) &&
+    (e.target === cv || e.target.closest('#hud'))
+  ) {
+    e.preventDefault();
+    toggleFreecam();
+    return;
+  }
   if (G.freecam) {
     if (e.target === cv) e.preventDefault();
     return;
@@ -11944,7 +12079,7 @@ document.addEventListener('pointerlockchange', () => {
     G.cur.x = G.cur.y = 0;
     for (const k in K) K[k] = false;
   }
-  if (was && !G.locked && G.state === 'match') release();
+  if (was && !G.locked && !G.freecam && G.state === 'match') release();
 }); // Esc (the browser eats the key) still opens the menu; zone changes keep the lock
 addEventListener('keydown', e => {
   PAD.active = false;
@@ -11981,13 +12116,25 @@ addEventListener('keydown', e => {
     }
     return;
   }
+  if ($('#suggestiondialog').open) return;
+  if ($('#setov').classList.contains('on')) {
+    if (e.code === 'Escape' && !e.repeat) {
+      e.preventDefault();
+      closeSettings();
+    }
+    return;
+  }
   if (
-    $('#suggestiondialog').open ||
     e.target.tagName === 'TEXTAREA' ||
     e.target.tagName === 'SELECT' ||
     (e.target.tagName === 'INPUT' && e.target.type === 'text')
   )
     return;
+  if (e.code === BK.freecam && !e.ctrlKey && !e.altKey && !e.metaKey && (G.freecam || freecamShortcutAvailable())) {
+    e.preventDefault();
+    if (!e.repeat) toggleFreecam();
+    return;
+  }
   if (G.freecam) {
     e.preventDefault();
     if (e.code === 'Escape' || e.code === BK.menu) {
@@ -12011,10 +12158,6 @@ addEventListener('keydown', e => {
     } else abortHack();
     return;
   }
-  if (e.code === 'Escape' && $('#setov').classList.contains('on')) {
-    closeSettings();
-    return;
-  }
   if (tutorialComplete() && !topOverlay('setov')) {
     if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') {
       e.preventDefault();
@@ -12033,6 +12176,7 @@ addEventListener('keydown', e => {
     takeStick(false);
     return;
   }
+  if (G.released && $('#station').classList.contains('on')) return;
   if (G.state === 'match') {
     if (!e.repeat && e.code !== 'Escape' && e.code !== BK.menu && e.code !== BK.chat) flightCapture();
     const bound = Object.values(BK).includes(e.code);

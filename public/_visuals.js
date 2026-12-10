@@ -129,9 +129,30 @@ function visualEnvironment(name) {
   VIS.envs.set(name, target);
   return target.texture;
 }
+// The main camera omits this layer. The sun can still see the pilot's hull in cockpit view.
+const PILOT_SHADOW_LAYER = 4;
+let cockpitCaster = null;
+function shadowReceivers(root, enabled) {
+  if (root.userData.visualShip) {
+    const cloaked = root.children[0].material === MAT_CLOAK;
+    root.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const solid =
+        !cloaked && !mesh.userData.visualFX && materials.some(mat => !mat.isMeshBasicMaterial && !mat.transparent);
+      mesh.userData.visualShadowShip = solid;
+      mesh.receiveShadow = enabled && solid;
+      if (!mesh.receiveShadow) mesh.castShadow = false;
+    });
+  } else if (root.userData.visualSurface) {
+    root.receiveShadow = enabled;
+    if (!enabled) root.castShadow = false;
+  }
+}
 function visualSync() {
   const on = VIS.active,
-    finishes = on && VIS.features.materials;
+    finishes = on && VIS.features.materials,
+    shadows = visualSupported() && VIS.features.shadows;
   visualExtrasSync();
   scene.traverse(o => {
     const sg = o.userData.visualShip;
@@ -141,22 +162,8 @@ function visualSync() {
       o.userData.visualMaterial = finishes ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : null;
       body.geometry = finishes ? visualFinish(sg) : sg.body;
       if (!cloaked) body.material = o.userData.visualMaterial || MAT_BODY;
-      o.traverse(m => {
-        if (m.isMesh) {
-          const solid =
-            !m.userData.visualFX &&
-            (Array.isArray(m.material) ? m.material : [m.material]).some(
-              mat => !mat.isMeshBasicMaterial && !mat.transparent,
-            );
-          m.userData.visualShadowShip = solid && !cloaked;
-          m.receiveShadow = on && VIS.features.shadows && solid && !cloaked;
-          if (!m.receiveShadow) m.castShadow = false;
-        }
-      });
-    } else if (o.userData.visualSurface) {
-      o.receiveShadow = on && VIS.features.shadows;
-      if (!o.receiveShadow) o.castShadow = false;
     }
+    shadowReceivers(o, shadows);
   });
   if (on) {
     const sector = G.sector || 'arena';
@@ -169,8 +176,10 @@ function visualSync() {
 }
 function visualShadow() {
   const state = VIS_SHADOW,
-    on = VIS.active && VIS.features.shadows;
+    on = visualSupported() && VIS.features.shadows;
+  if (R && !R.isWebGPURenderer) R.shadowMap.enabled = on;
   if (!on) {
+    if (cockpitCaster) cockpitCaster.visible = false;
     sun.castShadow = false;
     state.last = -Infinity;
     state.calls = state.triangles = state.candidates = state.skipped = 0;
@@ -183,7 +192,17 @@ function visualShadow() {
     cfg = VIS_SHADOW_LEVELS[quality],
     now = performance.now(),
     focus = G.freecam ? cam.position : P?.pos || cam.position;
-  const changed = state.quality !== quality || state.sector !== G.sector;
+  const pilot = P?.mesh,
+    body = pilot?.children[0];
+  const cockpitHull =
+    pilot && cockpitOn() && !P.hid && body?.material !== MAT_CLOAK && !pilot.visible
+      ? pilot.userData.visualShip.body
+      : null;
+  const changed =
+    state.quality !== quality ||
+    state.sector !== G.sector ||
+    !!cockpitCaster?.visible !== !!cockpitHull ||
+    (cockpitHull && cockpitCaster?.geometry !== cockpitHull);
   // Never move the light between map refreshes. Refresh immediately after jumps,
   // sector/quality changes or re-enabling, even when the low-quality timer is held.
   if (!changed && now - state.last < 1000 / cfg.hz && state.center.distanceToSquared(focus) < (cfg.radius * 0.25) ** 2)
@@ -219,12 +238,34 @@ function visualShadow() {
   sun.target.position.copy(state.center);
   sun.position.copy(state.center).addScaledVector(state.direction, cfg.radius * 3);
   sun.target.updateMatrixWorld();
+  if (!VIS.active) scene.traverseVisible(root => shadowReceivers(root, true));
+  if (cockpitHull && !cockpitCaster) {
+    cockpitCaster = new T.Mesh(cockpitHull, MAT_BODY);
+    cockpitCaster.name = 'Pilot hull shadow';
+    cockpitCaster.layers.set(PILOT_SHADOW_LAYER);
+    cockpitCaster.matrixAutoUpdate = false;
+    cockpitCaster.userData.visualShadowShip = true;
+    scene.add(cockpitCaster);
+  }
+  if (cockpitCaster) {
+    cockpitCaster.visible = !!cockpitHull;
+    if (cockpitHull) {
+      body.updateWorldMatrix(true, false);
+      cockpitCaster.geometry = cockpitHull;
+      cockpitCaster.matrix.copy(body.matrixWorld);
+      cockpitCaster.matrixWorldNeedsUpdate = true;
+    }
+  }
   scene.updateMatrixWorld(true);
   for (const m of state.casters) m.castShadow = false;
   state.casters.length = 0;
   const candidates = [];
   scene.traverseVisible(m => {
-    if (!m.isMesh || !m.receiveShadow || !(m.userData.visualShadowShip || m.userData.visualSurface)) return;
+    if (
+      !m.isMesh ||
+      (m !== cockpitCaster && (!m.receiveShadow || !(m.userData.visualShadowShip || m.userData.visualSurface)))
+    )
+      return;
     const source = m.isInstancedMesh ? m : m.geometry;
     if (!source.boundingSphere) source.computeBoundingSphere();
     state.sphere.copy(source.boundingSphere).applyMatrix4(m.matrixWorld);
@@ -244,11 +285,18 @@ function visualShadow() {
       m,
       triangles,
       calls,
+      pilot: m === body || m === cockpitCaster,
       ship: !!m.userData.visualShadowShip,
       distance: Math.max(0, d.length() - r),
     });
   });
-  candidates.sort((a, b) => Number(b.ship) - Number(a.ship) || a.distance - b.distance || a.m.id - b.m.id);
+  candidates.sort(
+    (a, b) =>
+      Number(b.pilot) - Number(a.pilot) ||
+      Number(b.ship) - Number(a.ship) ||
+      a.distance - b.distance ||
+      a.m.id - b.m.id,
+  );
   state.calls = state.triangles = state.skipped = 0;
   state.candidates = candidates.length;
   for (const c of candidates) {
@@ -370,6 +418,7 @@ function visualRender() {
   if (!R) return;
   if (!VIS.active) {
     if (R.isWebGPURenderer) R.info.reset();
+    else visualShadow();
     R.render(scene, cam);
     return;
   }
@@ -461,17 +510,12 @@ function setVisualMode(enabled, persist = true) {
   try {
     if (enabled && !VIS.ready) {
       VIS.pipe = visualPipeline();
-      sun.shadow.bias = -0.0001;
-      sun.shadow.normalBias = 0.08;
       VIS.ready = true;
     }
     VIS_SHADOW.last = -Infinity;
     VIS.active = enabled;
     VIS.error = '';
     VIS.sector = null;
-    R.shadowMap.enabled = enabled;
-    R.shadowMap.type = T.PCFShadowMap;
-    R.shadowMap.autoUpdate = !enabled;
     if (!enabled) {
       scene.environment = VIS_BASE.environment;
       scene.environmentIntensity = VIS_BASE.environmentIntensity;
@@ -534,11 +578,11 @@ function visualSettingsHTML() {
   )
     .map(
       ([k, label]) =>
-        `<label class="sr"><span>${label}</span><input type="checkbox" data-visual-feature="${k}" ${VIS.features[k] ? 'checked' : ''}${VIS.active ? '' : ' disabled'}><span class="v">${VIS.features[k] ? 'ON' : 'OFF'}</span></label>`,
+        `<label class="sr"><span>${label}</span><input type="checkbox" data-visual-feature="${k}" ${VIS.features[k] ? 'checked' : ''}${(k === 'shadows' ? visualSupported() : VIS.active) ? '' : ' disabled'}><span class="v">${VIS.features[k] ? 'ON' : 'OFF'}</span></label>`,
     )
     .join(
       '',
-    )}<p class="note">Shadows follow your ship in every sector; Video quality controls their range and cost. Surface detail adds baked voxel crevice shading and fine material grain. Atmosphere uses animated shaders; shield ripples respond to impacts. These effects do not change gameplay.</p>${VIS.error ? `<p class="note">${esc(VIS.error)}</p>` : ''}</div>`;
+    )}<p class="note">Flight shadows work in every sector with either graphics mode. Video quality controls their range and cost. Surface detail adds baked voxel crevice shading and fine material grain. Atmosphere uses animated shaders; shield ripples respond to impacts. These effects do not change gameplay.</p>${VIS.error ? `<p class="note">${esc(VIS.error)}</p>` : ''}</div>`;
 }
 function visualSummary() {
   return ['before', 'after']
@@ -568,5 +612,12 @@ function visualMeasure(raw, cpu) {
   if (e) e.textContent = visualSummary();
 }
 function visualInit() {
+  if (R && !R.isWebGPURenderer) {
+    R.shadowMap.type = T.PCFShadowMap;
+    R.shadowMap.autoUpdate = false;
+    sun.shadow.bias = -0.0001;
+    sun.shadow.normalBias = 0.08;
+    sun.shadow.camera.layers.enable(PILOT_SHADOW_LAYER);
+  }
   if (me.set.visuals) setVisualMode(true, false);
 }

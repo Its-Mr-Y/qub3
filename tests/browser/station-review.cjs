@@ -137,8 +137,48 @@ const check = (ok, message) => {
   await page.waitForFunction(() => __q3.me.vault.plate === 2);
   check(/Refined/.test(await page.locator('#stnote').innerText()), 'Server confirmation survives inventory refresh');
   await page.locator('[data-stab="craft"]').click();
+  await page.locator('[data-ctier="rig"]').selectOption('5');
+  const availability = page.getByRole('checkbox', { name: 'Craftable now' });
+  await page.locator('[data-cfilter="components"]').focus();
+  await page.keyboard.press('Tab');
+  check(
+    await availability.evaluate(e => e === document.activeElement),
+    'Keyboard Tab reaches the Craftable now checkbox',
+  );
+  await page.keyboard.press('Space');
+  check(await availability.isChecked(), 'Keyboard Space toggles the recipe filter');
+  check(
+    (await page.locator('#stcraft [data-craft]').count()) === 1 &&
+      (await page.locator('[data-craft="rig1"]').isEnabled()),
+    'Craftable now finds the eligible recipe even when an unavailable tier was selected',
+  );
+  check(
+    (await page.locator('[data-ctier="rig"] option').count()) === 1,
+    'Craftable now hides unavailable tiers and families',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'craftable-now.png') });
   await page.locator('[data-craft="rig1"]').click();
   await page.waitForFunction(() => __q3.me.vault.rig1 === 1);
+  check(
+    (await page.locator('#craft-empty').isVisible()) && (await page.locator('#stcraft [data-craft]').count()) === 0,
+    'Spending the last materials clears the filtered results after the server confirms the craft',
+  );
+  await availability.focus();
+  await page.keyboard.press('Tab');
+  check(
+    await page.getByRole('button', { name: 'Show all recipes' }).evaluate(e => e === document.activeElement),
+    'Keyboard Tab reaches the empty recipe action',
+  );
+  await page.keyboard.press('Enter');
+  check(
+    await availability.evaluate(e => e === document.activeElement),
+    'Show all recipes returns keyboard focus to the filter',
+  );
+  check(
+    !(await availability.isChecked()) && (await page.locator('[data-ctier="rig"]').inputValue()) === '5',
+    'Clearing the filter restores the previous version selection',
+  );
+  await page.locator('[data-ctier="rig"]').selectOption('1');
   check(await page.locator('[data-equip="rig1"]').isVisible(), 'Crafting reveals Equip on the same card');
   await page.locator('[data-equip="rig1"]').click();
   await page.waitForFunction(() => __q3.me.fit.tool === 'rig1' && __q3.me.vault.rig1 === 0);
@@ -216,6 +256,47 @@ const check = (ok, message) => {
   await page.screenshot({ animations: 'disabled', path: path.join(out, 'skills-desktop.png') });
   await page.locator('#sklist [data-skill="fishing"]').click();
   check(await page.locator('#skdetail .flog').isVisible(), 'Fishing skill opens its collection and guide');
+  const sectorCounts = () => page.locator('.flsec > .note').allTextContents();
+  const logTotal = () => page.locator('.flog h4').textContent();
+  const species = await page.evaluate(() =>
+    ['haven', 'drift', 'rim'].map(s => QUB3.FISH_KEYS.filter(k => QUB3.FISH[k].s === s)),
+  );
+  const countLabels = counts => species.map((keys, i) => counts[i] + ' of ' + keys.length);
+  const readCounts = async () => (await sectorCounts()).map(label => label.split(' · ').pop());
+  assert.deepEqual(await readCounts(), countLabels([0, 0, 0]));
+  const updateLog = counts =>
+    page.evaluate(counts => {
+      const q = __q3;
+      q.N.ws.dispatchEvent(
+        new MessageEvent('message', {
+          data: JSON.stringify({
+            t: 'cg',
+            vault: q.me.vault,
+            cargo: q.me.cargo,
+            fit: q.me.fit,
+            skills: q.me.skills,
+            cap: q.G.cap,
+            flog: counts,
+          }),
+        }),
+      );
+    }, counts);
+  const catches = { [species[0][0]]: 1, [species[1][0]]: 1, junk_cargo_tab: 3 };
+  await updateLog(catches);
+  assert.deepEqual(await readCounts(), countLabels([1, 1, 0]));
+  const totalSpecies = species.flat().length;
+  assert.equal(await logTotal(), 'Fish log · 2 of ' + totalSpecies);
+  await updateLog({ ...catches, [species[0][0]]: 4 });
+  assert.deepEqual(await readCounts(), countLabels([1, 1, 0]));
+  assert.equal(await logTotal(), 'Fish log · 2 of ' + totalSpecies);
+  await updateLog({ ...catches, [species[2][0]]: 1 });
+  assert.deepEqual(await readCounts(), countLabels([1, 1, 1]));
+  assert.equal(await logTotal(), 'Fish log · 3 of ' + totalSpecies);
+  check(
+    true,
+    'Server-shaped catch updates count distinct species per sector, exclude junk, and add up to the overall fish log',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'fish-sector-counts.png') });
   await page.keyboard.press('Escape');
   await page.locator('#menu [data-go="station"]').click();
   for (const width of [1280, 390, 320]) {
@@ -269,10 +350,20 @@ const check = (ok, message) => {
       .count()) === 0,
     'Station actions are disabled outside the Hub',
   );
+  await availability.check();
+  check(
+    (await page.locator('#craft-empty').isVisible()) && (await page.locator('#stcraft [data-craft]').count()) === 0,
+    'Craftable now stays empty away from the Hub even with vault materials',
+  );
   await page.evaluate(() => {
     __q3.G.sector = 'hub';
     __q3.renderStation();
   });
+  check(
+    await page.locator('[data-craft="rig1"]').isEnabled(),
+    'Returning to the Hub refreshes Craftable now using current inventory',
+  );
+  await availability.uncheck();
   await page.locator('#stationfly').click();
   await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
   check(true, 'Return to flight closes the station');

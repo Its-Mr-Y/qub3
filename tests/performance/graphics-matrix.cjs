@@ -141,15 +141,15 @@ async function sample(page, label) {
       await page.waitForTimeout(1200);
       const moved = await page.evaluate(() => __q3.P.pos.toArray());
       assert.ok(Math.hypot(...moved.map((n, i) => n - hub.position[i])) > 10);
-      await page.keyboard.press('KeyX');
+      await page.keyboard.press('KeyY');
       await page.waitForFunction(() => __q3.P.engineOff);
       await page.keyboard.press('KeyN');
       await page.waitForFunction(() => __q3.P.gearDown);
-      await page.keyboard.press('KeyX');
+      await page.keyboard.press('KeyY');
       await page.waitForFunction(() => !__q3.P.engineOff);
       await page.keyboard.press('KeyN');
       await page.waitForFunction(() => !__q3.P.gearDown);
-      await page.keyboard.down('KeyY');
+      await page.keyboard.down('KeyX');
       await page.keyboard.press('Escape');
       await page.screenshot({ path: path.join(out, config.name + '-esc-menu.png') });
       assert.equal(await page.locator('#enginebutton,#enginemenu').count(), 0);
@@ -178,7 +178,7 @@ async function sample(page, label) {
       await page.screenshot({ path: path.join(out, config.name + '-skills.png') });
       await page.keyboard.press('Escape');
       await page.locator('#haven').click();
-      await page.keyboard.up('KeyY');
+      await page.keyboard.up('KeyX');
       await page.evaluate(() => {
         delete __q3.view;
         __q3.me.set.cockpit = true;

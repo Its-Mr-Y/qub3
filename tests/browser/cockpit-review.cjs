@@ -71,7 +71,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#pnin').fill('HoloReview');
     await page.locator('#pnform button').click();
     await page.waitForFunction(() => window.__q3?.P?.alive);
-    await page.keyboard.down('KeyY');
+    await page.keyboard.down('KeyX');
     await page.waitForTimeout(200);
     await page.keyboard.press('KeyV');
     await page.locator('#hud.cockpit').waitFor();
@@ -123,10 +123,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.screenshot({ path: path.join(out, 'cockpit-cooldown.png') });
     await page.keyboard.press('KeyN');
     await page.waitForFunction(() => __q3.cockpitReadouts().gearDown);
-    await page.keyboard.press('KeyX');
+    await page.keyboard.press('KeyY');
     await page.waitForFunction(() => __q3.cockpitReadouts().engineOff);
     assert.ok(await page.evaluate(() => __q3.cockpitReadouts().gearDown));
-    await page.keyboard.press('KeyX');
+    await page.keyboard.press('KeyY');
     passed('Real ability key starts cooldown; gear and engine keys update projected state');
     for (const [width, height, fov, quality] of [
       [1280, 720, 60, 'low'],
@@ -171,7 +171,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.equal(await page.locator('#hud .abil').isVisible(), true);
     await page.screenshot({ path: path.join(out, 'chase-restored.png') });
     passed('Switching to chase restores quest and ability HUD');
-    await page.keyboard.up('KeyY');
+    await page.keyboard.up('KeyX');
     await page.keyboard.press('Escape');
     await page.locator('#opensettings').click();
     await page.locator('[data-bk="flare"]').click();
@@ -179,7 +179,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.keyboard.press('KeyB');
     await page.locator('#setclose').click();
     await page.keyboard.press('Escape');
-    await page.keyboard.down('KeyY');
+    await page.keyboard.down('KeyX');
     await page.keyboard.press('KeyV');
     await page.locator('#hud.cockpit').waitFor();
     assert.equal(await page.evaluate(() => __q3.cockpitReadouts().abilities[0].key), 'B');
@@ -202,7 +202,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     gasPage.on('pageerror', e => errors.push(e.message));
     await gasPage.goto('http://127.0.0.1:8192/play');
     await gasPage.waitForFunction(() => window.__q3?.P?.alive);
-    await gasPage.keyboard.down('KeyY');
+    await gasPage.keyboard.down('KeyX');
     await gasPage.waitForFunction(() => __q3.G.sector === 'haven');
     // The arrival banner counts down in rendered simulation time. Keep the
     // high-quality gas scene for the screenshot on software renderers too.

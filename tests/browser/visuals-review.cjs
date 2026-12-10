@@ -325,7 +325,7 @@ async function sample(page, duration) {
       geometry: __reviewShips.children.every(s => s.children[0].geometry === s.userData.visualShip.body),
       lambert: __reviewShips.children.every(s => s.children[0].material.isMeshLambertMaterial),
     }));
-    assert.deepEqual(restored, { env: true, shadow: false, geometry: true, lambert: true });
+    assert.deepEqual(restored, { env: true, shadow: true, geometry: true, lambert: true });
     await page.setViewportSize({ width: 960, height: 600 });
     await page.evaluate(() => __q3.setVisualMode(true, false));
     await sample(page, 300);
@@ -344,7 +344,7 @@ async function sample(page, duration) {
     });
     assert.ok(cloak);
     checks.push(
-      'Before restores materials/geometry/environment/shadows; resize works; cloak stays hidden from shadows',
+      'Baseline restores materials/geometry/environment and keeps flight shadows; resize works; cloak stays hidden from shadows',
     );
     assert.deepEqual(errors, []);
     assert.doesNotMatch(log, /handler error|match step error/);

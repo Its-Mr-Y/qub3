@@ -8,11 +8,27 @@ let AC = null,
   ENG = null;
 const lastS = {};
 // One repeating playlist, uninterrupted by menus, sectors, or matches.
-const MUSIC_TRACKS = ['/qub3menumusic.wav', '/qub3spacemusic.wav'];
+const MUSIC_TRACKS = [
+  { title: 'Menu theme', src: '/qub3menumusic.wav' },
+  { title: 'Flight theme', src: '/qub3spacemusic.wav' },
+];
 let menuMusic = null,
   musicIndex = 0,
-  musicPending = false,
+  musicPending = null,
   musicBlocked = false;
+function updateMusicReadout() {
+  const title = $('#music-track');
+  if (!title) return;
+  title.textContent = MUSIC_TRACKS[musicIndex].title;
+  $('#music-state').textContent = menuMusic && !menuMusic.paused ? 'Now playing' : 'Selected track';
+}
+function nextMusicTrack() {
+  musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
+  musicPending = null;
+  if (menuMusic) menuMusic.src = MUSIC_TRACKS[musicIndex].src;
+  musicOn();
+  updateMusicReadout();
+}
 function syncMusic() {
   if (!menuMusic) return;
 
@@ -23,26 +39,24 @@ function syncMusic() {
     return;
   }
   if (menuMusic.paused && !musicPending && !musicBlocked) {
-    musicPending = true;
-    menuMusic
-      .play()
-      .catch(e => {
-        if (e.name !== 'AbortError') musicBlocked = true;
+    const request = menuMusic.play();
+    musicPending = request;
+    request
+      .catch(error => {
+        if (musicPending === request && error.name !== 'AbortError') musicBlocked = true;
       })
       .finally(() => {
-        musicPending = false;
+        if (musicPending === request) musicPending = null;
       });
   }
 }
 function musicOn() {
   if (!menuMusic) {
-    menuMusic = new Audio(MUSIC_TRACKS[musicIndex]);
+    menuMusic = new Audio(MUSIC_TRACKS[musicIndex].src);
     menuMusic.preload = 'none';
-    menuMusic.addEventListener('ended', () => {
-      musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
-      menuMusic.src = MUSIC_TRACKS[musicIndex];
-      syncMusic();
-    });
+    menuMusic.addEventListener('ended', nextMusicTrack);
+    menuMusic.addEventListener('play', updateMusicReadout);
+    menuMusic.addEventListener('pause', updateMusicReadout);
   }
   musicBlocked = false;
   syncMusic();
@@ -4580,8 +4594,12 @@ function renderStation() {
             `<div class="material${(v[c] || 0) < n ? ' short' : ''}"><span>${esc(nm(c))}</span><b>${v[c] || 0} / ${n}</b></div>`,
         )
         .join('');
+  const craftableOnly = $('#craftable-only').checked;
+  const meetsRequirements = it =>
+    L('engineering') >= it.eng && Object.entries(it.cost).every(([key, needed]) => (v[key] || 0) >= needed);
+  const showRecipe = it => !craftableOnly || (G.sector === 'hub' && meetsRequirements(it));
   const card = (k, it, tabs) => {
-    const ok = L('engineering') >= it.eng && Object.entries(it.cost).every(([c, n]) => (v[c] || 0) >= n),
+    const ok = meetsRequirements(it),
       fitted = Object.values(fit).includes(k),
       fl = S.FLAVOR[k] || (it.fam && (S.FLAVOR[it.fam + '1'] || S.FLAVOR[it.fam + '2']));
     const slots = S.FIT_SLOTS.filter(sl => S.fitsSlot(it, sl)),
@@ -4619,8 +4637,9 @@ function renderStation() {
       })
       .map(f => {
         const list = Object.entries(S.CRAFT)
-          .filter(([, it]) => it.fam === f)
+          .filter(([, it]) => it.fam === f && showRecipe(it))
           .sort((x, y) => x[1].tier - y[1].tier);
+        if (!list.length) return '';
         let t = G2[f];
         if (!t)
           t = (list.find(([key]) => Object.values(fit).includes(key)) ||
@@ -4632,9 +4651,10 @@ function renderStation() {
       })
       .join('') +
     Object.entries(S.CRAFT)
-      .filter(([, it]) => it.part && cf === 'components')
+      .filter(([, it]) => it.part && cf === 'components' && showRecipe(it))
       .map(([k, it]) => card(k, it, '<span class="tiers"><span class="note">Component</span></span>'))
       .join('');
+  $('#craft-empty').hidden = !craftableOnly || $('#stcraft').childElementCount > 0;
   $('#stfit').innerHTML = S.FIT_SLOTS.map(sl => {
     const own = Object.entries(S.CRAFT).filter(([k, it]) => S.fitsSlot(it, sl) && (v[k] || fit[sl] === k));
     const base =
@@ -4675,11 +4695,6 @@ function badge(r) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="${t[2]}" opacity=".18"/><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="none" stroke="${t[2]}" stroke-width="2.5"/><path d="M32 15 47 24v16l-15 9-15-9V24Z" fill="${t[2]}"/><text x="32" y="38" text-anchor="middle" font-family="Oxanium" font-weight="800" font-size="13" fill="#0a0e16">${t[1][0]}</text></svg>`;
 }
 function renderMenu() {
-  const fc = $('#freecam');
-  fc.disabled = !freecamAvailable();
-  fc.title = fc.disabled
-    ? 'Join a sector to use Freecam.'
-    : 'Explore with a detached camera. Your ship stays in the live world.';
   const t = tier(me.rating),
     nx = TIERS.find(x => x[0] > me.rating);
   const pct = nx ? ((me.rating - t[0]) / (nx[0] - t[0])) * 100 : 100;
@@ -5293,24 +5308,23 @@ function renderFishMarket(v, esc) {
 // the fish log, under the Fishing skill: every creature you've landed, by sector; the rest stay as silhouettes
 function fishLog() {
   const lg = me.flog || {},
-    n = S.FISH_KEYS.filter(k => lg[k]).length;
+    caught = key => lg[key] > 0,
+    n = S.FISH_KEYS.filter(caught).length;
   return `<div class="flog"><h4>Fish log · ${n} of ${S.FISH_KEYS.length}</h4><p class="note">Craft Mk I at the Hub with 2 Ferrite plates (10 Ferrite ore). Equip it in Tool, fly to Haven and switch to tool mode. Cast in any direction, release fire and tow the hook through a gas cloud. Keep moving for bites, then press fire when you hear one. Hold to reel; release to ease strain. Return through the gate and unload to sell.</p>${[
     'haven',
     'drift',
     'rim',
   ]
-    .map(
-      sec =>
-        `<div class="flsec"><span class="note">${S.SECTORS[sec].name}</span><div class="flgrid">${S.FISH_KEYS.filter(
-          k => S.FISH[k].s === sec,
-        )
-          .map(k => {
-            const f = S.FISH[k],
-              got = lg[k];
-            return `<div class="fl${got ? '' : ' unk'}" title="${got ? esc(`${f.n} · ${RARNAME[f.r]} · caught ${got}× · ${f.f}`) : `Unknown · Fishing ${f.l}`}">${fishSprite(k, 40, !got)}<span>${got ? esc(f.n) : '???'}</span></div>`;
-          })
-          .join('')}</div></div>`,
-    )
+    .map(sec => {
+      const species = S.FISH_KEYS.filter(key => S.FISH[key].s === sec);
+      return `<div class="flsec" data-fish-sector="${sec}"><span class="note">${S.SECTORS[sec].name} · ${species.filter(caught).length} of ${species.length}</span><div class="flgrid">${species
+        .map(k => {
+          const f = S.FISH[k],
+            got = lg[k];
+          return `<div class="fl${got ? '' : ' unk'}" title="${got ? esc(`${f.n} · ${RARNAME[f.r]} · caught ${got}× · ${f.f}`) : `Unknown · Fishing ${f.l}`}">${fishSprite(k, 40, !got)}<span>${got ? esc(f.n) : '???'}</span></div>`;
+        })
+        .join('')}</div></div>`;
+    })
     .join('')}</div>`;
 }
 // ---------- the hacking puzzle (same generator as the server, from the seed it sent)

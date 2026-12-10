@@ -189,18 +189,18 @@ async function pageFor(i) {
   await fresh.p.waitForFunction(() => __q3.G.tut.i === 1, { timeout: 10000 });
   await fresh.p.evaluate(() => {
     __q3.K.KeyW = false;
-    __q3.K.KeyY = true;
+    __q3.K.KeyX = true;
   });
   await fresh.p.waitForFunction(() => __q3.G.tut.i === 2);
   await fresh.p.evaluate(() => {
-    __q3.K.KeyY = false;
+    __q3.K.KeyX = false;
     __q3.K.Mouse0 = true;
   });
   await fresh.p.waitForFunction(() => __q3.G.tut.i === 3, null, { timeout: 45000 });
   await fresh.p.evaluate(() => (__q3.K.Mouse0 = false));
   // A real key captures the mouse, as it does in normal play. The old test never
   // acquired pointer lock and therefore missed the unclickable completion panel.
-  await fresh.p.keyboard.press('KeyY');
+  await fresh.p.keyboard.press('KeyX');
   await fresh.p.waitForFunction(() => document.pointerLockElement !== null);
   await fresh.p.keyboard.press('KeyC');
   await fresh.p.waitForFunction(() => __q3.G.tut.i === 4);
@@ -234,7 +234,7 @@ async function pageFor(i) {
   await fresh.p.locator('#tutdone').click();
   await fresh.p.waitForFunction(() => __q3.G.sector === 'hub');
   assert.equal(await fresh.p.evaluate(() => __q3.me.tutDone), true);
-  await fresh.p.keyboard.press('KeyY');
+  await fresh.p.keyboard.press('KeyX');
   await fresh.p.waitForFunction(() => !!document.pointerLockElement);
   pass(
     'all five lesson steps; locked-mouse completion releases controls, supports keyboard focus and real button click, and restores Hub flight',

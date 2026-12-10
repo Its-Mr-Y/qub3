@@ -280,12 +280,12 @@ async function sample(page, duration) {
         mode === '' ? 'webgl' : mode === 'webgpu-webgl' ? 'webgl2-fallback' : 'webgpu',
         'Actual backend must match the benchmark label',
       );
-      await page.keyboard.down('KeyY');
+      await page.keyboard.down('KeyX');
       await page.keyboard.press('KeyV');
       await page.locator('#hud.cockpit').waitFor();
       await page.keyboard.press('KeyN');
       await page.waitForFunction(() => __q3.cockpitReadouts().gearDown);
-      await page.keyboard.press('KeyX');
+      await page.keyboard.press('KeyY');
       await page.waitForFunction(() => __q3.cockpitReadouts().engineOff);
       await page.setViewportSize({ width: 1280, height: 720 });
       await sleep(300);

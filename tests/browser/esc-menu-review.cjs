@@ -99,6 +99,18 @@ const check = (v, label) => {
       [...document.querySelectorAll('#stcraft img')].every(i => i.complete && i.naturalWidth > 0),
     );
     check(true, 'Esc menu opens workshop');
+    const craftable = page.getByRole('checkbox', { name: 'Craftable now' });
+    await craftable.focus();
+    await page.keyboard.press('Space');
+    check(await craftable.isChecked(), 'Space toggles the Workshop crafting filter');
+    await page.keyboard.press('Space');
+    check(!(await craftable.isChecked()), 'Space clears the Workshop crafting filter');
+    await page.keyboard.press('Tab');
+    check(!(await craftable.evaluate(e => e === document.activeElement)), 'Tab moves between Workshop controls');
+    await page.locator('[data-stab="refine"]').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('#stpane-refine').waitFor();
+    check(true, 'Enter activates the focused Workshop tab');
     await page.keyboard.press('Escape');
     await page.locator('#menu [data-go="hangar"]').click();
     await page.locator('#hangar.on').waitFor();
@@ -112,9 +124,9 @@ const check = (v, label) => {
     check(true, 'Settings closes back to Esc menu');
     await page.locator('#haven').click();
     await page.waitForFunction(() => !__q3.G.released);
-    await page.keyboard.press('KeyX');
+    await page.keyboard.press('KeyY');
     await page.waitForFunction(() => __q3.P.engineOff);
-    await page.keyboard.press('KeyX');
+    await page.keyboard.press('KeyY');
     await page.waitForFunction(() => !__q3.P.engineOff);
     check(true, 'Keyboard engine toggle works');
     await page.keyboard.press('Escape');

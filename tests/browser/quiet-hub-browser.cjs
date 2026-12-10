@@ -139,7 +139,7 @@ async function pilot(token) {
   return page;
 }
 async function tp(page, p) {
-  await page.keyboard.down('y');
+  await page.keyboard.down('x');
   await page.evaluate(p => {
     const q = __q3;
     q.G.engineOff = false;
@@ -149,7 +149,7 @@ async function tp(page, p) {
   }, p);
   await untilState(page, m => !m.eo && Math.hypot(...m.p.map((v, i) => v - p[i])) < 5);
   await page.waitForFunction(p => !__q3.P.engineOff && __q3.P.pos.distanceTo(new THREE.Vector3(...p)) < 5, p);
-  await page.keyboard.up('y');
+  await page.keyboard.up('x');
 }
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
@@ -182,7 +182,7 @@ async function tp(page, p) {
   await untilState(a, m => !m.eo && Math.hypot(...m.v) > 45);
   await a.waitForFunction(() => __q3.P.vel.length() > 45);
   await a.keyboard.up('w');
-  await a.keyboard.press('x');
+  await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff);
   // Measure two seconds of acknowledged simulation, independent of software GPU FPS.
   const coast = await untilState(a, m => m.eo && Math.hypot(...m.v) > 40);
@@ -200,7 +200,7 @@ async function tp(page, p) {
   const aid = await a.evaluate(() => __q3.P.id);
   await b.waitForFunction(id => __q3.nearbyEngines.has(id), aid);
   await a.keyboard.press('n');
-  await a.keyboard.press('x');
+  await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff && __q3.P.park > 0 && __q3.P.vel.length() < 0.1);
   await b.waitForFunction(id => __q3.G.byId.get(id)?.engineOff && !__q3.nearbyEngines.has(id), aid);
   await a.waitForFunction(() => __q3.me.vault.ferrite === 10 && __q3.me.cargo.ferrite === 0);
@@ -227,7 +227,7 @@ async function tp(page, p) {
   await a.evaluate(() => {
     __q3.view = null;
   });
-  await a.keyboard.press('x');
+  await a.keyboard.press('y');
   await a.waitForFunction(() => !__q3.P.engineOff && !__q3.P.park && __q3.P.pos.y > QUB3.landingHeight(__q3.P.lo) + 8);
   await b.waitForFunction(id => __q3.nearbyEngines.has(id), aid);
   await a.keyboard.down('w');
@@ -240,12 +240,12 @@ async function tp(page, p) {
   assert.equal(await a.locator('#enginemenu,#enginebutton').count(), 0);
   await a.keyboard.press('Escape');
   await a.waitForFunction(() => !document.querySelector('.screen.on'));
-  await a.keyboard.press('x');
+  await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff);
-  await a.keyboard.press('x');
+  await a.keyboard.press('y');
   await a.waitForFunction(() => !__q3.P.engineOff);
   assert.equal(await a.evaluate(() => !!__q3.K.Mouse0), false);
-  await a.keyboard.press('x');
+  await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff);
   await a.setViewportSize({ width: 390, height: 844 });
   await a.screenshot({ path: path.join(out, 'quiet-engine-mobile.png') });

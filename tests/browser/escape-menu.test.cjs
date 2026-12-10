@@ -69,7 +69,7 @@ server.stderr.on('data', d => (log += d));
   await p.keyboard.press('KeyW');
   await p.waitForFunction(() => !!document.pointerLockElement);
   await p.waitForTimeout(100);
-  await p.keyboard.press('KeyY');
+  await p.keyboard.press('KeyX');
   // Programmatic release exercises the same browser pointerlockchange path as native Escape.
   await p.evaluate(() => document.exitPointerLock());
   await p.locator('#menu.on').waitFor();

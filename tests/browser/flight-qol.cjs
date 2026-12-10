@@ -108,13 +108,83 @@ server.stderr.on('data', d => (log += d));
     const deck = async () => {
       if (!(await page.locator('#menu').evaluate(e => e.classList.contains('on')))) await page.keyboard.press('Escape');
       await page.locator('#menu.on').waitFor();
+      await page.waitForFunction(() => !__q3.G.locked);
     };
     await deck();
-    assert.equal(await page.locator('#freecam').isEnabled(), true);
+    assert.equal(await page.locator('#freecam').count(), 0);
+    assert.equal(
+      await page
+        .locator('#menu')
+        .getByRole('button', { name: /freecam/i, includeHidden: true })
+        .count(),
+      0,
+    );
+    checks.push('Flight deck has no Freecam button');
     await page.screenshot({ path: path.join(out, 'flight-deck.png') });
-    await page.locator('#freecam').click();
+    await page.keyboard.press('KeyB');
     await page.waitForFunction(() => __q3.G.freecam);
     await page.waitForFunction(() => __q3.P.vel.length() < 0.001);
+    await page.keyboard.down('KeyB');
+    await page.keyboard.down('KeyB');
+    await page.waitForFunction(() => !__q3.G.freecam && !__q3.G.released);
+    await page.keyboard.up('KeyB');
+    await page.keyboard.press('KeyW');
+    await page.waitForFunction(() => __q3.G.locked);
+    await page.keyboard.down('KeyB');
+    await page.keyboard.down('KeyB');
+    await page.keyboard.up('KeyB');
+    await page.waitForFunction(() => __q3.G.freecam && !__q3.G.locked);
+    await page.waitForFunction(() => __q3.P.vel.length() < 0.001);
+    checks.push('B toggles from flight and flight deck, ignores held repeats, and survives pointer unlock');
+    await page.keyboard.press('Escape');
+    await page.locator('#opensettings').click();
+    await page.locator('[data-bk="freecam"]').click();
+    await page.locator('[data-bk="freecam"].wait').waitFor();
+    await page.keyboard.press('KeyJ');
+    await page.keyboard.press('KeyB');
+    assert.equal(await page.evaluate(() => !!__q3.G.freecam), false);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('KeyB');
+    assert.equal(await page.evaluate(() => !!__q3.G.freecam), false);
+    await page.keyboard.press('KeyJ');
+    await page.waitForFunction(() => __q3.G.freecam);
+    assert.match(await page.locator('#freecam-controls').textContent(), /J return to ship/);
+    await page.keyboard.press('KeyJ');
+    await page.waitForFunction(() => !__q3.G.freecam && !__q3.G.released);
+    await page.keyboard.press('Enter');
+    await page.locator('#chatin').waitFor();
+    await page.keyboard.press('KeyJ');
+    assert.equal(await page.evaluate(() => !!__q3.G.freecam), false);
+    await page.keyboard.press('Escape');
+    await deck();
+    await page.locator('#opensettings').click();
+    await page.locator('[data-bk="freecam"]').click();
+    await page.locator('[data-bk="freecam"].wait').waitFor();
+    await page.keyboard.press('KeyB');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('KeyB');
+    await page.waitForFunction(() => __q3.G.freecam);
+    await page.waitForFunction(() => __q3.P.vel.length() < 0.001);
+    checks.push('Rebinding updates toggle and hint; settings and chat suppress activation');
+    // Use flight input in both directions so the same HUD crosses the 1 km boundary twice.
+    const distanceMatches = unit => {
+      const metres = __q3.cam.position.distanceTo(__q3.P.vpos);
+      const expected = metres < 1000 ? Math.round(metres) + ' m' : (metres / 1000).toFixed(1) + ' km';
+      return (
+        (unit === 'km' ? metres >= 1000 : metres < 1000) &&
+        document.querySelector('#freecam-ship').textContent.startsWith('Ship distance: ' + expected + ' ·')
+      );
+    };
+    await page.waitForFunction(distanceMatches, 'm');
+    await page.keyboard.down('ShiftLeft');
+    await page.keyboard.down('KeyD');
+    await page.waitForFunction(distanceMatches, 'km', { timeout: 45000 });
+    await page.keyboard.up('KeyD');
+    await page.keyboard.down('KeyA');
+    await page.waitForFunction(distanceMatches, 'm', { timeout: 45000 });
+    await page.keyboard.up('KeyA');
+    await page.keyboard.up('ShiftLeft');
+    checks.push('Freecam distance tracks the ship in metres and kilometres across both threshold crossings');
     const before = await page.evaluate(() => ({
       ship: __q3.P.pos.toArray(),
       cam: __q3.cam.position.toArray(),
@@ -132,7 +202,7 @@ server.stderr.on('data', d => (log += d));
     await page.keyboard.up('KeyW');
     await page.keyboard.press('KeyC');
     await page.keyboard.press('KeyN');
-    await page.keyboard.press('KeyX');
+    await page.keyboard.press('KeyY');
     await page.mouse.move(750, 300);
     await page.mouse.down();
     await page.mouse.move(900, 360, { steps: 10 });
@@ -168,7 +238,7 @@ server.stderr.on('data', d => (log += d));
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !__q3.G.freecam && document.querySelector('#menu.on'));
     assert.equal(await page.locator('#freecam-panel').isHidden(), true);
-    await page.locator('#freecam').click();
+    await page.keyboard.press('KeyB');
     await page.evaluate(() => {
       testPad.connected = true;
       testPad.axes = [0.8, -0.8, 0.7, 0];
@@ -186,12 +256,12 @@ server.stderr.on('data', d => (log += d));
       testPad.connected = false;
     });
     checks.push('Keyboard Escape and controller Menu exit to the flight deck; controller axes operate the camera');
-    await page.locator('#freecam').click();
+    await page.keyboard.press('KeyB');
     await page.locator('#freecam-exit').click();
     await page.waitForFunction(() => !__q3.G.freecam);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: path.join(out, 'flight-deck-390.png') });
-    await page.locator('#freecam').click();
+    await page.keyboard.press('KeyB');
     await page.screenshot({ path: path.join(out, 'freecam-390.png') });
     const fit = await page
       .locator('#freecam-panel')
@@ -224,7 +294,7 @@ server.stderr.on('data', d => (log += d));
         { once: true },
       );
     });
-    await page.keyboard.down('KeyY');
+    await page.keyboard.down('KeyX');
     await page.waitForFunction(
       () => {
         const last = window.brakeTrace?.at(-1);
@@ -241,7 +311,7 @@ server.stderr.on('data', d => (log += d));
     // Keep braking until the next authoritative snapshot confirms rest.
     for (let i = 0; i < 80 && !states.slice(brakeAt).some(s => Math.hypot(...s.v) === 0); i++)
       await page.waitForTimeout(50);
-    await page.keyboard.up('KeyY');
+    await page.keyboard.up('KeyX');
     await page.waitForTimeout(100);
     const brakeStates = states.slice(brakeAt);
     assert.ok(brakeStates.some(s => Math.hypot(...s.v) > 20 && Math.hypot(...s.v) < speed - 2));
@@ -313,8 +383,18 @@ server.stderr.on('data', d => (log += d));
         maxPredictionError: Math.max(...samples.map(s => s.error)),
       },
     });
-    await deck();
-    await page.locator('#freecam').click();
+    await page.keyboard.press('KeyY');
+    await page.waitForFunction(() => __q3.P.engineOff && __q3.P.vel.length() > 1);
+    await page.keyboard.press('KeyB');
+    await page.waitForFunction(() => __q3.G.freecam);
+    const initialShip = await page.evaluate(() => __q3.P.vpos.toArray());
+    await page.waitForFunction(start => __q3.P.vpos.distanceTo(new THREE.Vector3(...start)) > 5, initialShip);
+    await page.waitForFunction(() => {
+      const d = __q3.cam.position.distanceTo(__q3.P.vpos),
+        r = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
+      return document.querySelector('#freecam-ship').textContent.startsWith('Ship distance: ' + r + ' · Coasting');
+    });
+    checks.push('Readout follows the moving ship while the Freecam camera holds position');
     await page.evaluate(() => {
       __q3.N.noRetry = true;
       __q3.N.ws.close();

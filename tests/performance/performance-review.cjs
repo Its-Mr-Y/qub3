@@ -150,9 +150,9 @@ async function sample(page, label) {
       __q3.P.thr = 0;
       __q3.view = { p: [1400, 650, 1600], at: [0, 200, 0] };
     });
-    await page.keyboard.down('y');
+    await page.keyboard.down('x');
     await sleep(1000);
-    await page.keyboard.up('y');
+    await page.keyboard.up('x');
     await sleep(1500);
     const stationary = await sample(page, 'Hub stationary');
     await page.keyboard.down('w');
@@ -163,7 +163,7 @@ async function sample(page, label) {
       Math.hypot(...moving.position.map((v, i) => v - stationary.position[i])) > 20,
       'Flight sample must actually travel away from its starting point',
     );
-    await page.keyboard.press('x');
+    await page.keyboard.press('y');
     await page.waitForFunction(() => __q3.P.engineOff);
     await sleep(setting.delay * 3 + 500);
     const speed = await page.evaluate(() => __q3.P.vel.length());
@@ -173,7 +173,7 @@ async function sample(page, label) {
     await sleep(1000);
     const driftSpeed = await page.evaluate(() => __q3.P.vel.length());
     assert.ok(Math.abs(speed - driftSpeed) < 0.1);
-    await page.keyboard.press('x');
+    await page.keyboard.press('y');
     await page.waitForFunction(() => !__q3.P.engineOff);
     await page.keyboard.press('n');
     await page.waitForFunction(() => !__q3.P.gearDown);

@@ -83,6 +83,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.equal(await page.locator('#vbo').innerText(), '∞');
     checks.push('Fresh pilot remains stationary for five seconds on server and client with quest and route visible');
     await page.screenshot({ path: path.join(out, 'stationary-route.png') });
+    // Sample each actual cockpit shadow update while this pilot flies the full Hub-to-Haven route.
+    await page.evaluate(() => {
+      const totals = (window.__routeShadows = { hub: { updates: 0, missing: 0 }, haven: { updates: 0, missing: 0 } });
+      let last = -1;
+      function record() {
+        const q = __q3,
+          sector = totals[q.G.sector];
+        if (sector && q.COCK.visible && q.P?.alive && q.P.vel.length() > 5 && q.VIS_SHADOW.updates !== last) {
+          last = q.VIS_SHADOW.updates;
+          const hull = q.P.mesh.userData.visualShip.body;
+          const casting = q.VIS_SHADOW.casters.some(
+            mesh =>
+              mesh.geometry === hull &&
+              mesh.castShadow &&
+              mesh.layers.test(q.sun.shadow.camera.layers) &&
+              !mesh.layers.test(q.cam.layers),
+          );
+          sector.updates++;
+          if (q.VIS_SHADOW.sector !== q.G.sector || !q.sun.castShadow || !casting) sector.missing++;
+        }
+        requestAnimationFrame(record);
+      }
+      requestAnimationFrame(record);
+    });
     await page.keyboard.press('KeyV');
     await page.waitForTimeout(250);
     assert.equal(await page.evaluate(() => __q3.cockpitReadouts().route.step), 1);
@@ -90,9 +114,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.screenshot({ path: path.join(out, 'cockpit-route.png') });
     let mx = 800,
       my = 500;
-    await page.keyboard.down('KeyY');
+    await page.keyboard.down('KeyX');
     await page.mouse.move(mx, my);
-    await page.keyboard.up('KeyY');
+    await page.keyboard.up('KeyX');
     await page.keyboard.down('ShiftLeft');
     const began = Date.now(),
       visited = new Set();
@@ -126,7 +150,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await page.waitForTimeout(100);
     }
     await page.keyboard.up('ShiftLeft');
-    await page.keyboard.down('KeyY');
+    await page.keyboard.down('KeyX');
     await page.waitForFunction(() => __q3.G.sector === 'haven', null, { timeout: 3000 });
     assert.deepEqual([...visited].sort(), [1, 2, 3]);
     assert.equal(await page.evaluate(() => __q3.havenGuidance()), null);
@@ -141,7 +165,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // After the gate, normal consumption is visible in authoritative snapshots again.
     await page.waitForFunction(() => __q3.P.alive && !__q3.G.released && __q3.G.cd <= 0);
     const startBoost = await page.evaluate(() => __q3.N.seq);
-    await page.keyboard.up('KeyY');
+    await page.keyboard.up('KeyX');
     await page.keyboard.down('KeyW');
     await page.keyboard.down('ShiftLeft');
     // The original 1.8 seconds at 60 Hz is 108 flight inputs. A slow renderer
@@ -157,12 +181,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     await page.keyboard.up('KeyW');
     await page.keyboard.up('ShiftLeft');
-    await page.keyboard.down('KeyY');
+    await page.keyboard.down('KeyX');
     assert.ok(
       boostDrained(),
       'Haven boost should drain below 80%: ' + JSON.stringify({ startBoost, last: samples.at(-1) }),
     );
     checks.push('Boost energy drains normally outside the Hub');
+    const shadows = await page.evaluate(() => __routeShadows);
+    for (const sector of ['hub', 'haven']) {
+      assert.ok(shadows[sector].updates >= 3, sector + ' cockpit shadow samples');
+      assert.equal(shadows[sector].missing, 0, sector + ' cockpit shadows across gate');
+    }
+    checks.push({ flightShadowsAcrossGate: shadows });
     assert.deepEqual(errors, []);
     assert.doesNotMatch(log, /handler error|match step error/);
     console.log(JSON.stringify({ checks, flightSeconds: (Date.now() - began) / 1000 }, null, 2));
