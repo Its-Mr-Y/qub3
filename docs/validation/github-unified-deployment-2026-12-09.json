@@ -1,0 +1,269 @@
+{
+  "deployment": {
+    "passed": true,
+    "commit": "c508786c14d5acab2fea8a42e584fdef95d96924",
+    "build": "65eeefa9da",
+    "previousBuild": "282bd9bc25",
+    "startedUtc": "2026-12-10T01:24:45.245491+00:00",
+    "completedUtc": "2026-12-10T01:24:57.401143+00:00",
+    "backup": "/opt/qub3.bak-pre-unified-20261210-012444",
+    "players": 25,
+    "accounts": 10,
+    "flushedDatabaseSha256": "21c17f2c97a22700283f5b987f680f9de716d2b9e042b95ce46493879ed24e11",
+    "databaseExactlyPreservedAtStartup": true,
+    "testerRegistryPreserved": true,
+    "configPreserved": true,
+    "protectedRuntimePreserved": true,
+    "installedFiles": 30,
+    "serviceBefore": {
+      "MainPID": "24107",
+      "NRestarts": "0",
+      "ActiveState": "active"
+    },
+    "serviceAfter": {
+      "MainPID": "25279",
+      "NRestarts": "0",
+      "ActiveState": "active"
+    },
+    "notice": "No online pilots at both pre-restart checks; no notice sent"
+  },
+  "allRuntimeHashesMatch": true,
+  "protectedHashesMatch": true,
+  "node20Runs": {
+    "run-YSUVHr": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "groups": [
+        "unit",
+        "creature-art",
+        "physics",
+        "world-routes"
+      ],
+      "storeFindings": 0
+    },
+    "run-21grdU": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "groups": [
+        "save-safety"
+      ],
+      "storeFindings": 0
+    },
+    "run-eZHvB8": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "groups": [
+        "malformed-requests"
+      ],
+      "storeFindings": 0
+    }
+  },
+  "publicChecks": {
+    "passed": true,
+    "checkedUtc": "2026-12-10T01:26:06.227Z",
+    "rows": [
+      {
+        "path": "/api/health",
+        "status": 200,
+        "redirect": null,
+        "bytes": 2
+      },
+      {
+        "path": "/play",
+        "status": 302,
+        "redirect": "/login",
+        "bytes": 0
+      },
+      {
+        "path": "/login",
+        "status": 200,
+        "redirect": null,
+        "bytes": 6402
+      },
+      {
+        "path": "/shared.js",
+        "status": 200,
+        "redirect": null,
+        "bytes": 187514,
+        "sha256": "ae085579eb0c81d0dddca090328590ea053e6bfb4fb92f6905634ec61db6dd7f"
+      },
+      {
+        "path": "/vendor/three/0.187.0/three.module.js",
+        "status": 200,
+        "redirect": null,
+        "bytes": 658900
+      },
+      {
+        "path": "/media/qub3testskybox3-v1.jpg",
+        "status": 200,
+        "redirect": null,
+        "bytes": 5855613,
+        "sha256": "fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead"
+      },
+      {
+        "path": "/media/qub3-starbox-v1.png",
+        "status": 200,
+        "redirect": null,
+        "bytes": 511961,
+        "sha256": "75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25"
+      }
+    ],
+    "malformedCookieHandled": true,
+    "websocket": {
+      "closeCode": 4003,
+      "unauthenticatedConnectionRejected": true
+    },
+    "authenticatedPlayerSessionTested": false
+  },
+  "runtimeManifest": {
+    "commit": "c508786c14d5acab2fea8a42e584fdef95d96924",
+    "build": "65eeefa9da",
+    "files": {
+      "accounts.js": {
+        "sha256": "7f8b940bd641038b863d349c524357d355a04babd5089142352b21e72479a5f6",
+        "baselineSha256": "87153c90a73b9e05eabd2870036bc069907ce94e7dad3f8482e3d3a70e011175"
+      },
+      "admin.js": {
+        "sha256": "e616aadb820e1bfc06999747ab6f38b69c6e2d483363797586cad818152d58d0",
+        "baselineSha256": "bbf02117d250b71ae4def88f45cbd26d7a0895e2beb1b487aaab1c378805f6dc"
+      },
+      "build.cjs": {
+        "sha256": "d6ee52a6b1411d59874d3863d09b72fe736f7de1b91e1f7b8cd282971e51d94f",
+        "baselineSha256": "0a082a57dbc02a01abad4cf34d1f937a44d995dc218660e761f9494c06b1bf97"
+      },
+      "fishvox.js": {
+        "sha256": "2908add361a564b122c06fa2a9599f3941e72702417280a91b7b06582dce979d",
+        "baselineSha256": "7b6c205b2e43e4b1d6cabde17e0c3964c183d75cac142caf3c5812840bd71e4a"
+      },
+      "guidance.js": {
+        "sha256": "23c038c0bb0adc3a7b7eba3187cfd26112613a04fe935a52960e727415cb2a72",
+        "baselineSha256": "f130e6d8c709c9051241ab6fc422ab9e951e2d4eff334a16b828073d32b0e18a"
+      },
+      "monitor.js": {
+        "sha256": "1590df9afb3b6661dd65857e911dc7d6e25e2dad28b600340a9f3bccedf4a1a3",
+        "baselineSha256": "d090091ff1f297755f74ec97852366775de3803dcc069b79c5aeeaf24905d1b7"
+      },
+      "package.json": {
+        "sha256": "f19d4998bed717d0cf5164c9fed0acab3bbba0af18b183a33d544ab1aa9c1a76",
+        "baselineSha256": "40a6af267d53beb07fda0b5831ed064c3ad1a12ad5ebe3e218c448f1b9fde428"
+      },
+      "pnpm-lock.yaml": {
+        "sha256": "ba5b11f84569ab11666e142503cbd119f24e45e916d84e56c5917ccfc84a4fd8",
+        "baselineSha256": "defe0e2029b1cdb343825c4920abbcd9ccb34ad49708c36e2b10977ff53e4a4f"
+      },
+      "progression.js": {
+        "sha256": "4eabbdc0e9cfa35ddb7b4e16f03cd153caa8768c7a8463b86f105f29985bc6b3",
+        "baselineSha256": "4695c267e8c7d743afcfbe52f5ac06456e61137f38db14cb7cfb1ad642a9c55a"
+      },
+      "public/_client.js": {
+        "sha256": "1108d8677cec53ec186cec080715932b32415f4df1cff448e4174638e5341bce",
+        "baselineSha256": "4b66a26e3fd8aad7be94859ab32bf123af447795833a8ca2d19bdbafef2d396d"
+      },
+      "public/_cockpit.js": {
+        "sha256": "457d6216a402477fde13c1ac441ff6d5bd3a3ae3fc93cec7b6cb48eb57eeb4d9",
+        "baselineSha256": "d82d7892bc6560fd9ee7911eabbcd0e19d70cef41e9161b1e01898790b76d3b9"
+      },
+      "public/_fishart.js": {
+        "sha256": "bc6ede090e95a37ff1b81a4e0a81719f4344d73f61206ef6be3c9d4101cbebc6",
+        "baselineSha256": "76addb01fac8dba9307de75cdde61f4c6594ff718e4b4d2dbc8f56750871c629"
+      },
+      "public/_guidance.js": {
+        "sha256": "fcdf1f08de1168e2e2af9d0029b13be028a6d537ea239367cfb594c20227133d",
+        "baselineSha256": "06beb8ea20b527eb1576f28e3bfcd271b439f0daa7b840a7e0f41c081ffd9920"
+      },
+      "public/_partA.js": {
+        "sha256": "e28c035b3c24d5320f78c1974cfb9c78b8ab5decfb7d02d6591694bf5842ba1f",
+        "baselineSha256": "956456543c6ee803baa8ed8670e6d3c6f8cc24276da5aa7eac1c27d505f87d8c"
+      },
+      "public/_partB.js": {
+        "sha256": "e6d87de2f88ee54316abc15c364b05fd46043e2dab248b6ca7fd46e1795f100b",
+        "baselineSha256": "542f86962033a4fc8ef0258e2ec6a1609102df3de47d57d742aef540569bb4e1"
+      },
+      "public/_partC.js": {
+        "sha256": "bae58b7535c00a7ca68ac098505acdc654d3901885258eeee66b59b345fc6631",
+        "baselineSha256": "db6134796f53ad4fcea0395233e1532fb09f73a37af7511feae603d349bd385e"
+      },
+      "public/_visualfx.js": {
+        "sha256": "01bada753482c559a94011010d00d95d6b5863faada9040849004bfa676a7333",
+        "baselineSha256": "3faa0590bd7a2afed34daea24f8efdc9232de36b677fcca1e3c4bd8f8a39ffb0"
+      },
+      "public/_visuals.js": {
+        "sha256": "33d5d1b1dc0366f82e54d62a54abe59194b64c5288c0dd77d7d0b254784afa3c",
+        "baselineSha256": "dd0dfb4f4285725f1f93d23685197b0fa4b7735edc6b1660b6ad7f1d95b7ac0f"
+      },
+      "public/_world.js": {
+        "sha256": "a09d78e1f9d9adf0f4f4283eaab8fbd862f9eb9fcdd5ad5f4074b4dd375a547f",
+        "baselineSha256": "e6fbd8e25245599038d89cf49dce1d051f645ea0c80f50defb73ee85255e8d41"
+      },
+      "public/assets/workshop/fishing-rig-v1.png": {
+        "sha256": "e288a1c880650a72a9fe8b5d1341186f6804e2f2d77ada33cfe4cf7d9e6ba2b0",
+        "baselineSha256": null
+      },
+      "public/assets/workshop/mining-laser-v1.png": {
+        "sha256": "fd7708cb681d2d0f1cf89e8b6541a809e54fa3220755b502c751dc74daa4d733",
+        "baselineSha256": null
+      },
+      "public/index.html": {
+        "sha256": "52cea2b0954be30c0a0e5f2c0eb095eb16c10ee345cce1f63a2eef87564da704",
+        "baselineSha256": "01329467cd3f96591b2b893ced40edf0a3c250198cc37c7877648c17636a778b"
+      },
+      "public/monitor-app.js": {
+        "sha256": "bb30f3da5bab4a340ae6bdea4d9cb58768732e5d2e0c74edd4a8f799e6b2a2af",
+        "baselineSha256": "003678fc81ef2394a52eca987eaa3d281474d09a54935accefda42155633b8f3"
+      },
+      "public/monitor.css": {
+        "sha256": "ddc0cddae2d974985d18edb95260a619a97ad3b3d48691d27f066a6852729d52",
+        "baselineSha256": "5c9322e5181be54c3b3f07d18e8e2f0a2421ce6bdc04298b94eafa4491d34e97"
+      },
+      "racing.js": {
+        "sha256": "1adcb66a1ce466b0aefe9269db9c84ccbc3ee013cdd668e35ddc7623cb6ddb23",
+        "baselineSha256": "36847a82035b484561774584f396c4d87aac7943e843cb0bbe14a720efcb4598"
+      },
+      "server.js": {
+        "sha256": "d76fa7779994d29ab4fe3fb28e8722c9bcf8c13f7cc129f808751f19c0750c1a",
+        "baselineSha256": "6dcd6ba374e1da8508e87c5716a64d3f30c77cc6115d43eb0d6f18ba83a0684b"
+      },
+      "shared.js": {
+        "sha256": "ae085579eb0c81d0dddca090328590ea053e6bfb4fb92f6905634ec61db6dd7f",
+        "baselineSha256": "fba98074ffd5df9cd060a0833cc9e04a1a9ce80b7a9b58724aafbea48189b45b"
+      },
+      "site.js": {
+        "sha256": "65d37b883767c6c4ac92a33aec7ee1c43f78ea2a39663d7830af56a0ced42c91",
+        "baselineSha256": "48b3058eb728b90c4f455537649b486c410be384f009f3c426d68cfb420567ec"
+      },
+      "store.js": {
+        "sha256": "1b5d127215cecd10f0b183f7625bd2354522cf6747fc4ae98cbda912d577aa63",
+        "baselineSha256": null
+      },
+      "testers.js": {
+        "sha256": "543f375a0fddc8904c9d4b6bbdcfd71dcd4df88fdfcaf42ca135c357df965527",
+        "baselineSha256": "3abd3caf2b5269366948e18336be21f5ce7f60f7738e4fcc61bbdaabf3374a4b"
+      }
+    },
+    "protected": {
+      "public/_garden.js": "67d46fc53d8b365f1a79bbfa28073297f98d6d20b14b4f6f8a7bf7bbcede9d74",
+      "public/_head.html": "9690549a77852eb530127e785a995eb8ff3aff9335fe4a80a316ca4745915f2e",
+      "public/assets/workshop/fishing-rig-v2.png": "a1ffdf203c7efbf02533f7aeda15e26fa576747caa0f6e40faecdd3fbc5e58f6",
+      "public/assets/workshop/mining-laser-v2.png": "90aed63a0699b5a225f0e829afed424fd988321bb62da2516ae24bd0c2d7ebe4",
+      "public/favicon.svg": "f5b34a24e29db95232a6059e5cfa2bb88273b8276734ffbe01b247cf447555de",
+      "public/hulls.html": "25dce1c7d707aaad3a0b4958bc6bb1f02ca50ad484203fee3e17c044eedf93f8",
+      "public/login.html": "164c6a96390103498037dfb0530a65fac2980d1c67cdc4a26d3ad4c5eaf317a1",
+      "public/media/qub3-starbox-v1.png": "75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25",
+      "public/media/qub3testskybox3-v1.jpg": "fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead",
+      "public/monitor.html": "df6afb44c77f478a747832a082d7e9b727f84131b08ad979f491a8b3887ac9d8",
+      "public/qub3menumusic.wav": "7656270e0d6fd63fea3cf07f87561501c804add97d7675236045e03e4b2f67d0",
+      "public/qub3spacemusic.wav": "18a178ef437e6e1c46891e4268fb6774bdbef54cfe9bcb9172a2923c6ceebe02",
+      "public/soon.html": "da114ab3416bdd416f30bb5f546caef4e6d6925c6561152c7b5f5bc91ed89d49",
+      "public/monitor-app.js.bak-assigned-20261209-183842": "9adae9bad0b81f6023680cc633735aa23944a9d46985e6c33ba2ebe54b43cac0",
+      "public/soon.html.bak-intro-20261208": "488637066af6756f2a13b8cedd4772b8469e03451b7761e7a20c61ca24eff8f9",
+      "public/soon.html.bak-hero-20261208": "73dac20a628ee574afa678e50b4eabe030432d07ece336eee60e6a932727ea8b",
+      "public/index.html.bak-v5": "1e1d5840a7aef54bb3b480df0c1938e091e66d80fac29bbd5cbc225f369d8d4e",
+      "public/index.html.bak-v4": "efd7d0a8678b88752009a0798c5e074ee2044536620d72bfe59f7f5254895900",
+      "public/soon.html.bak-v1": "425daee038d9f590489b292171f2e3a4822d767b81ba0ec56ffea07b16194efd",
+      "public/media/qub3skyboxtest2-v1.jpg": "c23a215d403f024230058da415e436e35b0419424f88d5ed0f6ce597f525b390",
+      "public/media/combat-poster.jpg": "0c214fe273d7a19768bd03871576bc525f9c3351a285eb00d7d020f667d419eb",
+      "public/media/combat.mp4": "c8c39cb4a444c67df12f358abcdc3f44471c782f84c61f1a10cdee833ef105bd",
+      "public/media/qub3skybox1-v1.jpg": "7f81fb09934cbb568bb3e566fbbb4872c0566870de51463dd84769d17c75b1c3"
+    }
+  }
+}

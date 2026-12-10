@@ -1,6 +1,7 @@
 # Unified GitHub candidate — December 9, 2026
 
-Client build: **65eeefa9da**. This is a source candidate, not a deployment.
+Client build: **65eeefa9da**. This records source-candidate validation. The user
+subsequently authorized deployment; see the [completed deployment](github-unified-deployment-2026-12-09.md).
 It combines the following five GitHub branch tips. The merge retains their
 history; the old feature branch references need not be deleted.
 
@@ -65,6 +66,7 @@ replace multiplayer playtesting. The local-only QoL candidate `7da0ee84e5`
 and separate Pulse Laser prototype are not GitHub branches and are not part
 of this candidate. Integrate and validate those separately if selected.
 
-No deployment or server restart was performed. A source checkout requires
+No deployment or server restart was performed during the validation described
+above; the separately recorded deployment followed afterward. A source checkout requires
 dependency installation and deliberate runtime configuration; it contains
 no production data or credentials.

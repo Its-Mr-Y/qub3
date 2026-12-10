@@ -55,7 +55,7 @@ The code reflects rapid prototype growth: large modules, short identifiers, and 
 
 The December 9 candidate builds as **65eeefa9da**. It combines the formatting, malformed-request crash fix, persistence extraction, and live-server sync branches, including the required Hub panorama/star assets. See [candidate status](docs/status.md) for scope and validation. A client build ID does not identify server-only changes; use the candidate commit and runtime hashes as well.
 
-This candidate has not been deployed. Local-only QoL and Pulse Laser prototypes are separate work and are not included. Mecha ship concepts remain deferred.
+This candidate was deployed on December 9 at 8:24 p.m. America/New_York; see the [deployment record](docs/validation/github-unified-deployment-2026-12-09.md). Local-only QoL and Pulse Laser prototypes are separate work and are not included. Mecha ship concepts remain deferred.
 
 ## Publication status
 
