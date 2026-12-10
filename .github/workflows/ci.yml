@@ -39,11 +39,14 @@ jobs:
       - name: Install dependencies (lockfile only)
         run: pnpm install --frozen-lockfile
 
+      # Dependencies are installed above with Node 24, because pnpm 11 itself needs Node 22.13+.
+      # The game and its tests then run on the target version. No cache here: that would run pnpm on Node 20.
       - name: Switch to Node ${{ matrix.node }}
         if: matrix.node != 24
         uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
+          package-manager-cache: false
 
       - name: Formatting, and build output matches its sources
         run: node --version && node tools/check.cjs
