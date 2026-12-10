@@ -28,11 +28,19 @@ function runtimeHashes(root, files) {
 }
 function copy(src, root, file, uid, gid) {
   const dest = safe(root, file);
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  // The root-only deployment umask must not make new asset directories unreadable to the service.
+  const missing = [];
+  for (let dir = path.dirname(dest); !fs.existsSync(dir); dir = path.dirname(dir)) missing.push(dir);
+  for (const dir of missing.reverse()) {
+    fs.mkdirSync(dir);
+    fs.chmodSync(dir, 0o755);
+    if (process.platform !== 'win32') fs.chownSync(dir, uid, gid);
+  }
   const temp = dest + '.deploy-new';
   const fd = fs.openSync(temp, 'wx', 0o644);
   try {
     fs.writeFileSync(fd, fs.readFileSync(src));
+    fs.fchmodSync(fd, 0o644);
     if (process.platform !== 'win32') fs.fchownSync(fd, uid, gid);
     fs.fsyncSync(fd);
   } finally {
@@ -279,9 +287,17 @@ async function apply(c, baseline, approved, a = adapter(c)) {
     same(tree(c.config), protectedConfig, 'Configuration changed');
     if (fileHash(c.serviceFile) !== serviceHash) throw Error('Service configuration changed');
     await a.start();
+    const started = a.status();
     await a.verify(m);
     const after = a.status();
-    if (after.ActiveState !== 'active' || after.MainPID === '0' || after.NRestarts !== now.service.NRestarts)
+    // systemctl stop/start resets NRestarts. Verify the new process, not the historical counter.
+    if (
+      after.ActiveState !== 'active' ||
+      after.MainPID === '0' ||
+      after.MainPID !== started.MainPID ||
+      started.NRestarts !== '0' ||
+      after.NRestarts !== '0'
+    )
       throw Error('Service unstable after restart');
     assertPlayers(flushed, read(path.join(c.data, 'qub3.json')));
     if (fileHash(path.join(c.data, 'testers.json')) !== (savedData['testers.json'] ?? null))

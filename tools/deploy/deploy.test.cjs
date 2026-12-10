@@ -212,3 +212,45 @@ test('manual rollback rejects unclean shutdown and restores service without over
     f.cleanup();
   }
 });
+
+test('successful explicit restart accepts reset historical restart count', async () => {
+  const f = fixture();
+  try {
+    const status = f.a.status;
+    f.a.status = () => ({ ...status(), NRestarts: f.events.includes('start') ? '0' : '3' });
+    assert.equal((await apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a)).passed, true);
+  } finally {
+    f.cleanup();
+  }
+});
+test('a process replacement during verification triggers code recovery', async () => {
+  const f = fixture();
+  try {
+    const status = f.a.status;
+    f.a.verify = async () => {
+      f.a.status = () => ({ ...status(), MainPID: status().MainPID === '0' ? '0' : '99' });
+    };
+    await assert.rejects(apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a), /unstable/);
+    assert.equal(fs.readFileSync(path.join(f.c.root, 'server.js'), 'utf8'), 'old server.js');
+  } finally {
+    f.cleanup();
+  }
+});
+test('root-only umask still installs service-readable new assets', { skip: process.platform === 'win32' }, async () => {
+  const f = fixture();
+  let previous;
+  try {
+    const file = 'public/new-directory/new.png';
+    fs.mkdirSync(path.dirname(path.join(f.c.stage, file)), { recursive: true });
+    fs.writeFileSync(path.join(f.c.stage, file), 'new artwork');
+    f.m.files[file] = sha(Buffer.from('new artwork'));
+    write(path.join(f.c.stage, 'release.json'), f.m);
+    previous = process.umask(0o077);
+    await apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a);
+    assert.equal(fs.statSync(path.join(f.c.root, 'public/new-directory')).mode & 0o777, 0o755);
+    assert.equal(fs.statSync(path.join(f.c.root, file)).mode & 0o777, 0o644);
+  } finally {
+    if (previous !== undefined) process.umask(previous);
+    f.cleanup();
+  }
+});
