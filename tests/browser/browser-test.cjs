@@ -29,17 +29,28 @@ let log = '',
 server.stdout.on('data', d => (log += d));
 server.stderr.on('data', d => (log += d));
 const errors = [];
+const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
 const gasTowObserved = new WeakMap();
 let browser;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function pageFor(token) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+async function pageFor(token, viewport = { width: 1440, height: 1000 }) {
+  const context = await browser.newContext({ viewport });
   await context.addInitScript(
     ({ token, graphics }) => {
       localStorage.setItem('qub3_tok', JSON.stringify(token));
       localStorage.setItem('qub3_me', JSON.stringify({ picked: true, set: graphics }));
     },
-    { token, graphics: fixtureGraphics({ preset: 'high', quality: 'high', aa: true, scale: 1, fpsCap: 60 }) },
+    {
+      token,
+      graphics: fixtureGraphics({
+        preset: 'high',
+        quality: 'high',
+        aa: true,
+        scale: 1,
+        fpsCap: 60,
+        visuals: !software,
+      }),
+    },
   );
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(e.stack));
@@ -81,7 +92,7 @@ async function pageFor(token) {
   console.log('PASS browser craft, equip and sell all');
   // This pilot has no further assertions; release its renderer before fishing.
   await a.context().close();
-  const b = await pageFor('e'.repeat(47) + '2');
+  const b = await pageFor('e'.repeat(47) + '2', software ? { width: 640, height: 480 } : undefined);
   await b.evaluate(() => {
     const q = __q3;
     q.G.tool = true;
@@ -168,14 +179,37 @@ async function pageFor(token) {
     if (__q3.G.engineOff) __q3.toggleEngine();
     __q3.P.thr = -0.08;
     // Maintain the fixture's gentle tow through authoritative reconciliation.
-    __q3.tow = setInterval(() => (__q3.P.thr = -0.08), 20);
+    const q = __q3;
+    // Respond when the game processes an update so the normal input loop has
+    // the full server bite window, even when a software-rendered frame is slow.
+    q.fishingTest = { sawBite: false, sawReel: false };
+    function steerLine() {
+      const fish = q.G.fish;
+      if (fish?.ph === 'wait') q.P.thr = -0.08;
+      else if (fish?.ph === 'bite') {
+        q.fishingTest.sawBite = true;
+        q.P.thr = 0;
+        q.K.Mouse0 = true;
+      } else if (fish?.ph === 'reel') {
+        q.fishingTest.sawReel = true;
+        q.P.thr = 0;
+        if (fish.tn > 0.62) q.K.Mouse0 = false;
+        else if (fish.tn < 0.3) q.K.Mouse0 = true;
+      } else if (!fish) {
+        q.K.Mouse0 = false;
+        clearInterval(timer);
+        q.N.ws.removeEventListener('message', steerLine);
+      }
+    }
+    const timer = setInterval(steerLine, 20);
+    q.N.ws.addEventListener('message', steerLine);
   });
   // Observe every authoritative update; a frame-based poll can miss transient drag.
   for (let n = 0; n < 200 && !gasTowObserved.get(b); n++) await sleep(50);
   assert.ok(gasTowObserved.get(b), 'authoritative line is towing through gas');
   await b
-    .waitForFunction(() => __q3.G.fish?.ph === 'bite', null, {
-      timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 100000 : 25000,
+    .waitForFunction(() => __q3.fishingTest.sawBite, null, {
+      timeout: software ? 100000 : 25000,
       polling: 50,
     })
     .catch(async error => {
@@ -192,23 +226,7 @@ async function pageFor(token) {
       );
       throw error;
     });
-  await b.evaluate(() => {
-    const q = __q3;
-    clearInterval(q.tow);
-    q.P.thr = 0;
-    q.K.Mouse0 = true;
-    q.auto = setInterval(() => {
-      const f = q.G.fish;
-      if (f?.ph === 'reel') {
-        if (f.tn > 0.62) q.K.Mouse0 = false;
-        else if (f.tn < 0.3) q.K.Mouse0 = true;
-      } else if (!f) {
-        q.K.Mouse0 = false;
-        clearInterval(q.auto);
-      }
-    }, 35);
-  });
-  await b.waitForFunction(() => __q3.G.fish?.ph === 'reel', null, { timeout: 4000 });
+  await b.waitForFunction(() => __q3.fishingTest.sawReel, null, { timeout: 4000 });
   await b.screenshot({ path: path.join(out, 'fishing-hooked.png') });
   await sleep(2500);
   await b.screenshot({ path: path.join(out, 'fishing-reel.png') });
@@ -221,6 +239,7 @@ async function pageFor(token) {
     __q3.renderSkills();
   });
   assert.equal(await b.locator('.flgrid .fl').count(), 36);
+  if (software) await b.setViewportSize({ width: 1440, height: 1000 });
   await b.screenshot({ path: path.join(out, 'fish-log.png') });
   await b.setViewportSize({ width: 390, height: 844 });
   await b.screenshot({ path: path.join(out, 'fish-log-mobile.png') });

@@ -50,10 +50,11 @@ async function main() {
     throw Error('Usage: pnpm release [--full]; full regression is always required');
   const commit = requireCleanMain(root);
   const latest = await requireGreenMain(commit);
-  const node = args => run(process.execPath, args, { cwd: root, stdio: 'inherit', timeout: 3600000 });
+  const hour = 60 * 60 * 1000;
+  const node = (args, timeout = hour) => run(process.execPath, args, { cwd: root, stdio: 'inherit', timeout });
   node(['tools/check.cjs']);
   node(['--test', 'tools/check.test.cjs', 'tools/deploy/deploy.test.cjs', 'tools/deploy/release.test.cjs']);
-  node(['test-support/run.cjs']);
+  node(['test-support/run.cjs'], process.env.QUB3_SOFTWARE_WEBGL === '1' ? 2 * hour : hour);
   if (requireCleanMain(root) !== commit) throw Error('Main changed during checks');
   const latestAfter = await requireGreenMain(commit);
   const output = path.join(root, 'release');

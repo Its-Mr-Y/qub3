@@ -197,7 +197,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await gasPage.waitForFunction(() => window.__q3?.P?.alive);
     await gasPage.keyboard.down('KeyY');
     await gasPage.waitForFunction(() => __q3.G.sector === 'haven');
-    await gasPage.waitForFunction(() => !document.querySelector('#center').textContent, null, { timeout: 15000 });
+    // The arrival banner counts down in rendered simulation time. Keep the
+    // high-quality gas scene for the screenshot on software renderers too.
+    await gasPage.waitForFunction(() => !document.querySelector('#center').textContent, null, {
+      timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 90000 : 15000,
+    });
     await gasPage.screenshot({ path: path.join(out, 'cockpit-haven-gas.png') });
     assert.match(await gasPage.evaluate(() => __q3.cockpitReadouts().quest.text), /reverse or strafe/);
     checks.push('Long first-catch objective rendered in a bright Haven gas-cloud fixture');

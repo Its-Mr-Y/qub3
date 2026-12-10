@@ -4,6 +4,7 @@ const fs = require('node:fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('node:child_process');
 const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
 const out = path.resolve(__dirname, '../test-results/flight-qol');
 fs.mkdirSync(out, { recursive: true });
 const tokens = ['c'.repeat(48), 'e'.repeat(48)],
@@ -72,23 +73,36 @@ server.stderr.on('data', d => (log += d));
     });
     await page.route('**/favicon.ico', r => r.fulfill({ status: 204, body: '' }));
     await page.route('**/download/QUB3-win-x64.zip', r => r.fulfill({ status: 200, body: '' }));
-    await page.addInitScript(token => {
-      if (!localStorage.getItem('qub3_tok')) {
-        localStorage.setItem('qub3_tok', JSON.stringify(token));
-        localStorage.setItem(
-          'qub3_me',
-          JSON.stringify({ set: { quality: 'high', fpsCap: 60, music: 0, master: 0, cockpit: true } }),
-        );
-      }
-      window.testPad = {
-        id: 'Standard QoL controller',
-        mapping: 'standard',
-        connected: false,
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
-      };
-      Object.defineProperty(navigator, 'getGamepads', { value: () => (testPad.connected ? [testPad] : []) });
-    }, tokens[0]);
+    await page.addInitScript(
+      ({ token, software }) => {
+        if (!localStorage.getItem('qub3_tok')) {
+          localStorage.setItem('qub3_tok', JSON.stringify(token));
+          localStorage.setItem(
+            'qub3_me',
+            JSON.stringify({
+              set: {
+                quality: 'high',
+                fpsCap: 60,
+                music: 0,
+                master: 0,
+                cockpit: true,
+                // Keep enhanced graphics and high-quality shadows, including their assertions below.
+                ...(software && { preset: 'custom', scale: 0.5, aa: false }),
+              },
+            }),
+          );
+        }
+        window.testPad = {
+          id: 'Standard QoL controller',
+          mapping: 'standard',
+          connected: false,
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+        };
+        Object.defineProperty(navigator, 'getGamepads', { value: () => (testPad.connected ? [testPad] : []) });
+      },
+      { token: tokens[0], software },
+    );
     await page.goto('http://127.0.0.1:8366/play');
     await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'hub', null, { timeout: 60000 });
     const deck = async () => {
@@ -159,7 +173,7 @@ server.stderr.on('data', d => (log += d));
       testPad.connected = true;
       testPad.axes = [0.8, -0.8, 0.7, 0];
     });
-    await page.waitForTimeout(500);
+    await page.waitForFunction(() => document.querySelector('#freecam-controls').textContent.includes('Right stick'));
     assert.equal(await page.evaluate(() => !!__q3.G.freecam), true);
     assert.match(await page.locator('#freecam-controls').textContent(), /Right stick/);
     await page.evaluate(() => {
@@ -189,7 +203,7 @@ server.stderr.on('data', d => (log += d));
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.keyboard.press('Escape');
     await page.keyboard.down('KeyW');
-    await page.waitForTimeout(1100);
+    await page.waitForFunction(() => __q3.P.vel.length() > 60);
     await page.keyboard.up('KeyW');
     await page.waitForFunction(() => __q3.P.vel.length() > 60);
     const speed = await page.evaluate(() => __q3.P.vel.length());
@@ -214,11 +228,11 @@ server.stderr.on('data', d => (log += d));
     await page.reload();
     await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'haven');
     await page.keyboard.down('KeyW');
-    await page.waitForTimeout(1000);
+    await page.waitForFunction(() => __q3.P.vel.length() > 60);
     await page.keyboard.up('KeyW');
     const boostAt = states.length;
     await page.keyboard.down('ShiftLeft');
-    await page.waitForFunction(() => __q3.P.boostCooldown > 0, null, { timeout: 7000 });
+    await page.waitForFunction(() => __q3.P.boostCooldown > 0, null, { timeout: software ? 35000 : 7000 });
     await page.screenshot({ path: path.join(out, 'boost-recovery.png') });
     const samples = await page.evaluate(async () => {
       const samples = [];

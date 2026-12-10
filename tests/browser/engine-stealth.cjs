@@ -146,7 +146,18 @@ async function until(fn, label) {
       q.K.KeyY = true;
       q.show(null);
     });
-    await sleep(300);
+    // Both teleports travel through server snapshots. Wait for the head-on
+    // geometry to reach the client before testing its actual selection logic.
+    await page.waitForFunction(id => {
+      const pilot = __q3.P,
+        peer = __q3.G.byId.get(id);
+      if (!peer?.alive || peer.hid) return false;
+      const offset = peer.pos.clone().sub(pilot.pos);
+      return (
+        Math.abs(offset.length() - 120) < 10 &&
+        new THREE.Vector3(0, 0, -1).applyQuaternion(pilot.q).dot(offset.normalize()) > 0.98
+      );
+    }, info.id);
     await page.evaluate(id => {
       const q = __q3;
       q.pickTarget(q.P);

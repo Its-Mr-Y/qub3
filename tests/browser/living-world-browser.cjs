@@ -3,6 +3,7 @@ const fs = require('fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
 const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
+const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'living-world.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -68,7 +69,10 @@ server.stderr.on('data', d => (log += d));
 const sleep = ms => new Promise(r => setTimeout(r, ms)),
   errors = [];
 async function pilot(token) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+    deviceScaleFactor: software ? 0.5 : 1,
+  });
   page.on('pageerror', e => errors.push(e.stack));
   await page.addInitScript(
     ({ token: t, graphics }) => {
@@ -88,6 +92,7 @@ async function pilot(token) {
         scale: 1,
         aa: true,
         bgMute: false,
+        visuals: !software,
         music: 0,
         fpsCap: 60,
       }),
@@ -146,6 +151,8 @@ async function tp(page, p) {
   await a.locator('[data-g="skin"][data-k="frog"]').click();
   await a.waitForFunction(() => __q3.P.lo.skin === 'frog');
   await b.waitForFunction(() => __q3.G.ships.some(s => s.name === 'Reco' && s.lo.skin === 'frog'));
+  // The visitor has observed the remote skin. Release its renderer before the landing and boss checks.
+  await b.close();
   await a.keyboard.press('Escape');
   await a.keyboard.press('Escape');
   await a.waitForFunction(() => !document.querySelector('.screen.on') && !__q3.G.released);
@@ -224,7 +231,7 @@ async function tp(page, p) {
   await a.evaluate(() => {
     __q3.K.Mouse0 = true;
   });
-  await a.waitForFunction(() => __q3.G.ships.find(s => s.capital).sh < 5900, { timeout: 12000 });
+  await a.waitForFunction(() => __q3.G.ships.find(s => s.capital).sh < 5900, null, { timeout: 12000 });
   await a.evaluate(() => {
     __q3.K.Mouse0 = false;
   });

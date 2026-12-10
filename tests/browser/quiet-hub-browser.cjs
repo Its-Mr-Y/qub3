@@ -227,7 +227,9 @@ async function tp(page, p) {
   await a.waitForFunction(() => !__q3.P.engineOff && !__q3.P.park && __q3.P.pos.y > QUB3.landingHeight(__q3.P.lo) + 8);
   await b.waitForFunction(id => __q3.nearbyEngines.has(id), aid);
   await a.keyboard.down('w');
-  await sleep(400);
+  // The client samples held keys once per simulated step (60 Hz).
+  const takeoffStep = await a.evaluate(() => __q3.N.seq);
+  await a.waitForFunction(step => __q3.N.seq >= step + 24, takeoffStep);
   await a.keyboard.up('w');
   assert.ok(await a.evaluate(() => __q3.P.vel.length() > 5));
   await a.keyboard.press('Escape');

@@ -4,6 +4,7 @@ const fs = require('fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
 const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
+const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
 const out = path.resolve(__dirname, '../test-results/hub-first-flight');
 fs.mkdirSync(out, { recursive: true });
 const server = spawn(process.execPath, ['server.js'], {
@@ -92,7 +93,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.keyboard.down('ShiftLeft');
     const began = Date.now(),
       visited = new Set();
-    while (Date.now() - began < 100000) {
+    const routeDeadline = began + (software ? 180000 : 100000);
+    while (Date.now() < routeDeadline) {
       const s = await page.evaluate(() => {
         const q = __q3,
           p = q.P,
@@ -137,7 +139,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.keyboard.up('KeyY');
     await page.keyboard.down('KeyW');
     await page.keyboard.down('ShiftLeft');
-    await page.waitForTimeout(1800);
+    const boostDeadline = Date.now() + (software ? 10000 : 1800);
+    while (Date.now() < boostDeadline && !samples.some(s => s.sector === 'haven' && s.be < 0.8)) await sleep(50);
     await page.keyboard.up('KeyW');
     await page.keyboard.up('ShiftLeft');
     await page.keyboard.down('KeyY');

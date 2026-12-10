@@ -37,7 +37,8 @@ const storeFindings = () => {
 const args = process.argv.slice(2),
   unitOnly = args.includes('--unit'),
   all = args.includes('--all'),
-  selected = args.find(x => x.startsWith('--suite='))?.slice(8);
+  selected = args.find(x => x.startsWith('--suite='))?.slice(8),
+  shard = args.find(x => x.startsWith('--shard='));
 const jobs = [
   {
     name: 'unit',
@@ -75,12 +76,12 @@ const jobs = [
   { name: 'fishing-rope', args: ['fishing-rope-protocol.cjs'], ports: [8274, 8275] },
   { name: 'social', args: ['social.test.cjs'] },
   { name: 'social-edge', args: ['social-edge.test.cjs'] },
-  { name: 'living-world', args: ['living-world-browser.cjs'], debug: true },
+  { name: 'living-world', args: ['living-world-browser.cjs'], debug: true, softwareTimeout: 600000 },
   { name: 'fishing-browser', args: ['browser-test.cjs'], debug: true },
   { name: 'chat-access', args: ['chat-access.test.cjs'], auth: true },
   { name: 'malformed-requests', args: ['--test', 'malformed-requests.test.cjs'], auth: true, ports: [8393, 8394] },
   { name: 'onboarding', args: ['onboarding-review.cjs'], debug: true, ports: [8188, 8189] },
-  { name: 'station', args: ['station-review.cjs'], debug: true, ports: [8188, 8189] },
+  { name: 'station', args: ['station-review.cjs'], debug: true, ports: [8188, 8189], softwareTimeout: 600000 },
   { name: 'cockpit', args: ['cockpit-review.cjs'], debug: true },
   { name: 'engine-stealth', args: ['engine-stealth.cjs'], debug: true, ports: [8368, 8369] },
   { name: 'flight-qol', args: ['flight-qol.cjs'], debug: true, ports: [8366, 8367] },
@@ -105,7 +106,7 @@ const jobs = [
   { name: 'visuals-production', args: ['production-smoke.cjs', '--visuals'], optional: true, ports: [8102, 8103] },
   { name: 'onboarding-audit', args: ['onboarding-review.cjs', '--audit'], debug: true, optional: true },
 ];
-const chosen = selected
+let chosen = selected
   ? jobs.filter(j => j.name === selected)
   : unitOnly
     ? jobs.filter(j => ['unit', 'physics', 'world-routes', 'creature-art'].includes(j.name))
@@ -230,8 +231,17 @@ async function execute(name, argv, timeout = 300000) {
 }
 (async () => {
   try {
-    if ([!!selected, unitOnly, all].filter(Boolean).length > 1)
-      throw Error('Choose only one of --suite, --unit or --all');
+    if ([!!selected, unitOnly, all, !!shard].filter(Boolean).length > 1)
+      throw Error('Choose only one of --suite, --unit, --all or --shard');
+    if (shard) {
+      const match = /^--shard=([1-9]\d*)\/([1-9]\d*)$/.exec(shard);
+      if (!match || Number(match[1]) > Number(match[2]) || Number(match[2]) > chosen.length)
+        throw Error('Expected --shard=INDEX/COUNT, with 1 <= INDEX <= COUNT <= the number of default suites');
+      const index = Number(match[1]) - 1;
+      const count = Number(match[2]);
+      chosen = chosen.filter((_, i) => i % count === index);
+      console.log('Running ' + shard + ': ' + chosen.map(job => job.name).join(', '));
+    }
     if (!chosen.length) throw Error('Unknown suite ' + selected);
     const legacyPorts = chosen.some(j => !j.ports)
       ? [
@@ -272,7 +282,8 @@ async function execute(name, argv, timeout = 300000) {
         break;
       }
       const findingsBefore = storeFindings();
-      if (!(await execute(job.name, job.args))) process.exitCode = 1;
+      const timeout = env.QUB3_SOFTWARE_WEBGL === '1' ? job.softwareTimeout : undefined;
+      if (!(await execute(job.name, job.args, timeout))) process.exitCode = 1;
       const findings = storeFindings() - findingsBefore;
       if (findings) {
         console.log(
