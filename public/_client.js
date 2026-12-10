@@ -1206,7 +1206,8 @@ if (R) {
   R.toneMapping = T.NoToneMapping;
 }
 let SKY = null,
-  SUNSPR = null;
+  SUNSPR = null,
+  SKY_STARS = null;
 const scene = new T.Scene();
 scene.fog = new T.FogExp2(0x0a0e1c, 0.00052);
 const cam = new T.PerspectiveCamera(50, 1, 0.5, 12000);
@@ -1269,9 +1270,11 @@ const GLOW = radTex();
   const sg = new T.BufferGeometry();
   sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
   sg.setAttribute('color', new T.Float32BufferAttribute(sc, 3));
-  scene.add(
-    new T.Points(sg, new T.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, fog: false })),
+  SKY_STARS = new T.Points(
+    sg,
+    new T.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, fog: false }),
   );
+  scene.add(SKY_STARS);
   const s = new T.Sprite(
     new T.SpriteMaterial({ map: GLOW, color: 0xffd2a0, fog: false, depthWrite: false, blending: T.AdditiveBlending }),
   );
@@ -1280,6 +1283,67 @@ const GLOW = radTex();
   scene.add(s);
   SUNSPR = s;
 }
+// The supplied Hub panorama stays at infinity in both normal and enhanced graphics.
+// Keep the procedural sky until the image is ready, including on load failure.
+const HUB_SKY = { sector: null, texture: null };
+// Independent additive stars: two turns per hour around a gently tilted axis.
+// Project at the far plane using camera rotation only, with no translation/parallax.
+const HUB_STARBOX = new T.Mesh(
+  new T.SphereGeometry(1, 64, 32),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    depthTest: true,
+    blending: T.AdditiveBlending,
+    fog: false,
+    toneMapped: false,
+    uniforms: { starMap: { value: null }, angle: { value: 0 }, brightness: { value: 0.85 } },
+    vertexShader: `varying vec2 vUv;uniform float angle;
+ void main(){vUv=uv;vec3 axis=normalize(vec3(.2,1.,.12));float c=cos(angle),s=sin(angle);
+ vec3 p=position*c+cross(axis,position)*s+axis*dot(axis,position)*(1.-c);
+ vec4 clip=projectionMatrix*vec4(mat3(viewMatrix)*p,1.);gl_Position=clip.xyww;}`,
+    fragmentShader: `varying vec2 vUv;uniform sampler2D starMap;uniform float brightness;
+ void main(){gl_FragColor=vec4(texture2D(starMap,vUv).rgb*brightness,1.);}`,
+  }),
+);
+HUB_STARBOX.name = 'Hub rotating starbox';
+HUB_STARBOX.visible = false;
+HUB_STARBOX.frustumCulled = false;
+HUB_STARBOX.renderOrder = -10000;
+HUB_STARBOX.material.userData.visualBloom = true;
+HUB_STARBOX.onBeforeRender = () => {
+  HUB_STARBOX.material.uniforms.angle.value = ((performance.now() % 1800000) / 1800000) * Math.PI * 2;
+};
+scene.add(HUB_STARBOX);
+function hubSkySync() {
+  const texture = HUB_SKY.sector === 'hub' ? HUB_SKY.texture : null;
+  scene.background = texture;
+  SKY.visible = SKY_STARS.visible = SUNSPR.visible = !texture;
+  HUB_STARBOX.visible = HUB_SKY.sector === 'hub' && !!HUB_STARBOX.material.uniforms.starMap.value;
+}
+new T.TextureLoader().load(
+  '/media/qub3-starbox-v1.png',
+  texture => {
+    texture.colorSpace = T.NoColorSpace;
+    texture.wrapS = T.RepeatWrapping;
+    HUB_STARBOX.material.uniforms.starMap.value = texture;
+    hubSkySync();
+  },
+  undefined,
+  () => console.warn('Hub starbox could not load; keeping the existing sky.'),
+);
+new T.TextureLoader().load(
+  '/media/qub3testskybox3-v1.jpg',
+  texture => {
+    texture.mapping = T.EquirectangularReflectionMapping;
+    // Preserve the artwork's display values in QUB3's unmanaged linear-output renderer.
+    texture.colorSpace = T.NoColorSpace;
+    HUB_SKY.texture = texture;
+    hubSkySync();
+  },
+  undefined,
+  () => console.warn('Hub skybox could not load; using the procedural sky.'),
+);
 // each sector has its own sky: Black Rim sits under a dim red star
 function sectorLook(name) {
   const looks = {
@@ -1295,6 +1359,8 @@ function sectorLook(name) {
   sun.intensity = v.i * LIGHT_SCALE;
   SUNSPR.material.color.setHex(v.sun);
   SUNSPR.scale.setScalar(v.size);
+  HUB_SKY.sector = name;
+  hubSkySync();
 }
 const FACES = [
   [1, 0, 0],
