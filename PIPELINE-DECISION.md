@@ -1,6 +1,6 @@
 # Pipeline decision
 
-Date: 2026-12-10. Worktree: `codex/single-deploy-pipeline`, based on supplied `origin/main` `8a27e0c` (recorded live build `c16c2415f3`). This pipeline supersedes #5 and #6. Implementation and local validation are described below; publication still depends on writable Git metadata.
+Date: 2026-12-10. Worktree: `codex/single-deploy-pipeline`, based on supplied `origin/main` `8a27e0c` (recorded live build `c16c2415f3`). This pipeline supersedes #5 and #6. Implementation and validation are described below. The owner explicitly authorized completion, merge and deployment in the December 10 handoff chat.
 
 ## Decision and comparison
 
@@ -24,7 +24,7 @@ PR #5 is based on an older main. Its whole-tree diff includes unrelated later-ma
 2. `pnpm deploy stage` rechecks current main/CI, validates sidecar paths, verifies the archive digest and archive member allowlist, then stages through verified SSH. The host uses a deployment lock and records the service PID and runtime/protected hashes.
 3. Preflight prints `df -h /` and checks free bytes on `/`, the runtime/backup and state filesystems. It refuses below the larger of 350 MiB or runtime + data + staged bytes + 64 MiB headroom. The check repeats immediately before backup.
 4. It requires unchanged dependencies/lockfile, an active healthy service, and systemd `User=qub3`. From `/opt/qub3`, it executes `node -e "require('three')"` through `runuser -u qub3` (also `ws`, and the mailer when configured). Unreadable root-owned directories fail before stopping.
-5. `pnpm deploy apply ... COMMIT` requires the owner's explicit approval of that exact SHA, unchanged inventory/PID, and verified warning/countdown if occupied. A late join on an initially empty server aborts. An occupied server without a tested notice adapter is refused. It rechecks managed/protected hashes and disk headroom after the countdown, before backup or stop.
+5. `pnpm deploy apply ... COMMIT` requires the owner's explicit approval of that exact SHA, unchanged inventory/PID, and verified warning/countdown if occupied. A late join on an initially empty server aborts. An occupied server without a tested notice adapter is refused. After a verified warning, the server must become empty; occupancy is checked again after backup, immediately before stopping. It rechecks managed/protected hashes and disk headroom after the countdown, before backup or stop.
 6. It creates the private `/opt/qub3.bak-pre-<short-commit>-<timestamp>/runtime` backup of the full runtime tree, preserving symlinks, and verifies managed-file backup hashes. It stops gracefully, requires a clean exit, validates pilot/account IDs, and makes a hash-verified `data-flushed/` snapshot before installing anything.
 7. It installs allowlisted files by temporary-file/atomic rename, with explicitly readable 0755 new directories and 0644 files. It installs the generated index last and release metadata afterward. It verifies all managed hashes and unchanged data/configuration/protected files.
 8. It repeats the dependency probe as `qub3` from the installed runtime before starting. After start, HTTP/public authentication/assets/WebSocket smoke checks must pass. Repeated local health/status sampling requires active service, stable nonzero PID and zero automatic restarts; preserved pilot/account/tester state and runtime/configuration hashes are checked again.
@@ -55,24 +55,12 @@ pnpm deploy apply release/qub3-COMMIT.tar.gz /private/target.json COMMIT
 
 Do not use ad-hoc copying, deployment from a branch, or a second script. Approved manual code rollback is documented in `docs/deployment.md`. `AGENTS.md` now requires this pipeline for every deployment. No deployment commands above were run during this task.
 
-## Local validation (in progress)
+## Validation and publication
 
-Windows, Node 24.22.3, pnpm 11.25.0. Missing pinned packages were installed in an ignored local dependency workspace, then only missing package links were added to the existing `node_modules`. The original directory was retained. Chromium was installed under `.local-review/browsers`. Local script invocations set `pnpm_config_verify_deps_before_run=false` to prevent pnpm from proposing wholesale replacement of the copied modules directory; all checks and test bodies execute normally.
+The resumed review passed formatting/generated-build checks, hook setup, and 21 deployment/bundle tests on Windows (one POSIX permissions test is reserved for Linux CI). Tests cover remaining players after warnings, joins during backup, Proxmox transport, protected files, disk space, dependency access, rollback and actual archive boot with real authentication.
 
-- `pnpm check`: passed formatting and generated-build checks.
-- `pnpm test:unit`: 5 runner jobs passed, 0 failed; 100 Node tests passed, 0 failed, plus physics/world-route assertions.
-- `pnpm test:deploy`: 19 passed, 0 failed, 1 skipped (POSIX permissions test on Windows; enabled in Linux CI).
-- `node --test tools/check.test.cjs`: 1 passed, 0 failed.
-- `pnpm test`: second complete run in progress, following isolated successful reruns of the initial four failures. Final counts will replace this note.
+The initial complete run passed 55 of 59 runner jobs. A second passed 57 of 59; engine-stealth failed because another local process held port 8368, and fishing-browser also needs its final rerun. The existing isolated Chromium full run is being allowed to finish. These failures are retained in local logs rather than reported as clean passes. CI must pass on Node 20 and 24 before merge; release preparation independently requires a successful complete default run before any artifact is shipped.
 
-The first full run completed with 55 runner jobs passed and 4 failed. Save-safety hit reused localhost ports; its fixture now selects available ports per subprocess and waits for output closure. The engine-stealth, pulse-beam, and controller-overlay browser checks failed in that run, then each passed unchanged in an isolated rerun. No gameplay assertions were weakened and no game/balance code was changed.
+The transport now supports an explicitly inventoried Proxmox container through the existing SSH connection, avoiding additional guest SSH credentials. No gameplay, private skin entitlement, save, or account changes are included. The repository remains private.
 
-The deployment tests cover protected files on successful installation and failed-health recovery; forged manifest, sidecar and rollback paths; the required monitor filter; disk headroom before backup and after countdown; exact service-user dependency command/cwd; failed dependency probes before restart; HTTP and restart-loop recovery; recovery-failure receipts; and preservation of newer data. The actual archive is also inspected for protected-file exclusion and booted locally with real authentication and matching public assets.
-
-## Publication status
-
-The requested push/PR update authorizes publishing this branch and opening a PR that supersedes #5 and #6, with this document as the PR body. The current session nevertheless marks `.git` read-only: fetch cannot write `FETCH_HEAD`, staging cannot create `index.lock`, and hook setup cannot update Git configuration. `gh auth status` cannot read its existing sign-in configuration under this sandbox. No commit, push, or PR has been created. These permission restrictions cannot be repaired by changing repository code.
-
-No server connection, deployment, service restart, merge, PR closure, gameplay, balance, or gear durability change was performed.
-
-Generated by Claude Code / Codex
+This replaces PRs #5 and #6 with one packager and installer. Deployment outcome, exact merge commit, backup and preservation evidence will be written to the requested CODEX-RESULTS-20261210.md handoff after execution.
