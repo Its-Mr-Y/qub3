@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Node 24+ and pnpm 11.25.0 (see `package.json`).
+- Node 24 and pnpm 11.25.0 (see `package.json`). Production runs Node 20.19, so code must keep working there; CI tests both.
 - A WebGL 2 browser for interactive play.
 - Playwright Chromium for browser tests, or `CHROME_PATH` pointing to a browser executable. On Windows the helper also detects Chrome in its standard installation directory.
 
@@ -17,7 +17,13 @@ node build.cjs
 
 ## Formatting
 
-JavaScript and CSS are formatted with Prettier (pinned in `package.json`, settings in `.prettierrc.json`). Run `pnpm format` before committing and `pnpm format:check` to verify. Generated files (`public/_client.js`, `public/index.html`, `public/_garden.js`) and HTML are excluded; see `.prettierignore`. Rebuild with `node build.cjs` after formatting client fragments.
+JavaScript and CSS are formatted with Prettier (pinned in `package.json`, settings in `.prettierrc.json`). Run `pnpm format` before committing.
+
+`pnpm check` verifies formatting and that the generated client matches its sources (it rebuilds and compares). `pnpm install` also turns on the pre-commit hook in `.githooks/`, which runs the same checks on the files being committed. CI (`.github/workflows/ci.yml`) runs `pnpm check` and the unit tests on every pull request, on Node 20 and 24. See [AGENTS.md](../AGENTS.md) for the full workflow.
+
+Generated files (`public/_client.js`, `public/index.html`, `public/_garden.js`) and HTML are excluded; see `.prettierignore`. Rebuild with `node build.cjs` after formatting client fragments.
+
+The staged check refuses partial staging of checked files and build inputs before rebuilding. Stage the intended complete files or set those other edits aside first. Unrelated unstaged work is left alone. Hook regression tests run with `node --test tools/check.test.cjs`.
 
 The build and a few browser tests patch the assembled client by exact text (for example the debug `window.__q3` hook). Each patch must match exactly once, so if a formatting or source change moves a target, the build or test fails loudly; update the target string rather than the formatting.
 
