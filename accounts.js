@@ -115,11 +115,19 @@ const LIM = {
 
 // ---------- sessions
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+// a value that will not URI-decode (any cookie on the domain, e.g. "x=%") is kept as sent; it must not throw out of a request
+const decode = s => {
+  try {
+    return decodeURIComponent(s);
+  } catch (e) {
+    return s;
+  }
+};
 function cookies(req) {
   const o = {};
   for (const part of String(req.headers.cookie || '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) o[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) o[part.slice(0, i).trim()] = decode(part.slice(i + 1).trim());
   }
   return o;
 }

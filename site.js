@@ -61,11 +61,19 @@ function init(o) {
 }
 
 // ---------- tester password
+// a value that will not URI-decode is kept as sent, so a stray malformed cookie cannot throw out of a request
+const decode = s => {
+  try {
+    return decodeURIComponent(s);
+  } catch (e) {
+    return s;
+  }
+};
 const cookies = req => {
   const o = {};
   for (const p of String(req.headers.cookie || '').split(';')) {
     const i = p.indexOf('=');
-    if (i > 0) o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim());
+    if (i > 0) o[p.slice(0, i).trim()] = decode(p.slice(i + 1).trim());
   }
   return o;
 };

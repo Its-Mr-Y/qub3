@@ -487,8 +487,24 @@ const MONITOR = require('./monitor').create({
   log,
   connections: () => [...conns].map(c => ({ ...c, monitorQueued: lobby.conns.has(c) || soloQueue.has(c) })),
 });
+// A malformed request (an unparseable target, a cookie that will not decode) must fail that request, never stop the server.
 const server = http.createServer((req, res) => {
-  const u = new URL(req.url, 'http://x');
+  let u;
+  try {
+    u = new URL(req.url, 'http://x');
+  } catch (e) {
+    res.writeHead(400, { 'content-type': 'text/plain' });
+    return res.end('bad request');
+  }
+  try {
+    httpRoute(req, res, u);
+  } catch (e) {
+    log('http error', req.method, String(req.url).slice(0, 200), e.stack);
+    if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' });
+    res.end();
+  }
+});
+function httpRoute(req, res, u) {
   if (MONITOR.route(req, res, u)) return;
   if (ACCOUNTS && ACC.route(req, res, u)) return;
   if (SITE.route(req, res, u)) return;
@@ -610,7 +626,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': f[1], 'cache-control': f[2] ? `public, max-age=${f[2]}` : 'no-cache' });
     res.end(buf);
   });
-});
+}
 
 // ---------- matches
 const matches = new Map();
@@ -4683,11 +4699,17 @@ http
       if (body.length > 1e4) req.destroy();
     });
     req.on('end', () => {
-      const u = new URL(req.url, 'http://x'),
-        out = (code, o) => {
-          res.writeHead(code, { 'content-type': 'application/json' });
-          res.end(JSON.stringify(o, null, 1));
-        };
+      let u;
+      try {
+        u = new URL(req.url, 'http://x');
+      } catch (e) {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        return res.end('{"error":"bad request"}');
+      }
+      const out = (code, o) => {
+        res.writeHead(code, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(o, null, 1));
+      };
       let a = {};
       try {
         a = body ? JSON.parse(body) : {};
