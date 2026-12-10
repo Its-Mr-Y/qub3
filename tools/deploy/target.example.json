@@ -1,0 +1,5 @@
+{
+  "sshAlias": "qub3-production",
+  "config": "/etc/qub3-deploy.json",
+  "state": "/var/lib/qub3-deploy"
+}

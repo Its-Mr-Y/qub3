@@ -13,6 +13,7 @@
     "check": "node tools/check.cjs",
     "test": "node test-support/run.cjs",
     "test:unit": "node test-support/run.cjs --unit",
+    "release": "node tools/release.cjs",
     "format": "prettier --write \"**/*.{js,cjs,css}\"",
     "format:check": "prettier --check \"**/*.{js,cjs,css}\"",
     "prepare": "node tools/install-hooks.cjs"

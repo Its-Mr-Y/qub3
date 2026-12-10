@@ -15,7 +15,7 @@ America/New_York** after explicit authorization and a chat/on-screen warning.
 | Deferred | Database-backend proposals and mecha concepts |
 | Evidence | [Deployment record](validation/qol-pulse-deployment-2026-12-09.md), [integration details](validation/qol-pulse-integration-2026-12-09.md) |
 
-Use `main` as the consolidated GitHub source. Old feature branch names remain historical pointers; their changes are contained in main. No branch deletion is needed to use it. Subsequent documentation commits do not change the deployed runtime.
+Use `main` as the consolidated GitHub source. PR #4's agent rules and CI were merged after fixing partial-staging checks and passing both Node 20/24 jobs. Six merged remote branches were pruned; historical local checkouts and evidence were retained. PR #5's release-script branch remains active. The new [deployment process](deployment.md) is preparation work; production remains at the runtime recorded above.
 
 The candidate includes real authentication and the disposable test runner. It excludes production databases, registries, credentials and deployment configuration. Fresh setup uses the pinned dependency install followed by `node build.cjs` and `node test-support/run.cjs`.
 
