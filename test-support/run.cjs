@@ -82,7 +82,7 @@ const jobs = [
   { name: 'malformed-requests', args: ['--test', 'malformed-requests.test.cjs'], auth: true, ports: [8393, 8394] },
   { name: 'onboarding', args: ['onboarding-review.cjs'], debug: true, ports: [8188, 8189] },
   { name: 'station', args: ['station-review.cjs'], debug: true, ports: [8188, 8189], softwareTimeout: 600000 },
-  { name: 'cockpit', args: ['cockpit-review.cjs'], debug: true },
+  { name: 'cockpit', args: ['cockpit-review.cjs'], debug: true, softwareTimeout: 600000 },
   { name: 'engine-stealth', args: ['engine-stealth.cjs'], debug: true, ports: [8368, 8369] },
   { name: 'flight-qol', args: ['flight-qol.cjs'], debug: true, ports: [8366, 8367] },
   { name: 'pulse-beam', args: ['pulse-beam-browser.cjs'], debug: true, ports: [8370, 8371] },

@@ -42,6 +42,12 @@ let browser,
   log = '';
 const errors = [],
   checks = [];
+const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
+const contextOptions = { viewport: { width: 1600, height: 1000 }, deviceScaleFactor: software ? 0.5 : 1 };
+function passed(check) {
+  checks.push(check);
+  console.log('PASS ' + check);
+}
 server.stdout.on('data', d => (log += d));
 server.stderr.on('data', d => (log += d));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -54,7 +60,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],
     });
-    const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    const context = await browser.newContext(contextOptions);
     await context.addInitScript(
       graphics => localStorage.setItem('qub3_me', JSON.stringify({ set: graphics })),
       fixtureGraphics({ quality: 'high', fpsCap: 60, music: 0 }),
@@ -87,7 +93,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         false,
         selector + ' is replaced by cockpit projection',
       );
-    checks.push('Five transparent projections; quest, abilities, cargo and engine DOM duplicates hidden');
+    passed('Five transparent projections; quest, abilities, cargo and engine DOM duplicates hidden');
     await page.waitForFunction(() => !document.querySelector('#center').textContent, null, { timeout: 15000 });
     await page.screenshot({ path: path.join(out, 'cockpit-1600.png') });
     const overflow = await page.evaluate(async () => {
@@ -121,7 +127,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForFunction(() => __q3.cockpitReadouts().engineOff);
     assert.ok(await page.evaluate(() => __q3.cockpitReadouts().gearDown));
     await page.keyboard.press('KeyX');
-    checks.push('Real ability key starts cooldown; gear and engine keys update projected state');
+    passed('Real ability key starts cooldown; gear and engine keys update projected state');
     for (const [width, height, fov, quality] of [
       [1280, 720, 60, 'low'],
       [1920, 1080, 100, 'high'],
@@ -154,8 +160,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         'all panels fit ' + width + ' FOV ' + fov,
       );
       await page.screenshot({ path: path.join(out, 'cockpit-' + width + '-fov' + fov + '.png') });
+      console.log('PASS cockpit panel bounds at ' + width + 'x' + height + ' and FOV ' + fov);
     }
-    checks.push('Projection bounds fit 1280/60°, 1920/100°, and 390px viewport');
+    passed('Projection bounds fit 1280/60°, 1920/100°, and 390px viewport');
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.evaluate(() => (__q3.me.set.fov = 70));
     await page.keyboard.press('KeyV');
@@ -163,7 +170,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.equal(await page.locator('#journeyhud').isVisible(), true);
     assert.equal(await page.locator('#hud .abil').isVisible(), true);
     await page.screenshot({ path: path.join(out, 'chase-restored.png') });
-    checks.push('Switching to chase restores quest and ability HUD');
+    passed('Switching to chase restores quest and ability HUD');
     await page.keyboard.up('KeyY');
     await page.keyboard.press('Escape');
     await page.locator('#opensettings').click();
@@ -177,13 +184,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.locator('#hud.cockpit').waitFor();
     assert.equal(await page.evaluate(() => __q3.cockpitReadouts().abilities[0].key), 'B');
     await page.waitForFunction(() => __q3.cockpitReadouts().abilities[0].state === 'READY', null, {
-      timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 120000 : 22000,
+      timeout: software ? 120000 : 22000,
     });
     await page.keyboard.press('KeyB');
     await page.waitForFunction(() => __q3.cockpitReadouts().abilities[0].remaining > 0);
-    checks.push('Settings rebind updates the projection and the real new key fires; cooldown returns to READY');
+    passed('Settings rebind updates the projection and the real new key fires; cooldown returns to READY');
     await context.close();
-    const gasContext = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    const gasContext = await browser.newContext(contextOptions);
     await gasContext.addInitScript(token => {
       localStorage.setItem('qub3_tok', JSON.stringify(token));
       localStorage.setItem(
@@ -200,11 +207,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // The arrival banner counts down in rendered simulation time. Keep the
     // high-quality gas scene for the screenshot on software renderers too.
     await gasPage.waitForFunction(() => !document.querySelector('#center').textContent, null, {
-      timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 90000 : 15000,
+      timeout: software ? 90000 : 15000,
     });
     await gasPage.screenshot({ path: path.join(out, 'cockpit-haven-gas.png') });
     assert.match(await gasPage.evaluate(() => __q3.cockpitReadouts().quest.text), /reverse or strafe/);
-    checks.push('Long first-catch objective rendered in a bright Haven gas-cloud fixture');
+    passed('Long first-catch objective rendered in a bright Haven gas-cloud fixture');
     assert.deepEqual(errors, []);
     assert.doesNotMatch(log, /handler error|match step error/);
     console.log(JSON.stringify({ passed: true, checks }, null, 2));
