@@ -192,6 +192,7 @@ ws.on('message', d => {
     me.vel.set(...m.v);
     me.av.set(...m.av);
     me.boostE = m.be;
+    me.boostCooldown = m.bcd || 0;
     me.thr = m.thr;
     const w = m.w;
     me.heat = w[0];

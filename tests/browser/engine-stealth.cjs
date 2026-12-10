@@ -1,0 +1,232 @@
+// Real protocol and client checks; movement hooks only position disposable pilots.
+const fs = require('node:fs'),
+  path = require('node:path'),
+  assert = require('node:assert/strict'),
+  WS = require('ws'),
+  { spawn } = require('node:child_process'),
+  { chromium, browserExecutable } = require('./test-support/browser.cjs');
+const out = path.resolve(__dirname, '../test-results/engine-stealth');
+fs.mkdirSync(out, { recursive: true });
+const tokens = ['6'.repeat(48), '7'.repeat(48), '8'.repeat(48)],
+  players = {};
+tokens.forEach(
+  (t, i) =>
+    (players[t] = {
+      callsign: 'Stealth' + i,
+      named: true,
+      picked: true,
+      tutDone: true,
+      tutOffer: false,
+      fitMoved: 1,
+      lo: { hull: 'fighter' },
+      owned: { hull: ['fighter'] },
+      loc: { s: i === 2 ? 'drift' : 'rim', p: [0, 1800, i ? 0 : 120] },
+    }),
+);
+const db = path.join(out, 'players.json');
+fs.writeFileSync(db, JSON.stringify({ players }));
+const server = spawn(process.execPath, ['server.js'], {
+  cwd: __dirname,
+  windowsHide: true,
+  env: {
+    ...process.env,
+    HOST: '127.0.0.1',
+    PORT: '8368',
+    ADMIN_PORT: '8369',
+    QUB3_DATA: db,
+    QUB3_LEDGER: path.join(out, 'ledger.jsonl'),
+    QUB3_TEST: '1',
+    QUB3_ACCOUNTS: 'off',
+    STUB_OPEN: '1',
+    PIRATES: '1',
+    RIM_HUNTERS: '0',
+  },
+});
+let browser,
+  peer,
+  timer,
+  log = '',
+  off = false,
+  seq = 0,
+  info,
+  peerState,
+  peerTarget = 0;
+const checks = [],
+  errors = [],
+  states = [],
+  snapshots = [],
+  sleep = ms => new Promise(r => setTimeout(r, ms));
+server.stdout.on('data', d => (log += d));
+server.stderr.on('data', d => (log += d));
+async function until(fn, label) {
+  for (let i = 0; i < 150; i++) {
+    if (fn()) return;
+    await sleep(50);
+  }
+  throw Error('Timed out: ' + label);
+}
+(async () => {
+  try {
+    await until(() => log.includes('QUB3 server on'), 'server');
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: browserExecutable,
+      args: ['--enable-webgl', '--ignore-gpu-blocklist'],
+    });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('websocket', ws =>
+      ws.on('framereceived', ({ payload }) => {
+        const m = JSON.parse(payload);
+        if (m.t === 'm') states.push(m);
+        if (m.t === 's') snapshots.push(m);
+      }),
+    );
+    await page.addInitScript(token => {
+      if (!localStorage.getItem('qub3_tok')) {
+        localStorage.setItem('qub3_tok', JSON.stringify(token));
+        localStorage.setItem(
+          'qub3_me',
+          JSON.stringify({
+            set: { preset: 'low', quality: 'low', scale: 0.7, aa: false, fpsCap: 60, master: 0, music: 0 },
+          }),
+        );
+      }
+    }, tokens[0]);
+    await page.goto('http://127.0.0.1:8368/play?visuals=before');
+    await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'rim', null, { timeout: 60000 });
+    assert.equal(await page.evaluate(() => __q3.VIS.active), true);
+    await page.keyboard.press('F8');
+    assert.equal(await page.evaluate(() => __q3.VIS.active), true);
+    await page.evaluate(() => document.querySelector('#opensettings').click());
+    await page.locator('[data-tab=video]').click();
+    assert.doesNotMatch(await page.locator('#setbody').innerText(), /F8|BEFORE|AFTER|comparison/);
+    assert.equal(await page.locator('[data-preset]').inputValue(), 'low');
+    await page.locator('[data-set=quality]').selectOption('medium');
+    await page.waitForFunction(() => __q3.VIS_SHADOW.quality === 'medium');
+    await page.locator('[data-visuals]').uncheck();
+    await page.keyboard.press('F8');
+    assert.equal(await page.evaluate(() => __q3.VIS.active), false);
+    await page.screenshot({ path: path.join(out, 'video-settings.png') });
+    await page.reload();
+    await page.waitForFunction(() => window.__q3?.P?.alive);
+    assert.equal(await page.evaluate(() => __q3.VIS.active), false);
+    assert.equal(await page.evaluate(() => __q3.me.set.quality), 'medium');
+    assert.equal(await page.evaluate(() => __q3.me.set.showFps), false);
+    await page.evaluate(() => document.querySelector('#opensettings').click());
+    await page.locator('[data-tab=video]').click();
+    await page.locator('[data-visuals]').check();
+    await page.locator('#setclose').click();
+    checks.push(
+      'Graphics default on, legacy comparison URL and F8 do not toggle; Video preferences persist without forcing FPS display',
+    );
+    peer = new WS('ws://127.0.0.1:8368/ws');
+    peer.on('open', () => peer.send(JSON.stringify({ t: 'hello', token: tokens[1] })));
+    peer.on('message', d => {
+      const m = JSON.parse(d);
+      if (m.t === 'welcome') peer.send(JSON.stringify({ t: 'sector' }));
+      if (m.t === 'match') info = { id: m.you, sp: m.ships.find(s => s.id === m.you).sp };
+      if (m.t === 'm') peerState = m;
+    });
+    await until(() => info, 'peer');
+    const send = m => peer.send(JSON.stringify(m));
+    send({ t: 'tp', p: [0, 1800, 0], q: [0, 1, 0, 0] });
+    timer = setInterval(
+      () => send({ t: 'in', sp: info.sp, tg: peerTarget, c: [[++seq, 0, 0, 0, 0, 0, 0, false, 64 | (off ? 128 : 0)]] }),
+      1000 / 60,
+    );
+    await page.evaluate(() => {
+      const q = __q3;
+      q.send({ t: 'tp', p: [0, 1800, 120], q: [0, 0, 0, 1] });
+      q.P.thr = 0;
+      q.G.released = true;
+      q.show(null);
+    });
+    await sleep(300);
+    await page.evaluate(id => {
+      const q = __q3;
+      q.pickTarget(q.P);
+      if (q.P.tgt?.id !== id) throw Error('Client failed to select powered target');
+    }, info.id);
+    await until(() => states.at(-1)?.my === info.id, 'server lock');
+    assert.equal(await page.evaluate(() => __q3.P.lk?.id), info.id);
+    off = true;
+    await page.waitForFunction(id => __q3.G.byId.get(id)?.engineOff, info.id);
+    await page.evaluate(() => __q3.pickTarget(__q3.P));
+    assert.equal(await page.evaluate(() => __q3.P.tgt), null);
+    await until(() => states.at(-1)?.my === 0, 'lock dropped');
+    // Attempt to reacquire by sending a target id directly, bypassing client selection.
+    const at = states.length;
+    for (let i = 0; i < 12; i++) {
+      await page.evaluate(id => __q3.send({ t: 'in', sp: __q3.P.spawnN, c: [], tg: id }), info.id);
+      await sleep(100);
+    }
+    assert.ok(states.length > at + 10 && states.slice(at).every(s => s.my === 0));
+    checks.push(
+      'Black Rim: client selection and existing locks drop; server rejects forged target requests while engines are off',
+    );
+    off = false;
+    await page.waitForFunction(id => !__q3.G.byId.get(id)?.engineOff, info.id);
+    await page.evaluate(() => __q3.pickTarget(__q3.P));
+    await until(() => states.at(-1)?.my === info.id, 'reacquired');
+    checks.push('Restarting engines permits normal targeting and lock acquisition again');
+    peerTarget = await page.evaluate(() => __q3.P.id);
+    await until(() => peerState?.my === peerTarget, 'peer lock');
+    await page.evaluate(() => __q3.toggleEngine());
+    await until(() => peerState?.my === 0, 'peer lock cleared');
+    await sleep(1200);
+    assert.equal(peerState.my, 0);
+    await page.screenshot({ path: path.join(out, 'rim-quiet.png') });
+    checks.push('Engine toggle clears another player’s authoritative lock despite continued target requests');
+    clearInterval(timer);
+    timer = null;
+    peer.close();
+    await page.evaluate(token => localStorage.setItem('qub3_tok', JSON.stringify(token)), tokens[2]);
+    await page.reload();
+    await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'drift');
+    await page.waitForFunction(() => __q3.G.ships.some(s => !s.human && !s.npcKind && s.team !== __q3.P.team));
+    const bot = await page.evaluate(() => {
+      const q = __q3,
+        b = q.G.ships.find(s => !s.human && !s.npcKind && s.team !== q.P.team);
+      q.send({
+        t: 'tp',
+        p: b.pos
+          .clone()
+          .add(new THREE.Vector3(0, 0, 160))
+          .toArray(),
+      });
+      return b.id;
+    });
+    const pid = await page.evaluate(() => __q3.P.id);
+    await until(() => snapshots.at(-1)?.s.find(s => s[0] === bot)?.[19] === pid, 'Drift pirate target');
+    await page.evaluate(() => __q3.toggleEngine());
+    await page.waitForFunction(() => __q3.P.engineOff);
+    await sleep(250);
+    const quietAt = snapshots.length;
+    await sleep(1600);
+    assert.ok(snapshots.length > quietAt + 10);
+    assert.ok(snapshots.slice(quietAt).every(m => m.s.filter(s => s[0] !== pid).every(s => s[19] !== pid)));
+    await page.screenshot({ path: path.join(out, 'drift-quiet.png') });
+    checks.push('Drift pirate drops its existing target and cannot reacquire a powered-down pilot');
+    assert.deepEqual(errors, []);
+    assert.doesNotMatch(log, /handler error|match step error/);
+    console.log(JSON.stringify({ passed: true, checks }, null, 2));
+  } catch (e) {
+    console.error(e);
+    process.exitCode = 1;
+  } finally {
+    if (timer) clearInterval(timer);
+    if (peer) peer.terminate();
+    if (browser) await browser.close();
+    if (server.exitCode === null) {
+      const done = new Promise(r => server.once('exit', r));
+      server.kill();
+      await done;
+    }
+    fs.writeFileSync(
+      path.join(out, 'results.json'),
+      JSON.stringify({ passed: !process.exitCode, checks, errors }, null, 2),
+    );
+    fs.writeFileSync(path.join(out, 'server.log'), log);
+  }
+})();

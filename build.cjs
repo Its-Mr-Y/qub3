@@ -15,6 +15,7 @@ let js =
     '_guidance.js',
     '_cockpit.js',
     '_partB.js',
+    '_freecam.js',
     '_fishart.js',
     '_visuals.js',
     '_visualfx.js',
@@ -39,7 +40,7 @@ if (process.argv.includes('--debug')) {
   patch(
     tail,
     tail +
-      'window.__q3={dockingGuidance,engineHUD,FISH_ART,fishArtMesh,fishArtRender,fishSprite,fishCreatureTick,MAT_CLOAK,VIS,setVisualFeature,visualImpact,visualShipEffects,visualCombatSync,VIS_SKY_BASE,VIS_SKY,setVisualMode,visualRender,visualSync,visualShadow,COCK,preview,RENDERER,camUpdate,cockpitInstruments,bolts,parts,buildHaven,sectorLook,rockTick,toggleEngine,nearbyEngines,get ENG(){return ENG},G,N,K,me,PAD,PROF,R,DYN,buildShip,turretMesh,RSTAT,cam,scene,send,show,renderStation,renderSkills,fishLine,fishLines,fishCatch,fishMsg,havenGuidance,cockpitReadouts,cockpitCoverage,get cockpitScreens(){return cockpitScreens},get cockpitDeck(){return cockpitDeck},get P(){return P}};',
+      'window.__q3={BEAMS,beamTrace,pickTarget,FREECAM,startFreecam,stopFreecam,reconcile,applyCmd,dockingGuidance,engineHUD,FISH_ART,fishArtMesh,fishArtRender,fishSprite,fishCreatureTick,MAT_CLOAK,VIS,VIS_SHADOW,VIS_SHADOW_LEVELS,sun,astTouch,buildRocks,setVisualFeature,visualImpact,visualShipEffects,visualCombatSync,VIS_SKY_BASE,VIS_SKY,setVisualMode,visualRender,visualSync,visualShadow,COCK,preview,RENDERER,camUpdate,cockpitInstruments,bolts,parts,buildHaven,sectorLook,rockTick,toggleEngine,nearbyEngines,get ENG(){return ENG},G,N,K,me,PAD,PROF,R,DYN,buildShip,turretMesh,RSTAT,cam,scene,send,show,renderStation,renderSkills,fishLine,fishLines,fishCatch,fishMsg,havenGuidance,cockpitReadouts,cockpitCoverage,get cockpitScreens(){return cockpitScreens},get cockpitDeck(){return cockpitDeck},get P(){return P}};',
   );
   patch(
     'updFx(dt);\n  camUpdate(dt);',

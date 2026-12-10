@@ -40,6 +40,29 @@ const files = staged
   ? git('diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z').split('\0').filter(Boolean)
   : null;
 
+// These checks read the working tree. Refuse relevant index/worktree differences
+// before rebuilding anything, rather than approving bytes that will not be committed.
+const changes = staged ? git('diff', '--cached', '--name-only', '-z').split('\0').filter(Boolean) : [];
+const checkBuild = !staged || changes.some(f => BUILD_INPUT.test(f) || GENERATED.includes(f));
+if (staged) {
+  const unstaged = git('diff', '--name-only', '-z').split('\0').filter(Boolean);
+  const conflicts = unstaged.filter(
+    f =>
+      (files.includes(f) && FORMATTED.test(f)) ||
+      (checkBuild && (BUILD_INPUT.test(f) || GENERATED.includes(f))) ||
+      /^\.prettier/.test(f) ||
+      f === 'tools/check.cjs',
+  );
+  if (conflicts.length) {
+    console.error(
+      'check: FAILED: staged checks require matching index and working-tree contents for:\n' +
+        conflicts.join('\n') +
+        '\nStage the intended complete files or set the other edits aside, then retry. No files were rebuilt.',
+    );
+    process.exit(1);
+  }
+}
+
 // 1. formatting (Prettier skips paths listed in .prettierignore, such as the generated files)
 const prettier = path.join(root, 'node_modules', 'prettier', 'bin', 'prettier.cjs');
 if (!fs.existsSync(prettier)) {
@@ -64,7 +87,7 @@ if (!fs.existsSync(prettier)) {
 }
 
 // 2. generated client: rebuild and compare (staged mode: only when the commit touches the build)
-if (!staged || files.some(f => BUILD_INPUT.test(f) || GENERATED.includes(f))) {
+if (checkBuild) {
   const before = GENERATED.map(hash);
   const r = spawnSync(process.execPath, ['--no-deprecation', 'build.cjs'], { cwd: root, encoding: 'utf8' });
   if (r.status !== 0) {

@@ -1,8 +1,8 @@
-// Local WebGL appearance comparison. No gameplay or collision changes.
+// WebGL graphics settings. No gameplay or collision changes.
 const VIS_FEATURES = {
   materials: 'Ship finishes',
   bloom: 'Selective bloom',
-  shadows: 'Landing-pad shadows',
+  shadows: 'Ship + asteroid shadows',
   combat: 'Engine exhaust + shield impacts',
   atmosphere: 'Nebula + cloud atmosphere',
   detail: 'Crevice shading + surface detail',
@@ -27,6 +27,31 @@ const VIS_BASE = {
   sunPosition: sun.position.clone(),
   sunTarget: sun.target.position.clone(),
 };
+// One local sun map, bounded independently of render scale or sector size.
+const VIS_SHADOW_LEVELS = {
+  low: { radius: 96, map: 1024, hz: 30, calls: 48, triangles: 100000 },
+  medium: { radius: 144, map: 2048, hz: 45, calls: 96, triangles: 240000 },
+  high: { radius: 192, map: 2048, hz: 60, calls: 160, triangles: 500000 },
+};
+const VIS_SHADOW = {
+  quality: '',
+  sector: null,
+  last: -Infinity,
+  updates: 0,
+  calls: 0,
+  triangles: 0,
+  candidates: 0,
+  skipped: 0,
+  casters: [],
+  center: new T.Vector3(),
+  sphere: new T.Sphere(),
+  offset: new T.Vector3(),
+  direction: VIS_BASE.sunPosition.clone().sub(VIS_BASE.sunTarget).normalize(),
+  right: new T.Vector3(),
+  up: new T.Vector3(),
+};
+VIS_SHADOW.right.crossVectors(new T.Vector3(0, 1, 0), VIS_SHADOW.direction).normalize();
+VIS_SHADOW.up.crossVectors(VIS_SHADOW.direction, VIS_SHADOW.right);
 const VIS_MATS = [
   new T.MeshPhysicalMaterial({
     vertexColors: true,
@@ -118,13 +143,19 @@ function visualSync() {
       if (!cloaked) body.material = o.userData.visualMaterial || MAT_BODY;
       o.traverse(m => {
         if (m.isMesh) {
-          m.castShadow = on && VIS.features.shadows && !cloaked && !m.userData.visualFX;
-          m.receiveShadow = m.castShadow;
+          const solid =
+            !m.userData.visualFX &&
+            (Array.isArray(m.material) ? m.material : [m.material]).some(
+              mat => !mat.isMeshBasicMaterial && !mat.transparent,
+            );
+          m.userData.visualShadowShip = solid && !cloaked;
+          m.receiveShadow = on && VIS.features.shadows && solid && !cloaked;
+          if (!m.receiveShadow) m.castShadow = false;
         }
       });
     } else if (o.userData.visualSurface) {
-      o.castShadow = on && VIS.features.shadows;
-      o.receiveShadow = o.castShadow;
+      o.receiveShadow = on && VIS.features.shadows;
+      if (!o.receiveShadow) o.castShadow = false;
     }
   });
   if (on) {
@@ -137,12 +168,106 @@ function visualSync() {
   }
 }
 function visualShadow() {
+  const state = VIS_SHADOW,
+    on = VIS.active && VIS.features.shadows;
+  if (!on) {
+    sun.castShadow = false;
+    state.last = -Infinity;
+    state.calls = state.triangles = state.candidates = state.skipped = 0;
+    for (const m of state.casters) m.castShadow = false;
+    state.casters.length = 0;
+    VIS.shadowPad = -1;
+    return;
+  }
+  const quality = VIS_SHADOW_LEVELS[me.set.quality] ? me.set.quality : 'high',
+    cfg = VIS_SHADOW_LEVELS[quality],
+    now = performance.now(),
+    focus = G.freecam ? cam.position : P?.pos || cam.position;
+  const changed = state.quality !== quality || state.sector !== G.sector;
+  // Never move the light between map refreshes. Refresh immediately after jumps,
+  // sector/quality changes or re-enabling, even when the low-quality timer is held.
+  if (!changed && now - state.last < 1000 / cfg.hz && state.center.distanceToSquared(focus) < (cfg.radius * 0.25) ** 2)
+    return;
+  if (state.quality !== quality) {
+    if (sun.shadow.map && sun.shadow.map.width !== cfg.map) {
+      sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
+    sun.shadow.mapSize.set(cfg.map, cfg.map);
+    Object.assign(sun.shadow.camera, {
+      left: -cfg.radius,
+      right: cfg.radius,
+      top: cfg.radius,
+      bottom: -cfg.radius,
+      near: 1,
+      far: cfg.radius * 6,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+  }
+  state.quality = quality;
+  state.sector = G.sector;
+  state.last = now;
+  state.updates++;
+  state.center.copy(focus);
+  // Snap in light-space, so flying does not crawl the texel grid over surfaces.
+  const texel = (2 * cfg.radius) / cfg.map;
+  for (const axis of [state.right, state.up]) {
+    const d = state.center.dot(axis);
+    state.center.addScaledVector(axis, Math.round(d / texel) * texel - d);
+  }
+  sun.castShadow = true;
+  sun.target.position.copy(state.center);
+  sun.position.copy(state.center).addScaledVector(state.direction, cfg.radius * 3);
+  sun.target.updateMatrixWorld();
+  scene.updateMatrixWorld(true);
+  for (const m of state.casters) m.castShadow = false;
+  state.casters.length = 0;
+  const candidates = [];
+  scene.traverseVisible(m => {
+    if (!m.isMesh || !m.receiveShadow || !(m.userData.visualShadowShip || m.userData.visualSurface)) return;
+    const source = m.isInstancedMesh ? m : m.geometry;
+    if (!source.boundingSphere) source.computeBoundingSphere();
+    state.sphere.copy(source.boundingSphere).applyMatrix4(m.matrixWorld);
+    const r = state.sphere.radius,
+      d = state.offset.copy(state.sphere.center).sub(state.center);
+    // Include offscreen sunward occluders, but exclude distant/lateral geometry.
+    if (
+      Math.abs(d.dot(state.right)) > cfg.radius + r ||
+      Math.abs(d.dot(state.up)) > cfg.radius + r ||
+      Math.abs(d.dot(state.direction)) > cfg.radius * 3 + r
+    )
+      return;
+    const g = m.geometry,
+      triangles = ((g.index ? g.index.count : g.attributes.position.count) / 3) * (m.isInstancedMesh ? m.count : 1),
+      calls = Array.isArray(m.material) ? g.groups.length : 1;
+    candidates.push({
+      m,
+      triangles,
+      calls,
+      ship: !!m.userData.visualShadowShip,
+      distance: Math.max(0, d.length() - r),
+    });
+  });
+  candidates.sort((a, b) => Number(b.ship) - Number(a.ship) || a.distance - b.distance || a.m.id - b.m.id);
+  state.calls = state.triangles = state.skipped = 0;
+  state.candidates = candidates.length;
+  for (const c of candidates) {
+    if (state.calls + c.calls > cfg.calls || state.triangles + c.triangles > cfg.triangles) {
+      state.skipped++;
+      continue;
+    }
+    c.m.castShadow = true;
+    state.casters.push(c.m);
+    state.calls += c.calls;
+    state.triangles += c.triangles;
+  }
+  R.shadowMap.needsUpdate = true;
+  // Retain the pad diagnostic for older local review tools; it no longer gates shadows.
   let index = -1;
-  if (VIS.features.shadows && G.sector === 'hub') {
-    const p = P?.pos || cam.position;
+  if (G.sector === 'hub') {
     let distance = 180 * 180;
     S.HUB_PADS.forEach((pad, i) => {
-      const d = (p.x - pad.x) ** 2 + (p.z - pad.z) ** 2 + (p.y - pad.y) ** 2;
+      const d = (focus.x - pad.x) ** 2 + (focus.z - pad.z) ** 2 + (focus.y - pad.y) ** 2;
       if (d < distance) {
         distance = d;
         index = i;
@@ -150,18 +275,6 @@ function visualShadow() {
     });
   }
   VIS.shadowPad = index;
-  sun.castShadow = index >= 0;
-  if (index >= 0) {
-    const p = S.HUB_PADS[index];
-    sun.target.position.set(p.x, p.y, p.z);
-    sun.position.copy(VIS_BASE.sunPosition).normalize().multiplyScalar(230).add(sun.target.position);
-    sun.target.updateMatrixWorld();
-    R.shadowMap.needsUpdate = true;
-  } else {
-    sun.position.copy(VIS_BASE.sunPosition);
-    sun.target.position.copy(VIS_BASE.sunTarget);
-    sun.target.updateMatrixWorld();
-  }
 }
 const VIS_VERTEX = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 function visualPipeline() {
@@ -341,20 +454,18 @@ function visualRender() {
 function setVisualMode(enabled, persist = true) {
   enabled = !!enabled;
   if (enabled && !visualSupported()) {
-    VIS.error = 'This comparison uses WebGL outside VR.';
+    VIS.error = 'Enhanced graphics require WebGL outside VR.';
     return false;
   }
   if (enabled === VIS.active) return true;
   try {
     if (enabled && !VIS.ready) {
       VIS.pipe = visualPipeline();
-      sun.shadow.mapSize.set(2048, 2048);
-      Object.assign(sun.shadow.camera, { left: -64, right: 64, top: 64, bottom: -64, near: 1, far: 500 });
-      sun.shadow.camera.updateProjectionMatrix();
-      sun.shadow.bias = -0.0002;
+      sun.shadow.bias = -0.0001;
       sun.shadow.normalBias = 0.08;
       VIS.ready = true;
     }
+    VIS_SHADOW.last = -Infinity;
     VIS.active = enabled;
     VIS.error = '';
     VIS.sector = null;
@@ -379,6 +490,7 @@ function setVisualMode(enabled, persist = true) {
     }
     visualSync();
     if (enabled) visualResize();
+    else visualShadow();
     // Shadow-map enable/disable changes shader defines even when material identity is shared.
     scene.traverse(o => {
       if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
@@ -388,14 +500,8 @@ function setVisualMode(enabled, persist = true) {
     VIS.cpu = [];
     if (persist) {
       me.set.visuals = enabled;
-      me.set.showFps = true;
       saveMe();
-      const u = new URL(location.href);
-      if (u.searchParams.has('visuals')) {
-        u.searchParams.set('visuals', enabled ? 'after' : 'before');
-        history.replaceState(null, '', u);
-      }
-      notice(enabled ? 'AFTER · enhanced WebGL graphics' : 'BEFORE · original WebGL look');
+      notice(enabled ? 'Enhanced graphics on' : 'Enhanced graphics off');
     }
     return true;
   } catch (e) {
@@ -416,13 +522,14 @@ function setVisualFeature(key, enabled) {
   VIS.times = [];
   VIS.cpu = [];
   VIS.skipUntil = performance.now() + 1200;
+  VIS_SHADOW.last = -Infinity;
   visualSync();
   scene.traverse(o => {
     if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true;
   });
 }
 function visualSettingsHTML() {
-  return `<div class="sg"><h3>Local visual comparison</h3><label class="sr"><span>Enhanced graphics</span><input type="checkbox" data-visuals ${VIS.active ? 'checked' : ''}${visualSupported() ? '' : ' disabled'}><span class="v">${VIS.active ? 'AFTER' : 'BEFORE'}</span></label><p class="note">F8 switches the original and enhanced look instantly; the camera stays in place. Switching enables the frame-rate readout. Keep the same view and graphics settings when comparing.</p>${Object.entries(
+  return `<div class="sg"><h3>Graphics effects</h3><label class="sr"><span>Enhanced graphics</span><input type="checkbox" data-visuals ${VIS.active ? 'checked' : ''}${visualSupported() ? '' : ' disabled'}><span class="v">${VIS.active ? 'ON' : 'OFF'}</span></label><p class="note">Enhanced graphics are on by default. Adjust the preset, effects quality and render scale below to balance detail and performance, or disable individual effects here.</p>${Object.entries(
     VIS_FEATURES,
   )
     .map(
@@ -431,7 +538,7 @@ function visualSettingsHTML() {
     )
     .join(
       '',
-    )}<p class="note">Surface detail adds baked voxel crevice shading and fine material grain. Atmosphere uses animated shaders; shield ripples respond to impacts. These effects do not change gameplay.</p><p class="note" id="visual-summary">${visualSummary()}</p>${VIS.error ? `<p class="note">${esc(VIS.error)}</p>` : ''}</div>`;
+    )}<p class="note">Shadows follow your ship in every sector; Video quality controls their range and cost. Surface detail adds baked voxel crevice shading and fine material grain. Atmosphere uses animated shaders; shield ripples respond to impacts. These effects do not change gameplay.</p>${VIS.error ? `<p class="note">${esc(VIS.error)}</p>` : ''}</div>`;
 }
 function visualSummary() {
   return ['before', 'after']
@@ -461,6 +568,5 @@ function visualMeasure(raw, cpu) {
   if (e) e.textContent = visualSummary();
 }
 function visualInit() {
-  const choice = new URLSearchParams(location.search).get('visuals');
-  if (choice === 'after' || (choice !== 'before' && me.set.visuals)) setVisualMode(true, false);
+  if (me.set.visuals) setVisualMode(true, false);
 }

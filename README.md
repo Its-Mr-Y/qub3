@@ -22,7 +22,7 @@ QUB3 is an actively developed prototype. This repository is being prepared for *
 - Server-controlled fishing with chain collisions, wrapping, catches, and a creature collection.
 - Station navigation, docking guidance, and first-outing objectives.
 - Accounts, tester access, persistent pilot data, and in-game feedback.
-- WebGL rendering with optional enhanced effects. WebGPU remains an experimental debug-build option.
+- WebGL rendering with enhanced graphics enabled for unset/new profiles and adjustable in Video settings. WebGPU remains an experimental debug-build option with known Hub sky-material/texture limitations.
 
 ## Build and test
 
@@ -51,11 +51,22 @@ For browser checks, install Chromium with `pnpm exec playwright install chromium
 
 The code reflects rapid prototype growth: large modules, short identifiers, and shared client scope remain. Those are explicit review topics. JavaScript/CSS formatting uses the pinned Prettier configuration.
 
-## Unified GitHub candidate
+## Current release
 
-The December 9 candidate builds as **65eeefa9da**. It combines the formatting, malformed-request crash fix, persistence extraction, and live-server sync branches, including the required Hub panorama/star assets. See [candidate status](docs/status.md) for scope and validation. A client build ID does not identify server-only changes; use the candidate commit and runtime hashes as well.
+**Live build c16c2415f3**, runtime commit `851aa12`, was deployed at **9:23 p.m.
+America/New_York on December 9, 2026**. GitHub main contains the deployed runtime.
+The release combines flight/graphics/controller QoL, continuous Pulse Laser and
+nine crafting illustrations with the previously merged crash, persistence,
+skybox and monitor improvements.
 
-This candidate was deployed on December 9 at 8:24 p.m. America/New_York; see the [deployment record](docs/validation/github-unified-deployment-2026-12-09.md). Local-only QoL and Pulse Laser prototypes are separate work and are not included. Mecha ship concepts remain deferred.
+The final candidate passed all 31 default groups in one clean run, including 98
+unit tests, plus isolated production Node 20 checks. Both connected players
+received a restart warning; 26 pilots and 11 accounts were preserved exactly at
+startup. [Deployment and verification](docs/validation/qol-pulse-deployment-2026-12-09.md).
+
+Human balance and physical-device checks remain unverified. Experimental WebGPU
+remains disabled in production. Database-backend changes and mecha concepts are
+deferred. Earlier build `65eeefa9da` is retained in the release history.
 
 ## Publication status
 

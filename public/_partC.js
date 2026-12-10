@@ -115,7 +115,7 @@ const ACTIONS = [
   ['down', 'Thrust down', 'ControlLeft', 1],
   ['rollL', 'Roll left', 'KeyQ', 4],
   ['rollR', 'Roll right', 'KeyE', 5],
-  ['boost', 'Boost', 'ShiftLeft', 2],
+  ['boost', 'Boost', 'ShiftLeft', 10],
   ['flare', 'Flares', 'KeyF', 3],
   ['repair', 'Repair kit', 'KeyR', 12],
   ['skill', 'Ship skill', 'KeyC', 14],
@@ -124,9 +124,9 @@ const ACTIONS = [
   ['chat', 'Chat (sector)', 'Enter', null],
   ['invite', 'Invite aimed pilot to party', 'KeyG', null],
   ['accept', 'Accept party invite', 'KeyU', null],
-  ['brake', 'Air brake (full stop)', 'KeyY', null],
-  ['engine', 'Engines on / off', 'KeyX', null],
-  ['gear', 'Landing gear up / down', 'KeyN', null],
+  ['brake', 'Air brake (hold to slow to a stop)', 'KeyY', 2],
+  ['engine', 'Engines on / off', 'KeyX', [8, 12]],
+  ['gear', 'Landing gear up / down', 'KeyN', [8, 13]],
   ['pov', 'Switch view (cockpit / chase)', 'KeyV', 11],
   ['board', 'Scoreboard (hold)', 'Tab', 8],
   ['menu', 'Release controls', 'Escape', 9],
@@ -152,12 +152,23 @@ const PADNAMES = [
 ];
 const BK = {},
   BP = {};
+function samePadBind(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 function refreshBinds() {
   for (const [a, , k, p] of ACTIONS) {
     const o = me.set.binds[a] || {};
     BK[a] = o.k !== undefined ? o.k : k;
     BP[a] = o.p !== undefined ? o.p : p;
   }
+  // New defaults must not steal an explicitly saved custom button assignment.
+  for (const [a] of ACTIONS)
+    if (
+      me.set.binds[a]?.p === undefined &&
+      BP[a] != null &&
+      ACTIONS.some(([b]) => b !== a && me.set.binds[b]?.p !== undefined && samePadBind(BP[a], BP[b]))
+    )
+      BP[a] = null;
   if (me.set.binds.gear?.k === undefined && ACTIONS.some(([a]) => a !== 'gear' && BK[a] === BK.gear))
     BK.gear = ['KeyN', 'KeyJ', 'KeyB', 'KeyM'].find(k => !ACTIONS.some(([a]) => a !== 'gear' && BK[a] === k)) || '';
 }
@@ -185,12 +196,67 @@ const keyName = c =>
               Enter: 'Enter',
               Backquote: '`',
             }[c] || c.replace(/^Arrow/, 'Arrow ');
-const padName = i => (i === null || i === undefined ? '—' : PADNAMES[i] || 'Button ' + i);
-const PAD = { gp: null, b: [], prev: [], lx: 0, ly: 0, rx: 0, ry: 0, name: '', active: false, navT: 0 };
+const padName = i =>
+  Array.isArray(i)
+    ? i.map(padName).join(' + ')
+    : i === null || i === undefined
+      ? 'Unbound'
+      : PADNAMES[i] || 'Button ' + i;
+const PAD = {
+  gp: null,
+  b: [],
+  prev: [],
+  used: new Set(),
+  lx: 0,
+  ly: 0,
+  rx: 0,
+  ry: 0,
+  name: '',
+  active: false,
+  navT: 0,
+};
+function padDown(binding, buttons) {
+  return binding != null && (Array.isArray(binding) ? binding.every(i => buttons[i]) : !!buttons[binding]);
+}
+function padHeld(binding) {
+  return padDown(binding, PAD.b) && (Array.isArray(binding) || !PAD.used.has(binding));
+}
+function padBindingEdge(binding) {
+  return padHeld(binding) && !padDown(binding, PAD.prev);
+}
+const moveStick = () => (me.set.padSwap ? 'Right stick' : 'Left stick');
+const steerStick = () => (me.set.padSwap ? 'Left stick' : 'Right stick');
+function padActionName(a, compact = false) {
+  const direction = { thrUp: '↑', thrDown: '↓', strafeL: '←', strafeR: '→' }[a],
+    stick = compact ? (me.set.padSwap ? 'RS' : 'LS') : moveStick();
+  if (a === 'steer') return compact ? (me.set.padSwap ? 'LS' : 'RS') : steerStick();
+  const button = padName(BP[a]),
+    name = compact
+      ? button
+          .replaceAll('Left stick press', 'L3')
+          .replaceAll('Right stick press', 'R3')
+          .replaceAll(' + ', '+')
+          .replaceAll('D-pad up', 'D↑')
+          .replaceAll('D-pad down', 'D↓')
+          .replaceAll('D-pad left', 'D←')
+          .replaceAll('D-pad right', 'D→')
+      : button;
+  return direction ? stick + ' ' + direction + (BP[a] == null ? '' : ' / ' + name) : name;
+}
+function controlHeld(a) {
+  if (!PAD.active) return !!K[BK[a]];
+  return !!(
+    padHeld(BP[a]) ||
+    (a === 'thrUp' && PAD.ly < 0) ||
+    (a === 'thrDown' && PAD.ly > 0) ||
+    (a === 'strafeL' && PAD.lx < 0) ||
+    (a === 'strafeR' && PAD.lx > 0) ||
+    (a === 'steer' && (PAD.rx || PAD.ry))
+  );
+}
 function act(a) {
-  const k = BK[a],
-    p = BP[a];
-  return !!((k && K[k]) || (p !== null && p !== undefined && PAD.b[p]));
+  const k = BK[a];
+  return !!((k && K[k]) || padHeld(BP[a]));
 }
 const padEdge = i => PAD.b[i] && !PAD.prev[i];
 function rumble(strong, weak, ms) {
@@ -223,16 +289,22 @@ function pollPad(dt) {
   PAD.gp = gp;
   if (!gp) {
     PAD.b = [];
+    PAD.used.clear();
     PAD.lx = PAD.ly = PAD.rx = PAD.ry = 0;
     PAD.name = '';
+    PAD.active = false;
+    PAD.steer = false;
     return;
   }
   PAD.name = gp.id.replace(/\(.*?\)/g, '').trim() || 'Controller';
   PAD.b = gp.buttons.map(b => b.pressed || b.value > 0.35);
-  if (G.state === 'match' && !G.released)
-    PAD.b.forEach((v, i) => {
-      if (v && !PAD.prev[i]) latchSkill(i, true);
-    });
+  // A combination consumes its component buttons until each is released. This
+  // prevents repair/hack/scoreboard from firing during or after a utility chord.
+  for (const i of PAD.used) if (!PAD.b[i]) PAD.used.delete(i);
+  for (const binding of Object.values(BP))
+    if (Array.isArray(binding) && padDown(binding, PAD.b)) for (const i of binding) PAD.used.add(i);
+  if (G.state === 'match' && !G.released && !topOverlay())
+    for (const [a] of ACTIONS) if (padBindingEdge(BP[a])) latchSkill(a, true);
   const ax = gp.axes,
     sw = me.set.padSwap;
   let [lx, ly] = dead(ax[sw ? 2 : 0] || 0, ax[sw ? 3 : 1] || 0),
@@ -242,6 +314,10 @@ function pollPad(dt) {
   PAD.rx = rx;
   PAD.ry = ry;
   if (PAD.b.some(x => x) || lx || ly || rx || ry) PAD.active = true;
+  if (G.freecam) {
+    if (padBindingEdge(BP.menu) || padEdge(9)) stopFreecam();
+    return;
+  }
   // menu navigation when you're not flying
   const flying = G.state === 'match' && !G.released && !topOverlay();
   if (!flying && !capture && !(G.state === 'match' && G.released && !topOverlay())) {
@@ -278,9 +354,9 @@ function pollPad(dt) {
     return;
   }
   if (G.state === 'match') {
-    if (!G.released && padEdge(BP.engine)) toggleEngine();
-    if (!G.released && padEdge(BP.gear)) toggleGear();
-    if (padEdge(BP.menu)) {
+    if (flying && padBindingEdge(BP.engine)) toggleEngine();
+    if (flying && padBindingEdge(BP.gear)) toggleGear();
+    if (padBindingEdge(BP.menu)) {
       if (G.released && !topOverlay('setov')) takeStick();
       else if (!G.released && G.cd <= COUNTDOWN) release();
     }
@@ -329,7 +405,6 @@ function padBack() {
     show('menu');
 }
 addEventListener('gamepadconnected', () => {
-  PAD.active = true;
   if ($('#setov').classList.contains('on')) renderSettings();
 });
 addEventListener('gamepaddisconnected', () => {
@@ -360,10 +435,10 @@ function renderSettings() {
   let h = '';
   if (setTab === 'controls') {
     h += `<div class="sg"><h3>Mouse</h3>${range('sens', 'Mouse sensitivity', 0.2, 3, 0.05, v => (+v).toFixed(2))}${check('inv', 'Invert Y')}${check('showControls', 'Show controls')}</div>
-  <div class="sg"><h3>Controller</h3><p class="note">${PAD.gp ? `Connected: ${esc(PAD.name)}` : 'No controller detected. Press any button on it to connect.'} Right stick steers, left stick throttles and strafes.</p>
+  <div class="sg"><h3>Controller</h3><p class="note">${PAD.gp ? `Connected: ${esc(PAD.name)}` : 'No controller detected. Press any button on it to connect.'} ${steerStick()} steers; ${moveStick().toLowerCase()} throttles and strafes. LS / RS mean left / right stick; L3 / R3 mean stick press. Button labels use the standard Xbox layout.</p>
   ${range('padSens', 'Stick sensitivity', 0.4, 2, 0.1, v => (+v).toFixed(1))}${range('padDead', 'Stick deadzone', 0.05, 0.35, 0.01, pct)}${check('padInv', 'Invert pitch on controller')}${check('padSwap', 'Swap sticks')}${check('rumble', 'Vibration')}</div>
-  <div class="sg"><h3>Bindings</h3><table class="binds"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press a controller button…' : BP[a] == null && ['thrUp', 'thrDown', 'strafeL', 'strafeR'].includes(a) ? 'Left stick' : padName(BP[a])}</button></td></tr>`).join('')}</tbody></table>
-  <p class="note">Steering is always the mouse or the right stick. Mouse wheel also changes throttle.</p><div><button class="btn" id="resetbinds">Reset bindings to defaults</button></div></div>`;
+  <div class="sg"><h3>Bindings</h3><table class="binds"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press buttons together, then release…' : padActionName(a)}</button></td></tr>`).join('')}</tbody></table>
+  <p class="note">Steering is always the mouse or the ${steerStick().toLowerCase()}. Mouse wheel also changes throttle. Default utility bindings: hold View, then press D-pad up for engines or D-pad down for landing gear. To rebind, press a button or combination together, then release all buttons. Unbound actions need an assignment here.</p><div><button class="btn" id="resetbinds">Reset bindings to defaults</button></div></div>`;
   } else if (setTab === 'audio') {
     h += `<div class="sg">${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
   } else {
@@ -408,6 +483,10 @@ function applySetting(k) {
     saveMe();
     const ps = document.querySelector('[data-preset]');
     if (ps) ps.value = 'custom';
+  }
+  if (k === 'padSwap') {
+    renderSettings();
+    return;
   }
   if (k === 'aa') {
     needReload = me.set.aa !== AA_BOOT;
@@ -493,7 +572,7 @@ document.addEventListener('change', e => {
 function setBind(a, dev, val) {
   const key = dev === 'k' ? 'k' : 'p';
   for (const [o] of ACTIONS)
-    if (o !== a && (dev === 'k' ? BK[o] : BP[o]) === val) {
+    if (o !== a && (dev === 'k' ? BK[o] === val : samePadBind(BP[o], val))) {
       me.set.binds[o] = Object.assign({}, me.set.binds[o], { [key]: dev === 'k' ? '' : null });
     }
   me.set.binds[a] = Object.assign({}, me.set.binds[a], { [key]: val });
@@ -503,14 +582,18 @@ function setBind(a, dev, val) {
   renderSettings();
 }
 function captureTick() {
-  if (!capture || capture.dev !== 'p') return;
-  if (!PAD.gp) return;
-  for (let i = 0; i < PAD.b.length; i++)
-    if (PAD.b[i] && !capture.held[i]) {
-      setBind(capture.a, 'p', i);
-      return;
-    }
-  capture.held = PAD.b.slice();
+  if (!capture || capture.dev !== 'p' || !PAD.gp) return;
+  if (!capture.buttons) {
+    if (capture.held.some((held, i) => held && PAD.b[i])) return;
+    capture.buttons = new Set();
+  }
+  PAD.b.forEach((held, i) => {
+    if (held) capture.buttons.add(i);
+  });
+  if (capture.buttons.size && !PAD.b.some(Boolean)) {
+    const buttons = [...capture.buttons].sort((a, b) => a - b);
+    setBind(capture.a, 'p', buttons.length === 1 ? buttons[0] : buttons);
+  }
 }
 
 // ---------- input
@@ -936,6 +1019,10 @@ addEventListener('mousedown', e => {
     setBind(capture.a, 'k', 'Mouse' + e.button);
     return;
   }
+  if (G.freecam) {
+    if (e.target === cv) e.preventDefault();
+    return;
+  }
   if (G.state !== 'match') return;
   if (e.target !== cv && !e.target.closest('#hud')) return;
   if (e.target.closest('#tutp')) return;
@@ -972,12 +1059,21 @@ addEventListener('contextmenu', e => {
 addEventListener(
   'wheel',
   e => {
+    if (e.deltaY) PAD.active = false;
     if (G.state === 'match' && P && !G.released) P.thr = clamp(P.thr - Math.sign(e.deltaY) * 0.1, S.THR_MIN, 1);
   },
   { passive: true },
 );
 addEventListener('mousemove', e => {
+  if (G.freecam) {
+    if ((e.buttons || G.locked) && (e.target === cv || G.locked)) {
+      PAD.active = false;
+      freecamLook(e.movementX, e.movementY);
+    }
+    return;
+  }
   if (G.state !== 'match' || G.released) return;
+  if (e.movementX || e.movementY) PAD.active = false;
   PAD.steer = false;
   const Rm = cursorR();
   if (G.locked) {
@@ -1008,6 +1104,7 @@ document.addEventListener('pointerlockchange', () => {
   if (was && !G.locked && G.state === 'match') release();
 }); // Esc (the browser eats the key) still opens the menu; zone changes keep the lock
 addEventListener('keydown', e => {
+  PAD.active = false;
   if (
     e.target instanceof Element &&
     e.target.matches('[data-stab]') &&
@@ -1048,12 +1145,13 @@ addEventListener('keydown', e => {
     (e.target.tagName === 'INPUT' && e.target.type === 'text')
   )
     return;
-  if (e.code === 'F8' && !Object.values(BK).includes('F8')) {
+  if (G.freecam) {
     e.preventDefault();
-    if (!e.repeat) {
-      setVisualMode(!VIS.active);
-      if ($('#setov').classList.contains('on')) renderSettings();
+    if (e.code === 'Escape' || e.code === BK.menu) {
+      if (!e.repeat) stopFreecam();
+      return;
     }
+    K[e.code] = true;
     return;
   }
   // Escape is also the browser's pointer-unlock key. Resume without capturing on
@@ -1154,6 +1252,7 @@ addEventListener('beforeunload', e => {
   }
 });
 addEventListener('blur', () => {
+  if (G.freecam) stopFreecam();
   for (const k in K) K[k] = false;
   applyAudio();
 });
@@ -1216,7 +1315,7 @@ async function enterVR() {
     return;
   }
   if (VIS.active) {
-    notice('Switch to BEFORE in Video settings before entering VR.');
+    notice('Turn off Enhanced graphics in Video settings before entering VR.');
     return;
   }
   let s;
@@ -1296,7 +1395,7 @@ function xrHud() {
 // VR controllers as a standard gamepad (used by pollPad when no real controller is connected)
 const XRMAP = [
   [0, 7, 6],
-  [1, 2, 3],
+  [1, 10, 3],
   [3, 9, 11],
   [4, 14, 0],
   [5, 12, 15],
@@ -1420,7 +1519,7 @@ function frame(now) {
         f = x => (x / n).toFixed(2),
         ri = R ? R.info.render : { calls: 0, triangles: 0 };
       $('#fps').textContent =
-        `${Math.round((fpsN * 1000) / fpsT)} fps · ${RENDERER.active} · ${VIS.active ? 'AFTER' : 'BEFORE'}${DYN.k < 1 ? ` · res ${Math.round(DYN.k * 100)}%` : ''} · ${(fpsT / fpsN).toFixed(1)} ms avg · ${fpsWorst.toFixed(1)} ms worst\nCPU ms  sim ${f(PROF.sim)} · fx ${f(PROF.fx)} · render ${f(PROF.ren)} · hud ${f(PROF.hud)} · ${ri.drawCalls ?? ri.calls} draws · ${Math.round(ri.triangles / 1000)}k tris\n${visualSummary()}`;
+        `${Math.round((fpsN * 1000) / fpsT)} fps · ${RENDERER.active} · ${VIS.active ? 'Enhanced' : 'Standard'}${DYN.k < 1 ? ` · res ${Math.round(DYN.k * 100)}%` : ''} · ${(fpsT / fpsN).toFixed(1)} ms avg · ${fpsWorst.toFixed(1)} ms worst\nCPU ms  sim ${f(PROF.sim)} · fx ${f(PROF.fx)} · render ${f(PROF.ren)} · hud ${f(PROF.hud)} · ${ri.drawCalls ?? ri.calls} draws · ${Math.round(ri.triangles / 1000)}k tris`;
       fpsN = 0;
       fpsT = 0;
       fpsWorst = 0;

@@ -37,6 +37,10 @@ ws.on('message', d => {
         myShots++;
         lastShotV = new T.Vector3(...e[3][0]);
       }
+      if (e[0] === 'bz' && e[1] === you) {
+        myShots++;
+        lastShotV = new T.Vector3(e[3], e[4], e[5]);
+      }
     }
   if (m.t === 's') {
     cd = m.cd;

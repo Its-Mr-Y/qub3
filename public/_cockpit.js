@@ -278,6 +278,7 @@ function cockpitReadouts() {
     hull: Math.max(0, P.hp / P.st.hp),
     shield: Math.max(0, P.sh / P.st.sh),
     boost: P.boostE,
+    boostCooldown: P.boostCooldown || 0,
     engineOff: !!G.engineOff,
     gearDown: !!G.gearDown,
     park: P.park,
@@ -426,7 +427,13 @@ function cockpitInstruments() {
       text('THR ' + d.throttle + '%', w - 278, 137, 35, cyan);
       bar('HULL', d.hull, 211, d.hull < 0.3 ? amber : cyan);
       bar('SHIELD', d.shield, 276);
-      bar(d.hubBoost ? 'BOOST / HUB' : 'BOOST', d.boost, 341, cyan, d.hubBoost ? '∞' : null);
+      bar(
+        d.hubBoost ? 'BOOST / HUB' : d.boostCooldown > 0 ? 'BOOST / RECOVER' : 'BOOST',
+        d.boost,
+        341,
+        cyan,
+        d.hubBoost ? '∞' : d.boostCooldown > 0 ? d.boostCooldown.toFixed(1) + 's' : null,
+      );
       text(d.keys.engine + '  ENGINE ' + (d.engineOff ? 'OFF' : 'ON'), 32, 398, 28, d.engineOff ? amber : cyan);
       text(d.keys.gear + '  GEAR ' + (d.gearDown ? 'DOWN' : 'UP'), w - 310, 398, 28, d.gearDown ? amber : dim);
       wrap(

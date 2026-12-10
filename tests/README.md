@@ -19,6 +19,10 @@ Historical Python checks are retained under `tests/legacy/python/` in the local 
 node test-support/run.cjs --unit
 node test-support/run.cjs
 node test-support/run.cjs --suite=cockpit
+node test-support/run.cjs --suite=flight-qol
+node test-support/run.cjs --suite=engine-stealth
+node test-support/run.cjs --suite=pulse-beam
+node test-support/run.cjs --suite=flight-shadows
 node test-support/run.cjs --all
 ```
 

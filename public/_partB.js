@@ -795,6 +795,7 @@ function obClear() {
   if (G.ghIds) G.ghIds.clear();
 }
 function cleanup() {
+  stopFreecam(false);
   const b = $('#forfeit');
   G.dockPad = null;
   G.leaveArm = 0;
@@ -1480,7 +1481,10 @@ function applyCmd(s, c, replay) {
     for (const sl of [0, 1])
       if (c[8] & (1 << sl) & gm) {
         const w = S.gunFire(s, S.cmdAim(s, c, 10 + sl * 3, _aimC), sl, S.shotRand(c[0], sl), _moC, _mvC);
-        if (w && !replay) shotFx(s, w, sl, _moC, _mvC);
+        if (!replay) {
+          if (w) shotFx(s, w, sl, _moC, _mvC, _aimC);
+          else beamHold(s, sl, _aimC);
+        }
       }
 }
 // authoritative state from the server: rewind to it, replay the inputs it hasn't processed yet, and blend away any visible jump
@@ -1492,6 +1496,7 @@ function reconcile(m) {
   P.vel.set(...m.v);
   P.av.set(...m.av);
   P.boostE = m.be;
+  P.boostCooldown = m.bcd || 0;
   P.thr = m.thr;
   P.engineOff = !!m.eo;
   P.gearDown = !!m.gd;
@@ -1726,6 +1731,13 @@ function onSnap(m) {
     s.rmT = fl & 1024 ? 1 : 0;
     s.thT = fl & 2048 ? 1 : 0;
     s.engineOff = !!(fl & 4096);
+    if (s.engineOff) {
+      if (P.tgt === s) P.tgt = null;
+      if (P.lk === s || P.lkTo === s) {
+        P.lk = P.lkTo = null;
+        P.lkT = 0;
+      }
+    }
     s.gearDown = !!(fl & 8192);
     s.thr = a[14];
     if (!(fl & 1) && s.alive) killLocal(s, null, 0);
@@ -1843,6 +1855,14 @@ function onEvent(e) {
     }
     sfx(wsfx(w), o);
     if (Math.random() < 0.3) flash(o, w.size * 5, w.col, 0.08);
+  } else if (k === 'bz') {
+    if (!s || s === P || !s.alive) return;
+    const w = S.wepOf(s.lo, e[2]);
+    if (!w || !w.beam) return;
+    const be = beamSet(s, e[2], _v2.set(e[3], e[4], e[5]), e[6], e[7]);
+    beamFx(be, w);
+    sfx('laser', s.pos);
+    return;
   } else if (k === 'sp') {
     if (!s) return;
     s.pos.set(e[2], e[3], e[4]);
@@ -1885,6 +1905,7 @@ function onEvent(e) {
       G.engineOff = false;
       G.gearDown = false;
       P.boostE = 1;
+      P.boostCooldown = 0;
       P.free = 0;
       P.thr = Number.isFinite(e[11]) ? e[11] : 0.8;
       P.tgt = null;
@@ -2169,6 +2190,10 @@ function unlockPointer() {
   } catch (e) {}
 }
 function release() {
+  if (G.freecam) {
+    stopFreecam();
+    return;
+  }
   if (G.state !== 'match') return;
   if (G.sector) {
     G.released = true;
@@ -2191,7 +2216,11 @@ function toggleGear() {
   }
   G.gearDown = !G.gearDown;
   P.gearDown = G.gearDown;
-  centerMsg(G.gearDown ? 'Landing gear down' : 'Landing gear up', keyName(BK.gear) + ' · landing gear', 2);
+  centerMsg(
+    G.gearDown ? 'Landing gear down' : 'Landing gear up',
+    (PAD.active ? padName(BP.gear) : keyName(BK.gear)) + ' · landing gear',
+    2,
+  );
 }
 function toggleEngine() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
@@ -2201,11 +2230,14 @@ function toggleEngine() {
   audioOn();
   centerMsg(
     G.engineOff ? 'Engines off' : 'Engines online',
-    G.engineOff ? 'Coasting quietly · ' + keyName(BK.gear) + ' gear down to land' : 'Throttle up to fly',
+    G.engineOff
+      ? 'Untargetable · coasting · ' + (PAD.active ? padName(BP.gear) : keyName(BK.gear)) + ' gear down to land'
+      : 'Throttle up to fly',
     2.5,
   );
 }
 function takeStick(captureMouse = true) {
+  stopFreecam(false);
   if (tutorialComplete()) return;
   audioOn();
   $('#pause').classList.remove('on');
@@ -2451,7 +2483,7 @@ function pickTarget(s) {
     cur = 1e9;
   const prev = s.tgt;
   for (const e of G.ships) {
-    if (!e.alive || e.team === s.team || e.hid) continue;
+    if (!S.targetable(e) || e.team === s.team || e.hid) continue;
     _d.subVectors(e.pos, s.pos);
     const dist = _d.length(),
       ang = Math.acos(clamp(_f.dot(_d.divideScalar(dist || 1)), -1, 1));
@@ -2473,10 +2505,10 @@ const SKB = [
 ];
 // skill presses are latched when they happen, so a tap shorter than a frame still counts
 function latchSkill(code, pad) {
-  for (const [a, bit] of SKB) if (pad ? BP[a] === code : BK[a] === code) G.skLatch |= bit;
-  if (pad ? BP.mode === code : BK.mode === code) toggleMode();
-  if (pad ? BP.pov === code : BK.pov === code) togglePov();
-  if (pad ? BP.hack === code : BK.hack === code) tryHack();
+  for (const [a, bit] of SKB) if (pad ? a === code : BK[a] === code) G.skLatch |= bit;
+  if (pad ? code === 'mode' : BK.mode === code) toggleMode();
+  if (pad ? code === 'pov' : BK.pov === code) togglePov();
+  if (pad ? code === 'hack' : BK.hack === code) tryHack();
 }
 function skillFx(s, k) {
   const pos = s === P ? P.vpos : s.pos,
@@ -2588,9 +2620,17 @@ function skillFx(s, k) {
     sfx('bulwark', at);
   }
 }
-function shotFx(s, w, slot, o, v) {
+function shotFx(s, w, slot, o, v, aim) {
+  if (w.beam) {
+    const h = beamTrace(s, slot, o, aim),
+      be = beamSet(s, slot, aim, h.t, h.s ? h.s.id : 0);
+    beamFx(be, w);
+    if (slot ? s.oh2 && s.heat2 >= 1 : s.oh && s.heat >= 1) sfx('oh');
+    sfx('laser');
+    return;
+  }
   const pb = newProj(o, v, w, s.team, true, slot, slot ? s.lo.wep2 : s.lo.wep);
-  if (w.rocket && s.lk && s.lk.alive) pb.hm = s.lk;
+  if (w.rocket && S.targetable(s.lk)) pb.hm = s.lk;
   if (slot ? s.oh2 && s.heat2 >= 1 : s.oh && s.heat >= 1) sfx('oh');
   sfx(wsfx(w));
   flash(o, w.size * 5, w.col, 0.08);
@@ -2839,7 +2879,8 @@ function update(dt) {
       N.acc = Math.min(N.acc + dt, 0.25);
       while (N.acc >= STEP) {
         N.acc -= STEP;
-        c = G.released ? ZERO : playerCtl(P, STEP);
+        c = G.freecam ? { ...ZERO, brake: true } : G.released ? ZERO : playerCtl(P, STEP);
+        if (G.freecam) P.thr = 0;
         const q3 = x => Math.round(x * 1000) / 1000;
         if (G.hack) P.thr = 0; // hacking holds the ship still
         const cmd = [++N.seq, q3(c.yaw), q3(c.pitch), q3(c.roll), q3(c.strafe), q3(c.lift), q3(P.thr), !!c.boost],
@@ -3014,7 +3055,7 @@ function update(dt) {
     const b = projs[i];
     if (b.hm) {
       b.hA += dt;
-      if (!b.hm.alive || b.hm.flareT > 0) b.hm = null;
+      if (!S.targetable(b.hm) || b.hm.flareT > 0) b.hm = null;
       else {
         if (b.hA > S.HOME_DELAY && !S.homeStep(b, b.hm === P ? P.vpos : b.hm.pos, dt)) b.hm = null;
         else if (b.hm === P && !b.mine && b.p.distanceTo(P.pos) < 450) G.missile = true;
@@ -3115,6 +3156,7 @@ function updFx(dt) {
     bolts.setColorAt(n, b.col);
     n++;
   }
+  n = beamDraw(dt, n);
   bolts.count = n;
   bolts.instanceMatrix.needsUpdate = true;
   if (bolts.instanceColor) bolts.instanceColor.needsUpdate = true;
@@ -3215,7 +3257,7 @@ COCK.visible = false;
 scene.add(COCK);
 buildLivingCockpit(COCK);
 const cockpitOn = () =>
-  !!(G.state === 'match' && P && P.alive && (me.set.cockpit || (typeof XR !== 'undefined' && XR.on)));
+  !!(!G.freecam && G.state === 'match' && P && P.alive && (me.set.cockpit || (typeof XR !== 'undefined' && XR.on)));
 function togglePov() {
   if (G.state !== 'match' || !P) return;
   if (typeof XR !== 'undefined' && XR.on) {
@@ -3243,6 +3285,7 @@ function specTarget() {
 }
 function camUpdate(dt) {
   COCK.visible = false;
+  if (G.freecam && freecamUpdate(dt)) return;
   if (G.state === 'menu' || !P) {
     const h = HULLS[me.lo.hull],
       r = h.r * h.size,
@@ -3470,7 +3513,7 @@ function radar() {
   };
   G.bc.forEach((b, i) => plot(_c.set(...BEACONS[i].p), bcLook(b), 0, BEACONS[i].n));
   for (const s of G.ships) {
-    if (s === P || !s.alive || s.hid) continue;
+    if (s === P || !s.alive || s.hid || (s.engineOff && s.team !== G.myTeam)) continue;
     plot(s.pos, s.team === G.myTeam ? ALLYC : ENEMYC, s === P.tgt ? 6 : 4);
   }
   if (G.tur) for (const u of G.tur.values()) plot(u.m.position, u.team === G.myTeam ? ALLYC : ENEMYC, 3);
@@ -3511,13 +3554,20 @@ function drawHUD() {
   ctx.setTransform(HDPR, 0, 0, HDPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
   HUDL.length = 0;
-  if (!P || G.state !== 'match' || (overlayOn() && !S.SECTORS[G.sector].pve)) return;
+  if (G.freecam || !P || G.state !== 'match' || (overlayOn() && !S.SECTORS[G.sector].pve)) return;
   cam.updateMatrixWorld();
   ctx.font = '12px "Chakra Petch",sans-serif';
   ctx.textAlign = 'center';
   drawTurrets();
   for (const s of G.ships) {
-    if (s === P || !s.alive || s.hid || (G.mode === 'tut' && G.tut && G.tut.i < 2)) continue;
+    if (
+      s === P ||
+      !s.alive ||
+      s.hid ||
+      (s.engineOff && s.team !== P.team) ||
+      (G.mode === 'tut' && G.tut && G.tut.i < 2)
+    )
+      continue;
     const en = s.team !== P.team,
       col = en ? (s.scM ? '#ffd23d' : ENEMYC) : ALLYC;
     _c.copy(s.pos).applyMatrix4(cam.matrixWorldInverse);
@@ -3618,7 +3668,7 @@ function drawHUD() {
   radar();
   if (!P.alive) return;
   if (P.tgt && P.tgt.alive) {
-    S.leadPt(P, P.tgt, WEAPONS[P.lo.wep].spd, _l);
+    S.leadPt(P, P.tgt, S.pspd(P, 0), _l);
     _c.copy(_l).applyMatrix4(cam.matrixWorldInverse);
     if (_c.z < 0) {
       toScreen(_l);
@@ -3937,8 +3987,16 @@ function hudDOM(dt) {
     el.bhp.style.background = hb;
   }
   setW(el.bbo, P.boostE * 100);
-  setT(el.vbo, G.sector === 'hub' ? '∞' : Math.round(P.boostE * 100) + '%');
-  el.vbo.title = G.sector === 'hub' ? 'Unlimited boost in the Hub' : 'Boost energy';
+  setT(
+    el.vbo,
+    G.sector === 'hub'
+      ? '∞'
+      : P.boostCooldown > 0
+        ? P.boostCooldown.toFixed(1) + 's'
+        : Math.round(P.boostE * 100) + '%',
+  );
+  el.vbo.title =
+    G.sector === 'hub' ? 'Unlimited boost in the Hub' : P.boostCooldown > 0 ? 'Boost recovering' : 'Boost energy';
   setT(el.vsp, Math.round(P.vel.length()));
   setT(el.vth, `throttle ${Math.round(P.thr * 100)}%`);
   const W0 = WEAPONS[P.lo.wep],
@@ -4087,6 +4145,7 @@ function overlayOn() {
   return inSector() && $$('.screen').some(s => s.classList.contains('on'));
 }
 function show(id) {
+  if (id) stopFreecam(false);
   if (inSector() && id) {
     if (!G.released) release();
     $$('.screen').forEach(s => {
@@ -4378,8 +4437,9 @@ function renderSkills(inStation = false) {
     (k === 'fishing' ? fishLog() : '');
   if (focused) list.querySelector('[data-skill="' + focused + '"]').focus();
 }
-// Flight key map follows rebinding and uses the same held-key map as flight input.
+// Flight prompts follow the active device, saved bindings and stick configuration.
 const CTLMAP = [
+  ['Steer', 'steer'],
   ['Throttle', 'thrUp', 'thrDown'],
   ['Boost', 'boost'],
   ['Strafe', 'strafeL', 'strafeR'],
@@ -4402,34 +4462,39 @@ function controlsHUD() {
   e.classList.toggle('on', on);
   $('#hud').classList.toggle('controls', on);
   if (!on) return;
-  const controls = CTLMAP.filter(x =>
-    (G.tut
-      ? [['Throttle'], ['Air brake'], ['Fire'], ['Ship skill'], []][G.tut.i] || []
-      : G.sector
-        ? ['Throttle', 'Air brake', 'Fire', 'Tool', 'Boost', 'View', 'Engines', 'Landing gear']
-        : ['Throttle', 'Air brake', 'Fire', 'Boost', 'Flares', 'Repair']
-    ).includes(x[0]),
+  const visible = G.tut
+    ? [['Throttle'], ['Air brake'], ['Fire'], ['Ship skill'], []][G.tut.i] || []
+    : G.sector
+      ? ['Throttle', 'Air brake', 'Fire', 'Tool', 'Boost', 'View', 'Engines', 'Landing gear']
+      : ['Throttle', 'Air brake', 'Fire', 'Boost', 'Flares', 'Repair'];
+  const controls = CTLMAP.filter(
+    x => visible.includes(x[0]) || (PAD.active && ['Steer', 'Strafe', 'Roll', 'Up/down'].includes(x[0])),
   );
-  const sig = controls.map(([, ...a]) => a.map(k => BK[k]).join(',')).join('|');
+  const name = a =>
+    PAD.active
+      ? padActionName(a, true)
+      : {
+          'Mouse0': 'LMB',
+          'Mouse2': 'RMB',
+          'ShiftLeft': 'Shift',
+          'ShiftRight': 'Shift',
+          'ControlLeft': 'Ctrl',
+          'ControlRight': 'Ctrl',
+        }[BK[a]] || keyName(BK[a]);
+  const device = PAD.active ? 'controller' : 'keyboard',
+    sig = device + '|' + controls.map(([label, ...a]) => label + ':' + a.map(name).join(',')).join('|');
   if (e._s !== sig) {
     e._s = sig;
-    const name = k =>
-      ({
-        'Mouse0': 'LMB',
-        'Mouse2': 'RMB',
-        'ShiftLeft': 'Shift',
-        'ShiftRight': 'Shift',
-        'ControlLeft': 'Ctrl',
-        'ControlRight': 'Ctrl',
-      })[k] || keyName(k);
+    e.dataset.device = device;
+    e.setAttribute('aria-label', PAD.active ? 'Controller flight controls' : 'Keyboard and mouse flight controls');
     e.innerHTML = controls
       .map(
         ([label, ...a]) =>
-          `<div>${a.map(k => `<kbd data-held="${k}">${esc(name(BK[k]))}</kbd>`).join('/')} ${label}</div>`,
+          `<div>${a.map(k => `<kbd data-held="${k}" title="${esc(PAD.active ? padActionName(k) : keyName(BK[k]))}">${esc(name(k))}</kbd>`).join('/')} ${label}</div>`,
       )
       .join('');
   }
-  for (const k of e.querySelectorAll('[data-held]')) k.classList.toggle('on', !!K[BK[k.dataset.held]]);
+  for (const k of e.querySelectorAll('[data-held]')) k.classList.toggle('on', controlHeld(k.dataset.held));
 }
 function engineHUD() {
   const h = $('#landinghint'),
@@ -4437,7 +4502,7 @@ function engineHUD() {
   h.textContent = d
     ? `BERTH ${String(d.number).padStart(2, '0')} · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads automatically below 80 m' : ''}`
     : P?.alive && G.engineOff
-      ? 'Quiet running · ' + keyName(BK.engine) + ' to restart'
+      ? 'Untargetable · ' + (PAD.active ? padName(BP.engine) : keyName(BK.engine)) + ' to restart'
       : '';
 }
 // ---------- the station: vault, refinery, crafting, sector fit
@@ -4457,8 +4522,21 @@ function stationGlyph(kind) {
     '</svg>'
   );
 }
-function stationArt(it) {
-  const file = it?.fam === 'rig' ? 'fishing-rig-v2.png' : it?.fam === 'mlaser' ? 'mining-laser-v2.png' : null;
+const STATION_ART = {
+  rig: 'fishing-rig-v2.png',
+  mlaser: 'mining-laser-v2.png',
+  plaser: 'pulse-laser-v1.png',
+  acan: 'autocannon-v1.png',
+  rpod: 'rocket-pods-v1.png',
+  mdrv: 'mag-driver-v1.png',
+  cargo: 'cargo-pod-v1.png',
+  armor: 'armor-plating-v1.png',
+  wtune: 'weapon-tuning-kit-v1.png',
+  sboost: 'shield-booster-v1.png',
+  lattice: 'qubite-lattice-v1.png',
+};
+function stationArt(it, key) {
+  const file = STATION_ART[it?.fam || key];
   return file ? '<img src="/assets/workshop/' + file + '" alt="" decoding="async" aria-hidden="true">' : '';
 }
 function renderStation() {
@@ -4522,7 +4600,7 @@ function renderStation() {
       v[k] && slots.length
         ? `<div class="quickfit">${slots.length > 1 ? `<select data-equip-slot="${k}" aria-label="Equip ${esc(it.name)} to"><option value="gun1">Primary gun</option><option value="gun2">Secondary gun</option></select>` : ''}<button class="btn pri" data-equip="${k}" data-slot="${slots[0]}">Equip${slots.length === 1 ? ' ' + { tool: 'tool', util: 'utility', mod: 'module' }[slots[0]] : ''}</button></div>`
         : '';
-    return `<article data-kind="${it.part ? 'part' : it.slot}" class="opt craftcard${fitted ? ' isfitted' : ''}"><div class="craftheading${stationArt(it) ? ' hasart' : ''}"><div class="equipmentart" aria-hidden="true">${stationArt(it)}</div><div class="itemdrawing">${stationGlyph(it.fam === 'rig' ? 'rig' : it.part ? 'part' : it.slot)}</div><span class="itemstate${ok || fitted || v[k] ? ' available' : ''}">${it.part ? (ok ? 'Ready to craft' : status) : status}</span><b>${esc(it.name)}</b></div><div class="craftactions">${equip}<button class="btn ${equip || fitted ? '' : 'pri'}" data-craft="${k}"${ok ? '' : ' disabled'}>${ok ? (v[k] || fitted ? 'Craft another' : 'Craft') : L('engineering') < it.eng ? `Needs Engineering ${it.eng}` : 'Missing materials'}</button>${fitted && !equip ? '<span class="fittedmark">✓ Equipped</span>' : ''}</div>${tabs || ''}<p class="itemblurb">${it.blurb}</p><div class="recipecost"><span class="recipelabel">IN VAULT / NEEDED</span>${cost(it)}</div><div class="recipefoot"><span class="${L('engineering') < it.eng ? 'short' : ''}">Engineering ${it.eng}${v[k] ? ` · ${v[k]} in vault` : ''}</span>${canRefine ? '<button class="textbtn" data-station-nav="refine">Refine materials →</button>' : ''}</div>${fl ? `<details class="itemlore"><summary>Item notes</summary><p>${esc(fl.f)} ${esc(fl.x)}</p></details>` : ''}</article>`;
+    return `<article data-kind="${it.part ? 'part' : it.slot}" class="opt craftcard${fitted ? ' isfitted' : ''}"><div class="craftheading${stationArt(it, k) ? ' hasart' : ''}"><div class="equipmentart" aria-hidden="true">${stationArt(it, k)}</div><div class="itemdrawing">${stationGlyph(it.fam === 'rig' ? 'rig' : it.part ? 'part' : it.slot)}</div><span class="itemstate${ok || fitted || v[k] ? ' available' : ''}">${it.part ? (ok ? 'Ready to craft' : status) : status}</span><b>${esc(it.name)}</b></div><div class="craftactions">${equip}<button class="btn ${equip || fitted ? '' : 'pri'}" data-craft="${k}"${ok ? '' : ' disabled'}>${ok ? (v[k] || fitted ? 'Craft another' : 'Craft') : L('engineering') < it.eng ? `Needs Engineering ${it.eng}` : 'Missing materials'}</button>${fitted && !equip ? '<span class="fittedmark">✓ Equipped</span>' : ''}</div>${tabs || ''}<p class="itemblurb">${it.blurb}</p><div class="recipecost"><span class="recipelabel">IN VAULT / NEEDED</span>${cost(it)}</div><div class="recipefoot"><span class="${L('engineering') < it.eng ? 'short' : ''}">Engineering ${it.eng}${v[k] ? ` · ${v[k]} in vault` : ''}</span>${canRefine ? '<button class="textbtn" data-station-nav="refine">Refine materials →</button>' : ''}</div>${fl ? `<details class="itemlore"><summary>Item notes</summary><p>${esc(fl.f)} ${esc(fl.x)}</p></details>` : ''}</article>`;
   };
   const fams = [
     ...new Set(
@@ -4597,6 +4675,11 @@ function badge(r) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="${t[2]}" opacity=".18"/><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="none" stroke="${t[2]}" stroke-width="2.5"/><path d="M32 15 47 24v16l-15 9-15-9V24Z" fill="${t[2]}"/><text x="32" y="38" text-anchor="middle" font-family="Oxanium" font-weight="800" font-size="13" fill="#0a0e16">${t[1][0]}</text></svg>`;
 }
 function renderMenu() {
+  const fc = $('#freecam');
+  fc.disabled = !freecamAvailable();
+  fc.title = fc.disabled
+    ? 'Join a sector to use Freecam.'
+    : 'Explore with a detached camera. Your ship stays in the live world.';
   const t = tier(me.rating),
     nx = TIERS.find(x => x[0] > me.rating);
   const pct = nx ? ((me.rating - t[0]) / (nx[0] - t[0])) * 100 : 100;
@@ -4763,7 +4846,8 @@ function renderStarter() {
 function renderHangar() {
   renderGardenOptions();
   const l = me.lo,
-    wx = o => `${o.type} · ${Math.round(o.dmg / o.rof)} dps · ${Math.round(o.spd * o.life)} m`,
+    wx = o =>
+      `${o.type} · ${Math.round(o.dmg / o.rof)} dps · ${Math.round(o.beam ? o.range : o.spd * o.life)} m${o.beam ? ' beam' : ''}`,
     tab = G.htab || 'ship';
   $('#hcr').textContent = `${me.credits} credits`;
   $$('[data-htab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.htab === tab)));

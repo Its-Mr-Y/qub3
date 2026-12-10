@@ -181,7 +181,7 @@ let spawnN = 0;
     inputs(6, 2, dir);
     await wait(100);
   }
-  const fired = msgs.some(m => m.t === 'e' && m.e.some(e => e[0] === 'f' && e[1] === you)),
+  const fired = msgs.some(m => m.t === 'e' && m.e.some(e => (e[0] === 'f' || e[0] === 'bz') && e[1] === you)),
     minedC = msgs.some(m => m.t === 'e' && m.e.some(e => e[0] === 'vx' && e[3] === you));
   ok(
     'combat mode: the right mouse button fires the secondary gun, no mining',
@@ -193,7 +193,7 @@ let spawnN = 0;
     inputs(6, 2 | 32, dir);
     await wait(100);
   }
-  const fired2 = msgs.some(m => m.t === 'e' && m.e.some(e => e[0] === 'f' && e[1] === you)),
+  const fired2 = msgs.some(m => m.t === 'e' && m.e.some(e => (e[0] === 'f' || e[0] === 'bz') && e[1] === you)),
     mined2 = msgs.some(m => m.t === 'e' && m.e.some(e => e[0] === 'vx' && e[3] === you));
   ok('tool mode: the same button mines, guns stay quiet', mined2 && !fired2, `fired ${fired2}, mined ${mined2}`);
   // 6. transaction log

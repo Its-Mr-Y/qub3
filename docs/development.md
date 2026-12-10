@@ -23,6 +23,8 @@ JavaScript and CSS are formatted with Prettier (pinned in `package.json`, settin
 
 Generated files (`public/_client.js`, `public/index.html`, `public/_garden.js`) and HTML are excluded; see `.prettierignore`. Rebuild with `node build.cjs` after formatting client fragments.
 
+The staged check refuses partial staging of checked files and build inputs before rebuilding. Stage the intended complete files or set those other edits aside first. Unrelated unstaged work is left alone. Hook regression tests run with `node --test tools/check.test.cjs`.
+
 The build and a few browser tests patch the assembled client by exact text (for example the debug `window.__q3` hook). Each patch must match exactly once, so if a formatting or source change moves a target, the build or test fails loudly; update the target string rather than the formatting.
 
 ## Run locally

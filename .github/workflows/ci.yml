@@ -54,6 +54,9 @@ jobs:
       - name: Unit tests
         run: node test-support/run.cjs --unit
 
+      - name: Pre-commit regression tests
+        run: node --test tools/check.test.cjs
+
       - name: Keep test logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
