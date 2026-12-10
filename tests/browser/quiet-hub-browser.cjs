@@ -139,6 +139,7 @@ async function pilot(token) {
   return page;
 }
 async function tp(page, p) {
+  await page.keyboard.down('y');
   await page.evaluate(p => {
     const q = __q3;
     q.G.engineOff = false;
@@ -146,7 +147,9 @@ async function tp(page, p) {
     q.P.thr = 0;
     q.send({ t: 'tp', p, q: [0, 0, 0, 1] });
   }, p);
-  await sleep(400);
+  await untilState(page, m => !m.eo && Math.hypot(...m.p.map((v, i) => v - p[i])) < 5);
+  await page.waitForFunction(p => !__q3.P.engineOff && __q3.P.pos.distanceTo(new THREE.Vector3(...p)) < 5, p);
+  await page.keyboard.up('y');
 }
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
@@ -175,10 +178,10 @@ async function tp(page, p) {
     document.querySelector('#hud2d').style.opacity = 1;
   });
   await tp(a, [0, 1400, 0]);
-  await a.evaluate(() => {
-    __q3.P.thr = 1;
-  });
+  await a.keyboard.down('w');
+  await untilState(a, m => !m.eo && Math.hypot(...m.v) > 45);
   await a.waitForFunction(() => __q3.P.vel.length() > 45);
+  await a.keyboard.up('w');
   await a.keyboard.press('x');
   await a.waitForFunction(() => __q3.P.engineOff);
   // Measure two seconds of acknowledged simulation, independent of software GPU FPS.
@@ -208,7 +211,8 @@ async function tp(page, p) {
   const p = await a.evaluate(() => __q3.P.pos.toArray());
   await a.keyboard.down('w');
   await a.keyboard.down('Shift');
-  await sleep(600);
+  const landedStep = await a.evaluate(() => __q3.N.seq);
+  await a.waitForFunction(step => __q3.N.seq >= step + 36, landedStep);
   await a.keyboard.up('w');
   await a.keyboard.up('Shift');
   assert.ok(await a.evaluate(p => __q3.P.pos.distanceTo(new THREE.Vector3(...p)) < 0.5, p));
