@@ -6,8 +6,9 @@ The stable game/build entry points remain at the repository root: `server.js`, `
 
 | Tool | Usage |
 | --- | --- |
-| Delivery and deployment | `pnpm release`, then `pnpm deploy stage/apply`; see [the single deployment process](../docs/deployment.md) for approval, verification and rollback |
+| Delivery and deployment | `pnpm release`; see [the full deployment process](../docs/deployment.md) for staging, approval, installation and rollback |
 | Repository checks (formatting, generated build output) | `pnpm check`; the pre-commit hook runs `node tools/check.cjs --staged` |
+| Build a release bundle from `origin/main` (checks, tests, bundle, boot test) | `pnpm release` (always full default regression); output in `release/` |
 | Turn on the repository git hooks | `node tools/install-hooks.cjs` (runs automatically on `pnpm install`) |
 | Garden Squadron conversion | `node tools/assets/build-garden.cjs <original-model-directory>` |
 | Music preparation | `node tools/assets/prepare-music.cjs <menu.wav> <space.wav> [trim-seconds]` |

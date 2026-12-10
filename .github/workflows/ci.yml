@@ -58,7 +58,7 @@ jobs:
         run: node --test tools/check.test.cjs
 
       - name: Deployment safety regression tests
-        run: node --test tools/deploy/deploy.test.cjs tools/deploy/bundle.test.cjs
+        run: node --test tools/deploy/deploy.test.cjs tools/deploy/release.test.cjs tools/deploy/bundle.test.cjs
 
       - name: Keep test logs on failure
         if: failure()

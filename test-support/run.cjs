@@ -129,6 +129,7 @@ const chosen = selected
 const hash = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const protectedFiles = [
   'server.js',
+  'release-info.cjs',
   'store.js',
   'public/monitor-app.js',
   'public/media/qub3testskybox3-v1.jpg',

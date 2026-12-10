@@ -7,6 +7,7 @@ const net = require('node:net');
 const { spawn } = require('node:child_process');
 const { run, manifest } = require('./common.cjs');
 const { smoke } = require('./smoke.cjs');
+const { validateArchive } = require('./archive.cjs');
 const freePort = () =>
   new Promise((resolve, reject) => {
     const s = net.createServer();
@@ -17,6 +18,7 @@ const freePort = () =>
     });
   });
 async function verifyBundle(archive, repo) {
+  validateArchive(archive);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-bundle-smoke-'));
   const source = path.join(tmp, 'source');
   fs.mkdirSync(source);

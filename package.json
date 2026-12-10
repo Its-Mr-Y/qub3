@@ -10,12 +10,12 @@
   "scripts": {
     "start": "node server.js",
     "build": "node build.cjs",
-    "release": "node tools/deploy/package.cjs",
     "deploy": "node tools/deploy/ship.cjs",
-    "test:deploy": "node --test tools/deploy/deploy.test.cjs tools/deploy/bundle.test.cjs",
+    "test:deploy": "node --test tools/deploy/deploy.test.cjs tools/deploy/release.test.cjs tools/deploy/bundle.test.cjs",
     "check": "node tools/check.cjs",
     "test": "node test-support/run.cjs",
     "test:unit": "node test-support/run.cjs --unit",
+    "release": "node tools/release.cjs",
     "format": "prettier --write \"**/*.{js,cjs,css}\"",
     "format:check": "prettier --check \"**/*.{js,cjs,css}\"",
     "prepare": "node tools/install-hooks.cjs"

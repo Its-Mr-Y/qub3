@@ -257,6 +257,44 @@ function restore(c, backup) {
   same(runtimeHashes(c.root, Object.keys(saved.files)), saved.files, 'Rollback verification failed');
   return saved;
 }
+function requireStopped(status) {
+  if (
+    status.ActiveState !== 'inactive' ||
+    status.MainPID !== '0' ||
+    status.ExecMainStatus !== '0' ||
+    status.Result !== 'success'
+  )
+    throw Error('Service did not stop/flush cleanly');
+}
+async function rollback(c, backup, approved, a = adapter(c)) {
+  backup = path.resolve(backup);
+  if (
+    path.dirname(backup) !== path.dirname(c.root) ||
+    !path.basename(backup).startsWith(path.basename(c.root) + '.bak-pre-')
+  )
+    throw Error('Backup must be a pre-release sibling of the runtime directory');
+  const saved = rollbackPlan(c, backup);
+  if (saved.commit !== approved) throw Error('Approve the commit being rolled back');
+  const online = await a.online();
+  if (online) {
+    await a.notice(online);
+    await a.wait(c.noticeSeconds * 1000);
+  }
+  if (await a.online()) throw Error('Players remain online: wait for an empty server before rollback');
+  try {
+    await a.stop();
+    requireStopped(a.status());
+  } catch (error) {
+    a.runtime();
+    await a.start();
+    await stable(a);
+    throw error;
+  }
+  restore(c, backup);
+  a.runtime();
+  await a.start();
+  await stable(a);
+}
 async function apply(c, baseline, approved, a = adapter(c)) {
   const now = await inventory(c, a);
   if (approved !== now.commit) throw Error('Explicit approval must name the exact release commit');
@@ -311,14 +349,7 @@ async function apply(c, baseline, approved, a = adapter(c)) {
     if (await a.online()) throw Error('A player joined during backup: wait for an empty server and retry');
     stopping = true;
     await a.stop();
-    const stopped = a.status();
-    if (
-      stopped.ActiveState !== 'inactive' ||
-      stopped.MainPID !== '0' ||
-      stopped.ExecMainStatus !== '0' ||
-      stopped.Result !== 'success'
-    )
-      throw Error('Service did not stop/flush cleanly');
+    requireStopped(a.status());
     const flushed = read(path.join(c.data, 'qub3.json'));
     assertPlayers(beforeDb, flushed);
     const savedData = tree(c.data);
@@ -341,8 +372,10 @@ async function apply(c, baseline, approved, a = adapter(c)) {
     if (fileHash(c.serviceFile) !== serviceHash) throw Error('Service configuration changed');
     a.runtime();
     await a.start();
+    const started = a.status();
     await a.verify(m);
     const after = await stable(a);
+    if (after.MainPID !== started.MainPID) throw Error('Service process changed during verification');
     assertPlayers(flushed, read(path.join(c.data, 'qub3.json')));
     if (fileHash(path.join(c.data, 'testers.json')) !== (savedData['testers.json'] ?? null))
       throw Error('Tester registry changed');
@@ -402,27 +435,7 @@ async function main() {
       console.log(JSON.stringify(result, null, 2));
     } else if (command === 'apply') console.log(JSON.stringify(await apply(c, read(input), approved), null, 2));
     else {
-      const backup = path.resolve(input);
-      if (
-        path.dirname(backup) !== path.dirname(c.root) ||
-        !path.basename(backup).startsWith(path.basename(c.root) + '.bak-pre-')
-      )
-        throw Error('Backup must be a pre-release sibling of the runtime directory');
-      const saved = rollbackPlan(c, backup);
-      if (saved.commit !== approved) throw Error('Approve the commit being rolled back');
-      const a = adapter(c);
-      const online = await a.online();
-      if (online) {
-        await a.notice(online);
-        await a.wait(c.noticeSeconds * 1000);
-      }
-      if (await a.online()) throw Error('Players remain online: wait for an empty server before rollback');
-      await a.stop();
-      if (a.status().MainPID !== '0') throw Error('Service is still running');
-      restore(c, backup);
-      a.runtime();
-      await a.start();
-      await stable(a);
+      await rollback(c, input, approved);
       console.log('Code rollback complete. Player data was not restored.');
     }
   } finally {
@@ -435,4 +448,14 @@ if (require.main === module)
     console.error(e.stack);
     process.exitCode = 1;
   });
-module.exports = { configCheck, inventory, apply, restore, assertPlayers, adapter, diskCheck, protectedHashes };
+module.exports = {
+  configCheck,
+  inventory,
+  apply,
+  restore,
+  assertPlayers,
+  adapter,
+  diskCheck,
+  protectedHashes,
+  rollback,
+};

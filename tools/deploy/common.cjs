@@ -13,6 +13,7 @@ const TOP = new Set([
   'progression.js',
   'racing.js',
   'server.js',
+  'release-info.cjs',
   'shared.js',
   'store.js',
   'package.json',

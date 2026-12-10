@@ -53,6 +53,14 @@ Open `http://127.0.0.1:8080/play/`, enter the tester password from `.env`, then 
 
 Root `site.js` is real authentication. `tests/fixtures/site-stub-for-tests.js` belongs only in disposable fixtures. Email credentials are unnecessary; mail is disabled in the example environment. Steam integration and production download packages are not needed. Optional mail transport is separately provisioned in production.
 
+## Releases
+
+`pnpm release` requires a clean checkout matching current `origin/main` and successful CI for that exact commit. It runs formatting/build checks, release safety tests and the full default regression suite, then packages committed runtime files and boots the actual archive with disposable data. `--full` is a compatibility alias; there is no reduced release-test mode.
+
+Output: `release/qub3-<commit>.tar.gz`, `.tar.gz.json` (runtime hashes/archive digest), and `.tar.gz.ci.json` (CI and successful boot receipt). The shipping tools consume this same format. See [deployment](deployment.md) for prerequisites, staging and separately authorized installation.
+
+`GET /api/version` reports `{build, commit, builtAt, unchanged, changedFiles}`. No manifest means development (`commit: null`); invalid metadata returns HTTP 500. Integrity checks cover listed files and are cached for 60 seconds.
+
 ## Tests
 
 ```sh

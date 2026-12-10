@@ -26,7 +26,9 @@ pnpm release
 
 Preparation fetches main, checks the clean exact commit and successful push CI, runs formatting/build checks, hook/deployment tests and the full default suite, then archives committed allowlisted bytes. It writes `release/qub3-COMMIT.tar.gz`, `.tar.gz.json` (SHA-256 archive digest and per-file manifest), and `.tar.gz.ci.json`. It extracts and boots the actual archive with disposable data and real authentication. Only this disposable fixture receives committed copies of the excluded `site.js` and `testers.js`; they never enter the installation archive. The host checks its own preserved copies through post-install probes. Delivery CI repeats the bundle boot on Node 20.
 
-These checks establish integrity, not artifact signing. Use this pipeline's trusted artifacts; PR #5's archive format is not accepted. There is one packager and no separate `/api/version` runtime change.
+These checks establish integrity, not artifact signing. The original PR #5 archive layout is superseded by this single format. Both the operator command and GitHub workflow use the same packager. `--full` is accepted for compatibility; full default regression is always mandatory. Archives are published only after successful boot, and shipping requires a matching readiness receipt and embedded/external manifests.
+
+`GET /api/version` returns `{build, commit, builtAt, unchanged, changedFiles}`. Missing metadata means development (`commit: null`); malformed/unsafe metadata returns HTTP 500. File reads are asynchronous and share a single in-flight scan, with results cached for 60 seconds. Missing/modified listed files and symlinks report drift without exposing paths. This checks manifest-listed disk files, not signatures, extra unmanaged files, dependencies or process memory. Protected host-owned files are excluded from the manifest and verified separately by the installer. The real bundle boot and post-install probes require the expected commit/build and zero changed files.
 
 ## Host prerequisites
 
@@ -48,7 +50,7 @@ pnpm deploy stage release/qub3-COMMIT.tar.gz /private/target.json
 pnpm deploy apply release/qub3-COMMIT.tar.gz /private/target.json COMMIT
 ```
 
-1. Shipping rechecks current main, successful CI, archive digest and allowed archive members. It validates the sidecar manifest's paths before using them to authorize archive directories. It uploads to a fresh `/var/tmp/qub3-COMMIT` directory through strict host-key-verified SSH. Staging never stops the service.
+1. Shipping rechecks current main, successful CI, archive digest, readiness receipt, matching embedded/sidecar manifests and exact allowed archive members. It validates the sidecar manifest's paths before using them to authorize archive directories. It uploads to a fresh `/var/tmp/qub3-COMMIT` directory through strict host-key-verified SSH. Staging never stops the service.
 2. The host takes an exclusive lock, verifies manifest hashes and production client flags, checks dependency versions and lockfile equality, prints `df -h /`, and checks available filesystem bytes. Required space is the larger of **350 MiB** and runtime size + data size + staged size + 64 MiB headroom. It checks `/`, the runtime/backup filesystem and state filesystem. It repeats this immediately before backup.
 3. From `/opt/qub3`, it runs the equivalent of `runuser -u qub3 -- node -e "require('three')"` (also `ws`, and the mailer when configured). A root-only dependency directory fails before the service is stopped. It checks local HTTP health and active service status, then saves baseline hashes, protected-file hashes and PID.
 4. Apply requires the approved exact SHA and unchanged baseline/PID. It checks occupancy, verifies any warning/countdown, requires an empty server, and checks managed and protected runtime drift again before backup. It checks occupancy again immediately before stopping.
@@ -68,7 +70,7 @@ For separately approved manual code rollback on the service guest:
 node /var/tmp/qub3-COMMIT/tools/install.cjs rollback /etc/qub3-deploy.json /opt/qub3.bak-pre-SHORTSHA-TIMESTAMP COMMIT
 ```
 
-The approved SHA identifies the failed release being rolled back. Backup hashes and allowlisted paths are validated. The command warns connected players, stops, restores managed code only, probes dependencies as the service user, starts and checks health/stability. Repeat public smoke checks after manual recovery.
+The approved SHA identifies the failed release being rolled back. Backup hashes and allowlisted paths are validated before service operations. The command warns connected players, requires an empty server and a clean stop/flush, restores managed code only, probes dependencies as the service user, starts and checks health/stability. Repeat public smoke checks after manual recovery.
 
 A machine crash/SIGKILL can interrupt the process outside JavaScript recovery. The lock and receipt remain: inspect them and confirm the lock PID is no longer running before removing only that lock and choosing recovery. Corrupt/missing backups require operator attention. No automatic backup deletion or retention pruning is performed.
 
@@ -82,4 +84,4 @@ pnpm test:deploy
 node --test tools/check.test.cjs
 ```
 
-Deployment fixtures use temporary local directories and injected service/HTTP behavior; they do not run SSH, systemd or production probes. The bundle smoke launches only a disposable localhost server. CI runs deployment tests on Node 20 and 24. The save-safety integration fixture selects available ports for each subprocess and waits for its output to close, avoiding port reuse collisions during release validation. See `../PIPELINE-DECISION.md` for this worktree's actual results and publication status; passing fixture tests alone is not a successful host rollout.
+Deployment fixtures use temporary local directories and injected service/HTTP behavior; they do not run SSH, systemd or production probes. The bundle smoke launches only a disposable localhost server. CI runs deployment tests on Node 20 and 24. The save-safety integration fixture selects available ports for each subprocess and waits for its output to close, avoiding port reuse collisions during release validation. See [the review and validation](validation/release-consolidation-2026-12-10.md) and `../PIPELINE-DECISION.md` for this worktree's actual results and publication status; passing fixture tests alone is not a successful host rollout.

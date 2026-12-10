@@ -32,7 +32,7 @@ jobs:
       - name: Require green main CI, run full regression and package committed runtime
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/deploy/package.cjs
+        run: pnpm release
       - name: Validate deployment failure handling
         run: node --test tools/deploy/deploy.test.cjs
       - uses: actions/setup-node@v5

@@ -16,7 +16,7 @@ const {
   manifest,
   validateManifest,
 } = require('./common.cjs');
-const { inventory, apply, restore, configCheck, adapter, protectedHashes } = require('./install.cjs');
+const { inventory, apply, restore, rollback, configCheck, adapter, protectedHashes } = require('./install.cjs');
 const { transport } = require('./ship.cjs');
 
 test('Proxmox transport targets only the explicit container and cleans up host uploads', () => {
@@ -470,3 +470,39 @@ test(
     }
   },
 );
+
+test('manual rollback validates backup before stop and preserves current saves', async () => {
+  const f = fixture();
+  try {
+    const result = await apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a);
+    f.events.length = 0;
+    const saved = path.join(result.backup, 'runtime/server.js');
+    fs.writeFileSync(saved, 'corrupt');
+    await assert.rejects(rollback(f.c, result.backup, f.m.commit, f.a), /corrupt/);
+    assert.deepEqual(f.events, []);
+    fs.writeFileSync(saved, 'old server.js');
+    write(path.join(f.c.data, 'qub3.json'), { players: { pilot: { credits: 99 } }, accounts: { account: {} } });
+    await assert.rejects(rollback(f.c, result.backup, 'wrong', f.a), /Approve/);
+    assert.deepEqual(f.events, []);
+    await rollback(f.c, result.backup, f.m.commit, f.a);
+    assert.deepEqual(f.events, ['stop', 'start', 'wait']);
+    assert.equal(read(path.join(f.c.data, 'qub3.json')).players.pilot.credits, 99);
+    assert.equal(fs.readFileSync(path.join(f.c.root, 'server.js'), 'utf8'), 'old server.js');
+  } finally {
+    f.cleanup();
+  }
+});
+test('manual rollback rejects unclean shutdown and restores service without overwriting code', async () => {
+  const f = fixture();
+  try {
+    const result = await apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a);
+    f.events.length = 0;
+    const status = f.a.status;
+    f.a.status = () => ({ ...status(), Result: status().ActiveState === 'inactive' ? 'timeout' : 'success' });
+    await assert.rejects(rollback(f.c, result.backup, f.m.commit, f.a), /flush cleanly/);
+    assert.deepEqual(f.events, ['stop', 'start', 'wait']);
+    assert.equal(fs.readFileSync(path.join(f.c.root, 'server.js'), 'utf8'), 'new server.js');
+  } finally {
+    f.cleanup();
+  }
+});

@@ -5,6 +5,17 @@ const { sha } = require('./common.cjs');
 async function smoke(base, m, root) {
   const get = (url, options = {}) =>
     fetch(new URL(url, base), { redirect: 'manual', signal: AbortSignal.timeout(15000), ...options });
+  const versionResponse = await get('/api/version');
+  if (!versionResponse.ok) throw Error('/api/version did not succeed');
+  const version = await versionResponse.json();
+  if (
+    version.commit !== m.commit ||
+    version.build !== m.build ||
+    version.builtAt !== m.builtAt ||
+    version.unchanged !== true ||
+    version.changedFiles !== 0
+  )
+    throw Error('Release identity/integrity mismatch');
   for (const [url, expected] of [
     ['/api/health', 200],
     ['/login', 200],
