@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs on every commit once `pnpm install` has set core.hooksPath (see tools/install-hooks.cjs).
+# Checks formatting and generated build output for what is being committed.
+# Fix what it reports; do not skip it with --no-verify.
+exec node tools/check.cjs --staged

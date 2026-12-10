@@ -1,0 +1,64 @@
+# Runs on every pull request and every push to main. The same checks run locally with:
+#   pnpm check && pnpm test:unit
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Checks and unit tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 20: what production runs (docs/status.md). 24: the documented development version.
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@v5
+
+      # pnpm's version comes from "packageManager" in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies (lockfile only)
+        run: pnpm install --frozen-lockfile
+
+      - name: Switch to Node ${{ matrix.node }}
+        if: matrix.node != 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Formatting, and build output matches its sources
+        run: node --version && node tools/check.cjs
+
+      - name: Unit tests
+        run: node test-support/run.cjs --unit
+
+      - name: Keep test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-runs-node-${{ matrix.node }}
+          path: |
+            .test-runs/run-*/
+            !.test-runs/run-*/source/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore

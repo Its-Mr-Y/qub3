@@ -3,3 +3,9 @@
 *.wav binary
 *.png binary
 *.jpg binary
+
+# Build output (node build.cjs) and generated data: GitHub leaves these out of the language
+# statistics and collapses them in pull request diffs. Edit their sources instead.
+public/index.html linguist-generated
+public/_client.js linguist-generated
+public/_garden.js linguist-generated
