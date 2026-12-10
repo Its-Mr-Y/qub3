@@ -309,6 +309,8 @@ function build() {
   } catch (e) {}
   return BUILD.b;
 }
+// Release identity and asynchronous, cached file-integrity checks.
+const releaseInfo = require('./release-info.cjs').createReleaseInfo(__dirname);
 // qub3.dev is a coming-soon page; the game itself lives at /play/ (testing, and what the desktop app loads)
 const GAME = [path.join(PUB, 'index.html'), 'text/html; charset=utf-8', 0];
 const THREE_VERSION = require('./package.json').dependencies.three,
@@ -549,6 +551,20 @@ function httpRoute(req, res, u) {
   if (u.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'text/plain' });
     return res.end('ok');
+  }
+  if (u.pathname === '/api/version') {
+    releaseInfo().then(
+      v => {
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ build: build(), ...v }));
+      },
+      e => {
+        log('version check failed', e.message);
+        res.writeHead(500);
+        res.end();
+      },
+    );
+    return;
   }
   let f = FILES[u.pathname];
   if (u.pathname === '/' && /Electron\//.test(req.headers['user-agent'] || '')) f = GAME; // desktop builds from before /play

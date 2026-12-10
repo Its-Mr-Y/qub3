@@ -1,0 +1,16 @@
+{
+  "root": "/opt/qub3",
+  "data": "/var/lib/qub3",
+  "config": "/etc/qub3",
+  "state": "/var/lib/qub3-deploy",
+  "stage": "/var/tmp/qub3-COMMIT/source",
+  "service": "qub3",
+  "serviceUser": "qub3",
+  "serviceFile": "/etc/systemd/system/qub3.service",
+  "port": 8080,
+  "adminPort": 8081,
+  "publicUrl": "https://qub3.dev",
+  "requireMailer": true,
+  "noticeSeconds": 90,
+  "noticeCommand": []
+}
