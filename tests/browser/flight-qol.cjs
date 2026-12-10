@@ -68,7 +68,7 @@ server.stderr.on('data', d => (log += d));
       ws.on('framesent', ({ payload }) => sent.push(JSON.parse(payload)));
       ws.on('framereceived', ({ payload }) => {
         const m = JSON.parse(payload);
-        if (m.t === 'm') states.push({ time: Date.now(), v: m.v, be: m.be, bcd: m.bcd });
+        if (m.t === 'm') states.push({ ack: m.ack, v: m.v, be: m.be, bcd: m.bcd });
       });
     });
     await page.route('**/favicon.ico', r => r.fulfill({ status: 204, body: '' }));
@@ -205,16 +205,40 @@ server.stderr.on('data', d => (log += d));
     await page.keyboard.down('KeyW');
     await page.waitForFunction(() => __q3.P.vel.length() > 60);
     await page.keyboard.up('KeyW');
-    await page.waitForFunction(() => __q3.P.vel.length() > 60);
-    const speed = await page.evaluate(() => __q3.P.vel.length());
     const brakeAt = states.length;
+    // Sample client prediction on real input steps. A 4s CPU render window may
+    // generate far fewer than 4s of the fixed 60 Hz simulation.
+    await page.evaluate(() => {
+      addEventListener(
+        'keydown',
+        () => {
+          const start = __q3.N.seq;
+          const trace = (window.brakeTrace = [{ step: 0, speed: __q3.P.vel.length() }]);
+          function record() {
+            const step = __q3.N.seq - start;
+            if (step > trace.at(-1).step) trace.push({ step, speed: __q3.P.vel.length() });
+            if (step < 240 && trace.at(-1).speed > 0) requestAnimationFrame(record);
+          }
+          requestAnimationFrame(record);
+        },
+        { once: true },
+      );
+    });
     await page.keyboard.down('KeyY');
-    await page.waitForTimeout(200);
-    const slowing = await page.evaluate(() => __q3.P.vel.length());
-    assert.ok(slowing > speed * 0.5 && slowing < speed);
-    await page.waitForFunction(() => __q3.P.vel.length() === 0, null, { timeout: 4000 });
-    // Prediction may stop before the next authoritative snapshot arrives. Keep
-    // braking until the server confirms rest, including on software-rendered CI.
+    await page.waitForFunction(
+      () => {
+        const last = window.brakeTrace?.at(-1);
+        return last && (last.speed === 0 || last.step >= 240);
+      },
+      null,
+      { timeout: 30000 },
+    );
+    const trace = await page.evaluate(() => brakeTrace);
+    const speed = trace[0].speed;
+    const early = trace.find(s => s.step >= 12);
+    assert.ok(speed > 60 && early && early.speed > speed * 0.5 && early.speed < speed, JSON.stringify(trace));
+    assert.ok(trace.at(-1).speed === 0 && trace.at(-1).step <= 240, JSON.stringify(trace));
+    // Keep braking until the next authoritative snapshot confirms rest.
     for (let i = 0; i < 80 && !states.slice(brakeAt).some(s => Math.hypot(...s.v) === 0); i++)
       await page.waitForTimeout(50);
     await page.keyboard.up('KeyY');
@@ -222,7 +246,14 @@ server.stderr.on('data', d => (log += d));
     const brakeStates = states.slice(brakeAt);
     assert.ok(brakeStates.some(s => Math.hypot(...s.v) > 20 && Math.hypot(...s.v) < speed - 2));
     assert.ok(brakeStates.some(s => Math.hypot(...s.v) === 0));
-    checks.push({ braking: { initialSpeed: speed, speedAfter200ms: slowing, authoritativeRest: true } });
+    checks.push({
+      braking: {
+        initialSpeed: speed,
+        firstSampleAfter12Steps: early,
+        restStep: trace.at(-1).step,
+        authoritativeRest: true,
+      },
+    });
     // Reload with a separate Haven pilot to exercise finite boost on the real server.
     await page.evaluate(token => localStorage.setItem('qub3_tok', JSON.stringify(token)), tokens[1]);
     await page.reload();
@@ -231,33 +262,48 @@ server.stderr.on('data', d => (log += d));
     await page.waitForFunction(() => __q3.P.vel.length() > 60);
     await page.keyboard.up('KeyW');
     const boostAt = states.length;
-    await page.keyboard.down('ShiftLeft');
-    await page.waitForFunction(() => __q3.P.boostCooldown > 0, null, { timeout: software ? 35000 : 7000 });
-    await page.screenshot({ path: path.join(out, 'boost-recovery.png') });
-    const samples = await page.evaluate(async () => {
-      const samples = [];
-      for (let i = 0; i < 100; i++) {
-        const q = __q3;
-        samples.push({
-          time: performance.now(),
-          cd: q.P.boostCooldown,
-          energy: q.P.boostE,
-          boost: q.P.boosting,
-          error: q.N.err.max,
-        });
-        await new Promise(r => setTimeout(r, 25));
+    await page.evaluate(() => {
+      // Start at exhaustion and keep sampling during screenshot capture.
+      window.boostSamples = [];
+      function record() {
+        const q = __q3,
+          samples = window.boostSamples;
+        if ((samples.length || q.P.boostCooldown > 0) && samples.at(-1)?.step !== q.N.seq)
+          samples.push({
+            step: q.N.seq,
+            cd: q.P.boostCooldown,
+            energy: q.P.boostE,
+            boost: q.P.boosting,
+            error: q.N.err.max,
+          });
+        if (samples.length < 100) requestAnimationFrame(record);
       }
-      return samples;
+      requestAnimationFrame(record);
     });
+    await page.keyboard.down('ShiftLeft');
+    await page.waitForFunction(() => window.boostSamples.length > 0, null, { timeout: software ? 35000 : 7000 });
+    await page.screenshot({ path: path.join(out, 'boost-recovery.png') });
+    await page.waitForFunction(() => window.boostSamples.length === 100, null, { timeout: software ? 60000 : 15000 });
+    const samples = await page.evaluate(() => window.boostSamples);
     // Wait for authoritative samples, not a screenshot/render-dependent wall-clock budget.
-    for (let i = 0; i < 100 && states.slice(boostAt).filter(s => s.bcd > 0).length <= 20; i++)
+    for (
+      let i = 0;
+      i < 100 &&
+      new Set(
+        states
+          .slice(boostAt)
+          .filter(s => s.bcd > 0)
+          .map(s => s.ack),
+      ).size <= 20;
+      i++
+    )
       await page.waitForTimeout(100);
     await page.keyboard.up('ShiftLeft');
     const recovering = samples.filter(s => s.cd > 0.05 && s.cd < 0.75);
     assert.ok(recovering.length > 30 && recovering.every(s => !s.boost));
     assert.ok(samples.some(s => s.cd === 0 && s.boost));
     const serverCooldown = states.slice(boostAt).filter(s => s.bcd > 0);
-    assert.ok(serverCooldown.length > 20 && serverCooldown.every(s => s.bcd <= 0.8));
+    assert.ok(new Set(serverCooldown.map(s => s.ack)).size > 20 && serverCooldown.every(s => s.bcd <= 0.8));
     assert.ok(serverCooldown.some(s => s.be > 0.05));
     checks.push({
       boostRecovery: {

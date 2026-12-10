@@ -39,10 +39,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       executablePath: browserExecutable,
       args: ['--enable-webgl', '--ignore-gpu-blocklist'],
     });
-    const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    const context = await browser.newContext({
+      viewport: { width: 1600, height: 1000 },
+      deviceScaleFactor: software ? 0.5 : 1,
+    });
     await context.addInitScript(
       graphics => localStorage.setItem('qub3_me', JSON.stringify({ set: graphics })),
-      fixtureGraphics({ quality: 'low', fpsCap: 60, music: 0 }),
+      fixtureGraphics({ quality: 'low', fpsCap: 60, music: 0, visuals: !software }),
     );
     const page = await context.newPage();
     page.on('pageerror', e => errors.push(e.message));
@@ -54,7 +57,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
           mode = m.mode;
           if (!initial) initial = m.ships.find(s => s.id === m.you);
         }
-        if (m.t === 'm') samples.push({ sector: mode, be: m.be, thr: m.thr, p: m.p, v: m.v });
+        if (m.t === 'm') samples.push({ sector: mode, ack: m.ack, be: m.be, thr: m.thr, p: m.p, v: m.v });
       }),
     );
     await page.goto('http://127.0.0.1:8196/play');
@@ -136,15 +139,29 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'haven-arrival.png') });
     // After the gate, normal consumption is visible in authoritative snapshots again.
+    await page.waitForFunction(() => __q3.P.alive && !__q3.G.released && __q3.G.cd <= 0);
+    const startBoost = await page.evaluate(() => __q3.N.seq);
     await page.keyboard.up('KeyY');
     await page.keyboard.down('KeyW');
     await page.keyboard.down('ShiftLeft');
-    const boostDeadline = Date.now() + (software ? 10000 : 1800);
-    while (Date.now() < boostDeadline && !samples.some(s => s.sector === 'haven' && s.be < 0.8)) await sleep(50);
+    // The original 1.8 seconds at 60 Hz is 108 flight inputs. A slow renderer
+    // can take longer to send them; use the server's acknowledgement as the clock.
+    function boostDrained() {
+      return samples.some(s => s.sector === 'haven' && s.ack > startBoost && s.be < 0.8);
+    }
+    const boostDeadline = Date.now() + 30000;
+    while (!boostDrained() && Date.now() < boostDeadline) {
+      const last = samples.at(-1);
+      if (last?.sector === 'haven' && last.ack >= startBoost + 108) break;
+      await sleep(50);
+    }
     await page.keyboard.up('KeyW');
     await page.keyboard.up('ShiftLeft');
     await page.keyboard.down('KeyY');
-    assert.ok(samples.some(s => s.sector === 'haven' && s.be < 0.8));
+    assert.ok(
+      boostDrained(),
+      'Haven boost should drain below 80%: ' + JSON.stringify({ startBoost, last: samples.at(-1) }),
+    );
     checks.push('Boost energy drains normally outside the Hub');
     assert.deepEqual(errors, []);
     assert.doesNotMatch(log, /handler error|match step error/);

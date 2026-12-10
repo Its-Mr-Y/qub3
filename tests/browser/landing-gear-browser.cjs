@@ -125,6 +125,7 @@ async function pilot(token) {
   return page;
 }
 async function tp(page, p) {
+  await page.keyboard.down('y');
   await page.evaluate(p => {
     const q = __q3;
     q.G.engineOff = false;
@@ -132,7 +133,8 @@ async function tp(page, p) {
     q.P.thr = 0;
     q.send({ t: 'tp', p, q: [0, 0, 0, 1] });
   }, p);
-  await sleep(400);
+  await page.waitForFunction(p => !__q3.P.engineOff && __q3.P.pos.distanceTo(new THREE.Vector3(...p)) < 5, p);
+  await page.keyboard.up('y');
 }
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
@@ -163,13 +165,30 @@ async function tp(page, p) {
   await b.waitForFunction(id => !__q3.G.byId.get(id)?.gearDown, aid);
   assert.equal(await a.evaluate(() => __q3.P.engineOff), true);
   console.log('PASS N and X independently toggle synchronized gear and engines, including outside the Hub');
+  await b.close();
   await tp(a, [0, 24, 540]);
   await a.keyboard.press('x');
-  await sleep(500);
+  await a.waitForFunction(() => __q3.P.engineOff && !__q3.P.gearDown);
+  const gearUpStep = await a.evaluate(() => __q3.N.seq);
+  await a.waitForFunction(step => __q3.N.seq >= step + 30, gearUpStep);
   assert.equal(await a.evaluate(() => __q3.P.park), 0);
   await a.keyboard.press('n');
   await a.waitForFunction(() => __q3.P.park > 0);
-  await a.waitForFunction(() => Math.abs(__q3.P.pos.y - (1 + QUB3.landingHeight(__q3.P.lo))) < 0.01);
+  // Landing height converges in 60 Hz physics steps. Give the slow renderer
+  // time to produce them while still bounding the simulated settling time.
+  const parkStep = await a.evaluate(() => __q3.N.seq);
+  const landing = await a.waitForFunction(
+    step => {
+      const { P, N } = __q3,
+        height = 1 + QUB3.landingHeight(P.lo);
+      if (Math.abs(P.pos.y - height) < 0.01 || N.seq >= step + 150)
+        return { y: P.pos.y, height, parked: P.park, steps: N.seq - step };
+    },
+    parkStep,
+    { timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 90000 : 30000 },
+  );
+  const settled = await landing.jsonValue();
+  assert.ok(settled.parked > 0 && Math.abs(settled.y - settled.height) < 0.01, JSON.stringify(settled));
   await a.keyboard.press('n');
   assert.equal(await a.evaluate(() => __q3.G.gearDown), true);
   await a.evaluate(() => {
