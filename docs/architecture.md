@@ -11,7 +11,7 @@ flowchart LR
   Rules[shared.js rules and geometry] --> Server
   Rules --> Client
   Auth[site.js and accounts.js] --> Server
-  Server --> Save[JSON save and transaction ledger]
+  Server --> Store[store.js] --> Save[JSON save and transaction ledger]
 ```
 
 The server advances authoritative simulation at a nominal 30 Hz. Clients send controls and requests; the server decides hits, catches, inventory transactions, and progression. The browser predicts/interpolates movement and renders the result. Shared geometry/rules reduce divergence but couple client and server releases.
@@ -20,7 +20,8 @@ The server advances authoritative simulation at a nominal 30 Hz. Clients send co
 
 | File | Responsibility / review entry point |
 | --- | --- |
-| `server.js` | HTTP, WebSocket commands, sectors/matches, simulation scheduling, persistence and admin API |
+| `server.js` | HTTP, WebSocket commands, sectors/matches, simulation scheduling and admin API |
+| `store.js` | Persistence: loading and validating the save, safe writes, change tracking, the transaction ledger |
 | `shared.js` | Constants, geometry, collision, flight and fishing rules; search `rope` for line routing |
 | `accounts.js` | Account creation, sessions, passwords, pilot ownership and request limits |
 | `site.js` | Tester gate, cookies, website routes and access/session tracking |
@@ -49,6 +50,7 @@ The build identifier includes client source, HTML, shared rules, and bootstrap. 
 
 - Tester access and game accounts are separate layers. Review HTTP and WebSocket paths together.
 - Main-save writes use flushed temporary files and replacement, retaining a previous save. Invalid saves are refused unless an explicit recovery override is enabled.
+- `store.js` owns the save. Game code changes `store.data` in place and calls `save(tok)`; pass the pilot token when the pilot may not be in play (match results, admin edits, offline pilots). Pilots in play are re-serialized on every write; everyone else is reused from a cache, and a full sweep (every minute and at shutdown) catches and logs any change that was not marked.
 - The ledger records transactions; do not assume it is a complete event-sourced recovery system.
 - The admin HTTP interface binds to localhost on a separate port. That binding is part of its deployment assumptions.
 - Tests may use fixture authentication and debug hooks. Production uses real modules and a production build.

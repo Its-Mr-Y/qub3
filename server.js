@@ -8,6 +8,7 @@ const { WebSocketServer } = require('ws');
 const T = require('three');
 const S = require('./shared.js')(T),
   RC = require('./racing.js');
+const { createStore, StoreRefusal } = require('./store.js');
 const PROG = require('./progression.js')(S),
   PROJECT_REWARDS = process.env.QUB3_PROJECT_REWARDS !== 'off';
 const PORT = +process.env.PORT || 8080,
@@ -84,52 +85,38 @@ const pick = a => a[Math.floor(Math.random() * a.length)],
 // look up a key a client sent, only among an object's own keys (so 'constructor', '__proto__' and the like match nothing)
 const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 
-// ---------- persistence
-let DB = { players: {}, bots: null, steam: {}, bans: {} };
-// Safe saves: only a missing file starts fresh. A file that exists but will not parse stops the server, so the next save
-// cannot overwrite every pilot with an empty list. QUB3_ALLOW_FRESH=1 overrides that after the bad file has been looked at.
-const LOADED_PLAYERS = (() => {
-  let raw;
-  try {
-    raw = fs.readFileSync(DATA, 'utf8');
-  } catch (e) {
-    if (e.code === 'ENOENT') {
-      log('no data file yet, starting fresh');
-      return 0;
-    }
-    console.error(`QUB3: cannot read ${DATA} (${e.message}). Refusing to start so saves are not overwritten.`);
-    process.exit(1);
-  }
-  let d;
-  try {
-    d = JSON.parse(raw);
-    if (
-      !d ||
-      typeof d !== 'object' ||
-      Array.isArray(d) ||
-      !d.players ||
-      typeof d.players !== 'object' ||
-      Array.isArray(d.players) ||
-      Object.values(d.players).some(p => !p || typeof p !== 'object' || Array.isArray(p))
-    )
-      throw new Error('not a QUB3 save');
-  } catch (e) {
-    const aside = DATA + '.corrupt';
-    try {
-      if (!fs.existsSync(aside)) fs.copyFileSync(DATA, aside);
-    } catch (_) {}
-    if (process.env.QUB3_ALLOW_FRESH === '1') {
-      log(`${DATA} unreadable (${e.message}); QUB3_ALLOW_FRESH=1 so starting fresh. Copy kept at ${aside}`);
-      return 0;
-    }
-    console.error(
-      `QUB3: ${DATA} is unreadable (${e.message}). Refusing to start so player saves are not overwritten. A copy is at ${aside}; the previous save is ${DATA}.prev. Restore one, or set QUB3_ALLOW_FRESH=1 to start empty.`,
-    );
-    process.exit(1);
-  }
-  DB = Object.assign(DB, d);
-  return Object.keys(DB.players).length;
-})();
+// ---------- persistence (store.js): the save file and the transaction ledger
+const LEDGER = process.env.QUB3_LEDGER || path.join(path.dirname(DATA), 'ledger.jsonl');
+const store = createStore({
+  file: DATA,
+  ledgerFile: LEDGER,
+  log,
+  allowFresh: process.env.QUB3_ALLOW_FRESH === '1',
+  verify: process.env.QUB3_STORE_VERIFY === '1',
+  verifyLog: process.env.QUB3_STORE_VERIFY_LOG || null,
+  defaults: { players: {}, bots: null, steam: {}, bans: {} },
+  label: tok => pidOf(tok),
+  // pilots the game may be changing right now: everyone connected, and every pilot's ship in a match or sector
+  // (a logged-off pilot's ship can stay in a sector)
+  livePlayers: () => {
+    const live = new Set();
+    for (const c of conns) if (c.tok) live.add(c.tok);
+    for (const m of matches.values()) for (const s of m.ships) if (s.tok) live.add(s.tok);
+    return live;
+  },
+});
+try {
+  store.load();
+} catch (e) {
+  if (!(e instanceof StoreRefusal)) throw e;
+  console.error(e.message);
+  process.exit(1);
+}
+const DB = store.data;
+// save(tok): schedule a write; pass the pilot's token when the change may be to a pilot who is not in play.
+const save = tok => store.save(tok),
+  saveNow = () => store.saveNow(),
+  flushLedger = () => store.flushLedger();
 // bot ladder entries: one per callsign. When callsigns are added, existing bots keep their rating and record, and new ones spread across the rating range.
 if (!Array.isArray(DB.bots) || DB.bots.length !== S.NAMES.length) {
   const r = S.rng(11),
@@ -232,9 +219,6 @@ function migrate(p) {
 }
 for (const p of Object.values(DB.players)) migrate(p);
 // ---------- transaction log: one JSON line per change to a pilot's credits or items (append-only; admin.js log <pilot>)
-const LEDGER = process.env.QUB3_LEDGER || path.join(path.dirname(DATA), 'ledger.jsonl');
-let ledBuf = [],
-  ledT = null;
 function ledger(tok, k, d) {
   const p = DB.players[tok];
   if (!p) return;
@@ -245,20 +229,7 @@ function ledger(tok, k, d) {
       if (!Object.keys(e[f]).length) delete e[f];
     }
   if (e.cr !== undefined) e.bal = p.credits;
-  ledBuf.push(JSON.stringify(e));
-  if (!ledT) ledT = setTimeout(flushLedger, 1000);
-}
-function flushLedger() {
-  ledT = null;
-  if (!ledBuf.length) return;
-  const s = ledBuf.join('\n') + '\n';
-  ledBuf = [];
-  try {
-    fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
-    fs.appendFileSync(LEDGER, s);
-  } catch (e) {
-    log('ledger write failed', e.message);
-  }
+  store.appendLedger(JSON.stringify(e));
 }
 // the hold carries anything the vault can (containers hold refined materials and modules)
 const itemName = k => S.NAMES2[k] || (S.CRAFT[k] && S.CRAFT[k].name) || k;
@@ -268,50 +239,6 @@ const neg = o => {
   for (const k in o) r[k] = -o[k];
   return r;
 };
-let saveT = null;
-// Every write goes to a temp file, is flushed to disk, then renamed over the save, so a crash mid-write leaves the old file whole.
-// The save being replaced is kept as .prev. A save never replaces a file of pilots with an empty player list.
-function writeDB() {
-  const n = Object.keys(DB.players || {}).length;
-  if (LOADED_PLAYERS > 0 && n === 0) {
-    log(`save skipped: would replace ${LOADED_PLAYERS} saved pilots with none`);
-    return false;
-  }
-  fs.mkdirSync(path.dirname(DATA), { recursive: true });
-  const tmp = DATA + '.tmp',
-    fd = fs.openSync(tmp, 'w');
-  try {
-    fs.writeFileSync(fd, JSON.stringify(DB));
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-  try {
-    fs.copyFileSync(DATA, DATA + '.prev');
-  } catch (e) {
-    if (e.code !== 'ENOENT') throw e;
-  }
-  fs.renameSync(tmp, DATA);
-  return true;
-}
-function saveNow() {
-  if (saveT) {
-    clearTimeout(saveT);
-    saveT = null;
-  }
-  return writeDB();
-}
-function save() {
-  if (saveT) return;
-  saveT = setTimeout(() => {
-    saveT = null;
-    try {
-      writeDB();
-    } catch (e) {
-      log('save failed', e.message);
-    }
-  }, 1500);
-}
 const pidOf = tok => crypto.createHash('sha256').update(tok).digest('hex').slice(0, 12);
 const cleanName = s =>
   String(s || '')
@@ -461,6 +388,7 @@ ACC.init({
     setName: (t, n) => {
       DB.players[t].callsign = n;
       DB.players[t].named = true;
+      store.touch(t); // accounts.js saves; the pilot may be offline (a carried-over pilot)
       for (const c of conns) if (c.tok === t && c.prof) send(c, { t: 'prof', prof: pubProf(c.prof) });
     },
   },
@@ -3534,7 +3462,7 @@ function applySolo(tok, res, d, s) {
   r[res === 1 ? 'w' : res === 0 ? 'l' : 'd']++;
   r.kills += s.kills;
   r.deaths += s.deaths;
-  save();
+  save(tok); // the pilot may have left before the match ended
 }
 function applyResult(tok, res, d, s) {
   const p = DB.players[tok];
@@ -3547,7 +3475,7 @@ function applyResult(tok, res, d, s) {
   p.kills += s.kills;
   p.deaths += s.deaths;
   p.last = Date.now();
-  save();
+  save(tok); // the pilot may have left before the match ended
 }
 
 // ---------- lobby (ranked); practice and tutorial start at once
@@ -3956,7 +3884,7 @@ async function hello(c, m) {
     log(`pilot ${pidOf(tok)} linked to Steam ${sid}`);
   }
   if (sid) p.steamName = sname || p.steamName;
-  save();
+  save(tok); // not in play yet: c.tok is set below
   for (const o of conns)
     if (o !== c && o.tok === tok) {
       if (o.match) o.match.leave(o, 'replaced');
@@ -4058,6 +3986,7 @@ wss.on('connection', (ws, req) => {
     else run();
   });
   ws.on('close', () => {
+    store.touch(c.tok); // changes made while connected are saved even if the next write comes after this
     conns.delete(c);
     unqueue(c);
     if (c.match) c.match.leave(c, 'disconnect');
@@ -4747,7 +4676,7 @@ http
         p.named = true;
         const owner = ACC.ownerOf(tok);
         if (owner) owner.named = true;
-        save();
+        save(tok);
         for (const c of conns)
           if (c.tok === tok) {
             if (c.ship) c.ship.name = name;
@@ -4901,11 +4830,7 @@ http
             });
           pid = pidOf(ts[0]);
         }
-        flushLedger();
-        let lines = [];
-        try {
-          lines = fs.readFileSync(LEDGER, 'utf8').split('\n').filter(Boolean);
-        } catch (e) {}
+        let lines = store.ledgerLines();
         if (pid) lines = lines.filter(l => l.includes(`"pid":"${pid}"`));
         return out(
           200,
@@ -4933,7 +4858,7 @@ http
           p = DB.players[t],
           was = p.credits || 0;
         p.credits = Math.max(0, was + n);
-        save();
+        save(t);
         ledger(t, 'admin', { cr: p.credits - was });
         for (const c of conns) if (c.tok === t && c.prof) send(c, { t: 'prof', prof: pubProf(p) });
         log(`credits ${n > 0 ? '+' : ''}${n} to ${p.callsign} (now ${p.credits})`);
