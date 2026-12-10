@@ -22,14 +22,16 @@ The version endpoint checks only manifest-listed files on disk. It is not artifa
 
 - Frozen dependency install, production build and formatting/generated-output checks passed. Client build remains c16c2415f3; no generated client or gameplay changes.
 - Hook regression and release/deployment safety tests passed locally. The Linux-only permissions case is skipped on Windows and passed in CI.
-- A committed 54-file archive booted with real authentication; public routes/assets, WebSocket rejection and exact /api/version identity/integrity passed. A second real boot rejected malformed metadata.
-- Node 20 and Node 24 CI passed for 014dba3: https://github.com/Its-Mr-Y/qub3/actions/runs/48586952505 . This is validation CI, not a deployment workflow.
-- Full default local regression: running; final result will be recorded before completion.
+- The final committed 50-file archive (protected host files excluded) booted with real authentication; public routes/assets, WebSocket rejection and exact /api/version identity/integrity passed. A second real boot rejected malformed metadata.
+- Node 20 and Node 24 CI passed for integrated commit 00033b7: https://github.com/Its-Mr-Y/qub3/actions/runs/48588639848 . This is validation CI, not a deployment workflow.
+- Initial review full default regression passed 31/31 groups (59 runner jobs), including 98 unit tests, with source integrity preserved: qub3-release-review/qub3/.test-runs/run-Wqq0NZ. The final integrated full run with pinned Chromium is running; its result will be recorded before completion.
 
 ## Remaining operational limits
 
 Real SSH/systemd installation, occupied-server warning delivery and a production rehearsal remain untested and unauthorized here. No broadcast adapter or connection-drain mechanism is introduced. Dependency changes and runtime-file removals still require a separate procedure. Automatic code recovery never restores player data. A hard host interruption still needs operator inspection of private evidence/lock files.
 
-## Concurrent work
+## Coordination and final scope
 
-PR #7 appeared during this review and independently consolidates deployment tooling, with a different scope (no version endpoint and additional protected runtime exclusions). This branch preserves the reviewed contributions from both #5 and #6, including the version endpoint. Publication into #7 and cross-chat coordination await the user's direction; this review does not authorize the other chat to deploy.
+The user explicitly authorized cross-chat coordination and continued the deployment hold. The other chat acknowledged the hold and handed over PR #7 at f9e3035. Its protected-file exclusions, service-user dependency/disk checks, empty-server policy, Proxmox transport and test-only fixes were preserved. This review added the version endpoint and packaging/rollback fixes; PR #7 is the single consolidated PR. PR #8 remains separate and unmerged.
+
+The final archive deliberately excludes host-owned site.js, testers.js, public/monitor-app.js and soon.html. Disposable smoke fixtures supply committed authentication copies only locally; the installer verifies the preserved host copies. No gameplay/generated client or protected runtime scripts changed.

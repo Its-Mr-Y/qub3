@@ -506,3 +506,27 @@ test('manual rollback rejects unclean shutdown and restores service without over
     f.cleanup();
   }
 });
+
+test('successful explicit restart accepts reset historical restart count', async () => {
+  const f = fixture();
+  try {
+    const status = f.a.status;
+    f.a.status = () => ({ ...status(), NRestarts: f.events.includes('start') ? '0' : '3' });
+    assert.equal((await apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a)).passed, true);
+  } finally {
+    f.cleanup();
+  }
+});
+test('a process replacement during verification triggers code recovery', async () => {
+  const f = fixture();
+  try {
+    const status = f.a.status;
+    f.a.verify = async () => {
+      f.a.status = () => ({ ...status(), MainPID: status().MainPID === '0' ? '0' : '99' });
+    };
+    await assert.rejects(apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a), /process changed/);
+    assert.equal(fs.readFileSync(path.join(f.c.root, 'server.js'), 'utf8'), 'old server.js');
+  } finally {
+    f.cleanup();
+  }
+});
