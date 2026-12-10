@@ -87,6 +87,34 @@ const check = (ok, message) => {
     (await page.locator('#stcraft .equipmentart img').count()) === 2,
     'Workshop equipment art loads through the server asset routes',
   );
+  for (const [category, count] of [
+    ['weapons', 4],
+    ['modules', 4],
+    ['components', 1],
+  ]) {
+    await page.locator('[data-cfilter="' + category + '"]').click();
+    check(
+      (await page.locator('#stcraft .equipmentart img').count()) === count,
+      'Every ' + category + ' card has artwork',
+    );
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#stcraft .equipmentart img')].every(img => img.complete && img.naturalWidth > 0),
+    );
+    check(
+      (await page.locator('#stcraft .itemdrawing:visible').count()) === 0,
+      category + ' artwork replaces placeholder drawings',
+    );
+    const selectors = await page.locator('#stcraft [data-ctier]').evaluateAll(nodes => nodes.map(e => e.dataset.ctier));
+    for (const family of selectors) {
+      await page.locator('[data-ctier="' + family + '"]').selectOption('5');
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('#stcraft .equipmentart img')].every(img => img.complete && img.naturalWidth > 0),
+      );
+      await page.locator('[data-ctier="' + family + '"]').selectOption('1');
+    }
+    await page.screenshot({ animations: 'disabled', path: path.join(out, 'art-' + category + '-desktop.png') });
+  }
+  await page.locator('[data-cfilter="tools"]').click();
   check(await page.locator('[data-craft="rig1"]').isDisabled(), 'Missing materials prevent crafting');
   check(
     /1 \/ 2/.test(await page.locator('[data-craft="rig1"]').locator('..').locator('..').innerText()),
@@ -186,6 +214,19 @@ const check = (ok, message) => {
     await page.setViewportSize({ width, height: width > 700 ? 800 : 844 });
     await page.locator('[data-stab="craft"]').click();
     await page.evaluate(() => (document.querySelector('.stationpanel').scrollTop = 0));
+    for (const category of ['weapons', 'modules', 'components']) {
+      await page.locator('[data-cfilter="' + category + '"]').click();
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('#stcraft .equipmentart img')].every(img => img.complete && img.naturalWidth > 0),
+      );
+      check(
+        await page.locator('.stationpanel').evaluate(e => e.scrollWidth <= e.clientWidth + 1),
+        'Artwork fits ' + category + ' at ' + width + 'px',
+      );
+      await page.evaluate(() => (document.querySelector('.stationpanel').scrollTop = 0));
+      await page.screenshot({ animations: 'disabled', path: path.join(out, 'art-' + category + '-' + width + '.png') });
+    }
+    await page.locator('[data-cfilter="tools"]').click();
     for (const tab of ['craft', 'equip', 'refine', 'vault', 'sell']) {
       await page.locator('[data-stab="' + tab + '"]').click();
       const geometry = await page

@@ -1,6 +1,6 @@
 # QoL and Pulse Laser integration — December 9, 2026
 
-Client build: **c5fe403dea**. This is the next **local candidate**, based on deployed GitHub main `b3d6d91`
+Client build: **c16c2415f3**. This is the next **local candidate**, based on deployed GitHub main `b3d6d91`
 (runtime `c508786`, live build `65eeefa9da`). It has not been deployed or merged
 into main. The old QoL archive is retained as historical evidence.
 
@@ -11,6 +11,8 @@ into main. The old QoL archive is retained as historical evidence.
   remain respected. Video settings replace F8/comparison toggles.
 - Detached Freecam, gradual brakes, 0.8-second exhausted-boost recovery,
   engine-off targeting protection, and controller bindings/prompts.
+- Nine previously approved crafting illustrations, including Pulse Laser,
+  with crafting-tier/equipment mappings and explicit public asset routes.
 - Pulse Laser becomes a continuous beam: 850 m range, 17 damage per 0.1-second
   tick, 0.038 heat per tick. Crafted weapon multipliers, server aim/rate/heat
   checks and lag compensation remain in effect. Engineer turrets retain bolts
@@ -67,7 +69,17 @@ and retaliation after engines restart (`run-8M296z`). The beam fixture let pilot
 coast into each other while waiting for protection expiry, so a ship correctly
 blocked the turret-prediction probe. Deterministic setup and an isolated probe
 passed (`run-rGvVim`). Controller test formatting was normalized and its suite
-rerun successfully (`run-i7xCaS`). No runtime code changed after the full run.
+rerun successfully (`run-i7xCaS`).
+
+The final artwork follow-up changes only the station image mapping, nine image
+assets and their explicit server route allowlist. It carries the approved artwork
+from local `e8794c67c5`; all nine input hashes match its integration manifest.
+On the resulting **c16c2415f3**, expanded station checks (`run-77k3VH`), production
+client (`run-J82BMh`) and Pulse Laser browser checks (`run-AYJRtT`) passed again.
+Station coverage includes asset loading, tiers, crafting/equipping and 1280/390/320
+pixel layouts; desktop and narrow-screen screenshots were inspected. Formatting
+passed again. The 37-group total counts distinct groups across these revisions,
+not a claim that the full suite was rerun after this narrow artwork addition.
 
 Additional passing evidence: `run-3Xj3Qn`, `run-tiPYmk`, `run-NQ80HX`,
 `run-CewM5L`, `run-lt2de9`, `run-bW2L84`. Shadow screenshots were inspected.
@@ -89,8 +101,8 @@ loads the live assets. Both the unsupported material and texture-limit errors
 appear on that baseline. This is not a QoL/laser regression.
 
 [Machine-readable validation and runtime hashes](qol-pulse-integration-2026-12-09.json).
-The local release folder is `release/qol-pulse-c5fe403dea/`. Its runtime archive
-uses an explicit 44-file allowlist, including real authentication and `store.js`;
+The local release folder is `release/qol-pulse-c16c2415f3/`. Its runtime archive
+uses an explicit 53-file allowlist, including real authentication and `store.js`;
 it contains no player saves, tester registry, credentials or test stubs. A future
 installation must verify its current live baseline and preserve live data and
 configuration. It must not reuse the old QoL deployment archive.

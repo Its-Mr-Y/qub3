@@ -1,5 +1,5 @@
 {
-  "build": "c5fe403dea",
+  "build": "c16c2415f3",
   "baseCommit": "b3d6d91fe0ff2bf832fa16ac23f60557dbc3dd40",
   "defaultGroupsPassed": 31,
   "passingDistinctGroups": 37,
@@ -407,6 +407,69 @@
           "log": "logs\\webgpu.log"
         }
       ]
+    },
+    "run-77k3VH": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "build-station",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-station.log"
+        },
+        {
+          "name": "station",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 9.4,
+          "log": "logs\\station.log"
+        }
+      ]
+    },
+    "run-J82BMh": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "build-production-client",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-production-client.log"
+        },
+        {
+          "name": "production-client",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 6.6,
+          "log": "logs\\production-client.log"
+        }
+      ]
+    },
+    "run-AYJRtT": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "build-pulse-beam",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-pulse-beam.log"
+        },
+        {
+          "name": "pulse-beam",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 15.2,
+          "log": "logs\\pulse-beam.log"
+        }
+      ]
     }
   },
   "baselineWebgpu": {
@@ -430,14 +493,14 @@
     "package.json": "f19d4998bed717d0cf5164c9fed0acab3bbba0af18b183a33d544ab1aa9c1a76",
     "pnpm-lock.yaml": "ba5b11f84569ab11666e142503cbd119f24e45e916d84e56c5917ccfc84a4fd8",
     "progression.js": "4eabbdc0e9cfa35ddb7b4e16f03cd153caa8768c7a8463b86f105f29985bc6b3",
-    "public/_client.js": "28bf98c7e94553d2d27979b74a5bea81b7a7661a8ff1de031334b52990a51eea",
+    "public/_client.js": "f732a688a0ff059fce6f1f51e1b1176c43d3eef14fb13546bf01e6e5be7518df",
     "public/_cockpit.js": "5f2f34883d0f814910753a5aa8b257c3b577a97b425209f6a13456cba6250981",
     "public/_fishart.js": "bc6ede090e95a37ff1b81a4e0a81719f4344d73f61206ef6be3c9d4101cbebc6",
     "public/_garden.js": "67d46fc53d8b365f1a79bbfa28073297f98d6d20b14b4f6f8a7bf7bbcede9d74",
     "public/_guidance.js": "fcdf1f08de1168e2e2af9d0029b13be028a6d537ea239367cfb594c20227133d",
     "public/_head.html": "f965a5549d71ce8c6ea83472d5b405d16e7890a728afdc39b20f5d4ef3ac5ae4",
     "public/_partA.js": "eea56adcd6bfe9e170f144a0699cc6cc71ef8132c602e87fd8deaf4be8289a5c",
-    "public/_partB.js": "218876ccd52b33e783d0ba789ff7186238539aaeb0d68cc170c1f6455f96506b",
+    "public/_partB.js": "d4bb6f3b9373253c2592e2f782428364ea43f96a80245cf321d6bb870c71ef42",
     "public/_partC.js": "b5bac996df75f4f31a10845da6660e798f96fd6f5249eb231da60599d4654222",
     "public/_visualfx.js": "01bada753482c559a94011010d00d95d6b5863faada9040849004bfa676a7333",
     "public/_visuals.js": "0129827aa176729673b5ef4cdeee22e1de9bbc79d3f2aa24ce21bcb4b8b21803",
@@ -448,7 +511,7 @@
     "public/assets/workshop/mining-laser-v2.png": "90aed63a0699b5a225f0e829afed424fd988321bb62da2516ae24bd0c2d7ebe4",
     "public/favicon.svg": "f5b34a24e29db95232a6059e5cfa2bb88273b8276734ffbe01b247cf447555de",
     "public/hulls.html": "25dce1c7d707aaad3a0b4958bc6bb1f02ca50ad484203fee3e17c044eedf93f8",
-    "public/index.html": "d9a924d747ea7ad64ce302197d14c1f4e3a6936b59c63a12000f14f3fd8b13a0",
+    "public/index.html": "12aadf596a7227acdc301e5cd1d725a6ebf50490ad15d83b70ccc9e158fe9d9a",
     "public/login.html": "164c6a96390103498037dfb0530a65fac2980d1c67cdc4a26d3ad4c5eaf317a1",
     "public/media/qub3-starbox-v1.png": "75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25",
     "public/media/qub3testskybox3-v1.jpg": "fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead",
@@ -459,15 +522,24 @@
     "public/qub3spacemusic.wav": "18a178ef437e6e1c46891e4268fb6774bdbef54cfe9bcb9172a2923c6ceebe02",
     "public/soon.html": "da114ab3416bdd416f30bb5f546caef4e6d6925c6561152c7b5f5bc91ed89d49",
     "racing.js": "1adcb66a1ce466b0aefe9269db9c84ccbc3ee013cdd668e35ddc7623cb6ddb23",
-    "server.js": "46ad4de2739ec3cc53ee9947e92e60c485dc2c4ae264d6c74d7f07b7068c100a",
+    "server.js": "d58b95a2bd2479577c2f09653889a571959b9222c037d793e568b61ae2a1bc9f",
     "shared.js": "2ec7a33ecaa46e6881850f66fba3a6802dce3fa5ac54de6c27b6db50ef5d8509",
     "site.js": "65d37b883767c6c4ac92a33aec7ee1c43f78ea2a39663d7830af56a0ced42c91",
     "store.js": "1b5d127215cecd10f0b183f7625bd2354522cf6747fc4ae98cbda912d577aa63",
     "testers.js": "543f375a0fddc8904c9d4b6bbdcfd71dcd4df88fdfcaf42ca135c357df965527",
-    "public/_freecam.js": "676ba8bb6dfd58ea0833ab978040642c7c6df89e33513b6716e53a6f630fb0bf"
+    "public/_freecam.js": "676ba8bb6dfd58ea0833ab978040642c7c6df89e33513b6716e53a6f630fb0bf",
+    "public/assets/workshop/pulse-laser-v1.png": "b454d997804753e211f652e26928987bfc9095b2f149f740fa7fd8e0be5a3792",
+    "public/assets/workshop/autocannon-v1.png": "943c21d303216e0e374c30051544ebdb90d0e51e658c233d44d6b77be9cfa7bc",
+    "public/assets/workshop/rocket-pods-v1.png": "669f4a28118fb39a89176dd758694a7fbd50b67f25edb3020615953d5e659ca9",
+    "public/assets/workshop/mag-driver-v1.png": "e8b1244ea2766bbfcec9cce4ed45b4bd50ee29de9cf295a4438da5d860e056a3",
+    "public/assets/workshop/cargo-pod-v1.png": "2d67352f40182afff8b3ed29fd665eb8b86e2b04d12322546376d3c6e595e55a",
+    "public/assets/workshop/armor-plating-v1.png": "706184532eca866d9d2d91734306ed6c02b2af7d3172c3902f4f10a5c846e80a",
+    "public/assets/workshop/weapon-tuning-kit-v1.png": "03ca8c7827ced2046a87f7719c078912c74ba71b4d9bd2e4941edf60382bf7f4",
+    "public/assets/workshop/shield-booster-v1.png": "a34f293dffe6124ed87bc6a8c0518b236d1697a3d7ec6c6b60addd90218bfcb9",
+    "public/assets/workshop/qubite-lattice-v1.png": "f0d1eb0726d86953f6e5a1b448e0cbe771c339114166ef75065bb1c28654945b"
   },
   "sourceProtectedHashes": {
-    "server.js": "46ad4de2739ec3cc53ee9947e92e60c485dc2c4ae264d6c74d7f07b7068c100a",
+    "server.js": "d58b95a2bd2479577c2f09653889a571959b9222c037d793e568b61ae2a1bc9f",
     "store.js": "1b5d127215cecd10f0b183f7625bd2354522cf6747fc4ae98cbda912d577aa63",
     "public/monitor-app.js": "bb30f3da5bab4a340ae6bdea4d9cb58768732e5d2e0c74edd4a8f799e6b2a2af",
     "public/media/qub3testskybox3-v1.jpg": "fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead",
@@ -481,7 +553,7 @@
     "testers.js": "543f375a0fddc8904c9d4b6bbdcfd71dcd4df88fdfcaf42ca135c357df965527",
     "public/_head.html": "f965a5549d71ce8c6ea83472d5b405d16e7890a728afdc39b20f5d4ef3ac5ae4",
     "public/_partA.js": "eea56adcd6bfe9e170f144a0699cc6cc71ef8132c602e87fd8deaf4be8289a5c",
-    "public/_partB.js": "218876ccd52b33e783d0ba789ff7186238539aaeb0d68cc170c1f6455f96506b",
+    "public/_partB.js": "d4bb6f3b9373253c2592e2f782428364ea43f96a80245cf321d6bb870c71ef42",
     "public/_freecam.js": "676ba8bb6dfd58ea0833ab978040642c7c6df89e33513b6716e53a6f630fb0bf",
     "public/_partC.js": "b5bac996df75f4f31a10845da6660e798f96fd6f5249eb231da60599d4654222",
     "public/_world.js": "a09d78e1f9d9adf0f4f4283eaab8fbd862f9eb9fcdd5ad5f4074b4dd375a547f",
@@ -493,8 +565,8 @@
     "guidance.js": "23c038c0bb0adc3a7b7eba3187cfd26112613a04fe935a52960e727415cb2a72",
     "public/_guidance.js": "fcdf1f08de1168e2e2af9d0029b13be028a6d537ea239367cfb594c20227133d",
     "public/_garden.js": "67d46fc53d8b365f1a79bbfa28073297f98d6d20b14b4f6f8a7bf7bbcede9d74",
-    "public/index.html": "d9a924d747ea7ad64ce302197d14c1f4e3a6936b59c63a12000f14f3fd8b13a0",
-    "public/_client.js": "28bf98c7e94553d2d27979b74a5bea81b7a7661a8ff1de031334b52990a51eea",
+    "public/index.html": "12aadf596a7227acdc301e5cd1d725a6ebf50490ad15d83b70ccc9e158fe9d9a",
+    "public/_client.js": "f732a688a0ff059fce6f1f51e1b1176c43d3eef14fb13546bf01e6e5be7518df",
     "build.cjs": "f1f52e9ec3e763d889e0ebd024e7cdf360d39629c1e913e616f69594ab8c9b3b",
     "package.json": "f19d4998bed717d0cf5164c9fed0acab3bbba0af18b183a33d544ab1aa9c1a76",
     "pnpm-lock.yaml": "ba5b11f84569ab11666e142503cbd119f24e45e916d84e56c5917ccfc84a4fd8",
@@ -504,5 +576,21 @@
     "test-support/staging.test.cjs": "834dc11e6477357c87a3112950f8b6ff4499f00ab06eecf0a799cd2a7b88bcba",
     "tests/fixtures/site-stub-for-tests.js": "b01487ac1e633326a708830f2fd1b1b93fbdd519ff181bc765ff383400cce84d"
   },
-  "deployed": false
+  "deployed": false,
+  "artworkFollowup": {
+    "previousBuild": "c5fe403dea",
+    "sourceBuild": "e8794c67c5",
+    "assets": {
+      "public/assets/workshop/pulse-laser-v1.png": "b454d997804753e211f652e26928987bfc9095b2f149f740fa7fd8e0be5a3792",
+      "public/assets/workshop/autocannon-v1.png": "943c21d303216e0e374c30051544ebdb90d0e51e658c233d44d6b77be9cfa7bc",
+      "public/assets/workshop/rocket-pods-v1.png": "669f4a28118fb39a89176dd758694a7fbd50b67f25edb3020615953d5e659ca9",
+      "public/assets/workshop/mag-driver-v1.png": "e8b1244ea2766bbfcec9cce4ed45b4bd50ee29de9cf295a4438da5d860e056a3",
+      "public/assets/workshop/cargo-pod-v1.png": "2d67352f40182afff8b3ed29fd665eb8b86e2b04d12322546376d3c6e595e55a",
+      "public/assets/workshop/armor-plating-v1.png": "706184532eca866d9d2d91734306ed6c02b2af7d3172c3902f4f10a5c846e80a",
+      "public/assets/workshop/weapon-tuning-kit-v1.png": "03ca8c7827ced2046a87f7719c078912c74ba71b4d9bd2e4941edf60382bf7f4",
+      "public/assets/workshop/shield-booster-v1.png": "a34f293dffe6124ed87bc6a8c0518b236d1697a3d7ec6c6b60addd90218bfcb9",
+      "public/assets/workshop/qubite-lattice-v1.png": "f0d1eb0726d86953f6e5a1b448e0cbe771c339114166ef75065bb1c28654945b"
+    },
+    "scope": "Station mappings, explicit asset routes and nine approved illustrations; focused station, production and beam reruns passed."
+  }
 }

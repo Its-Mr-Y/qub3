@@ -4522,8 +4522,21 @@ function stationGlyph(kind) {
     '</svg>'
   );
 }
-function stationArt(it) {
-  const file = it?.fam === 'rig' ? 'fishing-rig-v2.png' : it?.fam === 'mlaser' ? 'mining-laser-v2.png' : null;
+const STATION_ART = {
+  rig: 'fishing-rig-v2.png',
+  mlaser: 'mining-laser-v2.png',
+  plaser: 'pulse-laser-v1.png',
+  acan: 'autocannon-v1.png',
+  rpod: 'rocket-pods-v1.png',
+  mdrv: 'mag-driver-v1.png',
+  cargo: 'cargo-pod-v1.png',
+  armor: 'armor-plating-v1.png',
+  wtune: 'weapon-tuning-kit-v1.png',
+  sboost: 'shield-booster-v1.png',
+  lattice: 'qubite-lattice-v1.png',
+};
+function stationArt(it, key) {
+  const file = STATION_ART[it?.fam || key];
   return file ? '<img src="/assets/workshop/' + file + '" alt="" decoding="async" aria-hidden="true">' : '';
 }
 function renderStation() {
@@ -4587,7 +4600,7 @@ function renderStation() {
       v[k] && slots.length
         ? `<div class="quickfit">${slots.length > 1 ? `<select data-equip-slot="${k}" aria-label="Equip ${esc(it.name)} to"><option value="gun1">Primary gun</option><option value="gun2">Secondary gun</option></select>` : ''}<button class="btn pri" data-equip="${k}" data-slot="${slots[0]}">Equip${slots.length === 1 ? ' ' + { tool: 'tool', util: 'utility', mod: 'module' }[slots[0]] : ''}</button></div>`
         : '';
-    return `<article data-kind="${it.part ? 'part' : it.slot}" class="opt craftcard${fitted ? ' isfitted' : ''}"><div class="craftheading${stationArt(it) ? ' hasart' : ''}"><div class="equipmentart" aria-hidden="true">${stationArt(it)}</div><div class="itemdrawing">${stationGlyph(it.fam === 'rig' ? 'rig' : it.part ? 'part' : it.slot)}</div><span class="itemstate${ok || fitted || v[k] ? ' available' : ''}">${it.part ? (ok ? 'Ready to craft' : status) : status}</span><b>${esc(it.name)}</b></div><div class="craftactions">${equip}<button class="btn ${equip || fitted ? '' : 'pri'}" data-craft="${k}"${ok ? '' : ' disabled'}>${ok ? (v[k] || fitted ? 'Craft another' : 'Craft') : L('engineering') < it.eng ? `Needs Engineering ${it.eng}` : 'Missing materials'}</button>${fitted && !equip ? '<span class="fittedmark">✓ Equipped</span>' : ''}</div>${tabs || ''}<p class="itemblurb">${it.blurb}</p><div class="recipecost"><span class="recipelabel">IN VAULT / NEEDED</span>${cost(it)}</div><div class="recipefoot"><span class="${L('engineering') < it.eng ? 'short' : ''}">Engineering ${it.eng}${v[k] ? ` · ${v[k]} in vault` : ''}</span>${canRefine ? '<button class="textbtn" data-station-nav="refine">Refine materials →</button>' : ''}</div>${fl ? `<details class="itemlore"><summary>Item notes</summary><p>${esc(fl.f)} ${esc(fl.x)}</p></details>` : ''}</article>`;
+    return `<article data-kind="${it.part ? 'part' : it.slot}" class="opt craftcard${fitted ? ' isfitted' : ''}"><div class="craftheading${stationArt(it, k) ? ' hasart' : ''}"><div class="equipmentart" aria-hidden="true">${stationArt(it, k)}</div><div class="itemdrawing">${stationGlyph(it.fam === 'rig' ? 'rig' : it.part ? 'part' : it.slot)}</div><span class="itemstate${ok || fitted || v[k] ? ' available' : ''}">${it.part ? (ok ? 'Ready to craft' : status) : status}</span><b>${esc(it.name)}</b></div><div class="craftactions">${equip}<button class="btn ${equip || fitted ? '' : 'pri'}" data-craft="${k}"${ok ? '' : ' disabled'}>${ok ? (v[k] || fitted ? 'Craft another' : 'Craft') : L('engineering') < it.eng ? `Needs Engineering ${it.eng}` : 'Missing materials'}</button>${fitted && !equip ? '<span class="fittedmark">✓ Equipped</span>' : ''}</div>${tabs || ''}<p class="itemblurb">${it.blurb}</p><div class="recipecost"><span class="recipelabel">IN VAULT / NEEDED</span>${cost(it)}</div><div class="recipefoot"><span class="${L('engineering') < it.eng ? 'short' : ''}">Engineering ${it.eng}${v[k] ? ` · ${v[k]} in vault` : ''}</span>${canRefine ? '<button class="textbtn" data-station-nav="refine">Refine materials →</button>' : ''}</div>${fl ? `<details class="itemlore"><summary>Item notes</summary><p>${esc(fl.f)} ${esc(fl.x)}</p></details>` : ''}</article>`;
   };
   const fams = [
     ...new Set(

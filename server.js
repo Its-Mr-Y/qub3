@@ -344,7 +344,19 @@ const FILES = {
   '/favicon.svg': [path.join(PUB, 'favicon.svg'), 'image/svg+xml', 86400],
 };
 // Versioned workshop art: explicit public assets, separate from player data.
-for (const file of ['fishing-rig-v2.png', 'mining-laser-v2.png'])
+for (const file of [
+  'fishing-rig-v2.png',
+  'mining-laser-v2.png',
+  'pulse-laser-v1.png',
+  'autocannon-v1.png',
+  'rocket-pods-v1.png',
+  'mag-driver-v1.png',
+  'cargo-pod-v1.png',
+  'armor-plating-v1.png',
+  'weapon-tuning-kit-v1.png',
+  'shield-booster-v1.png',
+  'qubite-lattice-v1.png',
+])
   FILES['/assets/workshop/' + file] = [path.join(PUB, 'assets', 'workshop', file), 'image/png', 86400];
 // tester password on /play, register-interest signups, trailer media (see site.js)
 const SITE = require('./site');
