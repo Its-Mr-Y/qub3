@@ -81,6 +81,13 @@ test('body, fins and flukes are touchable and empty space along a line still mis
   assert.ok(whaleHitDistance(m, start, end, 5) < 74);
   assert.equal(whaleHitDistance(m, at(w, 0, -200, 160), at(w, 0, 200, 160)), Infinity);
 });
+test('a whale can still be provoked during the last second of its peaceful departure', () => {
+  const m = pass(254);
+  const p = m.whale.p;
+  const s = pilot(m, p);
+  assert.equal(whaleContact(m, s, p, p), true);
+  assert.equal(whaleSnapshot(m).target, s.id);
+});
 test('a grazing hook follows the raised fluke and misses underneath it', () => {
   const m = pass(),
     w = m.whale;

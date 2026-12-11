@@ -123,8 +123,7 @@ body.push(
 
 function whaleHitDistance(match, from, to, radius = 0) {
   const w = match.whale;
-  if (match.sector !== 'hub' || !w || !(w.phase === 'cruise' || (w.phase === 'cloud' && w.age < CLOUD - 2)))
-    return Infinity;
+  if (match.sector !== 'hub' || !w || (w.phase !== 'cruise' && w.phase !== 'cloud')) return Infinity;
   const delta = to.clone().sub(from),
     rel = from.clone().sub(w.p);
   const len = delta.length(),
