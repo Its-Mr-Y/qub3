@@ -74,6 +74,7 @@ const jobs = [
   { name: 'hub-skybox', args: ['hub-skybox.test.cjs'], auth: true, debug: true, ports: [8400, 8401] },
   { name: 'production-client', args: ['production-smoke.cjs'] },
   { name: 'trading-protocol', args: ['test-runner.cjs', 'market'] },
+  { name: 'rim-cargo', args: ['test-runner.cjs', 'rim'], ports: [8099, 8100] },
   { name: 'fishing-protocol', args: ['test-runner.cjs', 'fish'] },
   { name: 'fishing-rope', args: ['fishing-rope-protocol.cjs'], ports: [8274, 8275] },
   { name: 'mounted-ships', args: ['test-runner.cjs', 'mounts'], ports: [8099, 8100] },

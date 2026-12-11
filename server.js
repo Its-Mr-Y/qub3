@@ -2102,16 +2102,13 @@ class Match {
     for (const x of this.ships)
       if (x.human && (x === to || (x.alive && x.pos.distanceTo(b.pos) < 1500))) send(x.human, out);
   }
-  // the gate warning: everything you carry and have fitted, and what it's worth
+  // Show the hold contents and their value before the pilot confirms the jump.
   rimWarn(s, to) {
     const p = DB.players[s.tok];
     if (!p || !s.human) return;
     const cg = {};
     for (const k of S.VAULT_KEYS) if (p.cargo[k]) cg[k] = p.cargo[k];
-    const fit = S.FIT_SLOTS.map(k => p.fit[k]).filter(Boolean);
-    const all = Object.assign({}, cg);
-    for (const k of fit) all[k] = (all[k] || 0) + 1;
-    send(s.human, { t: 'rimwarn', to, cargo: cg, fit, v: Math.round(S.carryValue(all)) });
+    send(s.human, { t: 'rimwarn', to, cargo: cg, v: Math.round(S.carryValue(cg)) });
   }
   salvageRoll(b) {
     const R2 = (a, c) => a + Math.floor(Math.random() * (c - a + 1)),
@@ -2138,45 +2135,26 @@ class Match {
     this.ev.push(wkEv(w));
     return w;
   }
-  // the Drift: half the hold drops. Black Rim (all): the whole hold and every fitted crafted module drop, and the wreck is
-  // nobody's (any pilot can hack it open; hunters scoop it)
-  dropCargo(s, looter, all) {
+  // Black Rim wrecks are open to other pilots and hunters.
+  dropCargo(s, looter) {
     const p = DB.players[s.tok];
     if (!p) return;
     this.flushMined(s);
-    const it = {},
-      ft = {};
+    const cargo = {};
     for (const k of S.VAULT_KEYS) {
-      const n = all ? p.cargo[k] : Math.floor(p.cargo[k] / 2);
-      if (n) {
-        it[k] = n;
-        p.cargo[k] -= n;
-      }
+      if (!p.cargo[k]) continue;
+      cargo[k] = p.cargo[k];
+      p.cargo[k] = 0;
     }
-    s.dropped = Object.keys(it).length > 0;
-    if (all) {
-      if (p.bait) {
-        it[p.bait.item] = (it[p.bait.item] || 0) + p.bait.n;
-        p.bait = null;
-      }
-      p.haulAcc = 0;
-      for (const sl of S.FIT_SLOTS) {
-        const m = p.fit[sl];
-        if (m) {
-          ft[sl] = m;
-          p.fit[sl] = null;
-        }
-      }
-      s.fb = S.fitBonus(p.fit, s.mount);
+    p.haulAcc = 0;
+    const wreck = this.wreck(s.pos, cargo, looter, null);
+    s.dropped = !!wreck;
+    if (wreck) {
+      ledger(s.tok, 'drop', { cargo: neg(cargo), wreck: wreck.id });
+      log(`${this.sector}: ${s.name} lost ${Math.round(S.carryValue(cargo))} cr of cargo`);
     }
-    const loot = Object.assign({}, it);
-    for (const sl in ft) loot[ft[sl]] = (loot[ft[sl]] || 0) + 1;
-    const w = this.wreck(s.pos, loot, looter, all ? null : s.tok);
-    if (w || Object.keys(ft).length)
-      ledger(s.tok, 'drop', { cargo: neg(it), fit: Object.keys(ft).length ? ft : undefined, wreck: w ? w.id : null });
-    if (all && w) log(`${this.sector}: ${s.name} lost ${Math.round(S.carryValue(loot))} cr of cargo and fit`);
     if (s.human) this.cargo(s);
-    save();
+    save(s.tok);
   }
   // time trials: fly through the start ring to begin; gates in order; back through the start ring to finish. The run is
   // abandoned by a death, leaving the sector or taking too long. No protection of any kind: the sector's rules apply.
@@ -3190,7 +3168,7 @@ class Match {
       }
       if (s.tok) {
         if (s.hack) this.hackEnd(s, null, 'dead');
-        if (this.ffa) this.dropCargo(s, k && !k.tok ? k : null, true);
+        if (this.ffa) this.dropCargo(s, k && !k.tok ? k : null);
         else s.dropped = false;
         s.homeDead = true; // v29 (Yanni): only Black Rim risks what you carry; a Drift death costs nothing
         {
@@ -3490,7 +3468,7 @@ class Match {
         send(c, {
           t: 'note',
           msg: this.ffa
-            ? 'Your ship was lost in Black Rim. A standard ship is waiting at the Hub station.'
+            ? 'Your ship was lost in Black Rim. You returned to the Hub with your fitted modules.'
             : `Your ship was destroyed in ${where}. You're back at the Hub${wr ? `. Half your cargo is in your wreck in ${where} for ${Math.round(this.cfg.wreckT / 60)} minutes, and the rest is still in your hold` : ''}.`,
         });
       } else {
