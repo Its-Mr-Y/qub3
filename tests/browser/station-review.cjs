@@ -97,6 +97,15 @@ const check = (ok, message) => {
   );
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(e.message));
+  // Observe the game's audio element without substituting playback or docking state.
+  await page.addInitScript(() => {
+    window.Audio = class extends Audio {
+      constructor(...args) {
+        super(...args);
+        if (args[0]?.startsWith('/music/')) window.stationMusic = this;
+      }
+    };
+  });
   await page.goto(base + '/play');
   await page.locator('#hud.on').waitFor();
   await page.keyboard.press('Escape');
@@ -111,9 +120,48 @@ const check = (ok, message) => {
   );
   check(/scrap × 3/i.test(await page.locator('#manifest-cargo').innerText()), 'Airborne pilots can inspect their hold');
   await page.locator('#ship-manifest summary').click();
+  await page.evaluate(() => {
+    __q3.me.set.music = 0.5;
+    __q3.me.set.bgMute = false;
+  });
+  await page.waitForFunction(() => stationMusic.currentTime > 0 && stationMusic.readyState >= 2);
+  await page.evaluate(() => {
+    __q3.me.set.music = 0;
+  });
+  await page.waitForFunction(() => stationMusic.paused);
+  await page.evaluate(() => {
+    stationMusic.currentTime = 12;
+  });
+  await page.waitForFunction(() => !stationMusic.seeking && stationMusic.currentTime === 12);
   const receipt = page.locator('#dock-receipt');
   check(await receipt.isHidden(), 'No receipt before docking');
   await require('./dock-pilot.cjs').parkBrowser(page, Math.PI / 16);
+  await page.waitForFunction(() => stationMusic.loop && stationMusic.src.endsWith('/music/docked.mp3'));
+  check(await page.evaluate(() => stationMusic.paused && stationMusic.volume === 0), 'Docking respects music mute');
+  await page.evaluate(() => {
+    __q3.me.set.music = 0.5;
+    __q3.me.set.bgMute = false;
+  });
+  await page.waitForFunction(
+    () =>
+      stationMusic.readyState >= 2 &&
+      Number.isFinite(stationMusic.duration) &&
+      stationMusic.currentSrc.endsWith('/music/docked.mp3') &&
+      stationMusic.currentTime > 0 &&
+      !stationMusic.paused,
+  );
+  check(await page.evaluate(() => stationMusic.currentTime < 10), 'Docked starts at the beginning');
+  check((await page.locator('#hud-song').textContent()) === 'Docked', 'Confirmed berth plays Docked');
+  await page.evaluate(() => {
+    stationMusic.currentTime = stationMusic.duration - 0.25;
+  });
+  await page.waitForFunction(
+    () => stationMusic.currentTime > 0 && stationMusic.currentTime < 5 && !stationMusic.paused,
+  );
+  check(
+    await page.evaluate(() => stationMusic.currentSrc.endsWith('/music/docked.mp3')),
+    'Docked repeats while parked',
+  );
   await receipt.waitFor();
   const landedXp = await page.evaluate(() => __q3.me.skills.hauling);
   check(
@@ -141,6 +189,7 @@ const check = (ok, message) => {
   await page.keyboard.press('Escape');
   await page.locator('[data-go="hangar"]').click();
   await page.locator('[data-g="hull"][data-k="frigate"]').click();
+  check(await page.evaluate(() => stationMusic.loop), 'Hangar keeps the dock soundtrack');
   await page.waitForFunction(() => __q3.me.lo.hull === 'frigate' && __q3.P.lo.hull === 'frigate');
   await page.locator('[data-g="hull"][data-k="fighter"]').click();
   await page.waitForFunction(() => __q3.me.lo.hull === 'fighter' && __q3.P.lo.hull === 'fighter');
@@ -476,6 +525,18 @@ const check = (ok, message) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => __q3.send({ t: 'tp', p: [0, 180, 850] }));
   await page.locator('#menu.on').waitFor();
+  await page.waitForFunction(
+    () =>
+      !stationMusic.loop &&
+      stationMusic.currentSrc.endsWith('/music/enigma.wav') &&
+      !stationMusic.paused &&
+      stationMusic.currentTime >= 12 &&
+      stationMusic.currentTime < 17,
+  );
+  check(
+    (await page.locator('#hud-song').textContent()) === 'Enigma',
+    'Loss of berth resumes flight music at its saved position',
+  );
   check(
     (await page.locator('#station').isHidden()) && !(await page.evaluate(() => __q3.G.postBook)),
     'Leaving the ring closes the Workshop and clears market data',
