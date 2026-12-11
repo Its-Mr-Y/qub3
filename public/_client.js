@@ -1076,6 +1076,7 @@ function applyProf(p, quiet) {
     'bait',
     'tradeSeq',
     'wreckTrip',
+    'lastRimLoss',
   ])
     if (p[k] !== undefined) me[k] = p[k];
   if (p.lo) me.lo = S.cleanLo(p.lo);
@@ -3597,7 +3598,7 @@ function livingFrame(dt) {
   }
 }
 function dockingGuidance() {
-  if (!P?.alive || G.sector !== 'hub') return null;
+  if (!P?.alive || G.sector !== 'hub' || P.park || G.confirmedDock) return null;
   const cargo = S.VAULT_KEYS.some(k => (me.cargo || {})[k] > 0);
   const d = QUB3_GUIDANCE.docking(S, {
     pos: P.pos,
@@ -3610,10 +3611,8 @@ function dockingGuidance() {
     requested: G.gearDown,
   });
   if (!d) return null;
-  if (!cargo && !G.gearDown && !P.park && firstOuting().destination === 'haven') return null;
   const key = a => (PAD.active ? padName(BP[a]) : keyName(BK[a]));
-  if (d.phase === 'parked') d.hint = key('gear') + ' raise gear to release · Esc for services';
-  else if (d.phase === 'gear') d.hint = key('gear') + ' lower gear';
+  if (d.phase === 'gear') d.hint = key('gear') + ' lower gear';
   else if (d.phase === 'brake' && !G.engineOff) d.hint = key('brake') + ' · ' + d.action;
   else d.hint = d.action;
   return d;
@@ -3905,6 +3904,7 @@ function cockpitReadouts() {
     used,
     cap: G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit),
     cargo: keys.slice(0, 3).map(k => nmItem(k) + ' ' + cargo[k]),
+    orderGoal: G.pinnedOrder ? orderGoalText(dockedAtHub()) : '',
     skill: (activeSkill === 'fishing' ? 'Fishing' : 'Mining') + ' ' + level + ' / ' + progress + '%',
     tool: G.tool ? (myRig() ? 'FISHING RIG' : 'MINING LASER') : 'WEAPONS',
     fish: G.fish,
@@ -4086,7 +4086,8 @@ function cockpitInstruments() {
       text(d.used + ' / ' + d.cap, 32, 135, 62);
       text('HOLD', w - 188, 135, 30, dim);
       let y = 182;
-      for (const item of d.cargo.slice(0, 2)) {
+      if (d.orderGoal) y = wrap(d.orderGoal, y, 30, amber, w - 64, 1) + 3;
+      for (const item of d.cargo.slice(0, d.orderGoal ? 1 : 2)) {
         y = wrap(item, y, 30, cyan, w - 64, 1) + 3;
       }
       if (!d.cargo.length) text('CARGO HOLD EMPTY', 32, y, 30, dim);
@@ -5121,8 +5122,9 @@ function onMsg(m) {
       if (m.msg) notice(m.msg);
       break;
     case 'orderBook':
-      if (!dockedAtHub()) break;
+      if (!dockedAtHub() || (m.orderId || null) !== (exchangeView === 'pinned' ? G.pinnedOrder?.id : null)) break;
       G.postBook = m;
+      if (m.orderId) saveOrderGoal(m.rows[0] || { ...G.pinnedOrder, left: 0 });
       renderPostRows();
       break;
     case 'cg':
@@ -5226,6 +5228,12 @@ function onMsg(m) {
       chatAdd('', `${m.from} invited you to their party. Press ${keyName(BK.accept)} within 20 s to join.`);
       break;
     case 'note':
+      if (m.loss) {
+        me.lastRimLoss = m.loss;
+        renderRimReceipt();
+        show('menu');
+        break;
+      }
       if (bigNote(m.msg)) break;
       if ($('#station').classList.contains('on')) {
         G.stationNote = m.msg;
@@ -5263,6 +5271,7 @@ function onMsg(m) {
       }
       N.tok = m.token;
       N.pid = m.pid;
+      G.pinnedOrder = store.get('qub3_order_goal_' + N.pid, null);
       N.online = m.online;
       N.acct = m.acct || null;
       if (m.token || !m.acct) store.set('qub3_tok', m.token);
@@ -8124,6 +8133,7 @@ const el = {};
   'cargotxt',
   'cargobar',
   'cargoore',
+  'goal-progress',
   'minetxt',
 ].forEach(i => (el[i] = document.getElementById(i)));
 function hudDOM(dt) {
@@ -8157,6 +8167,7 @@ function hudDOM(dt) {
       cap = G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit, P.mount);
     setT(el.cargotxt, `Cargo ${used}/${cap}${used >= cap ? ' · full, head to the station' : ''}`);
     setW(el.cargobar, (used / cap) * 100);
+    setT(el['goal-progress'], G.pinnedOrder ? orderGoalText(dockedAtHub()) : '');
     setT(
       el.cargoore,
       S.VAULT_KEYS.filter(k => cg[k])
@@ -8378,6 +8389,7 @@ $('#receipt-action').onclick = () => {
   }
 };
 function refreshDockServices() {
+  renderOrderGoal();
   renderDockReceipt();
   const docked = dockedAtHub();
   for (const button of $$('#menu [data-go="station"],#menu [data-go="hangar"]')) button.hidden = !docked;
@@ -8745,8 +8757,8 @@ function engineHUD() {
   const h = $('#landinghint'),
     d = dockingGuidance();
   h.textContent = d
-    ? `HUB RING · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads when docked' : ''}`
-    : P?.alive && G.engineOff
+    ? `HUB RING · ${d.speed} m/s · ${d.hint}`
+    : P?.alive && G.engineOff && !P.park
       ? 'Untargetable · ' + (PAD.active ? padName(BP.engine) : keyName(BK.engine)) + ' to restart'
       : '';
 }
@@ -8957,7 +8969,19 @@ function renderManifest() {
       .join(' · ') || 'Empty';
   $('#plot-wreck').hidden = !me.vault?.wreckLead || !!me.wreckTrip;
 }
+function renderRimReceipt() {
+  const loss = me.lastRimLoss;
+  $('#rim-loss').hidden = !loss || G.sector !== 'hub';
+  if (!loss) return;
+  const list = items =>
+    Object.entries(items)
+      .map(([key, n]) => `${n} × ${postName(key)}`)
+      .join(', ') || 'None';
+  $('#rim-dropped').textContent = list(loss.dropped);
+  $('#rim-kept').textContent = list(loss.kept);
+}
 function renderMenu() {
+  renderRimReceipt();
   renderManifest();
   refreshDockServices();
   const t = tier(me.rating),
@@ -9996,15 +10020,57 @@ function setPostEditor(open) {
   $('#post-editor').hidden = !open;
   $('#post-toggle').setAttribute('aria-expanded', String(open));
 }
+function saveOrderGoal(order) {
+  const next = order ? { id: order.id, item: order.item, left: order.left, until: order.until } : null;
+  G.pinnedOrder = next;
+  store.set('qub3_order_goal_' + N.pid, next);
+  renderOrderGoal();
+}
+function orderGoalText(vault) {
+  const goal = G.pinnedOrder;
+  if (!goal.left || Date.now() >= goal.until) return postName(goal.item) + ' · order closed';
+  const n = (vault ? me.vault : me.cargo)?.[goal.item] || 0;
+  return `${postName(goal.item)} ${vault ? 'in vault' : 'aboard'} · ${n}/${goal.left}`;
+}
+function renderOrderGoal() {
+  const goal = G.pinnedOrder;
+  $('#order-goal').hidden = !goal;
+  if (!goal) return;
+  const docked = dockedAtHub();
+  $('#order-goal-state').textContent = orderGoalText(docked);
+  $('#review-goal').hidden = !docked;
+}
+$('#clear-goal').onclick = () => saveOrderGoal(null);
+$('#review-goal').onclick = () => {
+  if (!G.pinnedOrder || !dockedAtHub()) return;
+  G.stab = 'post';
+  show('station');
+  setExchangeView('pinned');
+  G.postBook = null;
+  $('#book-rows').textContent = 'Checking availability…';
+  requestPostBook();
+};
 let exchangeView = 'browse';
 function setExchangeView(view) {
   exchangeView = view;
+  $('#post-toggle').hidden = view === 'pinned';
+  $('.exchange-search').hidden = view === 'pinned';
   for (const button of $$('[data-market-view]'))
     button.setAttribute('aria-pressed', String(button.dataset.marketView === view));
   setPostEditor(false);
-  $('#book-side').value = { browse: 'sell', sell: 'buy', mine: '' }[view];
-  $('#book-title').textContent = { browse: 'Items for sale', sell: 'Buy orders', mine: 'My open orders' }[view];
-  $('#post-toggle').textContent = { browse: 'Place buy order', sell: 'List from vault', mine: 'Place an order' }[view];
+  $('#book-side').value = { browse: 'sell', sell: 'buy', mine: '', pinned: 'buy' }[view];
+  $('#book-title').textContent = {
+    browse: 'Items for sale',
+    sell: 'Buy orders',
+    mine: 'My open orders',
+    pinned: 'Pinned buy order',
+  }[view];
+  $('#post-toggle').textContent = {
+    browse: 'Place buy order',
+    sell: 'List from vault',
+    mine: 'Place an order',
+    pinned: '',
+  }[view];
 }
 function openExchangeOrder(side, item, price) {
   $('#post-side').value = side;
@@ -10045,6 +10111,7 @@ function requestPostBook(page = 0) {
   G.postRead = Date.now();
   send({
     t: 'postBook',
+    orderId: exchangeView === 'pinned' ? G.pinnedOrder?.id : undefined,
     side: $('#book-side').value,
     item: $('#book-item').value,
     search: $('#book-search').value,
@@ -10169,9 +10236,10 @@ function renderPostRows() {
         return `<div class="postrow" data-order="${o.id}">
           <div class="ex-asset"><span class="ex-icon" aria-hidden="true">${art}</span><div>${itemCaption(o.item)}<small>${category} · Expires ${expiry}</small></div></div>
           <div class="ex-price"><b>${o.price.toLocaleString()} cr each</b><small>${o.left.toLocaleString()} ${o.side === 'sell' ? 'available' : 'wanted'}</small></div>
-          <div class="ex-actions">${actions}</div></div>`;
+          <div class="ex-actions">${actions}${o.side === 'buy' && !o.mine ? `<button class="textbtn" data-pin="${o.id}" aria-pressed="${G.pinnedOrder?.id === o.id}">${G.pinnedOrder?.id === o.id ? 'Unpin flight goal' : 'Pin flight goal'}</button>` : ''}</div></div>`;
       })
-      .join('') || '<p class="note">No open orders match.</p>';
+      .join('') ||
+    (book.orderId ? '<p class="note">This buy order has closed.</p>' : '<p class="note">No open orders match.</p>');
   $('#book-page').textContent = book.page + 1 + ' / ' + book.pages;
   $('#book-prev').disabled = !book.page;
   $('#book-next').disabled = book.page + 1 >= book.pages;
@@ -10336,6 +10404,16 @@ $('#station').addEventListener('click', e => {
   if (d.listItem) {
     stationTab('post');
     openExchangeOrder('sell', d.listItem);
+  }
+  if (d.pin) {
+    const order = G.postBook?.rows.find(o => o.id === d.pin && o.side === 'buy' && !o.mine);
+    if (!order || !dockedAtHub()) return;
+    const unpin = G.pinnedOrder?.id === order.id;
+    saveOrderGoal(unpin ? null : order);
+    if (unpin && exchangeView === 'pinned') {
+      setExchangeView('sell');
+      requestPostBook();
+    } else renderPostRows();
   }
   if (d.offer) {
     const order = G.postBook?.rows.find(o => o.id === d.offer);

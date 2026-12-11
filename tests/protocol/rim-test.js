@@ -104,6 +104,7 @@ function pilot(name, tok) {
       });
       ws.on('message', d => {
         const m = JSON.parse(d);
+        if (m.loss) P.loss = m.loss;
         if (m.t === 'match') {
           P.mode = m.mode;
           P.id = m.you;
@@ -316,6 +317,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
     A.notes.some(n => /lost in Black Rim/.test(n)),
     'A is told the ship was lost',
   );
+  ok(
+    A.loss?.dropped.armor1 === 1 &&
+      A.loss.kept.armor1 === 1 &&
+      A.loss.dropped.prismBait === 2 &&
+      A.loss.kept.prismBait === 3 &&
+      A.loss.kept.rig1 === 1 &&
+      !B.loss,
+    'private respawn receipt separates spare and fitted armor and loose and loaded bait',
+  );
   ok(A.cg.fit.util === 'armor1', 'the armor is still fitted after respawn at the Hub');
   ok(
     A.cg.fit.tool === 'rig1' && A.cg.bait?.item === 'prismBait' && A.cg.bait.n === 3,
@@ -352,6 +362,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
     stored.fit.util === 'armor1' && stored.fit.tool === 'rig1' && Object.values(stored.cargo).every(n => !n),
     'saved pilot retains both fittings and an empty hold',
   );
+  ok(JSON.stringify(stored.lastRimLoss) === JSON.stringify(A.loss), 'loss receipt survives saving for reconnect');
   const drops = fs
     .readFileSync(process.env.QUB3_LEDGER, 'utf8')
     .trim()

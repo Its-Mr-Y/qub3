@@ -28,15 +28,57 @@ function setPostEditor(open) {
   $('#post-editor').hidden = !open;
   $('#post-toggle').setAttribute('aria-expanded', String(open));
 }
+function saveOrderGoal(order) {
+  const next = order ? { id: order.id, item: order.item, left: order.left, until: order.until } : null;
+  G.pinnedOrder = next;
+  store.set('qub3_order_goal_' + N.pid, next);
+  renderOrderGoal();
+}
+function orderGoalText(vault) {
+  const goal = G.pinnedOrder;
+  if (!goal.left || Date.now() >= goal.until) return postName(goal.item) + ' · order closed';
+  const n = (vault ? me.vault : me.cargo)?.[goal.item] || 0;
+  return `${postName(goal.item)} ${vault ? 'in vault' : 'aboard'} · ${n}/${goal.left}`;
+}
+function renderOrderGoal() {
+  const goal = G.pinnedOrder;
+  $('#order-goal').hidden = !goal;
+  if (!goal) return;
+  const docked = dockedAtHub();
+  $('#order-goal-state').textContent = orderGoalText(docked);
+  $('#review-goal').hidden = !docked;
+}
+$('#clear-goal').onclick = () => saveOrderGoal(null);
+$('#review-goal').onclick = () => {
+  if (!G.pinnedOrder || !dockedAtHub()) return;
+  G.stab = 'post';
+  show('station');
+  setExchangeView('pinned');
+  G.postBook = null;
+  $('#book-rows').textContent = 'Checking availability…';
+  requestPostBook();
+};
 let exchangeView = 'browse';
 function setExchangeView(view) {
   exchangeView = view;
+  $('#post-toggle').hidden = view === 'pinned';
+  $('.exchange-search').hidden = view === 'pinned';
   for (const button of $$('[data-market-view]'))
     button.setAttribute('aria-pressed', String(button.dataset.marketView === view));
   setPostEditor(false);
-  $('#book-side').value = { browse: 'sell', sell: 'buy', mine: '' }[view];
-  $('#book-title').textContent = { browse: 'Items for sale', sell: 'Buy orders', mine: 'My open orders' }[view];
-  $('#post-toggle').textContent = { browse: 'Place buy order', sell: 'List from vault', mine: 'Place an order' }[view];
+  $('#book-side').value = { browse: 'sell', sell: 'buy', mine: '', pinned: 'buy' }[view];
+  $('#book-title').textContent = {
+    browse: 'Items for sale',
+    sell: 'Buy orders',
+    mine: 'My open orders',
+    pinned: 'Pinned buy order',
+  }[view];
+  $('#post-toggle').textContent = {
+    browse: 'Place buy order',
+    sell: 'List from vault',
+    mine: 'Place an order',
+    pinned: '',
+  }[view];
 }
 function openExchangeOrder(side, item, price) {
   $('#post-side').value = side;
@@ -77,6 +119,7 @@ function requestPostBook(page = 0) {
   G.postRead = Date.now();
   send({
     t: 'postBook',
+    orderId: exchangeView === 'pinned' ? G.pinnedOrder?.id : undefined,
     side: $('#book-side').value,
     item: $('#book-item').value,
     search: $('#book-search').value,
@@ -201,9 +244,10 @@ function renderPostRows() {
         return `<div class="postrow" data-order="${o.id}">
           <div class="ex-asset"><span class="ex-icon" aria-hidden="true">${art}</span><div>${itemCaption(o.item)}<small>${category} · Expires ${expiry}</small></div></div>
           <div class="ex-price"><b>${o.price.toLocaleString()} cr each</b><small>${o.left.toLocaleString()} ${o.side === 'sell' ? 'available' : 'wanted'}</small></div>
-          <div class="ex-actions">${actions}</div></div>`;
+          <div class="ex-actions">${actions}${o.side === 'buy' && !o.mine ? `<button class="textbtn" data-pin="${o.id}" aria-pressed="${G.pinnedOrder?.id === o.id}">${G.pinnedOrder?.id === o.id ? 'Unpin flight goal' : 'Pin flight goal'}</button>` : ''}</div></div>`;
       })
-      .join('') || '<p class="note">No open orders match.</p>';
+      .join('') ||
+    (book.orderId ? '<p class="note">This buy order has closed.</p>' : '<p class="note">No open orders match.</p>');
   $('#book-page').textContent = book.page + 1 + ' / ' + book.pages;
   $('#book-prev').disabled = !book.page;
   $('#book-next').disabled = book.page + 1 >= book.pages;
@@ -368,6 +412,16 @@ $('#station').addEventListener('click', e => {
   if (d.listItem) {
     stationTab('post');
     openExchangeOrder('sell', d.listItem);
+  }
+  if (d.pin) {
+    const order = G.postBook?.rows.find(o => o.id === d.pin && o.side === 'buy' && !o.mine);
+    if (!order || !dockedAtHub()) return;
+    const unpin = G.pinnedOrder?.id === order.id;
+    saveOrderGoal(unpin ? null : order);
+    if (unpin && exchangeView === 'pinned') {
+      setExchangeView('sell');
+      requestPostBook();
+    } else renderPostRows();
   }
   if (d.offer) {
     const order = G.postBook?.rows.find(o => o.id === d.offer);

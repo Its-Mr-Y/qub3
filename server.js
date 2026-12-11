@@ -291,6 +291,7 @@ function pubProf(p) {
     cosmetics: p.cosmetics,
     project: PROG.status(p),
     projectRewards: PROJECT_REWARDS,
+    lastRimLoss: p.lastRimLoss || null,
     solo: p.solo,
     callsign: p.callsign,
     named: p.named,
@@ -2158,6 +2159,13 @@ class Match {
     p.haulAcc = 0;
     const wreck = this.wreck(s.pos, cargo, looter, null);
     s.dropped = !!wreck;
+    const kept = {};
+    for (const slot of S.FIT_SLOTS) {
+      const item = p.fit[slot];
+      if (item) kept[item] = (kept[item] || 0) + 1;
+    }
+    if (p.bait) kept[p.bait.item] = (kept[p.bait.item] || 0) + p.bait.n;
+    p.lastRimLoss = { dropped: { ...cargo }, kept };
     if (wreck) {
       ledger(s.tok, 'drop', { cargo: neg(cargo), wreck: wreck.id });
       log(`${this.sector}: ${s.name} lost ${Math.round(S.carryValue(cargo))} cr of cargo`);
@@ -3477,6 +3485,7 @@ class Match {
         sector('hub').enter(c, 'dead');
         send(c, {
           t: 'note',
+          loss: this.ffa ? c.prof.lastRimLoss : undefined,
           msg: this.ffa
             ? 'Your ship was lost in Black Rim. You returned to the Hub with your fitted modules.'
             : `Your ship was destroyed in ${where}. You're back at the Hub${wr ? `. Half your cargo is in your wreck in ${where} for ${Math.round(this.cfg.wreckT / 60)} minutes, and the rest is still in your hold` : ''}.`,
@@ -4682,6 +4691,7 @@ function handle(c, m) {
     market.expire();
     if (m.t === 'postBook') {
       c.bookQuery = {
+        orderId: typeof m.orderId === 'string' ? m.orderId.slice(0, 64) : '',
         item: S.VAULT_KEYS.includes(m.item) ? m.item : '',
         side: ['buy', 'sell'].includes(m.side) ? m.side : '',
         mine: m.mine === true,

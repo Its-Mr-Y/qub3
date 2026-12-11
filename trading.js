@@ -37,6 +37,7 @@ function tradingPost(S, db, save, ledger) {
     const search = (query.search || '').trim().toLowerCase();
     const rows = orders.filter(
       o =>
+        (!query.orderId || o.id === query.orderId) &&
         (!query.item || o.item === query.item) &&
         (!query.category || S.marketCategory(o.item) === query.category) &&
         (!search || names.get(o.item).toLowerCase().includes(search) || o.item.toLowerCase().includes(search)) &&
@@ -50,6 +51,7 @@ function tradingPost(S, db, save, ledger) {
     return {
       page,
       pages,
+      orderId: query.orderId || null,
       rows: rows
         .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
         .map(({ id, item, side, price, left, owner: maker, until, filledGross = 0 }) => ({

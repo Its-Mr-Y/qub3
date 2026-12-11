@@ -42,6 +42,7 @@ fs.writeFileSync(
         fitMoved: 1,
         cargo: { scrap: 3, mineralCase: 1 },
         haulAcc: 10,
+        lastRimLoss: { dropped: { armor1: 1, prismBait: 2 }, kept: { armor1: 1, prismBait: 3 } },
         vault: {
           ferrite: 15,
           plate: 1,
@@ -128,6 +129,14 @@ const check = (ok, message) => {
   );
   check(/scrap × 3/i.test(await page.locator('#manifest-cargo').innerText()), 'Airborne pilots can inspect their hold');
   await page.locator('#ship-manifest summary').click();
+  await page.locator('#rim-loss').waitFor();
+  const armorName = await page.evaluate(() => QUB3.CRAFT.armor1.name);
+  const baitName = await page.evaluate(() => QUB3.CRAFT.prismBait.name);
+  check(
+    (await page.locator('#rim-dropped').innerText()) === '1 × ' + armorName + ', 2 × ' + baitName &&
+      (await page.locator('#rim-kept').innerText()) === '1 × ' + armorName + ', 3 × ' + baitName,
+    'Returning pilot sees separate itemized lists for loose and fitted equipment',
+  );
   const receipt = page.locator('#dock-receipt');
   check(await receipt.isHidden(), 'No receipt before docking');
   await require('./dock-pilot.cjs').parkBrowser(page, Math.PI / 16);
@@ -363,6 +372,11 @@ const check = (ok, message) => {
   await page.locator('[data-market-view="sell"]').click();
   await page.locator('[data-fill="review-bid"]').waitFor();
   check((await page.locator('#book-title').innerText()) === 'Buy orders', 'Sell opens funded buy orders');
+  await page.locator('[data-pin="review-bid"]').click();
+  check(
+    (await page.locator('[data-pin="review-bid"]').getAttribute('aria-pressed')) === 'true',
+    'Pin one funded buy order',
+  );
   await page.locator('[data-market-view="mine"]').click();
   await page.waitForFunction(
     () =>
@@ -583,12 +597,28 @@ const check = (ok, message) => {
     'Leaving the ring closes the Workshop and clears market data',
   );
   check(await receipt.isHidden(), 'Departing clears the docking receipt');
+  await page.waitForFunction(() =>
+    /Ferrite plate aboard · 0\/3/.test(document.querySelector('#goal-progress').textContent),
+  );
+  check(
+    await page.locator('#review-goal').isHidden(),
+    'Pinned target travels with the pilot while Exchange stays dock-only',
+  );
   await require('./dock-pilot.cjs').parkBrowser(page, Math.PI / 16);
   check(
     (await receipt.isHidden()) && (await page.evaluate(() => __q3.me.skills.hauling)) === landedXp,
     'Docking again with an empty hold produces no receipt or extra hauling XP',
   );
-  await page.locator('#menu [data-go="station"]').click();
+  await page.locator('#review-goal').click();
+  await page.locator('[data-fill="review-bid"]').waitFor();
+  check(
+    (await page.locator('#book-title').innerText()) === 'Pinned buy order' &&
+      (await page.locator('[data-order]').count()) === 1 &&
+      (await page.locator('[data-order="review-bid"]').innerText()).includes('2 wanted'),
+    'Dockside review rechecks the exact order after a partial fill',
+  );
+  await page.locator('[data-pin="review-bid"]').click();
+  check(await page.locator('#order-goal').isHidden(), 'Unpin clears the flight goal');
   await page.locator('#stationfly').click();
   await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
   check(true, 'Return to flight closes the station');

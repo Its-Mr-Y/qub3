@@ -140,6 +140,7 @@ function applyProf(p, quiet) {
     'bait',
     'tradeSeq',
     'wreckTrip',
+    'lastRimLoss',
   ])
     if (p[k] !== undefined) me[k] = p[k];
   if (p.lo) me.lo = S.cleanLo(p.lo);

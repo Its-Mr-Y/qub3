@@ -173,6 +173,7 @@ async function tp(page, p) {
   await tp(a, [0, 24, 540]);
   await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff && !__q3.P.gearDown);
+  await a.waitForFunction(() => /lower gear/i.test(document.querySelector('#landinghint').textContent));
   const gearUpStep = await a.evaluate(() => __q3.N.seq);
   await a.waitForFunction(step => __q3.N.seq >= step + 30, gearUpStep);
   assert.equal(await a.evaluate(() => __q3.P.park), 0);
@@ -192,6 +193,7 @@ async function tp(page, p) {
     { timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 90000 : 30000 },
   );
   const settled = await landing.jsonValue();
+  await a.waitForFunction(() => !document.querySelector('#landinghint').textContent);
   assert.ok(settled.parked > 0 && Math.abs(settled.y - settled.height) < 0.01, JSON.stringify(settled));
   assert.equal(await a.evaluate(() => __q3.G.gearDown), true);
   await a.evaluate(() => {

@@ -143,6 +143,11 @@ test('search, filters and sort are applied to the complete book before paging', 
   assert.equal(m.book('a', { ...query, mine: true }).rows[0].id, '1');
   assert.equal(m.book('a', { ...query, item: 'plate' }).rows.length, 0);
   assert.equal(m.book('a', { search: S.NAMES2.softBait || S.CRAFT.softBait.name }).pages, 2);
+  assert.deepEqual(
+    m.book('b', { orderId: '23' }).rows.map(o => o.id),
+    ['23'],
+  );
+  assert.deepEqual(m.book('b', { orderId: 'closed' }).rows, []);
   const names = m.book('a', { sort: 'item' }).rows.map(o => S.NAMES2[o.item] || S.CRAFT[o.item].name);
   assert.deepEqual(
     names,

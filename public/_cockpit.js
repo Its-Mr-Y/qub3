@@ -285,6 +285,7 @@ function cockpitReadouts() {
     used,
     cap: G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit),
     cargo: keys.slice(0, 3).map(k => nmItem(k) + ' ' + cargo[k]),
+    orderGoal: G.pinnedOrder ? orderGoalText(dockedAtHub()) : '',
     skill: (activeSkill === 'fishing' ? 'Fishing' : 'Mining') + ' ' + level + ' / ' + progress + '%',
     tool: G.tool ? (myRig() ? 'FISHING RIG' : 'MINING LASER') : 'WEAPONS',
     fish: G.fish,
@@ -466,7 +467,8 @@ function cockpitInstruments() {
       text(d.used + ' / ' + d.cap, 32, 135, 62);
       text('HOLD', w - 188, 135, 30, dim);
       let y = 182;
-      for (const item of d.cargo.slice(0, 2)) {
+      if (d.orderGoal) y = wrap(d.orderGoal, y, 30, amber, w - 64, 1) + 3;
+      for (const item of d.cargo.slice(0, d.orderGoal ? 1 : 2)) {
         y = wrap(item, y, 30, cyan, w - 64, 1) + 3;
       }
       if (!d.cargo.length) text('CARGO HOLD EMPTY', 32, y, 30, dim);

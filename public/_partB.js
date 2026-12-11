@@ -1003,8 +1003,9 @@ function onMsg(m) {
       if (m.msg) notice(m.msg);
       break;
     case 'orderBook':
-      if (!dockedAtHub()) break;
+      if (!dockedAtHub() || (m.orderId || null) !== (exchangeView === 'pinned' ? G.pinnedOrder?.id : null)) break;
       G.postBook = m;
+      if (m.orderId) saveOrderGoal(m.rows[0] || { ...G.pinnedOrder, left: 0 });
       renderPostRows();
       break;
     case 'cg':
@@ -1108,6 +1109,12 @@ function onMsg(m) {
       chatAdd('', `${m.from} invited you to their party. Press ${keyName(BK.accept)} within 20 s to join.`);
       break;
     case 'note':
+      if (m.loss) {
+        me.lastRimLoss = m.loss;
+        renderRimReceipt();
+        show('menu');
+        break;
+      }
       if (bigNote(m.msg)) break;
       if ($('#station').classList.contains('on')) {
         G.stationNote = m.msg;
@@ -1145,6 +1152,7 @@ function onMsg(m) {
       }
       N.tok = m.token;
       N.pid = m.pid;
+      G.pinnedOrder = store.get('qub3_order_goal_' + N.pid, null);
       N.online = m.online;
       N.acct = m.acct || null;
       if (m.token || !m.acct) store.set('qub3_tok', m.token);
@@ -4006,6 +4014,7 @@ const el = {};
   'cargotxt',
   'cargobar',
   'cargoore',
+  'goal-progress',
   'minetxt',
 ].forEach(i => (el[i] = document.getElementById(i)));
 function hudDOM(dt) {
@@ -4039,6 +4048,7 @@ function hudDOM(dt) {
       cap = G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit, P.mount);
     setT(el.cargotxt, `Cargo ${used}/${cap}${used >= cap ? ' · full, head to the station' : ''}`);
     setW(el.cargobar, (used / cap) * 100);
+    setT(el['goal-progress'], G.pinnedOrder ? orderGoalText(dockedAtHub()) : '');
     setT(
       el.cargoore,
       S.VAULT_KEYS.filter(k => cg[k])
@@ -4260,6 +4270,7 @@ $('#receipt-action').onclick = () => {
   }
 };
 function refreshDockServices() {
+  renderOrderGoal();
   renderDockReceipt();
   const docked = dockedAtHub();
   for (const button of $$('#menu [data-go="station"],#menu [data-go="hangar"]')) button.hidden = !docked;
@@ -4627,8 +4638,8 @@ function engineHUD() {
   const h = $('#landinghint'),
     d = dockingGuidance();
   h.textContent = d
-    ? `HUB RING · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads when docked' : ''}`
-    : P?.alive && G.engineOff
+    ? `HUB RING · ${d.speed} m/s · ${d.hint}`
+    : P?.alive && G.engineOff && !P.park
       ? 'Untargetable · ' + (PAD.active ? padName(BP.engine) : keyName(BK.engine)) + ' to restart'
       : '';
 }
@@ -4839,7 +4850,19 @@ function renderManifest() {
       .join(' · ') || 'Empty';
   $('#plot-wreck').hidden = !me.vault?.wreckLead || !!me.wreckTrip;
 }
+function renderRimReceipt() {
+  const loss = me.lastRimLoss;
+  $('#rim-loss').hidden = !loss || G.sector !== 'hub';
+  if (!loss) return;
+  const list = items =>
+    Object.entries(items)
+      .map(([key, n]) => `${n} × ${postName(key)}`)
+      .join(', ') || 'None';
+  $('#rim-dropped').textContent = list(loss.dropped);
+  $('#rim-kept').textContent = list(loss.kept);
+}
 function renderMenu() {
+  renderRimReceipt();
   renderManifest();
   refreshDockServices();
   const t = tier(me.rating),

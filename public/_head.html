@@ -40,7 +40,7 @@ button{cursor:pointer}
 #station #book-search{width:100%;min-width:0}
 .exchange-search summary{cursor:pointer;padding:6px;color:#b4dacf}
 #book-filters[open]{flex:1 0 100%}#book-filters[open]>.postfields{box-sizing:border-box;background:#162c35;border:1px solid #38545e;padding:12px}
-#book-rows{margin:12px 0}
+#book-rows{margin:12px 0}.exchange-search[hidden],#order-goal[hidden],#rim-loss[hidden]{display:none}#goal-progress:not(:empty){display:block;color:var(--ally)}
 #book-rows .postrow{display:grid;grid-template-columns:minmax(155px,1fr) minmax(65px,.36fr) minmax(120px,.85fr);gap:12px;margin-top:3px;border:0;border-bottom:1px solid #29444f;background:#142832;padding:10px}
 #book-rows .postrow:nth-child(2n){background:#11232c}
 .ex-asset{display:flex;align-items:center;gap:10px;min-width:0}
@@ -163,6 +163,8 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
   <header class="menuhead"><div class="mhead"><div><span class="eyebrow">QUB3 <span class="stationdivider">/</span> PILOT MENU</span><h1>Flight deck<span class="menudot">.</span></h1><p class="net" id="net">Connecting…</p></div><div class="menupilot"><label class="f cs"><span>Pilot <em id="cssaved" aria-live="polite"></em></span><input id="cs" type="text" maxlength="16" autocomplete="off" spellcheck="false" title="Type a new name and press Enter to save"></label><button class="btn pri" id="haven" disabled>Fly to the Hub</button></div></div>
   <nav class="mnav" aria-label="Menu"><button class="btn" data-go="station" hidden><b>Workshop</b><span>Craft &amp; equip</span></button><button class="btn" data-go="hangar" hidden><b>Hangar</b><span>Ship, guns &amp; paint</span></button><button class="btn" data-go="skills"><b>Skills</b><span>Levels &amp; XP</span></button><button class="btn" data-go="board"><b>Leaderboards</b><span>Human pilots</span></button><button class="btn" id="opensettings"><b>Settings</b><span>Video &amp; controls</span></button></nav><p id="dock-services-hint" class="note">Level your ship over the Hub ring, lower the gear and slow below 12 m/s. Dock for the Workshop, Hangar and Exchange.</p></header>
   <div class="menubody"><div class="menujourney">
+  <section class="flightstart" id="rim-loss" aria-labelledby="rim-loss-title" hidden><h2 id="rim-loss-title">Last Black Rim loss</h2><b>Dropped in wreck</b><p id="rim-dropped"></p><b>Returned with ship</b><p id="rim-kept"></p></section>
+  <section class="flightstart" id="order-goal" hidden><h2>Pinned buy order</h2><p id="order-goal-state"></p><button type="button" class="btn" id="review-goal">Review order at Exchange</button><button type="button" class="textbtn" id="clear-goal">Unpin</button></section>
   <section class="flightstart" id="dock-receipt" aria-labelledby="receipt-title" hidden><h2 id="receipt-title">Docking receipt</h2><p id="receipt-items"></p><strong id="receipt-xp"></strong><button type="button" class="btn" id="receipt-action">View storage</button></section>
   <section class="flightstart"><span class="eyebrow">YOUR NEXT FLIGHT</span><h2 id="journeytitle">Learn to fly</h2><p id="journeytext">A short, safe flight lesson. Explore at your own pace.</p><button class="btn" id="journeyaction" hidden>Open station</button></section>
   <details class="menudetail" id="ship-manifest" hidden><summary>Ship manifest <span id="manifest-hull"></span></summary><div class="detailbody"><strong>Fitted equipment</strong><p class="note" id="manifest-fit"></p><strong>Cargo hold</strong><p class="note" id="manifest-cargo"></p><button class="btn" id="plot-wreck" hidden>Plot Drift wreck</button></div></details>
@@ -422,7 +424,7 @@ tr.me td{background:#0f2726}
 <div id="hud" aria-hidden="true">
   <div id="hud-music" hidden><span aria-label="Now playing">♫</span><strong id="hud-song"></strong><small id="hud-music-mode"></small></div>
   <div id="qline"></div>
-  <div class="cargo"><span id="cargotxt"></span><div class="cbar"><i id="cargobar"></i></div><span id="cargoore"></span><span id="minetxt"></span></div>
+  <div class="cargo"><span id="cargotxt"></span><div class="cbar"><i id="cargobar"></i></div><span id="cargoore"></span><span id="minetxt"></span><span id="goal-progress"></span></div>
   <div class="score"><b class="a" id="sa">0</b><div class="tm"><span id="tm">6:00</span><small id="goal">first to 15</small></div><b class="e" id="se">0</b></div>
   <div id="bcs"></div>
   <div id="ping"></div>
