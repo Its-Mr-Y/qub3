@@ -113,27 +113,27 @@ async function connect(token) {
   assert.equal(state.vault[paint], 0);
   assert.ok(state.finishes.includes(paint));
   state = await buyer.act('postOrder', { action: 'post', item: 'scrap', side: 'buy', n: 10, price: 5 });
-  assert.equal(state.credits, 825);
+  assert.equal(state.credits, 822);
   const buy = (await buyer.book()).rows[0];
   await buyer.close();
   seller = await connect(a);
-  assert.equal(seller.profile.credits, 1125);
+  assert.equal(seller.profile.credits, 1118);
   state = await seller.act('postOrder', { action: 'fill', id: buy.id, n: 4 });
-  assert.equal(state.credits, 1145);
+  assert.equal(state.credits, 1137);
   assert.equal(state.vault.scrap, 11);
   const again = await connect(b);
   assert.equal(again.profile.vault.scrap, 19);
   state = await again.act('postOrder', { action: 'cancel', id: buy.id });
-  assert.equal(state.credits, 855);
+  assert.equal(state.credits, 852);
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
     const db = JSON.parse(fs.readFileSync(process.env.QUB3_DATA));
-    if (db.players[b].credits === 855 && db.marketOrders?.length === 0 && db.players[a].credits === 1145) break;
+    if (db.players[b].credits === 852 && db.marketOrders?.length === 0 && db.players[a].credits === 1137) break;
     await new Promise(r => setTimeout(r, 100));
   }
   const db = JSON.parse(fs.readFileSync(process.env.QUB3_DATA));
-  assert.equal(db.players[a].credits, 1145);
-  assert.equal(db.players[b].credits, 855);
+  assert.equal(db.players[a].credits, 1137);
+  assert.equal(db.players[b].credits, 852);
   assert.deepEqual(db.marketOrders, []);
   state = await again.request({ t: 'craft', item: 'pearlCase3' }, x => x.t === 'cg' && x.vault.pearlPigment === 0);
   assert.ok(state.vault.pearlCase3 >= 1);

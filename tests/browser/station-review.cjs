@@ -16,6 +16,7 @@ fs.writeFileSync(
     players: {
       [token]: {
         callsign: 'WorkshopPilot',
+        credits: 10,
         named: true,
         picked: true,
         tutDone: true,
@@ -306,9 +307,21 @@ const check = (ok, message) => {
   await page.locator('[data-use-item="pearlCase5"]').click();
   await page.waitForFunction(() => __q3.me.finishes.includes('pearlCase5') && !__q3.me.vault.pearlCase5);
   await page.locator('[data-list-item="mineralCase"]').click();
+  await page.locator('#post-price').fill('1000');
+  check(await page.locator('#post-submit').isDisabled(), 'Sell listing requires credits for the listing fee');
   await page.locator('#post-price').fill('25');
+  check(
+    (await page.locator('#post-total').innerText()).includes('2 cr listing tax'),
+    'Posting previews the rounded fee',
+  );
   await page.locator('#post-submit').click();
   await page.locator('[data-cancel]').waitFor();
+  await page.locator('#book-sort').selectOption('low');
+  await page.locator('#book-search').fill('no matching listing');
+  await page.getByText('No open orders match.', { exact: false }).waitFor();
+  await page.locator('#book-search').fill('pAiNt');
+  await page.locator('[data-cancel]').waitFor();
+  check((await page.locator('#book-rows').innerText()).includes('Expires'), 'Search finds a listing with its expiry');
   check(
     await page
       .locator('#book-rows')

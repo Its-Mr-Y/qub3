@@ -4705,6 +4705,8 @@ function handle(c, m) {
         item: S.VAULT_KEYS.includes(m.item) ? m.item : '',
         side: ['buy', 'sell'].includes(m.side) ? m.side : '',
         mine: m.mine === true,
+        search: typeof m.search === 'string' ? m.search.slice(0, 80) : '',
+        sort: typeof m.sort === 'string' ? m.sort.slice(0, 12) : '',
         page: Number.isSafeInteger(m.page) ? m.page : 0,
       };
       send(c, { t: 'orderBook', ...market.book(c.tok, c.bookQuery) });

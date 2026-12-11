@@ -10063,6 +10063,8 @@ function requestPostBook(page = 0) {
     t: 'postBook',
     side: $('#book-side').value,
     item: $('#book-item').value,
+    search: $('#book-search').value,
+    sort: $('#book-sort').value,
     mine: $('#book-mine').checked,
     page,
   });
@@ -10071,18 +10073,17 @@ function postTotal() {
   const item = $('#post-item').value,
     n = $('#post-n').valueAsNumber,
     price = $('#post-price').valueAsNumber;
-  const total = n * price,
-    sell = $('#post-side').value === 'sell';
-  $('#post-total').textContent =
-    `${Number.isFinite(total) ? total.toLocaleString() : 0} credits total · ${(me.vault?.[item] || 0).toLocaleString()} in vault · ${(me.credits || 0).toLocaleString()} credits available`;
+  const sell = $('#post-side').value === 'sell';
+  const valid =
+    Number.isInteger(n) && n >= 1 && n <= 10000 && Number.isInteger(price) && price >= 1 && price <= 1000000;
+  const total = valid ? n * price : 0;
+  const tax = S.marketTax(total);
+  const debit = tax + (sell ? 0 : total);
+  $('#post-total').textContent = valid
+    ? `${sell ? n.toLocaleString() + ' units' : total.toLocaleString() + ' cr'} reserved · ${tax.toLocaleString()} cr listing tax · Pay ${debit.toLocaleString()} cr now · ${(me.credits || 0).toLocaleString()} cr available · ${(me.vault?.[item] || 0).toLocaleString()} in vault`
+    : 'Enter a valid quantity and unit price.';
   $('#post-submit').disabled =
-    !dockedAtHub() ||
-    !item ||
-    !Number.isInteger(n) ||
-    !Number.isInteger(price) ||
-    n < 1 ||
-    price < 1 ||
-    (sell ? n > (me.vault?.[item] || 0) : total > me.credits);
+    !dockedAtHub() || !item || !valid || (sell && n > (me.vault?.[item] || 0)) || debit > me.credits;
 }
 function baitControls() {
   const type = $('#bait-item').value,
@@ -10148,6 +10149,12 @@ function renderPostInventory() {
     else $('#finish-preview').hidden = true;
   }
 }
+function fillQuote(order, n) {
+  const gross = n * order.price;
+  if (order.side === 'sell') return 'Buy · ' + gross.toLocaleString() + ' cr';
+  const tax = S.marketTax(gross, order.filledGross);
+  return 'Sell · receive ' + (gross - tax).toLocaleString() + ' cr (' + tax.toLocaleString() + ' cr tax)';
+}
 function renderPostRows() {
   const book = G.postBook;
   if (!book) return;
@@ -10156,9 +10163,14 @@ function renderPostRows() {
   el.innerHTML =
     book.rows
       .map(o => {
-        const verb = o.side === 'sell' ? 'Buy' : 'Sell';
-        const n = Math.max(1, Math.min(o.left, Number(entryValues.get(o.id)) || 1));
-        return `<div class="postrow" data-order="${o.id}"><b>${o.side === 'sell' ? 'For sale' : 'Wanted'}</b> ${itemCaption(o.item)} <small>${o.left} available · ${o.price.toLocaleString()} cr each</small>${o.mine ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>` : `<input type="number" aria-label="Trade quantity" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}"><button class="btn pri" data-fill="${o.id}">${verb} · ${(n * o.price).toLocaleString()} cr</button>`}</div>`;
+        const n = Math.max(1, Math.min(o.left, Math.floor(Number(entryValues.get(o.id))) || 1));
+        const expiry = new Date(o.until).toLocaleString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        return `<div class="postrow" data-order="${o.id}"><b>${o.side === 'sell' ? 'For sale' : 'Wanted'}</b> ${itemCaption(o.item)} <small>${o.left} ${o.side === 'sell' ? 'available' : 'wanted'} · ${o.price.toLocaleString()} cr each · Expires ${expiry}</small>${o.mine ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>` : `<input type="number" aria-label="Trade quantity" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}"><button class="btn pri" data-fill="${o.id}">${fillQuote(o, n)}</button>`}</div>`;
       })
       .join('') || '<p class="note">No open orders match. Place an order above.</p>';
   $('#book-page').textContent = book.page + 1 + ' / ' + book.pages;
@@ -10281,15 +10293,16 @@ $('#stpane-post').addEventListener('input', e => {
     const n = e.target.valueAsNumber,
       button = e.target.parentElement.querySelector('[data-fill]');
     button.disabled = !Number.isInteger(n) || n < 1 || n > order.left;
-    button.textContent =
-      (order.side === 'sell' ? 'Buy' : 'Sell') +
-      ' · ' +
-      (Number.isFinite(n) ? n * order.price : 0).toLocaleString() +
-      ' cr';
+    button.textContent = button.disabled ? 'Enter a valid quantity' : fillQuote(order, n);
   } else postTotal();
 });
 $('#post-side').onchange = renderPostInventory;
-for (const key of ['item', 'side', 'mine']) $('#book-' + key).onchange = () => requestPostBook();
+for (const key of ['item', 'side', 'mine', 'sort']) $('#book-' + key).onchange = () => requestPostBook();
+let bookSearchTimer;
+$('#book-search').oninput = () => {
+  clearTimeout(bookSearchTimer);
+  bookSearchTimer = setTimeout(() => requestPostBook(), 160);
+};
 $('#book-refresh').onclick = () => requestPostBook(G.postBook?.page || 0);
 $('#book-prev').onclick = () => requestPostBook(G.postBook.page - 1);
 $('#book-next').onclick = () => requestPostBook(G.postBook.page + 1);
@@ -10320,12 +10333,18 @@ $('#station').addEventListener('click', e => {
     stationTab('post');
   }
   if (d.cancel) workshopAction('postOrder', { action: 'cancel', id: d.cancel });
-  if (d.fill)
+  if (d.fill) {
+    const order = G.postBook?.rows.find(o => o.id === d.fill);
+    if (!order) return;
+    const n = e.target.closest('.postrow').querySelector('input').valueAsNumber;
+    const gross = n * order.price;
     workshopAction('postOrder', {
       action: 'fill',
       id: d.fill,
-      n: e.target.closest('.postrow').querySelector('input').valueAsNumber,
+      n,
+      minProceeds: order.side === 'buy' ? gross - S.marketTax(gross, order.filledGross) : undefined,
     });
+  }
 });
 // Local camera only. The real ship remains in the server simulation.
 const FREECAM = { pos: new T.Vector3(), angles: new T.Euler(0, 0, 0, 'YXZ'), move: new T.Vector3(), sector: null };

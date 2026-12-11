@@ -3878,6 +3878,8 @@
   const FIT_SLOTS = ['tool', 'util', 'mod', 'gun1', 'gun2'],
     fitsSlot = (it, sl) => !!it && (it.slot === sl || (it.slot === 'gun' && (sl === 'gun1' || sl === 'gun2'))),
     VAULT_KEYS = [...new Set(RAW.concat(LEGEND, Object.keys(REFINE), Object.keys(CRAFT), FISH_KEYS, TRADE_EXTRAS))];
+  // Credits are whole units. Carry rounding across fills on the same buy order.
+  const marketTax = (gross, priorGross = 0) => Math.ceil((priorGross + gross) / 20) - Math.ceil(priorGross / 20);
   function fitBonus(fit, mount) {
     const f = fit || {},
       b = { mine: MINE_T, cargo: 1, hp: 1, dmg: 1, sh: 1, g1: 1, g2: 1 };
@@ -5963,6 +5965,7 @@
     CRAFT,
     FIT_SLOTS,
     VAULT_KEYS,
+    marketTax,
     BAITS,
     BAIT_CAP,
     baitedRig,

@@ -23,11 +23,11 @@ test('escrow, partial offline settlement, final unit contention and expiry', () 
   assert.equal(JSON.stringify(order).includes('"owner"'), false);
   assert.equal(db.players.a.vault.plate, 2);
   m.act('b', { action: 'fill', id: order.id, n: 5 });
-  assert.equal(db.players.a.credits, 600);
+  assert.equal(db.players.a.credits, 594);
   assert.equal(db.players.b.vault.plate, 13);
   m.act('c', { action: 'fill', id: order.id, n: 1 });
   m.act('b', { action: 'fill', id: order.id, n: 1 });
-  assert.equal(db.players.a.credits, 620);
+  assert.equal(db.players.a.credits, 614);
   assert.equal(db.players.b.credits, 400);
   m.act('b', { action: 'post', item: 'plate', side: 'buy', n: 4, price: 25 });
   const [buy] = m.book('b').rows;
@@ -35,8 +35,8 @@ test('escrow, partial offline settlement, final unit contention and expiry', () 
   assert.equal(db.players.a.vault.plate, 0);
   assert.equal(db.players.b.vault.plate, 15);
   m.expire(buy.until + 1);
-  assert.equal(db.players.b.credits, 350);
-  assert.equal(db.players.a.credits, 670);
+  assert.equal(db.players.b.credits, 345);
+  assert.equal(db.players.a.credits, 661);
   assert.equal(m.book('a').rows.length, 0);
 });
 test('unfunded, fractional and non-owner order operations preserve escrow', () => {
@@ -56,6 +56,93 @@ test('unfunded, fractional and non-owner order operations preserve escrow', () =
   assert.equal(db.marketOrders[0].left, 8);
   m.act('a', { action: 'cancel', id });
   assert.equal(db.players.a.vault.plate, 8);
+});
+test('fees must be funded before escrow moves and remain paid after cancellation or expiry', () => {
+  const { db, market: m } = fixture();
+  for (const side of ['buy', 'sell']) {
+    const funds = side === 'buy' ? 42 : 2;
+    db.players.a.credits = funds;
+    const post = { action: 'post', item: 'plate', side, n: 1, price: 41 };
+    m.act('a', post);
+    assert.equal(db.marketOrders.length, 0);
+    assert.equal(db.players.a.vault.plate, 8);
+    assert.equal(db.players.a.credits, funds);
+    db.players.a.credits = 44;
+    const before = Date.now();
+    m.act('a', post);
+    const [order] = db.marketOrders;
+    const week = 7 * 24 * 60 * 60 * 1000;
+    assert.ok(order.until >= before + week && order.until <= Date.now() + week);
+    if (side === 'buy') m.act('a', { action: 'cancel', id: order.id });
+    else {
+      m.expire(order.until - 1);
+      assert.equal(db.marketOrders.length, 1);
+      m.expire(order.until);
+    }
+    assert.equal(db.players.a.credits, 41);
+    assert.equal(db.players.a.vault.plate, 8);
+    assert.equal(db.marketOrders.length, 0);
+  }
+});
+test('buy-side fill tax carries across partial fills and restart, including legacy orders', () => {
+  const { db, market: m } = fixture();
+  db.marketOrders.push({
+    id: 'legacy',
+    owner: 'b',
+    side: 'buy',
+    item: 'plate',
+    left: 4,
+    price: 7,
+    until: Date.now() + 1000,
+  });
+  const fill = { action: 'fill', id: 'legacy', n: 1 };
+  m.act('a', { ...fill, minProceeds: 7 });
+  assert.equal(db.marketOrders[0].left, 4);
+  m.act('a', fill);
+  assert.equal(db.players.a.credits, 506);
+  const restored = JSON.parse(JSON.stringify(db));
+  const next = tradingPost(
+    S,
+    restored,
+    () => {},
+    () => {},
+  );
+  next.act('a', fill);
+  next.act('a', { ...fill, n: 2 });
+  assert.equal(restored.players.a.credits, 526);
+  assert.equal(restored.players.b.vault.plate, 12);
+  assert.equal(restored.marketOrders.length, 0);
+});
+test('search, filters and sort are applied to the complete book before paging', () => {
+  const { db, market: m } = fixture();
+  for (let i = 1; i <= 23; i++) {
+    db.marketOrders.push({
+      id: String(i),
+      owner: i === 1 ? 'a' : 'b',
+      item: 'softBait',
+      side: 'buy',
+      price: i,
+      left: i,
+      until: 100 - i,
+    });
+  }
+  db.marketOrders.push({ id: 'other', owner: 'a', item: 'plate', side: 'sell', price: 99, left: 1, until: 101 });
+  const query = { search: '  SoFt  ', side: 'buy' };
+  for (const sort of ['high', 'quantity', 'expiry', 'best']) {
+    const book = m.book('a', { ...query, sort });
+    assert.equal(book.pages, 2);
+    assert.equal(book.rows[0].id, '23');
+    assert.equal(m.book('a', { ...query, sort, page: 1 }).rows.length, 3);
+  }
+  for (const sort of ['low', 'newest']) assert.equal(m.book('a', { ...query, sort }).rows[0].id, '1');
+  assert.equal(m.book('a', { ...query, mine: true }).rows[0].id, '1');
+  assert.equal(m.book('a', { ...query, item: 'plate' }).rows.length, 0);
+  assert.equal(m.book('a', { search: S.NAMES2.softBait || S.CRAFT.softBait.name }).pages, 2);
+  const names = m.book('a', { sort: 'item' }).rows.map(o => S.NAMES2[o.item] || S.CRAFT[o.item].name);
+  assert.deepEqual(
+    names,
+    [...names].sort((a, b) => a.localeCompare(b)),
+  );
 });
 test('five paint tiers in each family and legacy palette ownership', () => {
   const owned = { hull: ['fighter'], wep: ['laser'], shd: ['adaptive'] };

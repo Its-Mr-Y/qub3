@@ -24,7 +24,7 @@ button{cursor:pointer}
 </style><style>
 .finishsw{position:relative}.finishsw [role=tooltip]{display:none;position:absolute;z-index:8;bottom:100%;left:0;min-width:9em;padding:6px;color:var(--rarity);background:#09151e;border:1px solid var(--rarity)}.finishsw:is(:focus-visible,:hover) [role=tooltip]{display:block}
 #station .postbox{margin:12px 0;padding:14px;border:1px solid #3d5965;min-width:0}
-.postbox legend{padding:0 7px;color:#a7e2d7}.postfields,.postrow,#finish-preview:not([hidden]){display:flex;align-items:end;flex-wrap:wrap;gap:10px}.postfields label,#finish-preview label{display:grid;gap:4px;color:#bfd3d7;font-size:12px}.postfields label:has(input[type=checkbox]){display:flex;align-items:center}.postfields input[type=number],.postfields select,.postrow input{box-sizing:border-box;max-width:100%;padding:6px;color:#e6f4f5;background:#13252f;border:1px solid #4b6974}.postfields select{max-width:min(240px,72vw)}.postfields input[type=number],.postrow input{width:85px}.postrows{display:grid;gap:6px;margin:12px 0}.postrow{position:relative;align-items:center;border-left:3px solid var(--rarity,#58777e);background:#11232e;padding:8px}.postrow strong{color:var(--rarity,#d8edeb)}.postrow small{color:#b6c8cc}.postrow .itemtip{position:relative;display:inline-flex;gap:8px;align-items:center}.itemtip i{display:inline-block;width:1em;height:1em;border:1px solid #c8d4d5;background:var(--swatch)}.itemtip [role=tooltip]{display:none;position:absolute;bottom:100%;left:0;z-index:4;padding:8px;background:#09151e;border:1px solid var(--rarity);color:var(--rarity);white-space:nowrap}.itemtip:hover [role=tooltip],.itemtip:focus [role=tooltip]{display:block}#finish-preview canvas{max-width:100%;background:#101f29;border:1px solid #415966}#station .stationtabs{flex-wrap:wrap}
+.postbox legend{padding:0 7px;color:#a7e2d7}.postfields,.postrow,#finish-preview:not([hidden]){display:flex;align-items:end;flex-wrap:wrap;gap:10px}.postfields label,#finish-preview label{display:grid;gap:4px;color:#bfd3d7;font-size:12px}.postfields label:has(input[type=checkbox]){display:flex;align-items:center}.postfields input[type=number],.postfields #book-search,.postfields select,.postrow input{box-sizing:border-box;max-width:100%;padding:6px;color:#e6f4f5;background:#13252f;border:1px solid #4b6974}.postfields select{max-width:min(240px,72vw)}.postfields input[type=number],.postrow input{width:85px}.postrows{display:grid;gap:6px;margin:12px 0}.postrow{position:relative;align-items:center;border-left:3px solid var(--rarity,#58777e);background:#11232e;padding:8px}.postrow strong{color:var(--rarity,#d8edeb)}.postrow small{color:#b6c8cc}.postrow .itemtip{position:relative;display:inline-flex;gap:8px;align-items:center}.itemtip i{display:inline-block;width:1em;height:1em;border:1px solid #c8d4d5;background:var(--swatch)}.itemtip [role=tooltip]{display:none;position:absolute;bottom:100%;left:0;z-index:4;padding:8px;background:#09151e;border:1px solid var(--rarity);color:var(--rarity);white-space:nowrap}.itemtip:hover [role=tooltip],.itemtip:focus [role=tooltip]{display:block}#finish-preview canvas{max-width:100%;background:#101f29;border:1px solid #415966}#station .stationtabs{flex-wrap:wrap}
 </style></head><body>
 
 <style>
@@ -241,9 +241,9 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
   </fieldset><div id="stfit"></div>
   <fieldset class="postbox"><legend>Rig bait</legend><p id="bait-state" aria-live="polite"></p><div class="postfields"><label>Bait from vault<select id="bait-item"></select></label><label>Pieces<input id="bait-n" type="number" min="1" max="50" value="10"></label><button class="btn" id="bait-load">Attach bait</button><button class="btn" id="bait-unload">Unload</button><button class="textbtn" data-browse-craft="bait">Craft bait →</button></div><small id="bait-effect"></small></fieldset></section>
  <section data-stpane="post" id="stpane-post" role="tabpanel" aria-labelledby="sttab-post">
-  <h3>Player Trading Post</h3><p class="note">Player orders in Hub credits. Orders stay open for seven days, including while you are offline.</p>
-  <fieldset class="postbox"><legend>Place an order</legend><form id="post-form" class="postfields"><label>Order<select id="post-side"><option value="sell">Sell from vault</option><option value="buy">Fund a buy order</option></select></label><label>Item<select id="post-item"></select></label><label>Quantity<input type="number" id="post-n" min="1" max="10000" value="1" required></label><label>Credits per unit<input type="number" id="post-price" min="1" max="1000000" value="10" required></label><button class="btn pri" id="post-submit" type="submit">Place order</button></form><small id="post-total"></small></fieldset>
-  <fieldset class="postbox"><legend>Open orders</legend><div class="postfields"><label>Item<select id="book-item"></select></label><label>Show<select id="book-side"><option value="">All orders</option><option value="sell">For sale</option><option value="buy">Wanted</option></select></label><label><input id="book-mine" type="checkbox"> My orders</label><button class="btn" id="book-refresh">Refresh</button></div><div id="book-rows" class="postrows" aria-live="polite"></div><div class="postfields"><button class="btn" id="book-prev">Previous</button><span id="book-page"></span><button class="btn" id="book-next">Next</button></div></fieldset>
+  <h3>Player Trading Post</h3><p class="note">Buy and sell orders expire after seven days. Cancelling or expiring returns the remaining items or credits.</p>
+  <fieldset class="postbox"><legend>Place an order</legend><p class="note">Posting costs 5% of the full order value, rounded up to a whole credit. The listing tax is nonrefundable.</p><form id="post-form" class="postfields"><label>Order<select id="post-side"><option value="sell">Sell from vault</option><option value="buy">Fund a buy order</option></select></label><label>Item<select id="post-item"></select></label><label>Quantity<input type="number" id="post-n" min="1" max="10000" value="1" required></label><label>Credits per unit<input type="number" id="post-price" min="1" max="1000000" value="10" required></label><button class="btn pri" id="post-submit" type="submit">Place order</button></form><small id="post-total"></small></fieldset>
+  <fieldset class="postbox"><legend>Open orders</legend><p class="note">Buy a sell listing at the displayed price. Sell into a buy order and 5% is deducted from proceeds, rounded up across partial fills.</p><div class="postfields"><label>Search items<input type="text" role="searchbox" id="book-search" maxlength="80" placeholder="Item name"></label><label>Sort by<select id="book-sort"><option value="best">Best unit price by side</option><option value="low">Unit price: low to high</option><option value="high">Unit price: high to low</option><option value="quantity">Largest quantity</option><option value="expiry">Expiring soonest</option><option value="newest">Newest first</option><option value="item">Item name: A–Z</option></select></label><label>Item<select id="book-item"></select></label><label>Show<select id="book-side"><option value="">All orders</option><option value="sell">For sale</option><option value="buy">Wanted</option></select></label><label><input id="book-mine" type="checkbox"> My orders</label><button class="btn" id="book-refresh">Refresh</button></div><div id="book-rows" class="postrows" aria-live="polite"></div><div class="postfields"><button class="btn" id="book-prev">Previous</button><span id="book-page"></span><button class="btn" id="book-next">Next</button></div></fieldset>
  </section>
  <section data-stpane="sell" id="stpane-sell" role="tabpanel" aria-labelledby="sttab-sell"><h3>Sell your catch</h3><p class="note">Unload into the station first. Sold fish stay recorded in your collection.</p><div id="stfish"></div></section>
  </div>
@@ -603,7 +603,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='8e260791af';
+const BUILD='fe67d74ba9';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
@@ -10669,6 +10669,8 @@ function requestPostBook(page = 0) {
     t: 'postBook',
     side: $('#book-side').value,
     item: $('#book-item').value,
+    search: $('#book-search').value,
+    sort: $('#book-sort').value,
     mine: $('#book-mine').checked,
     page,
   });
@@ -10677,18 +10679,17 @@ function postTotal() {
   const item = $('#post-item').value,
     n = $('#post-n').valueAsNumber,
     price = $('#post-price').valueAsNumber;
-  const total = n * price,
-    sell = $('#post-side').value === 'sell';
-  $('#post-total').textContent =
-    `${Number.isFinite(total) ? total.toLocaleString() : 0} credits total · ${(me.vault?.[item] || 0).toLocaleString()} in vault · ${(me.credits || 0).toLocaleString()} credits available`;
+  const sell = $('#post-side').value === 'sell';
+  const valid =
+    Number.isInteger(n) && n >= 1 && n <= 10000 && Number.isInteger(price) && price >= 1 && price <= 1000000;
+  const total = valid ? n * price : 0;
+  const tax = S.marketTax(total);
+  const debit = tax + (sell ? 0 : total);
+  $('#post-total').textContent = valid
+    ? `${sell ? n.toLocaleString() + ' units' : total.toLocaleString() + ' cr'} reserved · ${tax.toLocaleString()} cr listing tax · Pay ${debit.toLocaleString()} cr now · ${(me.credits || 0).toLocaleString()} cr available · ${(me.vault?.[item] || 0).toLocaleString()} in vault`
+    : 'Enter a valid quantity and unit price.';
   $('#post-submit').disabled =
-    !dockedAtHub() ||
-    !item ||
-    !Number.isInteger(n) ||
-    !Number.isInteger(price) ||
-    n < 1 ||
-    price < 1 ||
-    (sell ? n > (me.vault?.[item] || 0) : total > me.credits);
+    !dockedAtHub() || !item || !valid || (sell && n > (me.vault?.[item] || 0)) || debit > me.credits;
 }
 function baitControls() {
   const type = $('#bait-item').value,
@@ -10754,6 +10755,12 @@ function renderPostInventory() {
     else $('#finish-preview').hidden = true;
   }
 }
+function fillQuote(order, n) {
+  const gross = n * order.price;
+  if (order.side === 'sell') return 'Buy · ' + gross.toLocaleString() + ' cr';
+  const tax = S.marketTax(gross, order.filledGross);
+  return 'Sell · receive ' + (gross - tax).toLocaleString() + ' cr (' + tax.toLocaleString() + ' cr tax)';
+}
 function renderPostRows() {
   const book = G.postBook;
   if (!book) return;
@@ -10762,9 +10769,14 @@ function renderPostRows() {
   el.innerHTML =
     book.rows
       .map(o => {
-        const verb = o.side === 'sell' ? 'Buy' : 'Sell';
-        const n = Math.max(1, Math.min(o.left, Number(entryValues.get(o.id)) || 1));
-        return `<div class="postrow" data-order="${o.id}"><b>${o.side === 'sell' ? 'For sale' : 'Wanted'}</b> ${itemCaption(o.item)} <small>${o.left} available · ${o.price.toLocaleString()} cr each</small>${o.mine ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>` : `<input type="number" aria-label="Trade quantity" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}"><button class="btn pri" data-fill="${o.id}">${verb} · ${(n * o.price).toLocaleString()} cr</button>`}</div>`;
+        const n = Math.max(1, Math.min(o.left, Math.floor(Number(entryValues.get(o.id))) || 1));
+        const expiry = new Date(o.until).toLocaleString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        return `<div class="postrow" data-order="${o.id}"><b>${o.side === 'sell' ? 'For sale' : 'Wanted'}</b> ${itemCaption(o.item)} <small>${o.left} ${o.side === 'sell' ? 'available' : 'wanted'} · ${o.price.toLocaleString()} cr each · Expires ${expiry}</small>${o.mine ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>` : `<input type="number" aria-label="Trade quantity" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}"><button class="btn pri" data-fill="${o.id}">${fillQuote(o, n)}</button>`}</div>`;
       })
       .join('') || '<p class="note">No open orders match. Place an order above.</p>';
   $('#book-page').textContent = book.page + 1 + ' / ' + book.pages;
@@ -10887,15 +10899,16 @@ $('#stpane-post').addEventListener('input', e => {
     const n = e.target.valueAsNumber,
       button = e.target.parentElement.querySelector('[data-fill]');
     button.disabled = !Number.isInteger(n) || n < 1 || n > order.left;
-    button.textContent =
-      (order.side === 'sell' ? 'Buy' : 'Sell') +
-      ' · ' +
-      (Number.isFinite(n) ? n * order.price : 0).toLocaleString() +
-      ' cr';
+    button.textContent = button.disabled ? 'Enter a valid quantity' : fillQuote(order, n);
   } else postTotal();
 });
 $('#post-side').onchange = renderPostInventory;
-for (const key of ['item', 'side', 'mine']) $('#book-' + key).onchange = () => requestPostBook();
+for (const key of ['item', 'side', 'mine', 'sort']) $('#book-' + key).onchange = () => requestPostBook();
+let bookSearchTimer;
+$('#book-search').oninput = () => {
+  clearTimeout(bookSearchTimer);
+  bookSearchTimer = setTimeout(() => requestPostBook(), 160);
+};
 $('#book-refresh').onclick = () => requestPostBook(G.postBook?.page || 0);
 $('#book-prev').onclick = () => requestPostBook(G.postBook.page - 1);
 $('#book-next').onclick = () => requestPostBook(G.postBook.page + 1);
@@ -10926,12 +10939,18 @@ $('#station').addEventListener('click', e => {
     stationTab('post');
   }
   if (d.cancel) workshopAction('postOrder', { action: 'cancel', id: d.cancel });
-  if (d.fill)
+  if (d.fill) {
+    const order = G.postBook?.rows.find(o => o.id === d.fill);
+    if (!order) return;
+    const n = e.target.closest('.postrow').querySelector('input').valueAsNumber;
+    const gross = n * order.price;
     workshopAction('postOrder', {
       action: 'fill',
       id: d.fill,
-      n: e.target.closest('.postrow').querySelector('input').valueAsNumber,
+      n,
+      minProceeds: order.side === 'buy' ? gross - S.marketTax(gross, order.filledGross) : undefined,
     });
+  }
 });
 // Local camera only. The real ship remains in the server simulation.
 const FREECAM = { pos: new T.Vector3(), angles: new T.Euler(0, 0, 0, 'YXZ'), move: new T.Vector3(), sector: null };
