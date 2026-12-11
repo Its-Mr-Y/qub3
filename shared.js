@@ -742,6 +742,17 @@
   }
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const SKINS = ['frog', 'bee', 'strawberry', 'carrot', 'eggplant', 'pea-pod'];
+  // Permanent pilot unlocks, separate from tradable Workshop inventory.
+  const TRAIL_RECIPES = Object.fromEntries(
+    [
+      ['ionBlue', 'Ion Blue', '#74dfff', '#2878ff'],
+      ['signalRed', 'Signal Red', '#ff927e', '#f02d48'],
+      ['arcGreen', 'Arc Green', '#acff9b', '#20bf6a'],
+      ['sodiumAmber', 'Sodium Amber', '#ffdf86', '#fc851e'],
+      ['irisViolet', 'Iris Violet', '#ebc6ff', '#9349ee'],
+      ['xenonWhite', 'Xenon White', '#ffffff', '#a9c6d8'],
+    ].map(([id, name, core, edge]) => [id, { name, core, edge, eng: 5, cost: { plate: 1 } }]),
+  );
   function cleanLo(lo) {
     lo = Object.assign({}, DEFLO, lo && typeof lo === 'object' ? lo : {});
     const out = {};
@@ -757,6 +768,7 @@
       return Number.isFinite(v) && v >= 0 && v < n ? v : d;
     };
     out.skin = SKINS.includes(lo.skin) ? lo.skin : '';
+    out.trail = typeof lo.trail === 'string' && has(TRAIL_RECIPES, lo.trail) ? lo.trail : '';
     out.paint = ix(lo.paint, PAINTS.length, 0);
     out.trim = ix(lo.trim, PAINTS.length, DEFLO.trim);
     out.gearPaint = Number.isInteger(lo.gearPaint) ? ix(lo.gearPaint, PAINTS.length, DEFLO.gearPaint) : DEFLO.gearPaint;
@@ -787,6 +799,7 @@
   function ownedLo(lo, owned, cosmetics = [], finishes = []) {
     lo = cleanLo(lo);
     if (!cosmetics.includes(lo.skin)) lo.skin = '';
+    if (!owned.trails?.includes(lo.trail)) lo.trail = '';
     for (const field of ['paint', 'trim', 'gearPaint', 'eng']) {
       const item = (field === 'eng' ? ENGINES : PAINTS)[lo[field]]?.[2];
       if (item && !finishes.includes(item)) lo[field] = DEFLO[field];
@@ -5937,6 +5950,7 @@
     hitsWorldPt,
     HAUL_K,
     ENGINES,
+    TRAIL_RECIPES,
     STARTERS,
     ROLE,
     skillAct,

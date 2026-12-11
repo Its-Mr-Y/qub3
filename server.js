@@ -178,6 +178,9 @@ function migrate(p) {
     p.owned[k] = uniq(a);
   }
   p.picked = true; // no starter choice any more: everyone has the Fighter
+  p.owned.trails = Object.keys(S.TRAIL_RECIPES).filter(
+    k => Array.isArray(p.owned.trails) && p.owned.trails.includes(k),
+  );
   p.up = S.cleanUp(p.up);
   if (p.owned.hull.length) p.lo = S.ownedLo(p.lo, p.owned, p.cosmetics, p.finishes);
   // each hull remembers its own weapons and shield
@@ -4536,6 +4539,7 @@ function handle(c, m) {
   if (m.t === 'lo') {
     if (p.owned.hull.length) {
       let lo = S.cleanLo(m.lo);
+      if (m.lo?.trail === undefined) lo.trail = p.lo.trail;
       if (lo.hull !== p.lo.hull) Object.assign(lo, { gearPaint: S.DEFLO.gearPaint }, p.los[lo.hull]);
       const next = S.ownedLo(lo, p.owned, p.cosmetics, p.finishes);
       if (
@@ -4753,8 +4757,10 @@ function handle(c, m) {
       );
     }
     if (m.t === 'craft') {
-      const it = own(S.CRAFT, m.item);
+      const trail = own(S.TRAIL_RECIPES, m.item);
+      const it = trail || own(S.CRAFT, m.item);
       if (!it) return;
+      if (trail && p.owned.trails.includes(m.item)) return note(`${it.name} is already unlocked.`);
       const lv = S.levelOf(p.skills.engineering);
       if (lv < it.eng) return note(`${it.name} needs Engineering ${it.eng} (you're ${lv}).`);
       for (const [k, n] of Object.entries(it.cost))
@@ -4765,6 +4771,14 @@ function handle(c, m) {
               .join(', ')}.`,
           );
       for (const [k, n] of Object.entries(it.cost)) p.vault[k] -= n;
+      if (trail) {
+        p.owned.trails.push(m.item);
+        ledger(c.tok, 'craft', { item: m.item, vault: neg(it.cost) });
+        save(c.tok);
+        note(`Unlocked ${it.name}. Equip your trail in the Hangar.`);
+        prof();
+        return send(c, cgMsg(p));
+      }
       p.vault[m.item] += it.yield || 1;
       if (it.slot === 'tool') PROG.event(p, 'crafted');
       ledger(c.tok, 'craft', { vault: Object.assign(neg(it.cost), { [m.item]: it.yield || 1 }) });

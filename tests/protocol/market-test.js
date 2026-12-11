@@ -14,7 +14,10 @@ if (process.argv[2] === '--seed') {
     priceV: 1,
     fitMoved: 1,
     fit: { tool: 'rig1' },
+    skills: { engineering: S.XP_AT[name === 'Miner' ? 4 : 5] },
     vault: {
+      plate: name === 'Miner' ? 1 : 5,
+      ferrite: S.REFINE.plate.n,
       softBait: 60,
       flashBait: 10,
       scrap: 15,
@@ -82,6 +85,10 @@ async function connect(token) {
 }
 (async () => {
   let seller = await connect(a);
+  assert.deepEqual(seller.profile.owned.trails, []);
+  assert.equal(seller.profile.lo.trail, '');
+  const low = await seller.request({ t: 'craft', item: 'ionBlue' }, x => x.t === 'note');
+  assert.match(low.msg, /Engineering 5/);
   let state = await seller.act('workshopItem', { action: 'loadBait', item: 'softBait', n: 50 });
   assert.equal(state.bait.n, 50);
   assert.equal(state.vault.softBait, 10);
@@ -106,6 +113,23 @@ async function connect(token) {
   const sale = (await seller.book()).rows[0];
   await seller.close();
   const buyer = await connect(b);
+  const colors = Object.keys(S.TRAIL_RECIPES);
+  assert.equal(colors.length, 6);
+  const unowned = await buyer.request({ t: 'lo', lo: { ...S.DEFLO, trail: colors[0] } }, x => x.t === 'prof');
+  assert.equal(unowned.prof.lo.trail, '');
+  for (const [i, id] of colors.entries()) {
+    if (i === 5) {
+      const missing = await buyer.request({ t: 'craft', item: id }, x => x.t === 'note');
+      assert.match(missing.msg, /1 Ferrite plate/);
+      await buyer.request({ t: 'refine', r: 'plate', n: 1 }, x => x.t === 'cg' && x.vault.plate === 1);
+    }
+    const made = await buyer.request({ t: 'craft', item: id }, x => x.t === 'prof');
+    assert.equal(made.prof.vault.plate, Math.max(0, 4 - i));
+    assert.deepEqual(made.prof.owned.trails, colors.slice(0, i + 1));
+    assert.equal(made.prof.lo.trail, '');
+    const repeat = await buyer.request({ t: 'craft', item: id }, x => x.t === 'note');
+    assert.match(repeat.msg, /already unlocked/);
+  }
   state = await buyer.act('postOrder', { action: 'fill', id: sale.id, n: 1 });
   assert.equal(state.credits, 875);
   assert.equal(state.vault[paint], 1);
@@ -139,7 +163,7 @@ async function connect(token) {
   assert.ok(state.vault.pearlCase3 >= 1);
   const index = S.FINISHES[paint].index;
   const fitted = await again.request(
-    { t: 'lo', lo: { ...S.DEFLO, paint: index, trim: index, gearPaint: index } },
+    { t: 'lo', lo: { ...S.DEFLO, paint: index, trim: index, gearPaint: index, trail: 'irisViolet' } },
     x => x.t === 'prof',
   );
   assert.equal(fitted.prof.lo.trim, index);
@@ -167,6 +191,15 @@ async function connect(token) {
   await again.close();
   const reconnected = await connect(b);
   assert.equal(reconnected.profile.lo.gearPaint, index);
+  assert.equal(reconnected.profile.lo.trail, 'irisViolet');
+  assert.deepEqual(reconnected.profile.owned.trails, colors);
+  const restored = await reconnected.request(
+    { t: 'lo', lo: { ...reconnected.profile.lo, trail: '' } },
+    x => x.t === 'prof',
+  );
+  assert.equal(restored.prof.lo.trail, '');
+  assert.equal(restored.prof.vault.plate, 0);
+  assert.deepEqual(restored.prof.owned.trails, colors);
   await reconnected.close();
   console.log(
     'PASS funded and item escrow, offline settlement, partial fill, replay, learned paint and physical rig capacity',

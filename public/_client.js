@@ -3077,8 +3077,10 @@ function buildShip(lo, teamHex, stage = 0) {
     all: sg.all,
     eng,
     visualShip: sg,
-    ecIdle: ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
-    ecBoost: ec.clone().lerp(new T.Color(0xffffff), 0.35),
+    ecIdle: lo.trail
+      ? new T.Color(S.TRAIL_RECIPES[lo.trail].edge)
+      : ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
+    ecBoost: lo.trail ? new T.Color(S.TRAIL_RECIPES[lo.trail].core) : ec.clone().lerp(new T.Color(0xffffff), 0.35),
   };
   if (sg.hullPaint || sg.trimPaint) applyShipFinish(g, VIS.active && VIS.features.materials);
   addLandingGear(g, lo);
@@ -4579,16 +4581,27 @@ const fwdOf = S.fwdOf,
   _col = new T.Color();
 const TYPECOL = { Laser: '#9ff4ff', Kinetic: '#ffd27a', Explosive: '#ff8a3d', Mixed: '#c9a2ff' };
 const wsfx = w => (w.rocket ? 'rocket' : w === WEAPONS.mag ? 'mag' : w === WEAPONS.kinetic ? 'kinetic' : 'laser');
-function makeTrail(team) {
+function updateTrailColors(s) {
+  const colors = s.trail.l.geometry.attributes.color;
+  const recipe = S.TRAIL_RECIPES[s.lo.trail];
+  const core = new T.Color(recipe?.core ?? teamCol(s));
+  const edge = recipe ? new T.Color(recipe.edge) : core;
+  const sample = new T.Color();
+  for (let i = 0; i < colors.count; i++) {
+    const age = i / colors.count;
+    sample
+      .copy(core)
+      .lerp(edge, Math.min(1, age * 3))
+      .multiplyScalar((1 - age) ** 1.5 * 0.7);
+    colors.setXYZ(i, sample.r, sample.g, sample.b);
+  }
+  colors.needsUpdate = true;
+}
+function makeTrail() {
   const n = 28,
     pos = new Float32Array(n * 3),
     col = new Float32Array(n * 3),
-    g = new T.BufferGeometry(),
-    c = new T.Color(team ? ENEMYC : ALLYC);
-  for (let i = 0; i < n; i++) {
-    const k = (1 - i / n) ** 1.5 * 0.7;
-    col.set([c.r * k, c.g * k, c.b * k], i * 3);
-  }
+    g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
   g.setAttribute('color', new T.BufferAttribute(col, 3));
   const l = new T.Line(
@@ -4653,7 +4666,8 @@ function addShip(info) {
   updateHullMounts(s);
   s.mesh.visible = s.alive;
   scene.add(s.mesh);
-  s.trail = makeTrail(s.team === G.myTeam ? 0 : 1);
+  s.trail = makeTrail();
+  updateTrailColors(s);
   s.trail.l.visible = s.alive;
   resetTrail(s);
   s.shimmer = new T.Sprite(
@@ -6266,6 +6280,7 @@ function onEvent(e) {
     s.up = e[3] || {};
     s.mount = G.sector && e[4] ? S.mountLayout(e[4]) : null;
     S.setLoadout(s, e[2]);
+    updateTrailColors(s);
     if (e[5]) Object.assign(s.st, e[5]);
     s.hp = s.st.hp;
     s.sh = s.st.sh;
@@ -8905,6 +8920,22 @@ function renderStation(opening = false) {
         ),
       )
       .join('');
+  if (cf === 'trails') {
+    $('#stcraft').innerHTML = Object.entries(S.TRAIL_RECIPES)
+      .filter(([id, it]) => !craftableOnly || (!me.owned?.trails?.includes(id) && showRecipe(it)))
+      .map(([id, it]) => {
+        const owned = me.owned?.trails?.includes(id);
+        const label = owned
+          ? 'Unlocked'
+          : L('engineering') < it.eng
+            ? `Needs Engineering ${it.eng}`
+            : meetsRequirements(it)
+              ? 'Craft'
+              : 'Missing materials';
+        return `<article class="opt craftcard"><h3>${it.name}</h3><p>Permanent thruster trail · Engineering ${it.eng}</p><div class="recipecost">${cost(it)}</div><button class="btn pri" data-craft="${id}"${owned || !meetsRequirements(it) ? ' disabled' : ''}>${label}</button></article>`;
+      })
+      .join('');
+  }
   $('#craft-empty').hidden = !craftableOnly || $('#stcraft').childElementCount > 0;
   $('#stfit').innerHTML = S.FIT_SLOTS.map(sl => {
     const own = Object.entries(S.CRAFT).filter(([k, it]) => S.fitsSlot(it, sl) && (v[k] || fit[sl] === k));
@@ -9170,6 +9201,17 @@ function renderHangar() {
   $('#o-gear-paint').innerHTML =
     sw('gearPaint', [['Factory steel', '#8299a6']], l.gearPaint, -1) + sw('gearPaint', PAINTS, l.gearPaint);
   $('#o-eng').innerHTML = sw('eng', S.ENGINES, l.eng);
+  $('#o-trail').innerHTML = [
+    ['', 'Default exhaust'],
+    ...Object.entries(S.TRAIL_RECIPES)
+      .filter(([id]) => me.owned?.trails?.includes(id))
+      .map(([id, it]) => [id, it.name]),
+  ]
+    .map(
+      ([id, name]) =>
+        `<button class="opt" data-g="trail" data-k="${id}" aria-pressed="${(l.trail || '') === id}">${name}</button>`,
+    )
+    .join('');
   $('#o-hull').innerHTML = Object.entries(HULLS)
     .map(([k, o]) => opt('hull', 'hull', k, o, 'Skill: ' + SKILLS[SHIPSKILL[k]].name + '.'))
     .join('');

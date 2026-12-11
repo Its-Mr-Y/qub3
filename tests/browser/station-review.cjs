@@ -40,12 +40,13 @@ fs.writeFileSync(
         owned: { hull: ['fighter', 'frigate'], wep: ['laser'], shd: ['adaptive'] },
         lo: { hull: 'fighter', wep: 'laser', shd: 'adaptive' },
         fitMoved: 1,
+        skills: { engineering: require('./shared')(require('three')).XP_AT[5] },
         cargo: { scrap: 3, mineralCase: 1 },
         haulAcc: 10,
         lastRimLoss: { dropped: { armor1: 1, prismBait: 2 }, kept: { armor1: 1, prismBait: 3 } },
         vault: {
           ferrite: 15,
-          plate: 1,
+          plate: 2,
           mlaser2: 1,
           plaser1: 1,
           mineralCase: 2,
@@ -164,11 +165,21 @@ const check = (ok, message) => {
     'View storage reopens the vault without identifying another canister',
   );
   await page.locator('[data-stab="craft"]').click();
+  await page.locator('[data-cfilter="trails"]').click();
+  check((await page.locator('#stcraft [data-craft]').count()) === 6, 'Workshop lists six permanent trail recipes');
+  await page.locator('[data-craft="ionBlue"]').click();
+  await page.waitForFunction(() => __q3.me.owned.trails.includes('ionBlue') && __q3.me.vault.plate === 1);
+  check(await page.locator('[data-craft="ionBlue"]').isDisabled(), 'Owned trail cannot be crafted again');
+  await page.locator('[data-cfilter="tools"]').click();
   await page.keyboard.press('Escape');
   await page.locator('[data-go="hangar"]').click();
   await page.locator('[data-g="hull"][data-k="frigate"]').click();
   await page.waitForFunction(() => __q3.me.lo.hull === 'frigate' && __q3.P.lo.hull === 'frigate');
   await page.locator('[data-htab="paint"]').click();
+  await page.locator('[data-g="trail"][data-k="ionBlue"]').click();
+  await page.waitForFunction(
+    () => __q3.P.lo.trail === 'ionBlue' && __q3.P.mesh.userData.ecBoost.getHexString() === '74dfff',
+  );
   await page.locator('#o-gear-paint [aria-label="Crimson"]').click();
   await page.waitForFunction(() => __q3.P.mesh.userData.gear.children[0].material.color.getHexString() === 'c4313b');
   check(
@@ -179,6 +190,7 @@ const check = (ok, message) => {
   await page.locator('[data-g="hull"][data-k="fighter"]').click();
   await page.waitForFunction(() => __q3.me.lo.hull === 'fighter' && __q3.P.lo.hull === 'fighter');
   await page.waitForFunction(() => __q3.P.lo.gearPaint === -1);
+  check(await page.evaluate(() => __q3.P.lo.trail === 'ionBlue'), 'Equipped trail follows a hull switch');
   await page.locator('[data-g="hull"][data-k="frigate"]').click();
   await page.waitForFunction(() => __q3.P.lo.hull === 'frigate' && __q3.P.lo.gearPaint === 3);
   await page.locator('[data-htab="paint"]').click();
@@ -242,7 +254,7 @@ const check = (ok, message) => {
   await page.locator('[data-stab="craft"]').click();
   await page.locator('[data-ctier="rig"]').selectOption('5');
   const availability = page.getByRole('checkbox', { name: 'Craftable now' });
-  await page.locator('[data-cfilter="finishes"]').focus();
+  await page.locator('[data-cfilter]').last().focus();
   await page.keyboard.press('Tab');
   check(
     await availability.evaluate(e => e === document.activeElement),

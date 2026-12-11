@@ -268,7 +268,7 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
  <p class="note" id="stnote" role="status" aria-live="polite"></p>
  <section data-stpane="vault" id="stpane-vault" role="tabpanel" aria-labelledby="sttab-vault"><h3>Your vault</h3><p class="note">Dock on the Hub ring to unload. Everything stored here is safe.</p><div class="vgrid" id="stvault"></div><h3>Paints and salvage</h3><div id="finish-inventory" class="postrows"></div><div id="finish-preview" hidden><canvas width="280" height="160" aria-label="Paint preview on current hull"></canvas><div><strong id="preview-name"></strong><label>Compare paint<select id="preview-paint"></select></label><label>Preview on <select id="preview-slot"><option value="paint">Hull</option><option value="trim">Trim</option></select></label></div></div></section>
  <section data-stpane="refine" id="stpane-refine" role="tabpanel" aria-labelledby="sttab-refine"><h3>Turn ore into parts</h3><p class="note">5 ore make 1 refined material. Start with Ferrite plates.</p><div id="strefine"></div></section>
- <section data-stpane="craft" id="stpane-craft" role="tabpanel" aria-labelledby="sttab-craft"><div class="stationintro"><h3>Craft your loadout</h3><p class="note">From your vault to your next flight.<br> Craft an item, then equip it here.</p></div><div class="craftfilters"><div class="craftcategories" role="group" aria-label="Equipment type"><button class="btn sm" data-cfilter="tools">Tools</button><button class="btn sm" data-cfilter="weapons">Weapons</button><button class="btn sm" data-cfilter="modules">Modules</button><button class="btn sm" data-cfilter="components">Components</button><button class="btn sm" data-cfilter="bait">Bait</button><button class="btn sm" data-cfilter="finishes">Finishes</button></div><label class="craftavailability"><input type="checkbox" id="craftable-only">Craftable now</label></div><div class="opts" id="stcraft"></div><div id="craft-empty" hidden><p class="note">No recipes in this category can be crafted here.</p><button class="textbtn" id="craft-show-all">Show all recipes</button></div></section>
+ <section data-stpane="craft" id="stpane-craft" role="tabpanel" aria-labelledby="sttab-craft"><div class="stationintro"><h3>Craft your loadout</h3><p class="note">From your vault to your next flight.<br> Craft an item, then equip it here.</p></div><div class="craftfilters"><div class="craftcategories" role="group" aria-label="Equipment type"><button class="btn sm" data-cfilter="tools">Tools</button><button class="btn sm" data-cfilter="weapons">Weapons</button><button class="btn sm" data-cfilter="modules">Modules</button><button class="btn sm" data-cfilter="components">Components</button><button class="btn sm" data-cfilter="bait">Bait</button><button class="btn sm" data-cfilter="finishes">Finishes</button><button class="btn sm" data-cfilter="trails">Trails</button></div><label class="craftavailability"><input type="checkbox" id="craftable-only">Craftable now</label></div><div class="opts" id="stcraft"></div><div id="craft-empty" hidden><p class="note">No recipes in this category can be crafted here.</p><button class="textbtn" id="craft-show-all">Show all recipes</button></div></section>
  <section data-stpane="equip" id="stpane-equip" role="tabpanel" aria-labelledby="sttab-equip"><h3>Prepare your ship</h3><p class="note">Crafted gear works in Haven, the Drift and Black Rim only. Arena and ranked use your Hangar loadout. Fitted items are at risk in Black Rim; storage is safe.</p>
   <fieldset id="ship-mounts"><legend>Hull mounts</legend>
    <div class="mount-options">
@@ -325,7 +325,7 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
     <div class="hpane" data-hpane="ship"><p class="note">Each ship keeps its own weapons, shield and paint.</p><div class="trialbox"><h3>Try a flight style</h3><p class="note">Private practice with bots. No purchase, rewards or progress. Your own equipment is kept.</p><div class="row"><button class="btn" data-trial="fighter">Try Fighter</button><button class="btn" data-trial="interceptor">Try Interceptor</button><button class="btn" data-trial="frigate">Try Frigate</button></div></div><div class="opts" id="o-hull"></div></div>
     <div class="hpane" data-hpane="weapons"><h3>Primary <span class="note">left click</span></h3><div class="opts" id="o-wep"></div><h3>Secondary <span class="note">right click</span></h3><div class="opts" id="o-wep2"></div></div>
     <div class="hpane" data-hpane="shield"><p class="note">Match your shield to the damage you expect. The loadout screen before each match shows the enemy mix.</p><div class="opts" id="o-shd"></div></div>
-    <div class="hpane" data-hpane="paint"><h3>Body</h3><div class="paints" id="o-paint"></div><h3>Trim</h3><div class="paints" id="o-trim"></div><h3>Landing gear</h3><div class="paints" id="o-gear-paint"></div><h3>Engines</h3><div class="paints" id="o-eng"></div><p class="note">Cockpit and stripes always show your team colour.</p></div>
+    <div class="hpane" data-hpane="paint"><h3>Body</h3><div class="paints" id="o-paint"></div><h3>Trim</h3><div class="paints" id="o-trim"></div><h3>Landing gear</h3><div class="paints" id="o-gear-paint"></div><h3>Engines</h3><div class="paints" id="o-eng"></div><h3>Thruster trail</h3><div class="opts" id="o-trail"></div><p class="note">Craft colors in Workshop → Trails at Engineering 5.</p><p class="note">Cockpit and stripes always show your team colour.</p></div>
     <div class="hpane" data-hpane="up"><p class="note">Credit upgrades count in Haven, the Drift and Black Rim only, and stack with crafted Workshop modules. Arena and ranked fly on base stats, so everyone is even.</p><div class="ups" id="o-up"></div></div>
     <div id="garden-options"></div><div class="hstats"><h3>Ranked stats</h3><div class="stats" id="stats"></div></div>
   </div>
@@ -663,7 +663,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='4659eafd2c';
+const BUILD='495265580b';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
@@ -3743,8 +3743,10 @@ function buildShip(lo, teamHex, stage = 0) {
     all: sg.all,
     eng,
     visualShip: sg,
-    ecIdle: ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
-    ecBoost: ec.clone().lerp(new T.Color(0xffffff), 0.35),
+    ecIdle: lo.trail
+      ? new T.Color(S.TRAIL_RECIPES[lo.trail].edge)
+      : ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
+    ecBoost: lo.trail ? new T.Color(S.TRAIL_RECIPES[lo.trail].core) : ec.clone().lerp(new T.Color(0xffffff), 0.35),
   };
   if (sg.hullPaint || sg.trimPaint) applyShipFinish(g, VIS.active && VIS.features.materials);
   addLandingGear(g, lo);
@@ -5245,16 +5247,27 @@ const fwdOf = S.fwdOf,
   _col = new T.Color();
 const TYPECOL = { Laser: '#9ff4ff', Kinetic: '#ffd27a', Explosive: '#ff8a3d', Mixed: '#c9a2ff' };
 const wsfx = w => (w.rocket ? 'rocket' : w === WEAPONS.mag ? 'mag' : w === WEAPONS.kinetic ? 'kinetic' : 'laser');
-function makeTrail(team) {
+function updateTrailColors(s) {
+  const colors = s.trail.l.geometry.attributes.color;
+  const recipe = S.TRAIL_RECIPES[s.lo.trail];
+  const core = new T.Color(recipe?.core ?? teamCol(s));
+  const edge = recipe ? new T.Color(recipe.edge) : core;
+  const sample = new T.Color();
+  for (let i = 0; i < colors.count; i++) {
+    const age = i / colors.count;
+    sample
+      .copy(core)
+      .lerp(edge, Math.min(1, age * 3))
+      .multiplyScalar((1 - age) ** 1.5 * 0.7);
+    colors.setXYZ(i, sample.r, sample.g, sample.b);
+  }
+  colors.needsUpdate = true;
+}
+function makeTrail() {
   const n = 28,
     pos = new Float32Array(n * 3),
     col = new Float32Array(n * 3),
-    g = new T.BufferGeometry(),
-    c = new T.Color(team ? ENEMYC : ALLYC);
-  for (let i = 0; i < n; i++) {
-    const k = (1 - i / n) ** 1.5 * 0.7;
-    col.set([c.r * k, c.g * k, c.b * k], i * 3);
-  }
+    g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
   g.setAttribute('color', new T.BufferAttribute(col, 3));
   const l = new T.Line(
@@ -5319,7 +5332,8 @@ function addShip(info) {
   updateHullMounts(s);
   s.mesh.visible = s.alive;
   scene.add(s.mesh);
-  s.trail = makeTrail(s.team === G.myTeam ? 0 : 1);
+  s.trail = makeTrail();
+  updateTrailColors(s);
   s.trail.l.visible = s.alive;
   resetTrail(s);
   s.shimmer = new T.Sprite(
@@ -6932,6 +6946,7 @@ function onEvent(e) {
     s.up = e[3] || {};
     s.mount = G.sector && e[4] ? S.mountLayout(e[4]) : null;
     S.setLoadout(s, e[2]);
+    updateTrailColors(s);
     if (e[5]) Object.assign(s.st, e[5]);
     s.hp = s.st.hp;
     s.sh = s.st.sh;
@@ -9571,6 +9586,22 @@ function renderStation(opening = false) {
         ),
       )
       .join('');
+  if (cf === 'trails') {
+    $('#stcraft').innerHTML = Object.entries(S.TRAIL_RECIPES)
+      .filter(([id, it]) => !craftableOnly || (!me.owned?.trails?.includes(id) && showRecipe(it)))
+      .map(([id, it]) => {
+        const owned = me.owned?.trails?.includes(id);
+        const label = owned
+          ? 'Unlocked'
+          : L('engineering') < it.eng
+            ? `Needs Engineering ${it.eng}`
+            : meetsRequirements(it)
+              ? 'Craft'
+              : 'Missing materials';
+        return `<article class="opt craftcard"><h3>${it.name}</h3><p>Permanent thruster trail · Engineering ${it.eng}</p><div class="recipecost">${cost(it)}</div><button class="btn pri" data-craft="${id}"${owned || !meetsRequirements(it) ? ' disabled' : ''}>${label}</button></article>`;
+      })
+      .join('');
+  }
   $('#craft-empty').hidden = !craftableOnly || $('#stcraft').childElementCount > 0;
   $('#stfit').innerHTML = S.FIT_SLOTS.map(sl => {
     const own = Object.entries(S.CRAFT).filter(([k, it]) => S.fitsSlot(it, sl) && (v[k] || fit[sl] === k));
@@ -9836,6 +9867,17 @@ function renderHangar() {
   $('#o-gear-paint').innerHTML =
     sw('gearPaint', [['Factory steel', '#8299a6']], l.gearPaint, -1) + sw('gearPaint', PAINTS, l.gearPaint);
   $('#o-eng').innerHTML = sw('eng', S.ENGINES, l.eng);
+  $('#o-trail').innerHTML = [
+    ['', 'Default exhaust'],
+    ...Object.entries(S.TRAIL_RECIPES)
+      .filter(([id]) => me.owned?.trails?.includes(id))
+      .map(([id, it]) => [id, it.name]),
+  ]
+    .map(
+      ([id, name]) =>
+        `<button class="opt" data-g="trail" data-k="${id}" aria-pressed="${(l.trail || '') === id}">${name}</button>`,
+    )
+    .join('');
   $('#o-hull').innerHTML = Object.entries(HULLS)
     .map(([k, o]) => opt('hull', 'hull', k, o, 'Skill: ' + SKILLS[SHIPSKILL[k]].name + '.'))
     .join('');
