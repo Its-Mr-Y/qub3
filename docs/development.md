@@ -4,7 +4,7 @@
 
 - Node 24 and pnpm 11.25.0 (see `package.json`). Production runs Node 20.19, so code must keep working there; CI tests both.
 - A WebGL 2 browser for interactive play.
-- Install Playwright Chromium for browser tests. On Windows, the shared launcher selects the dedicated Chromium headless shell, including for pointer-lock tests. On other platforms, set `CHROME_PATH` to override the pinned Chromium executable.
+- Install Playwright Chromium for browser tests. The Windows launcher uses the headless shell and simulates pointer-lock acquisition, release and events in each test page. Chromium can clip the physical mouse when a natively locked viewport resizes, even in headless shell. Linux CI covers native browser pointer lock. On other platforms, set `CHROME_PATH` to override the pinned Chromium executable.
 
 From the repository root:
 

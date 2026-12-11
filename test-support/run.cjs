@@ -151,6 +151,7 @@ const protectedFiles = [
 protectedFiles.push(
   'test-support/run.cjs',
   'test-support/browser.cjs',
+  'test-support/windows-pointer-lock.cjs',
   'test-support/check-browser.cjs',
   'test-support/environment.cjs',
   'test-support/environment.test.cjs',

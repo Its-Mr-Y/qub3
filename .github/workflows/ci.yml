@@ -16,6 +16,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  windows-pointer-lock:
+    name: Windows cursor isolation
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      QUB3_SOFTWARE_WEBGL: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: node test-support/check-browser.cjs
+
   regression:
     name: Software WebGL regression (shard ${{ matrix.shard }})
     # PRs validate the integration tree before merging. Main's delivery workflow
