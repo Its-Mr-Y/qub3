@@ -5241,6 +5241,15 @@ function onMsg(m) {
       G.inv = { code: m.code, from: m.from, until: performance.now() + 20000 };
       chatAdd('', `${m.from} invited you to their party. Press ${keyName(BK.accept)} within 20 s to join.`);
       break;
+    case 'testerLiveries': {
+      if (!N.acct) break;
+      N.acct.testerLiveries = m.owned;
+      renderTesterLiveries();
+      const msg = 'Tester livery earned: ' + m.added.join(', ');
+      if (G.state === 'match') centerMsg('', msg, 4);
+      else notice(msg);
+      break;
+    }
     case 'note':
       if (bigNote(m.msg)) break;
       if ($('#station').classList.contains('on')) {
@@ -9068,7 +9077,14 @@ function renderStarter() {
     return `<button class="starter" data-start="${k}"${h.lore ? ` title="${h.lore}"` : ''}><em>${tag}</em><b>${h.name}</b><p>${txt}</p><p class="skl">Skill · <b>${SKILLS[SHIPSKILL[k]].name}</b>: ${SKILLS[SHIPSKILL[k]].blurb}</p><div class="stats">${bar('Armor', h.hp + h.sh, 1900, h.hp + h.sh)}${bar('Speed', h.spd, 95, h.spd + ' m/s')}${bar('Agility', h.turn, 2.6, h.turn.toFixed(1))}</div></button>`;
   }).join('');
 }
+function renderTesterLiveries() {
+  const el = $('#tester-liveries'),
+    owned = N.acct?.testerLiveries || [];
+  el.hidden = !owned.length;
+  el.textContent = owned.length ? 'Your tester liveries · ' + owned.map(t => t.name).join(' · ') : '';
+}
 function renderHangar() {
+  renderTesterLiveries();
   renderGardenOptions();
   const l = me.lo,
     wx = o =>

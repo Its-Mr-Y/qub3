@@ -436,6 +436,7 @@ const MONITOR = require('./monitor').create({
   S,
   publicDir: PUB,
   dataDir: path.dirname(DATA),
+  onSuggestionSaved: reconcileTesterLiveries,
   pidOf,
   log,
   connections: () => [...conns].map(c => ({ ...c, monitorQueued: lobby.conns.has(c) || soloQueue.has(c) })),
@@ -4013,6 +4014,9 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
 // ---------- Steam sign-in: the desktop app sends a ticket from GetAuthTicketForWebApi; Valve tells us whose it is
 const STEAM_KEY = process.env.STEAM_KEY || '',
   STEAM_APP = +process.env.STEAM_APP || 480,
+  playtestId = Number(process.env.QUB3_STEAM_PLAYTEST_APP_ID),
+  testerGrantsOpen =
+    Number.isSafeInteger(playtestId) && playtestId > 0 && playtestId !== 480 && playtestId === STEAM_APP,
   STEAM_IDENTITY = 'qub3',
   STEAM_API =
     process.env.STEAM_API ||
@@ -4028,7 +4032,7 @@ async function steamVerify(ticket) {
     );
     const j = await r.json().catch(() => null),
       p = j && j.response && j.response.params;
-    if (p && p.result === 'OK' && /^\d{17}$/.test(String(p.steamid)))
+    if (r.ok && p && p.result === 'OK' && /^\d{17}$/.test(String(p.steamid)))
       return { id: String(p.steamid), owner: String(p.ownersteamid || p.steamid), pubBan: !!p.publisherbanned };
     return { err: (j && j.response && j.response.error && j.response.error.errordesc) || `Steam answered ${r.status}` };
   } catch (e) {
@@ -4066,6 +4070,20 @@ function refuse(c, msg, ban, kind) {
 }
 const banMsg = b =>
   `This pilot is banned${b.until ? ' until ' + new Date(b.until).toUTCString() : ''}${b.reason ? ': ' + b.reason : ''}.`;
+
+function reconcileTesterLiveries(a) {
+  if (!testerGrantsOpen || !a?.tester || a.disabled || DB.accounts[a.id] !== a || a.testerPlaytestApp !== playtestId)
+    return;
+  const pilot = DB.players[a.pilot];
+  if (!a.steam || pilot?.steam !== a.steam || DB.steam[a.steam] !== a.pilot) return;
+  if (!SITE.tester?.active?.(a.tester)) return;
+  const added = ACC.grantTesterLiveries(a, pilot.playSec || 0, MONITOR.countSuggestions(a.id));
+  if (!added.length) return;
+  save(a.pilot);
+  const owned = ACC.pub(a).testerLiveries;
+  for (const c of conns)
+    if (c.acct === a && c.tok === a.pilot) send(c, { t: 'testerLiveries', owned, added: added.map(t => t.name) });
+}
 
 async function hello(c, m) {
   let sid = null,
@@ -4126,6 +4144,17 @@ async function hello(c, m) {
     log(`pilot ${pidOf(tok)} linked to Steam ${sid}`);
   }
   if (sid) p.steamName = sname || p.steamName;
+  if (
+    testerGrantsOpen &&
+    A?.tester &&
+    sid &&
+    sid === p.steam &&
+    DB.steam[sid] === tok &&
+    (!A.steam || A.steam === sid)
+  ) {
+    A.steam = sid;
+    A.testerPlaytestApp = playtestId;
+  }
   save(tok); // not in play yet: c.tok is set below
   for (const o of conns)
     if (o !== c && o.tok === tok) {
@@ -4151,6 +4180,7 @@ async function hello(c, m) {
     b: build(),
     steam: sid ? { ok: true, name: sname || p.steamName || '' } : m.steam ? { ok: false, err: serr } : null,
   });
+  reconcileTesterLiveries(A);
 }
 
 // ---------- flood control: a token bucket per connection; normal play sends ~32 messages a second
@@ -4831,6 +4861,7 @@ setInterval(() => {
     } catch (e) {}
     if (c.prof && c.match) {
       c.prof.playSec = (c.prof.playSec || 0) + 15;
+      reconcileTesterLiveries(c.acct);
       n++;
     }
   }
@@ -4860,6 +4891,8 @@ process.on('SIGINT', () => shutdown('SIGINT'));
   for (const n of Object.keys(S.SECTORS)) sector(n);
   log(`sectors built at startup in ${Date.now() - t0} ms: ${Object.keys(S.SECTORS).join(', ')}`);
 }
+// Recover enrolled accounts after a receipt reached disk before its grant was saved.
+if (testerGrantsOpen) for (const account of Object.values(DB.accounts)) reconcileTesterLiveries(account);
 server.listen(PORT, HOST, () => log(`QUB3 server on ${HOST}:${PORT}`));
 
 // ---------- admin API: localhost only (use admin.js inside the container)

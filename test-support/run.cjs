@@ -80,6 +80,7 @@ const jobs = [
   { name: 'living-world', args: ['living-world-browser.cjs'], debug: true, softwareTimeout: 600000 },
   { name: 'fishing-browser', args: ['browser-test.cjs'], debug: true },
   { name: 'chat-access', args: ['chat-access.test.cjs'], auth: true },
+  { name: 'tester-liveries', args: ['--test', 'tester-liveries.test.cjs'], auth: true, ports: [8420, 8421] },
   { name: 'malformed-requests', args: ['--test', 'malformed-requests.test.cjs'], auth: true, ports: [8393, 8394] },
   { name: 'onboarding', args: ['onboarding-review.cjs'], debug: true, ports: [8188, 8189] },
   { name: 'station', args: ['station-review.cjs'], debug: true, ports: [8188, 8189], softwareTimeout: 600000 },

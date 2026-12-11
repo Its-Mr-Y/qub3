@@ -219,6 +219,20 @@ function ownerOf(tok) {
   for (const id in DB.accounts) if (DB.accounts[id].pilot === tok) return DB.accounts[id];
   return null;
 }
+const TESTER_LIVERIES = [
+  { id: 'flight-recorder', name: 'Flight Recorder', hours: 10, receipts: 1 },
+  { id: 'sounding-line', name: 'Sounding Line', hours: 20, receipts: 2 },
+  { id: 'redshift', name: 'Redshift', hours: 30, receipts: 3 },
+  { id: 'night-survey', name: 'Night Survey', hours: 40, receipts: 4 },
+  { id: 'event-horizon', name: 'Event Horizon', hours: 100, receipts: 10 },
+];
+function grantTesterLiveries(a, playSec, receipts) {
+  const added = TESTER_LIVERIES.filter(
+    t => playSec >= t.hours * 3600 && receipts >= t.receipts && !a.testerLiveries?.includes(t.id),
+  );
+  if (added.length) a.testerLiveries = [...(a.testerLiveries || []), ...added.map(t => t.id)];
+  return added;
+}
 function pub(a) {
   return {
     chatDisabled: !!a.chatDisabled,
@@ -226,6 +240,7 @@ function pub(a) {
     named: !!a.named,
     tester: a.testerLabel || null,
     steam: !!a.steam,
+    testerLiveries: TESTER_LIVERIES.filter(t => a.testerLiveries?.includes(t.id)).map(({ id, name }) => ({ id, name })),
   };
 }
 // called when an account's pilot connects without one (shouldn't happen) or the account is brand new
@@ -541,6 +556,7 @@ module.exports = {
   sessionKey,
   pub,
   ensurePilot,
+  grantTesterLiveries,
   setName,
   ownerOf,
   admin,
