@@ -335,25 +335,121 @@
     pearlCase: ['#c8c5b5', '#729575', '#45aaa1', '#9976bc', '#47788d'],
     salvageCase: ['#71808c', '#6a723f', '#4475b8', '#7d628c', '#302f44'],
   };
+  // Roughness and metalness diverge in two directions as rarity rises. Material
+  // profiles are shared across colors so a fleet only needs ten paint materials.
+  const surfaces = {
+    matte: [
+      ['Eggshell', 0.55, 0.13],
+      ['Satin matte', 0.66, 0.09],
+      ['Powder coat', 0.78, 0.05],
+      ['Ceramic matte', 0.89, 0.02],
+      ['Velvet ceramic', 0.98, 0.0],
+    ],
+    metal: [
+      ['Satin alloy', 0.53, 0.24],
+      ['Brushed alloy', 0.43, 0.41],
+      ['Burnished metal', 0.32, 0.59],
+      ['Polished metal', 0.22, 0.76],
+      ['Mirror alloy', 0.13, 0.92],
+    ],
+  };
   const FINISHES = {};
+  const casePools = Object.fromEntries(Object.keys(PAINT_CASES).map(k => [k, PAINT_TIERS.map(() => [])]));
+  function addPaint(key, name, color, family, tier, surface) {
+    const [finishName, roughness, metalness] = surfaces[surface][tier];
+    FINISHES[key] = { name, tier, family, index: PAINTS.length, surface, finishName, roughness, metalness };
+    PAINTS.push([name, color, key]);
+    if (family) casePools[family][tier].push(key);
+  }
+  // These original entries and the stencil occupy saved indices 22 through 37.
+  const originalSurfaces = {
+    mineralCase: ['matte', 'metal', 'metal', 'metal', 'metal'],
+    pearlCase: ['matte', 'matte', 'metal', 'metal', 'metal'],
+    salvageCase: ['matte', 'matte', 'metal', 'matte', 'metal'],
+  };
   for (const [family, names] of Object.entries(PAINT_CASES)) {
     names.slice(1).forEach((name, tier) => {
       const key = family + (tier + 1);
-      FINISHES[key] = { name, tier, family, index: PAINTS.length };
-      PAINTS.push([name, caseColors[family][tier], key]);
+      addPaint(key, name, caseColors[family][tier], family, tier, originalSurfaces[family][tier]);
+      FINISHES[key].patterned = tier >= 2;
     });
   }
-  FINISHES.squadStencil = { name: 'Hunter chevron stencil', tier: 3, index: PAINTS.length };
-  PAINTS.push(['Hunter Chevron', '#424f68', 'squadStencil']);
+  addPaint('squadStencil', 'Hunter chevron stencil', '#424f68', null, 3, 'matte');
+  FINISHES.squadStencil.patterned = true;
+  PAINTS[FINISHES.squadStencil.index][0] = 'Hunter Chevron';
+  // Append new colors in catalog order. The item key and palette index both persist in saves.
+  const newPaints = [
+    [
+      // Mk I
+      ['saltFog', 'Salt Fog', '#b5bcb7', 'pearlCase', 'matte'],
+      ['claySlip', 'Clay Slip', '#bb826e', 'mineralCase', 'matte'],
+      ['spruceDust', 'Spruce Dust', '#668778', 'salvageCase', 'matte'],
+      ['fadedIris', 'Faded Iris', '#9388ad', 'pearlCase', 'matte'],
+      ['tinBlue', 'Tin Blue', '#748ba4', 'salvageCase', 'metal'],
+      ['pennyRed', 'Penny Red', '#ad5b44', 'mineralCase', 'metal'],
+      ['brassShaving', 'Brass Shaving', '#aa925f', 'salvageCase', 'metal'],
+      ['seaGlass', 'Sea Glass', '#6ca7a5', 'pearlCase', 'metal'],
+    ],
+    [
+      // Mk II
+      ['saffronDust', 'Saffron Dust', '#d89c39', 'mineralCase', 'matte'],
+      ['orchardPlum', 'Orchard Plum', '#92516f', 'pearlCase', 'matte'],
+      ['dryLichen', 'Dry Lichen', '#9da66a', 'salvageCase', 'matte'],
+      ['stormSlate', 'Storm Slate', '#475d76', 'salvageCase', 'matte'],
+      ['riverNickel', 'River Nickel', '#8ea8b7', 'pearlCase', 'metal'],
+      ['malachiteWire', 'Malachite Wire', '#299b78', 'mineralCase', 'metal'],
+      ['roseCopper', 'Rose Copper', '#ce827c', 'mineralCase', 'metal'],
+      ['weldBlue', 'Weld Blue', '#476cc7', 'salvageCase', 'metal'],
+    ],
+    [
+      // Mk III
+      ['kilnVermilion', 'Kiln Vermilion', '#e85232', 'mineralCase', 'matte'],
+      ['tidalInk', 'Tidal Ink', '#224e68', 'pearlCase', 'matte'],
+      ['violetAsh', 'Violet Ash', '#826798', 'salvageCase', 'matte'],
+      ['celadonShell', 'Celadon Shell', '#b1d7b4', 'pearlCase', 'matte'],
+      ['blueTitanium', 'Blue Titanium', '#317ab3', 'salvageCase', 'metal'],
+      ['sulfurGold', 'Sulfur Gold', '#c0ab38', 'mineralCase', 'metal'],
+      ['abaloneRose', 'Abalone Rose', '#ce759f', 'pearlCase', 'metal'],
+      ['oxidizedTurquoise', 'Oxidized Turquoise', '#25adab', 'mineralCase', 'metal'],
+    ],
+    [
+      // Mk IV
+      ['basaltNight', 'Basalt Night', '#313747', 'mineralCase', 'matte'],
+      ['anemonePink', 'Anemone Pink', '#e04a91', 'pearlCase', 'matte'],
+      ['signalOchre', 'Signal Ochre', '#dc8824', 'salvageCase', 'matte'],
+      ['glacierMilk', 'Glacier Milk', '#c2dee3', 'pearlCase', 'matte'],
+      ['amethystFoil', 'Amethyst Foil', '#9762da', 'mineralCase', 'metal'],
+      ['petrolSteel', 'Petrol Steel', '#287b86', 'salvageCase', 'metal'],
+      ['coralSilver', 'Coral Silver', '#e9afa3', 'pearlCase', 'metal'],
+      ['moltenTopaz', 'Molten Topaz', '#eea348', 'mineralCase', 'metal'],
+    ],
+    [
+      // Mk V
+      ['eclipseCarbon', 'Eclipse Carbon', '#292a35', 'salvageCase', 'matte'],
+      ['ultramarinePorcelain', 'Ultramarine Porcelain', '#354bc5', 'mineralCase', 'matte'],
+      ['redTide', 'Red Tide', '#bc2849', 'pearlCase', 'matte'],
+      ['lunarKaolin', 'Lunar Kaolin', '#e4dfd3', 'mineralCase', 'matte'],
+      ['coronaGold', 'Corona Gold', '#efbf55', 'mineralCase', 'metal'],
+      ['deepwaterChrome', 'Deepwater Chrome', '#399ab4', 'pearlCase', 'metal'],
+      ['heliotropeChrome', 'Heliotrope Chrome', '#b367d8', 'salvageCase', 'metal'],
+      ['palladiumIce', 'Palladium Ice', '#c3d3df', 'salvageCase', 'metal'],
+    ],
+  ];
+  newPaints.forEach((rows, tier) => {
+    for (const [key, name, color, family, surface] of rows) addPaint(key, name, color, family, tier, surface);
+  });
   ENGINES.push(['Hunter Amber', '#ffa347', 'hunterGlow']);
   function rollPaint(family, random = Math.random) {
     if (!Object.hasOwn(PAINT_CASES, family)) return null;
     let roll = random() * 100;
     for (const [tier, entry] of PAINT_TIERS.entries()) {
       roll -= entry[3];
-      if (roll < 0) return family + (tier + 1);
+      if (roll < 0 || tier === PAINT_TIERS.length - 1) {
+        const pool = casePools[family][tier];
+        return pool[Math.floor(random() * pool.length)];
+      }
     }
-    return family + 5;
+    return null;
   }
   const TIERS = [
     [0, 'Bronze', '#c08a55'],

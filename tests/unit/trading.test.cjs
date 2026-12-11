@@ -72,6 +72,39 @@ test('five paint tiers in each family and legacy palette ownership', () => {
   }
   assert.equal(S.ownedLo({ ...S.DEFLO, paint: 21 }, owned).paint, 21);
 });
+test('all 40 extra paints are reachable in their family and keep saved palette positions stable', () => {
+  assert.equal(S.PAINTS.length, 78);
+  assert.equal(S.FINISHES.squadStencil.index, 37);
+  assert.equal(S.FINISHES.salvageCase5.index, 36);
+  const seen = new Set();
+  const extra = Object.values(S.FINISHES).filter(p => p.index >= 38);
+  assert.equal(new Set(extra.map(p => S.PAINTS[p.index][1])).size, 40);
+  for (const family of Object.keys(S.PAINT_CASES)) {
+    for (const roll of [0.1, 0.65, 0.9, 0.97, 0.995]) {
+      for (let n = 0; n < 48; n++) {
+        const draws = [roll, n / 48];
+        const key = S.rollPaint(family, () => draws.shift());
+        assert.equal(S.FINISHES[key].family, family);
+        assert.ok(S.VAULT_KEYS.includes(key));
+        seen.add(key);
+      }
+    }
+  }
+  assert.equal(seen.size, 55);
+  for (const surface of ['matte', 'metal']) {
+    let previous;
+    for (let tier = 0; tier < 5; tier++) {
+      const group = extra.filter(p => p.tier === tier && p.surface === surface);
+      assert.equal(group.length, 4);
+      const p = group[0];
+      if (previous) {
+        assert.ok(surface === 'matte' ? p.roughness > previous.roughness : p.roughness < previous.roughness);
+        assert.ok(surface === 'matte' ? p.metalness < previous.metalness : p.metalness > previous.metalness);
+      }
+      previous = p;
+    }
+  }
+});
 test('rig bait changes luck, strain or wait without changing the base rig', () => {
   const rig = S.CRAFT.rig1.fx.fish;
   assert.ok(S.baitedRig(rig, 'prismBait').luck > rig.luck);

@@ -6,7 +6,7 @@ function itemCaption(key) {
   if (!finish && key !== 'hunterGlow') return postName(key);
   const [mk, rarity, color] = S.PAINT_TIERS[finish?.tier ?? 3];
   const swatch = finish ? PAINTS[finish.index][1] : '#ffa347';
-  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? 'Hull and trim' : 'Engine glow'}</span></span>`;
+  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? finish.finishName + ' · Hull and trim' : 'Engine glow'}</span></span>`;
 }
 function postOptions(selector, keys, all = '') {
   const el = $(selector),
@@ -106,7 +106,13 @@ function renderPostInventory() {
       })
       .join('') ||
     '<p class="note">Unload an unidentified paint canister or rare salvage at the Hub to use it here.</p>';
-  if (G.previewFinish) drawFinish();
+  const available = postCatalog.filter(k => S.FINISHES[k] && (v[k] || me.finishes?.includes(k)));
+  postOptions('#preview-paint', available);
+  if (G.previewFinish) {
+    if (!available.includes(G.previewFinish)) G.previewFinish = available[0];
+    if (G.previewFinish) drawFinish();
+    else $('#finish-preview').hidden = true;
+  }
 }
 function renderPostRows() {
   const book = G.postBook;
@@ -125,15 +131,78 @@ function renderPostRows() {
   $('#book-prev').disabled = !book.page;
   $('#book-next').disabled = book.page + 1 >= book.pages;
 }
+let finishPreviewTarget;
+let lastFinishPreview = '';
+function renderLitFinish(sg, canvas, enhanced) {
+  const studio = new T.Scene();
+  studio.background = new T.Color('#172632');
+  studio.add(new T.Mesh(visualFinish(sg), shipFinishMaterials(sg, enhanced)), new T.Mesh(sg.glow, MAT_GLOW));
+  studio.add(new T.HemisphereLight(0xf1f7ff, 0x647486, 1.4));
+  const key = new T.DirectionalLight(0xffeee0, 1.65);
+  key.position.set(-0.55, 1, -0.8);
+  studio.add(key);
+  if (enhanced) {
+    studio.environment = visualEnvironment('hub');
+    studio.environmentIntensity = 0.65;
+  }
+  const { width, height } = canvas;
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
+  const sphere = sg.body.boundingSphere,
+    center = sphere.center;
+  camera.position
+    .set(0.95, 0.75, -1.5)
+    .normalize()
+    .multiplyScalar(sphere.radius * 3)
+    .add(center);
+  camera.lookAt(center);
+  camera.updateMatrixWorld();
+  // Fit the projected hull, including long wings or a narrow nose.
+  const bounds = new T.Box3().setFromBufferAttribute(sg.body.attributes.position);
+  bounds.applyMatrix4(camera.matrixWorldInverse);
+  const hw = Math.max((bounds.max.x - bounds.min.x) / 2, ((bounds.max.y - bounds.min.y) * width) / (2 * height)) * 1.04;
+  const hh = (hw * height) / width,
+    x = (bounds.max.x + bounds.min.x) / 2,
+    y = (bounds.max.y + bounds.min.y) / 2;
+  Object.assign(camera, { left: x - hw, right: x + hw, top: y + hh, bottom: y - hh });
+  camera.updateProjectionMatrix();
+  finishPreviewTarget ||= new T.WebGLRenderTarget(width, height, { samples: 4, colorSpace: R.outputColorSpace });
+  const prev = R.getRenderTarget(),
+    pixels = new Uint8Array(width * height * 4);
+  try {
+    R.setRenderTarget(finishPreviewTarget);
+    R.render(studio, camera);
+    R.setRenderTarget(prev);
+    R.readRenderTargetPixels(finishPreviewTarget, 0, 0, width, height, pixels);
+  } finally {
+    R.setRenderTarget(prev);
+  }
+  const context = canvas.getContext('2d'),
+    frame = context.createImageData(width, height);
+  const stride = width * 4;
+  for (let row = 0; row < height; row++)
+    frame.data.set(pixels.subarray(row * stride, (row + 1) * stride), (height - 1 - row) * stride);
+  context.putImageData(frame, 0, 0);
+}
 function drawFinish() {
   const key = G.previewFinish,
     info = S.FINISHES[key];
   if (!info) return;
   const slot = $('#preview-slot').value;
   const lo = { ...me.lo, skin: '', [slot]: info.index };
-  const vox = shipGeo(lo, 0x79c6cf, 0).all;
-  const canvas = $('#finish-preview canvas'),
-    context = canvas.getContext('2d');
+  const sg = shipGeo(lo, 0x79c6cf, 0);
+  const canvas = $('#finish-preview canvas');
+  $('#preview-paint').value = key;
+  $('#finish-preview').hidden = false;
+  $('#preview-name').textContent = info.name + ' · ' + info.finishName + ' · ' + S.HULLS[lo.hull].name;
+  const enhanced = VIS.active && VIS.features.materials;
+  const cacheKey = JSON.stringify([lo, enhanced]);
+  if (cacheKey === lastFinishPreview) return;
+  if (R && !R.isWebGPURenderer) renderLitFinish(sg, canvas, enhanced);
+  else drawVoxelSwatch(sg.all, canvas);
+  lastFinishPreview = cacheKey;
+}
+function drawVoxelSwatch(vox, canvas) {
+  const context = canvas.getContext('2d');
   const points = vox
     .map(([x, y, z, r, g, b]) => ({
       x: x - z * 0.58,
@@ -159,8 +228,6 @@ function drawFinish() {
       scale * 1.2,
     );
   }
-  $('#finish-preview').hidden = false;
-  $('#preview-name').textContent = info.name + ' · ' + S.HULLS[lo.hull].name;
 }
 $('#post-form').addEventListener('submit', e => {
   e.preventDefault();
@@ -198,6 +265,10 @@ $('#bait-load').onclick = () =>
   workshopAction('workshopItem', { action: 'loadBait', item: $('#bait-item').value, n: $('#bait-n').valueAsNumber });
 $('#bait-unload').onclick = () => workshopAction('workshopItem', { action: 'unloadBait' });
 $('#preview-slot').onchange = drawFinish;
+$('#preview-paint').onchange = e => {
+  G.previewFinish = e.target.value;
+  drawFinish();
+};
 $('#station').addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset;
   if (!d) return;
@@ -205,6 +276,7 @@ $('#station').addEventListener('click', e => {
   if (d.previewFinish) {
     G.previewFinish = d.previewFinish;
     drawFinish();
+    $('#finish-preview').scrollIntoView({ block: 'nearest' });
   }
   if (d.listItem) {
     $('#post-side').value = 'sell';

@@ -30,6 +30,8 @@ fs.writeFileSync(
           plaser1: 1,
           mineralCase: 2,
           pearlCase5: 1,
+          eclipseCarbon: 1,
+          coronaGold: 1,
           softBait: 50,
           lumen: 6,
           circuitry: 2,
@@ -236,6 +238,34 @@ const check = (ok, message) => {
   await page.waitForFunction(() => __q3.me.vault.mineralCase === 1);
   await page.locator('[data-preview-finish="pearlCase5"]').click();
   check(await page.locator('#finish-preview canvas').isVisible(), 'Legendary paint previews on the hull');
+  await page.locator('[data-preview-finish="eclipseCarbon"]').click();
+  const matteImage = await page.locator('#finish-preview canvas').evaluate(c => c.toDataURL());
+  await page.locator('[data-preview-finish="coronaGold"]').click();
+  const metallicImage = await page.locator('#finish-preview canvas').evaluate(c => c.toDataURL());
+  check(
+    matteImage !== metallicImage &&
+      (await page
+        .locator('#preview-name')
+        .innerText()
+        .then(x => x.includes('Mirror alloy'))),
+    'Lit Workshop preview distinguishes matte and mirror finishes',
+  );
+  const paintCheck = await page.evaluate(() => {
+    const q = __q3;
+    const swatches = q.me.lo;
+    const colors = q.buildShip({ ...swatches, skin: '', paint: 70, trim: 74 }, 0x79c6cf);
+    const body = colors.children[0],
+      mats = body.material;
+    // The first and fifth new Mk V entries occupy slots 70 and 74.
+    return (
+      Array.isArray(mats) &&
+      body.geometry.groups.some(g => g.materialIndex === 3) &&
+      (mats[0].isMeshPhongMaterial
+        ? mats[0].shininess < mats[3].shininess
+        : mats[0].roughness > mats[3].roughness && mats[0].metalness < mats[3].metalness)
+    );
+  });
+  check(paintCheck, 'Flight hull and trim receive independent tier-specific materials');
   await page.locator('[data-use-item="pearlCase5"]').click();
   await page.waitForFunction(() => __q3.me.finishes.includes('pearlCase5') && !__q3.me.vault.pearlCase5);
   await page.locator('[data-list-item="mineralCase"]').click();

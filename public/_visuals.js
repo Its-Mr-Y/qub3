@@ -64,6 +64,55 @@ const VIS_MATS = [
   new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.92, roughness: 0.18, envMapIntensity: 1.65 }),
   new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.08, roughness: 0.88, envMapIntensity: 0.4 }),
 ];
+const paintMaterials = new Map();
+function paintMaterial(paint, enhanced) {
+  if (!paint) return enhanced ? VIS_MATS[0] : MAT_BODY;
+  const key = paint.finishName + (enhanced ? '/physical' : '/basic');
+  if (paintMaterials.has(key)) return paintMaterials.get(key);
+  const { roughness, metalness } = paint;
+  let material;
+  if (enhanced) {
+    material = new T.MeshPhysicalMaterial({
+      vertexColors: true,
+      roughness,
+      metalness,
+      clearcoat: paint.surface === 'metal' ? 0.1 + metalness * 0.22 : (1 - roughness) * 0.11,
+      clearcoatRoughness: roughness,
+      envMapIntensity: 0.82 + metalness * 0.64,
+    });
+    material.onBeforeCompile = VIS_MATS[0].onBeforeCompile;
+    material.customProgramCacheKey = VIS_MATS[0].customProgramCacheKey;
+  } else {
+    // A directional-light highlight still distinguishes the finish on the basic renderer.
+    const strength = (1 - roughness) * 0.25 + metalness * 0.55;
+    material = new T.MeshPhongMaterial({
+      vertexColors: true,
+      shininess: 3 + 95 * (1 - roughness) ** 2,
+      specular: new T.Color(strength, strength, strength),
+    });
+  }
+  paintMaterials.set(key, material);
+  return material;
+}
+function shipFinishMaterials(sg, enhanced) {
+  if (!sg.hullPaint && !sg.trimPaint) return enhanced ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : MAT_BODY;
+  const cache = enhanced ? 'physicalMaterials' : 'basicMaterials';
+  return (sg[cache] ||= [
+    paintMaterial(sg.hullPaint, enhanced),
+    enhanced ? VIS_MATS[1] : MAT_BODY,
+    enhanced ? VIS_MATS[2] : MAT_BODY,
+    paintMaterial(sg.trimPaint, enhanced),
+  ]);
+}
+function applyShipFinish(ship, enhanced) {
+  const sg = ship.userData.visualShip,
+    body = ship.children[0];
+  const custom = (sg.hullPaint || sg.trimPaint) && VIS.features.materials;
+  const materials = enhanced || custom ? shipFinishMaterials(sg, enhanced) : MAT_BODY;
+  body.geometry = enhanced || custom ? visualFinish(sg) : sg.body;
+  ship.userData.visualMaterial = materials;
+  if (body.material !== MAT_CLOAK) body.material = materials;
+}
 const VIS_DARK = new WeakMap();
 function visualSupported() {
   return !!R && !R.isWebGPURenderer && !(typeof XR !== 'undefined' && XR.on);
@@ -156,13 +205,7 @@ function visualSync() {
   visualExtrasSync();
   scene.traverse(o => {
     const sg = o.userData.visualShip;
-    if (sg) {
-      const body = o.children[0],
-        cloaked = body.material === MAT_CLOAK;
-      o.userData.visualMaterial = finishes ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : null;
-      body.geometry = finishes ? visualFinish(sg) : sg.body;
-      if (!cloaked) body.material = o.userData.visualMaterial || MAT_BODY;
-    }
+    if (sg) applyShipFinish(o, finishes);
     shadowReceivers(o, shadows);
   });
   if (on) {

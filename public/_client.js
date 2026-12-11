@@ -3030,13 +3030,15 @@ function shipGeo(lo, teamHex, stage) {
   const body = [],
     glow = [],
     all = [],
-    finish = [[], [], []];
+    hullPaint = S.FINISHES[PAINTS[lo.paint][2]],
+    trimPaint = S.FINISHES[PAINTS[lo.trim ?? 6][2]],
+    finish = hullPaint || trimPaint ? [[], [], [], []] : [[], [], []];
   let ez = 0;
   for (const [x, y, z, kk] of list) {
     const painted = kk === 'p' || kk === 'l' ? PAINTS[lo.paint] : kk === 'd' || kk === 'm' ? PAINTS[lo.trim] : null;
     const finishInfo = painted && S.FINISHES[painted[2]];
     let c = C[kk];
-    if (finishInfo && finishInfo.tier >= 2) {
+    if (finishInfo?.patterned) {
       const vein = Math.sin(z * 0.7 + Math.abs(x) * 0.85 + y * 0.28);
       const stencil = painted[2] === 'squadStencil';
       const accent = stencil
@@ -3059,7 +3061,11 @@ function shipGeo(lo, teamHex, stage) {
       v = [x, y, z, c.r * j, c.g * j, c.b * j];
     all.push(v);
     ('ges'.includes(kk) ? glow : body).push(v);
-    if (!'ges'.includes(kk)) finish[kk === 'k' ? 2 : 'mw'.includes(kk) ? 1 : 0].push(v);
+    if (!'ges'.includes(kk)) {
+      let group = kk === 'k' ? 2 : 'mw'.includes(kk) ? 1 : 0;
+      if (finish.length === 4 && (kk === 'd' || (kk === 'm' && trimPaint))) group = 3;
+      finish[group].push(v);
+    }
     if (kk === 'e') ez = Math.max(ez, z);
   }
   g = {
@@ -3068,6 +3074,8 @@ function shipGeo(lo, teamHex, stage) {
     all,
     ez,
     finish,
+    hullPaint,
+    trimPaint,
     solid,
   };
   SHIPGEO.set(k, g);
@@ -3095,6 +3103,7 @@ function buildShip(lo, teamHex, stage = 0) {
     ecIdle: ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
     ecBoost: ec.clone().lerp(new T.Color(0xffffff), 0.35),
   };
+  if (sg.hullPaint || sg.trimPaint) applyShipFinish(g, VIS.active && VIS.features.materials);
   addLandingGear(g, lo);
   return g;
 }
@@ -9955,7 +9964,7 @@ function itemCaption(key) {
   if (!finish && key !== 'hunterGlow') return postName(key);
   const [mk, rarity, color] = S.PAINT_TIERS[finish?.tier ?? 3];
   const swatch = finish ? PAINTS[finish.index][1] : '#ffa347';
-  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? 'Hull and trim' : 'Engine glow'}</span></span>`;
+  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? finish.finishName + ' · Hull and trim' : 'Engine glow'}</span></span>`;
 }
 function postOptions(selector, keys, all = '') {
   const el = $(selector),
@@ -10055,7 +10064,13 @@ function renderPostInventory() {
       })
       .join('') ||
     '<p class="note">Unload an unidentified paint canister or rare salvage at the Hub to use it here.</p>';
-  if (G.previewFinish) drawFinish();
+  const available = postCatalog.filter(k => S.FINISHES[k] && (v[k] || me.finishes?.includes(k)));
+  postOptions('#preview-paint', available);
+  if (G.previewFinish) {
+    if (!available.includes(G.previewFinish)) G.previewFinish = available[0];
+    if (G.previewFinish) drawFinish();
+    else $('#finish-preview').hidden = true;
+  }
 }
 function renderPostRows() {
   const book = G.postBook;
@@ -10074,15 +10089,78 @@ function renderPostRows() {
   $('#book-prev').disabled = !book.page;
   $('#book-next').disabled = book.page + 1 >= book.pages;
 }
+let finishPreviewTarget;
+let lastFinishPreview = '';
+function renderLitFinish(sg, canvas, enhanced) {
+  const studio = new T.Scene();
+  studio.background = new T.Color('#172632');
+  studio.add(new T.Mesh(visualFinish(sg), shipFinishMaterials(sg, enhanced)), new T.Mesh(sg.glow, MAT_GLOW));
+  studio.add(new T.HemisphereLight(0xf1f7ff, 0x647486, 1.4));
+  const key = new T.DirectionalLight(0xffeee0, 1.65);
+  key.position.set(-0.55, 1, -0.8);
+  studio.add(key);
+  if (enhanced) {
+    studio.environment = visualEnvironment('hub');
+    studio.environmentIntensity = 0.65;
+  }
+  const { width, height } = canvas;
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
+  const sphere = sg.body.boundingSphere,
+    center = sphere.center;
+  camera.position
+    .set(0.95, 0.75, -1.5)
+    .normalize()
+    .multiplyScalar(sphere.radius * 3)
+    .add(center);
+  camera.lookAt(center);
+  camera.updateMatrixWorld();
+  // Fit the projected hull, including long wings or a narrow nose.
+  const bounds = new T.Box3().setFromBufferAttribute(sg.body.attributes.position);
+  bounds.applyMatrix4(camera.matrixWorldInverse);
+  const hw = Math.max((bounds.max.x - bounds.min.x) / 2, ((bounds.max.y - bounds.min.y) * width) / (2 * height)) * 1.04;
+  const hh = (hw * height) / width,
+    x = (bounds.max.x + bounds.min.x) / 2,
+    y = (bounds.max.y + bounds.min.y) / 2;
+  Object.assign(camera, { left: x - hw, right: x + hw, top: y + hh, bottom: y - hh });
+  camera.updateProjectionMatrix();
+  finishPreviewTarget ||= new T.WebGLRenderTarget(width, height, { samples: 4, colorSpace: R.outputColorSpace });
+  const prev = R.getRenderTarget(),
+    pixels = new Uint8Array(width * height * 4);
+  try {
+    R.setRenderTarget(finishPreviewTarget);
+    R.render(studio, camera);
+    R.setRenderTarget(prev);
+    R.readRenderTargetPixels(finishPreviewTarget, 0, 0, width, height, pixels);
+  } finally {
+    R.setRenderTarget(prev);
+  }
+  const context = canvas.getContext('2d'),
+    frame = context.createImageData(width, height);
+  const stride = width * 4;
+  for (let row = 0; row < height; row++)
+    frame.data.set(pixels.subarray(row * stride, (row + 1) * stride), (height - 1 - row) * stride);
+  context.putImageData(frame, 0, 0);
+}
 function drawFinish() {
   const key = G.previewFinish,
     info = S.FINISHES[key];
   if (!info) return;
   const slot = $('#preview-slot').value;
   const lo = { ...me.lo, skin: '', [slot]: info.index };
-  const vox = shipGeo(lo, 0x79c6cf, 0).all;
-  const canvas = $('#finish-preview canvas'),
-    context = canvas.getContext('2d');
+  const sg = shipGeo(lo, 0x79c6cf, 0);
+  const canvas = $('#finish-preview canvas');
+  $('#preview-paint').value = key;
+  $('#finish-preview').hidden = false;
+  $('#preview-name').textContent = info.name + ' · ' + info.finishName + ' · ' + S.HULLS[lo.hull].name;
+  const enhanced = VIS.active && VIS.features.materials;
+  const cacheKey = JSON.stringify([lo, enhanced]);
+  if (cacheKey === lastFinishPreview) return;
+  if (R && !R.isWebGPURenderer) renderLitFinish(sg, canvas, enhanced);
+  else drawVoxelSwatch(sg.all, canvas);
+  lastFinishPreview = cacheKey;
+}
+function drawVoxelSwatch(vox, canvas) {
+  const context = canvas.getContext('2d');
   const points = vox
     .map(([x, y, z, r, g, b]) => ({
       x: x - z * 0.58,
@@ -10108,8 +10186,6 @@ function drawFinish() {
       scale * 1.2,
     );
   }
-  $('#finish-preview').hidden = false;
-  $('#preview-name').textContent = info.name + ' · ' + S.HULLS[lo.hull].name;
 }
 $('#post-form').addEventListener('submit', e => {
   e.preventDefault();
@@ -10147,6 +10223,10 @@ $('#bait-load').onclick = () =>
   workshopAction('workshopItem', { action: 'loadBait', item: $('#bait-item').value, n: $('#bait-n').valueAsNumber });
 $('#bait-unload').onclick = () => workshopAction('workshopItem', { action: 'unloadBait' });
 $('#preview-slot').onchange = drawFinish;
+$('#preview-paint').onchange = e => {
+  G.previewFinish = e.target.value;
+  drawFinish();
+};
 $('#station').addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset;
   if (!d) return;
@@ -10154,6 +10234,7 @@ $('#station').addEventListener('click', e => {
   if (d.previewFinish) {
     G.previewFinish = d.previewFinish;
     drawFinish();
+    $('#finish-preview').scrollIntoView({ block: 'nearest' });
   }
   if (d.listItem) {
     $('#post-side').value = 'sell';
@@ -10667,6 +10748,55 @@ const VIS_MATS = [
   new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.92, roughness: 0.18, envMapIntensity: 1.65 }),
   new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.08, roughness: 0.88, envMapIntensity: 0.4 }),
 ];
+const paintMaterials = new Map();
+function paintMaterial(paint, enhanced) {
+  if (!paint) return enhanced ? VIS_MATS[0] : MAT_BODY;
+  const key = paint.finishName + (enhanced ? '/physical' : '/basic');
+  if (paintMaterials.has(key)) return paintMaterials.get(key);
+  const { roughness, metalness } = paint;
+  let material;
+  if (enhanced) {
+    material = new T.MeshPhysicalMaterial({
+      vertexColors: true,
+      roughness,
+      metalness,
+      clearcoat: paint.surface === 'metal' ? 0.1 + metalness * 0.22 : (1 - roughness) * 0.11,
+      clearcoatRoughness: roughness,
+      envMapIntensity: 0.82 + metalness * 0.64,
+    });
+    material.onBeforeCompile = VIS_MATS[0].onBeforeCompile;
+    material.customProgramCacheKey = VIS_MATS[0].customProgramCacheKey;
+  } else {
+    // A directional-light highlight still distinguishes the finish on the basic renderer.
+    const strength = (1 - roughness) * 0.25 + metalness * 0.55;
+    material = new T.MeshPhongMaterial({
+      vertexColors: true,
+      shininess: 3 + 95 * (1 - roughness) ** 2,
+      specular: new T.Color(strength, strength, strength),
+    });
+  }
+  paintMaterials.set(key, material);
+  return material;
+}
+function shipFinishMaterials(sg, enhanced) {
+  if (!sg.hullPaint && !sg.trimPaint) return enhanced ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : MAT_BODY;
+  const cache = enhanced ? 'physicalMaterials' : 'basicMaterials';
+  return (sg[cache] ||= [
+    paintMaterial(sg.hullPaint, enhanced),
+    enhanced ? VIS_MATS[1] : MAT_BODY,
+    enhanced ? VIS_MATS[2] : MAT_BODY,
+    paintMaterial(sg.trimPaint, enhanced),
+  ]);
+}
+function applyShipFinish(ship, enhanced) {
+  const sg = ship.userData.visualShip,
+    body = ship.children[0];
+  const custom = (sg.hullPaint || sg.trimPaint) && VIS.features.materials;
+  const materials = enhanced || custom ? shipFinishMaterials(sg, enhanced) : MAT_BODY;
+  body.geometry = enhanced || custom ? visualFinish(sg) : sg.body;
+  ship.userData.visualMaterial = materials;
+  if (body.material !== MAT_CLOAK) body.material = materials;
+}
 const VIS_DARK = new WeakMap();
 function visualSupported() {
   return !!R && !R.isWebGPURenderer && !(typeof XR !== 'undefined' && XR.on);
@@ -10759,13 +10889,7 @@ function visualSync() {
   visualExtrasSync();
   scene.traverse(o => {
     const sg = o.userData.visualShip;
-    if (sg) {
-      const body = o.children[0],
-        cloaked = body.material === MAT_CLOAK;
-      o.userData.visualMaterial = finishes ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : null;
-      body.geometry = finishes ? visualFinish(sg) : sg.body;
-      if (!cloaked) body.material = o.userData.visualMaterial || MAT_BODY;
-    }
+    if (sg) applyShipFinish(o, finishes);
     shadowReceivers(o, shadows);
   });
   if (on) {
