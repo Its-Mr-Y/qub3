@@ -470,7 +470,7 @@ function renderSettings() {
   <div class="sg"><h3>Bindings</h3><label class="f">Search bindings<input type="text" role="searchbox" id="binding-search" aria-controls="binding-list" placeholder="Action, key or controller button" autocomplete="off" spellcheck="false"></label><p id="binding-empty" class="note" role="status" hidden>No matching bindings.</p><table class="binds" id="binding-list"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr data-action="${a}"><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press buttons together, then release…' : padActionName(a)}</button></td></tr>`).join('')}</tbody></table>
   <p class="note">Steering is always the mouse or the ${steerStick().toLowerCase()}. Mouse wheel also changes throttle. Default utility bindings: hold View, then press D-pad up for engines or D-pad down for landing gear. To rebind, press a button or combination together, then release all buttons. Unbound actions need an assignment here.</p><div><button class="btn" id="resetbinds">Reset bindings to defaults</button></div></div>`;
   } else if (setTab === 'audio') {
-    h += `<div class="sg"><div class="row"><span><span id="music-state"></span> · <strong id="music-track"></strong></span><button class="btn" id="next-track" type="button">Next track</button></div>${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
+    h += `<div class="sg"><div class="row"><span><span id="music-state"></span> · <strong id="music-track"></strong></span><button class="btn" id="next-track" type="button">Next track</button></div>${check('shuffleMusic', 'Shuffle playlist')}${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
   } else {
     const nat = NATIVE && NCFG;
     h += visualSettingsHTML();
@@ -522,6 +522,11 @@ function applySetting(k) {
     saveMe();
     const ps = document.querySelector('[data-preset]');
     if (ps) ps.value = 'custom';
+  }
+  if (k === 'shuffleMusic') {
+    shuffleQueue = null;
+    updateMusicReadout();
+    return;
   }
   if (k === 'padSwap') {
     renderSettings();

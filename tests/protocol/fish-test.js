@@ -12,6 +12,7 @@ const WebSocket = require('ws'),
 const URL = process.env.URL || 'ws://localhost:8099/ws',
   TA = 'f'.repeat(47) + '1',
   TB = 'e'.repeat(47) + '2',
+  TC = 'd'.repeat(47) + '3',
   HAVEN = S.genField(S.SECTORS.haven.seed, S.SECTORS.haven);
 const SPOT = new T.Vector3(...require('./fish-test-spots.cjs')('haven'));
 if (process.argv[2] === '--seed') {
@@ -55,6 +56,7 @@ if (process.argv[2] === '--seed') {
           skills: { fishing: S.XP_AT[26] },
           loc: { s: 'haven', p: SPOT.toArray() },
         }),
+        [TC]: base({ callsign: 'MiningBuddy', loc: { s: 'haven', p: SPOT.toArray() } }),
       },
       bots: null,
       steam: {},
@@ -106,12 +108,17 @@ function pilot(name, tok) {
         const m = JSON.parse(d);
         if (m.t === 'match') {
           P.mode = m.mode;
+          P.sites = m.peachSites;
+          P.sharedPockets = m.peachMarks;
           P.id = m.you;
           const me = m.ships.find(s => s.id === m.you);
           P.sp = me.sp;
           P.pos = new T.Vector3(...me.p);
           P.q = new T.Quaternion(...me.q);
         }
+        if (m.t === 'peachTrail') P.trail = m;
+        if (m.t === 'peachPocket') P.pocket = m;
+        if (m.t === 'peachMark') P.mark = m;
         if (m.t === 'm') {
           P.ack = m.ack;
           P.pos = new T.Vector3(...m.p);
@@ -334,6 +341,83 @@ const facing = P => {
     }),
   );
   ok(await until(() => B.fsl.some(m => m.why === 'far'), 2000), 'flying away from the bobber snaps the line');
+  // Follow a physical dust tell, land the tracked catch, then tag and share the discovery.
+  ok(B.sites?.length >= 2, 'Haven sends dust around multiple actual overhangs');
+  if (B.sites?.length) {
+    const site = B.sites[0],
+      aim = new T.Vector3(...site.aim),
+      pocket = new T.Vector3(...site.pocket);
+    const outward = aim.clone().sub(pocket).normalize(),
+      approach = aim.clone().addScaledVector(outward, 32);
+    const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(approach, aim, new T.Vector3(0, 1, 0)));
+    B.aim = aim;
+    B.thr = 0;
+    B.fire = false;
+    B.ws.send(JSON.stringify({ t: 'tp', p: approach.toArray(), q: q.toArray() }));
+    await sleep(450);
+    await tap(B);
+    ok(
+      await until(() => B.fs?.ph === 'bite' && B.fs.tracked, 4500),
+      'aiming ahead of the dust earns a stationary tracked bite',
+    );
+    await tap(B);
+    ok(await until(() => B.fs?.ph === 'reel' && B.fs.id === 'haven_peachskip', 1500), 'tracked bite hooks Peachskip');
+    const before = B.cg.cargo.haven_peachskip,
+      flog = B.cg.flog?.haven_peachskip || 0;
+    B.fire = true;
+    await until(
+      () => {
+        if (!B.fs || B.fs.ph !== 'reel') return true;
+        if (B.fs.tn > 0.63) B.fire = false;
+        else if (B.fs.tn < 0.3) B.fire = true;
+        return false;
+      },
+      30000,
+      25,
+    );
+    B.fire = false;
+    const landedTag = await until(
+      () => B.catches.some(c => c.tag > 0) && B.cg.cargo.haven_peachskip === before + 1,
+      2000,
+    );
+    ok(landedTag, 'tracked catch is sellable by default');
+    if (landedTag) {
+      const tag = B.catches.find(c => c.tag > 0).tag;
+      B.ws.send(JSON.stringify({ t: 'fishTag', tag }));
+      B.ws.send(JSON.stringify({ t: 'fishTag', tag }));
+      ok(
+        await until(() => B.trail?.tag === tag && B.cg.cargo.haven_peachskip === before, 2500),
+        'releasing consumes one Peachskip and provides its sheltered route',
+      );
+      B.ws.send(JSON.stringify({ t: 'fishMark', tag }));
+      await sleep(150);
+      ok(!B.mark, 'sharing requires reaching the pocket');
+      if (B.trail) {
+        B.ws.send(JSON.stringify({ t: 'tp', p: aim.clone().addScaledVector(outward, 5).toArray(), q: q.toArray() }));
+        ok(await until(() => B.pocket?.tag === tag, 5000), 'following the released creature reveals the pocket');
+        B.ws.send(JSON.stringify({ t: 'fishMark', tag }));
+        ok(
+          await until(() => Array.isArray(B.mark?.p) && new T.Vector3(...B.mark.p).distanceTo(pocket) < 0.02, 1500),
+          'discovery shares the actual pocket coordinates',
+        );
+        if (B.cg.flog) ok(B.cg.flog.haven_peachskip === flog + 1, 'tagging preserves collection credit exactly once');
+        const C = pilot('C', TC);
+        await C.connect();
+        ok(
+          await until(
+            () =>
+              C.sharedPockets?.some(
+                mark => mark.by === 'FishB' && mark.rock === site.rock && mark.support === site.support,
+              ),
+            2500,
+          ),
+          'mining pilot joining Haven later receives the shared ore pocket',
+        );
+        ok(!A.mark, 'Haven discovery is scoped to its sector');
+        C.ws.close();
+      }
+    }
+  }
   console.log(fails ? `${fails} FAILED` : 'ALL PASS');
   process.exit(fails ? 1 : 0);
 })();

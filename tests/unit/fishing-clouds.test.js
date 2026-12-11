@@ -102,6 +102,7 @@ function world(sec = 'haven', full = false) {
   assert.ok(start >= 0 && end > start, 'fishing methods not found in server.js');
   const C = vm.runInNewContext('class Fishing{' + source.slice(start, end) + '};Fishing', {
     S,
+    T,
     Math: Math0,
     DB: { players: { test: p } },
     send: (_, m) => messages.push(m),
@@ -145,6 +146,87 @@ test('cloud volumes repeat exactly across client/server, fit sector bounds, and 
   }
   assert.deepEqual(S.genGasClouds('hub'), []);
   assert.deepEqual(S.genGasClouds('tdm'), []);
+});
+test('Haven dust sites lead under distinct intact overhangs and can be targeted from their open side', () => {
+  const cfg = S.SECTORS.haven,
+    field = S.genField(cfg.seed, cfg),
+    gate = new T.Vector3(...cfg.gates[0].p),
+    sites = S.peachHabitats(field, gate);
+  assert.ok(sites.length >= 2);
+  assert.deepEqual(S.peachHabitats(field, gate), sites);
+  for (const site of sites) {
+    const rock = field[site.rock],
+      aim = new T.Vector3(...site.aim),
+      pocket = new T.Vector3(...site.pocket);
+    assert.ok(rock.vox[site.support * 4 + 3] > 0, 'pocket exposes a mineable seam');
+    const outward = aim.clone().sub(pocket).normalize(),
+      approach = aim.clone().addScaledVector(outward, 14),
+      dir = outward.clone().negate();
+    assert.equal(S.fishLineBlocked(aim, pocket, [rock], null, [], null, S.FISH_HOOK_RADIUS), false);
+    assert.equal(S.peachCastSite(sites, approach, dir, 84, field, null, [], null)?.site, site);
+    assert.equal(
+      S.peachCastSite(sites, approach, dir, 84, field, new Map([[site.rock, new Set([site.support])]]), [], null),
+      null,
+    );
+    assert.equal(S.peachCastSite(sites, approach, outward, 84, field, null, [], null), null);
+  }
+});
+test('tracked bait obeys fishing level, capture, keep/release accounting and discovery before sharing', () => {
+  for (const full of [false, true]) {
+    const w = world('haven', full),
+      { m, s, p, messages, rig } = w;
+    const site = { rock: 7, support: 21, aim: [0, 0, -35], puff: [-6, 0, -35], pocket: [0, 0, -47] };
+    Object.assign(m, { peachSites: [site], peachSeq: 0, peachMarks: new Map(), bcast: msg => messages.push(msg) });
+    p.skills.fishing = 0;
+    w.cast();
+    w.step(4);
+    assert.equal(s.fish.site, null);
+    assert.equal(s.fish.ph, 'wait');
+    m.fishEnd(s, null);
+    p.skills.fishing = S.XP_AT[S.FISH.haven_peachskip.l];
+    const startXP = p.skills.fishing;
+    w.cast();
+    w.step(2.4);
+    assert.equal(s.fish.ph, 'bite');
+    m.fishHook(s, rig);
+    assert.equal(s.fish.id, 'haven_peachskip');
+    m.fishDone(s, 1);
+    const tag = messages.at(-1).tag;
+    assert.ok(tag > 0);
+    assert.equal(p.cargo.haven_peachskip, full ? 0 : 1);
+    assert.equal(p.flog.haven_peachskip, 1);
+    m.peachMark(s, tag);
+    assert.equal(m.peachMarks.size, 0);
+    m.peachDecision(s, tag + 1, true);
+    assert.equal(s.peachOffer.tag, tag);
+    m.peachDecision(s, tag, true);
+    assert.equal(messages.at(-1).t, 'peachTrail');
+    assert.equal(p.cargo.haven_peachskip, 0);
+    m.peachDecision(s, tag, true);
+    assert.equal(messages.filter(x => x.t === 'peachTrail').length, 1);
+    assert.equal(p.skills.fishing, startXP + S.fishXP('haven_peachskip'));
+    assert.equal(p.flog.haven_peachskip, 1);
+    m.t += 20;
+    m.peachFollows();
+    assert.ok(!s.peachDiscovery);
+    s.pos.set(...site.pocket);
+    m.peachFollows();
+    assert.equal(messages.at(-1).t, 'peachPocket');
+    m.peachMark(s, tag);
+    m.peachMark(s, tag);
+    assert.equal(m.peachMarks.size, 1);
+    assert.equal(messages.filter(x => x.t === 'peachMark').length, 1);
+    s.pos.set(0, 0, 0);
+    w.cast();
+    w.step(2.4);
+    m.fishHook(s, rig);
+    m.fishDone(s, 1);
+    const next = messages.at(-1).tag;
+    m.peachDecision(s, next, false);
+    m.peachDecision(s, next, true);
+    assert.equal(p.cargo.haven_peachskip, full ? 0 : 1);
+    assert.equal(p.flog.haven_peachskip, 2);
+  }
 });
 test('all rigs cast into empty space in every fitted sector, even with a full hold; Hub refuses', () => {
   for (const sec of ['haven', 'drift', 'rim'])

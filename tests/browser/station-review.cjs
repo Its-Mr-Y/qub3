@@ -215,6 +215,22 @@ const check = (ok, message) => {
   await page.locator('[data-fit="tool"]').selectOption('rig1');
   await page.waitForFunction(() => __q3.me.fit.tool === 'rig1');
   await page.screenshot({ animations: 'disabled', path: path.join(out, 'equipment-desktop.png') });
+  check((await page.locator('#hold-mount').inputValue()) === 'center', 'Existing pilot starts with a center hold');
+  await page.locator('#hold-mount').selectOption('racks');
+  await page.waitForFunction(
+    () => __q3.P.mount?.hold === 'racks' && __q3.P.mesh.userData.mountParts?.children.length > 0,
+  );
+  await page.locator('#winch-mount').selectOption('starboard');
+  await page.waitForFunction(() => __q3.P.mount?.winch === 'starboard' && __q3.me.mounts.fighter.winch === 'starboard');
+  check(
+    /130 cargo/.test(await page.locator('#mount-readout').innerText()),
+    'Outboard racks show the server-authoritative fighter capacity',
+  );
+  check(
+    (await page.locator('#winch-mount').inputValue()) === 'starboard',
+    'Socket selection follows the server response',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'fighter-mounts.png') });
   await page.locator('[data-browse-craft="tools"]').click();
   check(await page.locator('#stpane-craft').isVisible(), 'Equipment slots link to the relevant crafting category');
   await page.locator('#sttab-craft').focus();

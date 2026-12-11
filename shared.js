@@ -3131,6 +3131,59 @@
   function gasAt(clouds, p) {
     return (clouds || []).find(c => p.distanceToSquared(c.c) < c.r * c.r) || null;
   }
+  // A Peachskip's dust crosses the mouth of a real, open voxel ledge. The route
+  // back under the ledge is wide enough for the fish even before any rock is mined.
+  function peachHabitats(field, gate) {
+    const sites = [];
+    for (const rock of [...field].sort((a, b) => a.c.distanceToSquared(gate) - b.c.distanceToSquared(gate))) {
+      if (rock.r < 12 || sites.some(site => rock.c.distanceToSquared(new T.Vector3(...site.pocket)) < 150 * 150))
+        continue;
+      for (let i = 0; i < rock.n; i++) {
+        // Following a released fish pays off for miners: its roof is an exposed seam.
+        if (rock.vox[i * 4 + 3] === 0) continue;
+        const x = rock.vox[i * 4],
+          y = rock.vox[i * 4 + 1],
+          z = rock.vox[i * 4 + 2];
+        if (rock.idx.has(vkey(x, y - 1, z)) || rock.idx.has(vkey(x, y - 2, z))) continue;
+        // Reject thin tips: the roof must also cover the recess beside the fish.
+        const dx = Math.abs(x) >= Math.abs(z) ? Math.sign(x) || 1 : 0,
+          dz = dx ? 0 : Math.sign(z) || 1;
+        if (!rock.idx.has(vkey(x - dx, y, z - dz))) continue;
+        const pocket = new T.Vector3(x, y - 2.4, z).multiplyScalar(AST_V).add(rock.c);
+        const outward = new T.Vector3(dx, 0, dz),
+          side = new T.Vector3(-dz, 0, dx);
+        const aim = pocket.clone().addScaledVector(outward, 12),
+          puff = aim.clone().addScaledVector(side, -6);
+        const entrance = aim.clone().addScaledVector(outward, 14);
+        if (
+          fishLineBlocked(pocket, entrance, [rock], null, [], null, 1.65) ||
+          fishLineBlocked(puff, aim, [rock], null, [], null, 1.65)
+        )
+          continue;
+        sites.push({ rock: rock.id, support: i, puff: puff.toArray(), aim: aim.toArray(), pocket: pocket.toArray() });
+        break;
+      }
+      if (sites.length >= 12) break;
+    }
+    return sites;
+  }
+
+  function peachCastSite(sites, anchor, dir, reach, rocks, mined, ships, owner) {
+    for (const site of sites || []) {
+      if (mined?.get(site.rock)?.has(site.support)) continue;
+      const b = new T.Vector3(...site.aim),
+        delta = b.clone().sub(owner?.pos || anchor),
+        along = delta.dot(dir);
+      if (
+        along < 2 ||
+        b.distanceToSquared(anchor) > reach * reach ||
+        delta.addScaledVector(dir, -along).lengthSq() > 16
+      )
+        continue;
+      if (!fishLineBlocked(anchor, b, rocks, mined, ships, owner, FISH_HOOK_RADIUS)) return { site, b };
+    }
+    return null;
+  }
   const FISH_TOW_SPEED = 1,
     FISH_CAST_TIME = 1.3,
     FISH_HOOK_RADIUS = 1.6;
@@ -3316,10 +3369,19 @@
     F.ropeBlocked = F.ropeLength > budget;
     return F.ropeBlocked ? null : pts;
   }
+  function winchOffset(hull, mount) {
+    const h = HULLS[hull] || HULLS.fighter;
+    const side = mount?.winch === 'port' ? -1 : mount?.winch === 'starboard' ? 1 : 0;
+    return side * h.r * h.size * 0.58;
+  }
   function fishAnchor(s, pos = s.pos, q = s.q) {
     const h = HULLS[s.lo?.hull] || HULLS.fighter,
       depth = GEAR_SKIN_DEPTH[s.lo?.skin];
-    return new T.Vector3(0, -(depth === undefined ? GEAR_DEPTH[s.lo?.hull] || 1.05 : depth * h.r) * h.size - 0.24, 0.3)
+    return new T.Vector3(
+      winchOffset(s.lo?.hull, s.mount),
+      -(depth === undefined ? GEAR_DEPTH[s.lo?.hull] || 1.05 : depth * h.r) * h.size - 0.24,
+      0.3,
+    )
       .applyQuaternion(q || new T.Quaternion())
       .add(pos);
   }
@@ -3597,7 +3659,7 @@
   const FIT_SLOTS = ['tool', 'util', 'mod', 'gun1', 'gun2'],
     fitsSlot = (it, sl) => !!it && (it.slot === sl || (it.slot === 'gun' && (sl === 'gun1' || sl === 'gun2'))),
     VAULT_KEYS = RAW.concat(LEGEND, Object.keys(REFINE), Object.keys(CRAFT), FISH_KEYS);
-  function fitBonus(fit) {
+  function fitBonus(fit, mount) {
     const f = fit || {},
       b = { mine: MINE_T, cargo: 1, hp: 1, dmg: 1, sh: 1, g1: 1, g2: 1 };
     for (const sl of FIT_SLOTS) {
@@ -3606,6 +3668,7 @@
       if (it.slot === 'gun') b[sl === 'gun1' ? 'g1' : 'g2'] = it.fx.wdmg;
       else Object.assign(b, it.fx);
     }
+    if (mount?.hold === 'racks' && CRAFT[f.mod]?.fam === 'sboost') b.sh *= 1.1;
     return b;
   }
   // sector loadout: a fitted crafted gun replaces that gun
@@ -4069,10 +4132,25 @@
     while (l < SKILL_MAX && xp >= XP_AT[l + 1]) l++;
     return l;
   }
-  function cargoCap(hull, haul, fit) {
+  const DEFAULT_MOUNT = Object.freeze({ hold: 'center', winch: 'center' });
+  function mountLayout(value) {
+    return {
+      hold: value?.hold === 'racks' ? 'racks' : 'center',
+      winch: ['port', 'starboard'].includes(value?.winch) ? value.winch : 'center',
+    };
+  }
+  function mountHandling(hull, mount, cargoUnits) {
+    const load = clamp((cargoUnits || 0) / (CARGO[hull] || 100), 0, 3),
+      outboard = mount?.hold === 'racks';
+    return { brake: 1 / (1 + 0.35 * load), turn: 1 / (1 + (outboard ? 0.08 : 0) + (outboard ? 0.38 : 0.06) * load) };
+  }
+  function cargoCap(hull, haul, fit, mount) {
     const L = levelOf(haul || 0);
     return Math.round(
-      (CARGO[hull] || 100) * (1 + (L >= 40 ? 0.5 : L >= 25 ? 0.3 : L >= 10 ? 0.15 : 0)) * fitBonus(fit).cargo,
+      (CARGO[hull] || 100) *
+        (1 + (L >= 40 ? 0.5 : L >= 25 ? 0.3 : L >= 10 ? 0.15 : 0)) *
+        fitBonus(fit).cargo *
+        (mount?.hold === 'racks' ? 1.3 : 1),
     );
   }
   const vkey = (x, y, z) => ((x + 128) << 16) | ((y + 128) << 8) | (z + 128);
@@ -4775,6 +4853,16 @@
     }
     return null;
   }
+  // The first span gives the force at the hull, including when the line bends around rock.
+  function winchLoad(fish) {
+    if (fish?.ph !== 'reel' || !fish.rope || fish.rope.length < 2 || !(fish.tn > 0)) return null;
+    const pull = new T.Vector3().subVectors(fish.rope[1], fish.rope[0]);
+    if (pull.lengthSq() < 0.0001) return null;
+    return pull
+      .normalize()
+      .multiplyScalar(clamp(fish.tn, 0, 1))
+      .toArray();
+  }
   function fly(s, dt, c) {
     s.boostCooldown = Math.max(0, (s.boostCooldown || 0) - dt);
     if (s.hub) {
@@ -4783,6 +4871,17 @@
     } else if (s.free <= 0 && s.boostE <= 0 && !s.boostCooldown) s.boostCooldown = BOOST_RECOVERY;
     if (c.engineOff !== undefined) s.engineOff = !!c.engineOff;
     if (c.gearDown !== undefined) s.gearDown = !!c.gearDown;
+    const handling = s.mount ? mountHandling(s.lo.hull, s.mount, s.cargoUnits) : null;
+    if (s.mount && s.winchLoad) {
+      _gd.fromArray(s.winchLoad);
+      s.vel.addScaledVector(_gd, dt * 4 * handling.brake);
+      const arm = winchOffset(s.lo.hull, s.mount) / s.r;
+      if (arm) {
+        _gd.applyQuaternion(_q.copy(s.q).invert());
+        _e.set(0, -arm * _gd.z * dt * 0.85 * handling.turn, arm * _gd.y * dt * 0.85 * handling.turn);
+        s.q.multiply(_q.setFromEuler(_e)).normalize();
+      }
+    }
     if (s.engineOff) {
       s.thr = 0;
       s.boosting = false;
@@ -4816,7 +4915,7 @@
       sg = s.sgT > 0,
       rm = s.rmT > 0,
       th = s.thT > 0,
-      turn = st.turn * (s.boosting ? 0.85 : 1) * (sg ? SG_TURN : 1) * (rm ? RM_TURN : 1),
+      turn = st.turn * (s.boosting ? 0.85 : 1) * (sg ? SG_TURN : 1) * (rm ? RM_TURN : 1) * (handling?.turn ?? 1),
       sm = (sg ? SG_SPD : 1) * (s.actT > 0 && s.lo.hull === 'harpoon' ? TH_SELF : 1);
     s.av.x = lerp(s.av.x, c.pitch * turn, k);
     s.av.y = lerp(s.av.y, c.yaw * turn, k);
@@ -4832,7 +4931,7 @@
       s.boostE = Math.min(1, s.boostE + dt * 0.13);
       const speed = s.vel.length();
       if (speed > 0) {
-        const decel = st.spd * BRAKE_RATE,
+        const decel = st.spd * BRAKE_RATE * (handling?.brake ?? 1),
           t = Math.min(dt, speed / decel);
         s.pos.addScaledVector(s.vel, t - (0.5 * decel * t * t) / speed);
         s.vel.multiplyScalar(Math.max(0, speed - decel * dt) / speed);
@@ -5483,7 +5582,20 @@
     }
     return c;
   }
+  const MUSIC_TRACKS = [
+    { title: 'Enigma', src: '/music/enigma.wav' },
+    { title: 'Stalled', src: '/music/stalled.wav' },
+    { title: 'Fling', src: '/music/fling.mp3' },
+  ];
   return {
+    MUSIC_TRACKS,
+    DEFAULT_MOUNT,
+    mountLayout,
+    mountHandling,
+    winchOffset,
+    winchLoad,
+    peachHabitats,
+    peachCastSite,
     targetable,
     BRAKE_RATE,
     BOOST_RECOVERY,

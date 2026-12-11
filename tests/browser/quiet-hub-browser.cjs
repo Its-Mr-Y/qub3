@@ -237,6 +237,7 @@ async function tp(page, p) {
   await a.keyboard.up('w');
   assert.ok(await a.evaluate(() => __q3.P.vel.length() > 5));
   await a.keyboard.press('Escape');
+  await a.locator('#menu.on').waitFor();
   assert.equal(await a.locator('#enginemenu,#enginebutton').count(), 0);
   await a.keyboard.press('Escape');
   await a.waitForFunction(() => !document.querySelector('.screen.on'));

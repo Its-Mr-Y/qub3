@@ -130,6 +130,7 @@ function applyProf(p, quiet) {
     'vault',
     'cargo',
     'fit',
+    'mounts',
     'flog',
     'project',
     'projectRewards',

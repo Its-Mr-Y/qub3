@@ -68,6 +68,126 @@ async function pageFor(token, viewport = { width: 1440, height: 1000 }) {
   );
   return page;
 }
+async function peachskipTracking(angler) {
+  await angler.evaluate(() => {
+    const q = __q3;
+    q.K.Mouse0 = false;
+    q.P.thr = 0;
+    q.G.cur.x = q.G.cur.y = 0;
+    if (!q.G.engineOff) q.toggleEngine();
+  });
+  await angler.waitForFunction(() => __q3.P.engineOff);
+  const habitat = await angler.evaluate(() => {
+    const q = __q3,
+      T = THREE,
+      S = QUB3,
+      ship = q.P,
+      rocks = q.G.field.concat(q.G.hulks || []);
+    const sites = S.peachHabitats(q.G.field, new T.Vector3(...S.SECTORS.haven.gates[0].p));
+    if (q.G.peach.sites.length < 2) throw Error('Expected multiple Haven habitats');
+    for (const site of sites) {
+      const aim = new T.Vector3(...site.aim),
+        outward = aim
+          .clone()
+          .sub(new T.Vector3(...site.pocket))
+          .normalize();
+      const dir = outward.clone().negate(),
+        rot = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, -1), dir);
+      const position = aim.clone().addScaledVector(outward, 35);
+      const origin = S.fishAnchor(ship, position, rot);
+      const body = { pos: position.clone(), r: ship.r, vel: new T.Vector3() };
+      S.collide(body, rocks, () => {}, q.G.bound, q.G.mined);
+      if (
+        body.pos.distanceTo(position) > 0.01 ||
+        !S.peachCastSite(
+          [site],
+          origin,
+          dir,
+          100,
+          rocks,
+          q.G.mined,
+          q.G.ships.filter(s => s !== ship),
+          body,
+        )
+      )
+        continue;
+      q.send({ t: 'tp', p: position.toArray(), q: rot.toArray() });
+      q.N.pend = [];
+      q.N.out = [];
+      ship.pos.copy(position);
+      ship.vpos.copy(position);
+      ship.q.copy(rot);
+      ship.vq.copy(rot);
+      ship.vel.set(0, 0, 0);
+      ship.av.set(0, 0, 0);
+      ship.corr.set(0, 0, 0);
+      return { rock: site.rock, pocket: site.pocket };
+    }
+    throw Error('No clear approach to a Haven overhang');
+  });
+  await angler.waitForFunction(rock => {
+    const site = __q3.G.peach.near,
+      untilNext = site?.nextPuff - performance.now();
+    return (
+      site?.rock === rock &&
+      !document.querySelector('#fishcard').classList.contains('on') &&
+      untilNext > 900 &&
+      untilNext < 1200
+    );
+  }, habitat.rock);
+  await angler.screenshot({ path: path.join(out, 'peachskip-overhang.png') });
+  await angler.evaluate(() => {
+    __q3.K.Mouse0 = true;
+  });
+  await angler.waitForFunction(() => __q3.G.fish?.tracked && __q3.G.fish.ph === 'wait');
+  await angler.evaluate(() => {
+    __q3.K.Mouse0 = false;
+  });
+  await angler.waitForFunction(() => __q3.G.fish?.ph === 'bite');
+  await angler.evaluate(() => {
+    const q = __q3;
+    q.K.Mouse0 = true;
+    const reeling = setInterval(() => {
+      const f = q.G.fish;
+      if (!f) {
+        q.K.Mouse0 = false;
+        clearInterval(reeling);
+      } else if (f.ph === 'reel') {
+        if (f.tn > 0.62) q.K.Mouse0 = false;
+        else if (f.tn < 0.3) q.K.Mouse0 = true;
+      }
+    }, 35);
+  });
+  await angler.waitForFunction(
+    () => __q3.G.peach.offer && /Tag and release/.test(document.querySelector('#hackhint').textContent),
+    null,
+    { timeout: 30000 },
+  );
+  await angler.screenshot({ path: path.join(out, 'peachskip-tag-offer.png') });
+  const carried = await angler.evaluate(() => __q3.me.cargo.haven_peachskip);
+  await angler.keyboard.press('h');
+  await angler.waitForFunction(() => __q3.G.peach.trail?.creature.parent === __q3.scene);
+  await angler.waitForFunction(n => __q3.me.cargo.haven_peachskip === n - 1, carried);
+  await angler.evaluate(pocket => __q3.send({ t: 'tp', p: pocket }), habitat.pocket);
+  await angler.waitForFunction(
+    () =>
+      __q3.G.peach.pocket &&
+      !__q3.G.peach.trail &&
+      /Share pocket/.test(document.querySelector('#hackhint').textContent),
+  );
+  await angler.screenshot({ path: path.join(out, 'peachskip-ore-pocket.png') });
+  await angler.keyboard.press('h');
+  await angler.waitForFunction(() => __q3.G.peach.marks.size === 1 && !__q3.G.peach.pocket);
+  const visitor = await pageFor('f'.repeat(47) + '1');
+  await visitor.evaluate(() => __q3.send({ t: 'tp', p: QUB3.SECTORS.hub.gates.find(gate => gate.to === 'haven').p }));
+  await visitor.waitForFunction(() => __q3.G.sector === 'haven' && __q3.G.peach?.marks.size === 1);
+  assert.deepEqual(
+    await visitor.evaluate(() => [...__q3.G.peach.marks.values()][0].position.toArray()),
+    habitat.pocket,
+  );
+  await visitor.context().close();
+  console.log('PASS Haven dust, targeted catch, field controls, tagged creature and shared pocket for a later pilot');
+}
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
   browser = await launchBrowser({
@@ -233,6 +353,7 @@ async function pageFor(token, viewport = { width: 1440, height: 1000 }) {
   await b.waitForFunction(() => document.querySelector('#fishcard').classList.contains('on'), null, { timeout: 60000 });
   await b.screenshot({ path: path.join(out, 'fishing-catch.png') });
   console.log('PASS real browser catch and result card');
+  await peachskipTracking(b);
   await b.evaluate(() => {
     __q3.show('skills');
     __q3.G.skillDetail = 'fishing';

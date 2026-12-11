@@ -194,6 +194,11 @@ function migrate(p) {
   };
   p.cargo = st(p.cargo, S.VAULT_KEYS);
   p.vault = st(p.vault, S.VAULT_KEYS);
+  const mounts = {};
+  for (const hull of Object.keys(S.HULLS)) {
+    if (p.mounts && Object.hasOwn(p.mounts, hull)) mounts[hull] = S.mountLayout(p.mounts[hull]);
+  }
+  p.mounts = mounts;
   const f = p.fit || {};
   p.fit = {};
   for (const k of S.FIT_SLOTS) p.fit[k] = f[k] && S.fitsSlot(S.CRAFT[f[k]], k) ? f[k] : null;
@@ -291,6 +296,7 @@ function pubProf(p) {
     skills: p.skills,
     fit: p.fit,
     flog: p.flog,
+    mounts: p.mounts,
   };
 }
 const flightBlock = (c, tut) => (!c.prof.named || (c.acct && !c.acct.named) ? 'Choose a pilot name first.' : null);
@@ -497,9 +503,15 @@ function httpRoute(req, res, u) {
     );
   }
   // downloads: the desktop zip, plus installer/update files (exe, yml, blockmap) for a self-updating launcher; byte ranges supported
-  const music = ['/qub3menumusic.wav', '/qub3spacemusic.wav'].includes(u.pathname);
+  const musicPath =
+    u.pathname === '/qub3menumusic.wav'
+      ? '/music/enigma.wav'
+      : u.pathname === '/qub3spacemusic.wav'
+        ? '/music/stalled.wav'
+        : u.pathname;
+  const music = S.MUSIC_TRACKS.find(track => track.src === musicPath);
   const dl = music
-    ? ['', u.pathname.slice(1), 'wav']
+    ? ['', music.src.slice(1), path.extname(music.src).slice(1)]
     : /^\/download\/([\w.\-]+\.(zip|exe|yml|blockmap))$/.exec(u.pathname);
   // QUB3-Setup.exe is a stable link to the newest installer named in latest.yml
   if (dl && dl[1] === 'QUB3-Setup.exe') {
@@ -523,6 +535,7 @@ function httpRoute(req, res, u) {
       }
       const type = {
           wav: 'audio/wav',
+          mp3: 'audio/mpeg',
           zip: 'application/zip',
           exe: 'application/octet-stream',
           yml: 'text/yaml; charset=utf-8',
@@ -707,6 +720,11 @@ class Match {
           });
         }
         for (const k of this.conts) k.items = contRoll();
+      }
+      if (this.sector === 'haven') {
+        this.peachSites = S.peachHabitats(this.field, this.gates[0].p);
+        this.peachMarks = new Map();
+        this.peachSeq = 0;
       }
       this.initTraffic();
       matches.set(this.id, this);
@@ -920,6 +938,9 @@ class Match {
       team: s.team,
       lo: s.lo,
       up: s.up,
+      mount: s.mount,
+      cargoUnits: s.mount ? s.cargoUnits : undefined,
+      st: s.mount ? { hp: s.st.hp, sh: s.st.sh } : undefined,
       human: !!(s.decoy && s.owner ? s.owner.human : s.human),
       rating: s.rating,
       alive: s.alive,
@@ -960,6 +981,8 @@ class Match {
       sc: this.score,
       goal: this.def.score,
       bc: this.bc(),
+      peachSites: this.peachSites,
+      peachMarks: this.peachMarks ? [...this.peachMarks.values()] : undefined,
       lines: this.sector
         ? this.ships.filter(s => s.fish && !(s.ckT > 0)).map(s => [s.id, ...v3(s.fish.b), S.fishRopePack(s.fish)])
         : undefined,
@@ -1065,7 +1088,7 @@ class Match {
     this.refit(s);
     s.hp = s.st.hp;
     s.sh = s.st.sh;
-    this.ev.push(['lo', s.id, s.lo, s.up]);
+    this.ev.push(['lo', s.id, s.lo, s.up, s.mount, { hp: s.st.hp, sh: s.st.sh }]);
     this.cargo(s);
   }
   setLo(s, lo) {
@@ -1319,7 +1342,9 @@ class Match {
   refit(s) {
     const p = DB.players[s.tok];
     if (!p) return;
-    const fb = S.fitBonus(p.fit);
+    s.mount = p.mounts[p.lo.hull] || S.DEFAULT_MOUNT;
+    s.cargoUnits = cargoUsed(p);
+    const fb = S.fitBonus(p.fit, s.mount);
     S.setLoadout(s, S.fitLo(p.lo, p.fit));
     s.fb = fb;
     s.st = Object.assign({}, s.st, { hp: s.st.hp * fb.hp, sh: s.st.sh * fb.sh });
@@ -1368,7 +1393,9 @@ class Match {
   }
   cargo(s) {
     const p = DB.players[s.tok];
-    if (p && s.human) send(s.human, Object.assign(cgMsg(p, s.lo.hull), { st: { hp: s.st.hp, sh: s.st.sh } }));
+    if (!p) return;
+    s.cargoUnits = cargoUsed(p);
+    if (s.human) send(s.human, Object.assign(cgMsg(p, s.lo.hull, s.cargoUnits), { st: { hp: s.st.hp, sh: s.st.sh } }));
   }
   mine(s, dir) {
     s.mineT = 0.1;
@@ -1391,7 +1418,7 @@ class Match {
         `${ore[0].toUpperCase() + ore.slice(1)} needs Mining level ${S.ORE_LVL[h.ore]} (you're ${lvl})`,
       );
     const used = cargoUsed(p),
-      cap = S.cargoCap(s.lo.hull, p.skills.hauling, p.fit);
+      cap = S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount);
     if (used >= cap)
       return this.note(
         s,
@@ -1467,6 +1494,7 @@ class Match {
     send(s.human, {
       t: 'fs',
       ph: F.ph,
+      tracked: !!F.site,
       firstCatchHelp: !!F.firstCatchHelp,
       id: F.ph === 'reel' ? F.id : undefined,
       b: v3(F.b),
@@ -1489,23 +1517,38 @@ class Match {
     const p = DB.players[s.tok];
     if (!p) return;
     if (this.sector === 'hub') return this.note(s, 'Fishing lines stay stowed in the Hub. Take a gate out to cast.');
+    s.peachOffer = null;
     const anchor = S.fishAnchor(s),
-      b = S.fishMove(
-        anchor,
-        anchor.clone().addScaledVector(dir, rig.range * 0.6),
-        this.rocks,
-        this.mined,
-        this.ships,
-        s,
-      ),
+      reach = rig.range * 0.6,
       lvl = S.levelOf(p.skills.fishing),
       min = S.fishMin(this.sector);
-    s.fish = { ph: 'wait', b, t0: this.t, wait: this.fishWait(rig), gas: !!S.gasAt(this.clouds, b), drag: false, n: 0 };
+    const target = S.peachCastSite(this.peachSites, anchor, dir, reach, this.rocks, this.mined, this.ships, s);
+    const tracked = target && lvl >= S.FISH.haven_peachskip.l;
+    const b = tracked
+      ? target.b
+      : S.fishMove(anchor, anchor.clone().addScaledVector(dir, reach), this.rocks, this.mined, this.ships, s);
+    s.fish = {
+      ph: 'wait',
+      b,
+      site: tracked ? target.site : null,
+      t0: this.t,
+      wait: tracked ? 1 : this.fishWait(rig),
+      gas: !!S.gasAt(this.clouds, b),
+      drag: false,
+      n: 0,
+    };
     if (!S.fishRope(s.fish, anchor, b, this.rocks, this.mined, this.ships, s, rig.range * S.FISH_SNAP))
       return this.fishEnd(s, 'snag');
     this.ev.push(['fl', s.id, ...v3(b), S.fishRopePack(s.fish)]);
     this.fishSend(s);
-    if (lvl < min && Number.isFinite(min))
+    if (target && !tracked)
+      this.note(
+        s,
+        'That sideways dust trail belongs to a Peachskip. It takes Fishing ' +
+          S.FISH.haven_peachskip.l +
+          ' to hook one.',
+      );
+    else if (lvl < min && Number.isFinite(min))
       this.note(
         s,
         'Creatures here need Fishing ' + min + " (you're " + lvl + "). You'll only snag junk in these clouds.",
@@ -1517,7 +1560,7 @@ class Match {
     const p = DB.players[s.tok];
     if (!p) return this.fishEnd(s, null);
     const lvl = S.levelOf(p.skills.fishing),
-      id = S.fishRoll(this.sector, lvl, rig.luck, Math.random);
+      id = F.site ? 'haven_peachskip' : S.fishRoll(this.sector, lvl, rig.luck, Math.random);
     if (!id) return this.fishEnd(s, null);
     Object.assign(F, {
       ph: 'reel',
@@ -1539,6 +1582,7 @@ class Match {
       p = DB.players[s.tok];
     if (!F || !p) return this.fishEnd(s, null);
     s.fish = null;
+    s.winchLoad = null;
     this.ev.push(['fl', s.id]);
     if (r < 0) {
       if (s.human) send(s.human, { t: 'fs', ph: null, why: 'snap' });
@@ -1549,7 +1593,7 @@ class Match {
       xp = S.fishXP(F.id),
       before = S.levelOf(p.skills.fishing);
     let kept = false;
-    if (!junk && cargoUsed(p) < S.cargoCap(s.lo.hull, p.skills.hauling, p.fit)) {
+    if (!junk && cargoUsed(p) < S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount)) {
       p.cargo[F.id]++;
       kept = true;
       ledger(s.tok, 'fish', { cargo: { [F.id]: 1 } });
@@ -1561,9 +1605,20 @@ class Match {
     this.ev.push(['fc', s.id, F.id, +F.b.x.toFixed(1), +F.b.y.toFixed(1), +F.b.z.toFixed(1)]);
     if (after > before) this.ev.push(['lvl', s.id, 'fishing', after]);
     if (f.r === 'legendary' || f.r === 'rare') log(`${this.sector}: ${s.name} caught a ${f.r} ${f.n}`);
+    if (F.site && F.id === 'haven_peachskip') s.peachOffer = { tag: ++this.peachSeq, site: F.site, kept };
     if (s.human) {
       send(s.human, { t: 'fs', ph: null });
-      send(s.human, { t: 'fcatch', id: F.id, xp, kept, junk, first, lvl: after > before ? after : 0, n: p.flog[F.id] });
+      send(s.human, {
+        t: 'fcatch',
+        id: F.id,
+        xp,
+        kept,
+        junk,
+        first,
+        lvl: after > before ? after : 0,
+        n: p.flog[F.id],
+        tag: s.peachOffer?.tag,
+      });
     }
     this.cargo(s);
     save();
@@ -1572,6 +1627,7 @@ class Match {
   fishEnd(s, why) {
     if (!s.fish) return;
     s.fish = null;
+    s.winchLoad = null;
     this.ev.push(['fl', s.id]);
     if (s.human) send(s.human, { t: 'fs', ph: null, why });
   }
@@ -1589,6 +1645,7 @@ class Match {
         continue;
       }
       const exposure = S.fishTow(F, S.fishAnchor(s), rig.range, dt, this.clouds, this.rocks, this.mined, this.ships, s);
+      s.winchLoad = S.winchLoad(F);
       if (F.ropeBlocked) {
         this.fishEnd(s, 'snag');
         continue;
@@ -1603,8 +1660,16 @@ class Match {
           continue;
         }
       }
-      if (F.ph === 'wait' && this.t >= F.t0 + S.FISH_CAST_TIME && exposure > 0) {
-        F.wait -= exposure;
+      if (
+        F.ph === 'wait' &&
+        F.site &&
+        (this.mined?.get(F.site.rock)?.has(F.site.support) || F.b.distanceToSquared(new T.Vector3(...F.site.aim)) > 16)
+      ) {
+        F.site = null;
+        F.wait = this.fishWait(rig);
+      }
+      if (F.ph === 'wait' && this.t >= F.t0 + S.FISH_CAST_TIME && (F.site || exposure > 0)) {
+        F.wait -= F.site ? dt : exposure;
         if (F.wait <= 0) {
           F.ph = 'bite';
           F.firstCatchHelp = !S.FISH_KEYS.some(k => (DB.players[s.tok]?.flog || {})[k] > 0);
@@ -1615,9 +1680,10 @@ class Match {
       } else if (F.ph === 'bite' && this.t >= F.at) {
         F.ph = 'wait';
         F.t0 = this.t - S.FISH_CAST_TIME;
-        F.wait = this.fishWait(rig) * 0.6;
+        F.wait = F.site ? 1.5 : this.fishWait(rig) * 0.6;
         this.fishSend(s);
-        if (s.human) send(s.human, { t: 'fs', ph: 'wait', b: v3(F.b), gas: F.gas, drag: F.drag, why: 'miss' });
+        if (s.human)
+          send(s.human, { t: 'fs', ph: 'wait', tracked: !!F.site, b: v3(F.b), gas: F.gas, drag: F.drag, why: 'miss' });
       } else if (F.ph === 'reel') {
         if (this.t > F.t0 + S.FISH_TIMEOUT) {
           this.fishEnd(s, 'late');
@@ -1651,6 +1717,68 @@ class Match {
         this.fishSend(s);
       }
     }
+  }
+  peachDecision(s, tag, release) {
+    const offer = s.peachOffer;
+    if (!s.alive || !s.human || !offer || offer.tag !== tag) return;
+    if (!release) {
+      s.peachOffer = null;
+      return;
+    }
+    const p = DB.players[s.tok],
+      site = offer.site,
+      start = S.fishAnchor(s),
+      mouth = new T.Vector3(...site.aim);
+    const budget = (s.fb?.fish?.range || 0) * S.FISH_SNAP;
+    if (!p || !budget || start.distanceTo(mouth) > budget)
+      return this.note(s, 'Return to the catch site to tag this Peachskip.');
+    if (offer.retryAt > this.t) return;
+    offer.retryAt = this.t + 1;
+    const route = {};
+    if (!S.fishRope(route, start, mouth, this.rocks, this.mined, [], null, budget) || route.ropeStale)
+      return this.note(s, 'The route back to the overhang is blocked. Move closer and try again.');
+    if (offer.kept && !(p.cargo.haven_peachskip > 0)) return;
+    s.peachOffer = null;
+    if (offer.kept) {
+      p.cargo.haven_peachskip--;
+      ledger(s.tok, 'fishrelease', { cargo: { haven_peachskip: -1 } });
+      this.cargo(s);
+      save();
+    }
+    const pocket = new T.Vector3(...site.pocket);
+    route.rope.push(pocket);
+    const speed = 16,
+      arrival = this.t + S.fishRopeLength(route.rope) / speed;
+    s.peachTrail = { tag, site, pocket, arrival };
+    send(s.human, { t: 'peachTrail', tag, path: S.fishRopePack(route), speed });
+  }
+  peachFollows() {
+    for (const s of this.ships) {
+      const trail = s.peachTrail;
+      if (!trail || !s.alive || !s.human || this.t < trail.arrival || s.pos.distanceToSquared(trail.pocket) > 26 * 26)
+        continue;
+      s.peachTrail = null;
+      s.peachDiscovery = { tag: trail.tag, site: trail.site };
+      send(s.human, { t: 'peachPocket', tag: trail.tag, p: trail.site.pocket });
+    }
+  }
+  peachMark(s, tag) {
+    const discovery = s.peachDiscovery;
+    if (!s.alive || !s.human || !discovery || discovery.tag !== tag || discovery.marked) return;
+    discovery.marked = true;
+    if (this.peachMarks.has(discovery.site.rock)) {
+      send(s.human, this.peachMarks.get(discovery.site.rock));
+      return;
+    }
+    const mark = {
+      t: 'peachMark',
+      p: discovery.site.pocket,
+      rock: discovery.site.rock,
+      support: discovery.site.support,
+      by: s.name,
+    };
+    this.peachMarks.set(discovery.site.rock, mark);
+    this.bcast(mark);
   }
   // ---------- hacking wrecks and containers (the puzzle is hackGen in shared.js; the server keeps the seed and checks the answer)
   lootable(id) {
@@ -1715,7 +1843,7 @@ class Match {
       res = { ok: false, lost, late };
       ledger(s.tok, 'hackfail', { from: kind, id: L.id, destroyed: lost });
     } else {
-      let room = S.cargoCap(s.lo.hull, p.skills.hauling, p.fit) - cargoUsed(p);
+      let room = S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount) - cargoUsed(p);
       const got = {};
       let sxp = 0;
       const slv = S.levelOf(p.skills.salvage);
@@ -1986,7 +2114,7 @@ class Match {
           p.fit[sl] = null;
         }
       }
-      s.fb = S.fitBonus(p.fit);
+      s.fb = S.fitBonus(p.fit, s.mount);
     }
     const loot = Object.assign({}, it);
     for (const sl in ft) loot[ft[sl]] = (loot[ft[sl]] || 0) + 1;
@@ -2153,6 +2281,7 @@ class Match {
   }
   sectorStep(dt) {
     this.fishStep(dt);
+    if (this.peachSites) this.peachFollows();
     if (this.track) this.raceTick(dt);
     // gates: the Hub's and Haven's are instant; the Drift and Black Rim spool 3 s, and any hit restarts the spool (Piloting 20/40 shortens it)
     for (const s of this.ships.slice()) {
@@ -2221,7 +2350,7 @@ class Match {
           if (!s.human || !s.alive || w.owner !== s.tok || s.pos.distanceTo(w.p) > S.WRECK_R) continue;
           const p = DB.players[s.tok];
           if (!p) continue;
-          let room = S.cargoCap(s.lo.hull, p.skills.hauling, p.fit) - cargoUsed(p),
+          let room = S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount) - cargoUsed(p),
             xp = 0;
           const got = [];
           const gotN = {};
@@ -2989,6 +3118,9 @@ class Match {
           k = x;
         }
     }
+    s.peachOffer = null;
+    s.peachTrail = null;
+    s.peachDiscovery = null;
     if (this.sector) {
       s.alive = false;
       s.hp = 0;
@@ -3431,6 +3563,8 @@ class Match {
             av: [s.av.x, s.av.y, s.av.z],
             be: s.boostE,
             bcd: s.boostCooldown || 0,
+            winchLoad: s.winchLoad || undefined,
+            cargoUnits: s.mount ? s.cargoUnits : undefined,
             thr: s.thr,
             eo: !!s.engineOff,
             gd: !!s.gearDown,
@@ -3636,7 +3770,7 @@ const PIRATE_NAMES = [
   'Grey Widow',
   'Lockjaw',
 ];
-function cgMsg(p, hull) {
+function cgMsg(p, hull = p.lo.hull, used = cargoUsed(p)) {
   return {
     t: 'cg',
     project: PROG.status(p),
@@ -3646,7 +3780,9 @@ function cgMsg(p, hull) {
     fit: p.fit,
     flog: p.flog,
     credits: p.credits,
-    cap: S.cargoCap(hull || p.lo.hull, p.skills.hauling, p.fit),
+    mounts: p.mounts,
+    used,
+    cap: S.cargoCap(hull, p.skills.hauling, p.fit, p.mounts[hull]),
   };
 }
 const avgR = g => g.reduce((x, c) => x + c.prof.rating, 0) / g.length;
@@ -4262,7 +4398,15 @@ function handle(c, m) {
     if (p.owned.hull.length) {
       let lo = S.cleanLo(m.lo);
       if (lo.hull !== p.lo.hull && p.los[lo.hull]) lo = Object.assign(lo, p.los[lo.hull]); // switching ships brings back that ship's last loadout
-      p.lo = S.ownedLo(lo, p.owned, p.cosmetics);
+      const next = S.ownedLo(lo, p.owned, p.cosmetics);
+      if (
+        next.hull !== p.lo.hull &&
+        cargoUsed(p) > S.cargoCap(next.hull, p.skills.hauling, p.fit, p.mounts[next.hull])
+      ) {
+        send(c, { t: 'note', msg: 'Unload your cargo before switching to that smaller hull.' });
+        return prof();
+      }
+      p.lo = next;
       p.los[p.lo.hull] = {
         wep: p.lo.wep,
         wep2: p.lo.wep2,
@@ -4410,6 +4554,26 @@ function handle(c, m) {
     return L ? sector(L.s).enter(c, 'resume', L.p) : sector('hub').enter(c, 'menu');
   }
   // the station (from the menu): refine ore, craft modules, fit them for sectors
+  if (m.t === 'mount') {
+    if (c.match?.sector !== 'hub' || !c.ship?.alive)
+      return send(c, { t: 'note', msg: 'Change mounting points at the Hub.' });
+    if (
+      (m.hull !== undefined && m.hull !== p.lo.hull) ||
+      !['center', 'racks'].includes(m.hold) ||
+      !['center', 'port', 'starboard'].includes(m.winch)
+    )
+      return send(c, { t: 'note', msg: 'Choose a valid hold and winch for your current hull.' });
+    const hull = p.lo.hull,
+      layout = S.mountLayout(m),
+      old = p.mounts[hull] || S.DEFAULT_MOUNT;
+    if (layout.hold === old.hold && layout.winch === old.winch) return send(c, cgMsg(p));
+    if (cargoUsed(p) > S.cargoCap(hull, p.skills.hauling, p.fit, layout))
+      return send(c, { t: 'note', msg: 'Unload at the Hub before fitting this smaller hold.' });
+    p.mounts[hull] = layout;
+    c.match.reship(c.ship);
+    save();
+    return;
+  }
   if (m.t === 'refine' || m.t === 'craft' || m.t === 'fit' || m.t === 'sell') {
     if (!c.match || c.match.sector !== 'hub')
       return send(c, {
@@ -4467,7 +4631,7 @@ function handle(c, m) {
       if (want && p.vault[want] < 1) return;
       {
         const f2 = Object.assign({}, p.fit, { [m.slot]: want });
-        if (cargoUsed(p) > S.cargoCap(p.lo.hull, p.skills.hauling, f2))
+        if (cargoUsed(p) > S.cargoCap(p.lo.hull, p.skills.hauling, f2, p.mounts[p.lo.hull]))
           return note('Unload first: that fit leaves less room than the cargo you are carrying.');
       }
       if (old) p.vault[old]++;
@@ -4562,6 +4726,14 @@ function handle(c, m) {
   }
   if (m.t === 'fishx') {
     if (M.sector) M.fishEnd(s, 'reel');
+    return;
+  }
+  if (m.t === 'fishTag' || m.t === 'fishKeep') {
+    if (M.peachSites) M.peachDecision(s, m.tag, m.t === 'fishTag');
+    return;
+  }
+  if (m.t === 'fishMark') {
+    if (M.peachSites) M.peachMark(s, m.tag);
     return;
   }
   if (m.t === 'hackx') {

@@ -49,8 +49,10 @@ pcm.write('data', 36);
 pcm.writeUInt32LE(trimmed.length, 40);
 trimmed.copy(pcm, 44);
 assert.ok(pcm.subarray(44, 44 + (keep - fade) * align).equals(data.subarray(0, (keep - fade) * align)));
-fs.writeFileSync(path.join(__dirname, '../../public/qub3menumusic.wav'), pcm);
-fs.copyFileSync(spaceSource, path.join(__dirname, '../../public/qub3spacemusic.wav'));
+const musicDir = path.join(__dirname, '../../public/music');
+fs.mkdirSync(musicDir, { recursive: true });
+fs.writeFileSync(path.join(musicDir, 'enigma.wav'), pcm);
+fs.copyFileSync(spaceSource, path.join(musicDir, 'stalled.wav'));
 console.log(
   JSON.stringify(
     { originalSeconds: frames / rate, trimSeconds, fadeSeconds, editedSeconds: keep / rate, originalSource: source },

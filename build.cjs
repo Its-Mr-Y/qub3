@@ -15,6 +15,7 @@ let js =
     '_guidance.js',
     '_cockpit.js',
     '_partB.js',
+    '_mounts.js',
     '_freecam.js',
     '_fishart.js',
     '_visuals.js',

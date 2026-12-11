@@ -226,7 +226,14 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
  <section data-stpane="vault" id="stpane-vault" role="tabpanel" aria-labelledby="sttab-vault"><h3>Your vault</h3><p class="note">Fly into the landing terrace to unload. Everything stored here is safe.</p><div class="vgrid" id="stvault"></div></section>
  <section data-stpane="refine" id="stpane-refine" role="tabpanel" aria-labelledby="sttab-refine"><h3>Turn ore into parts</h3><p class="note">5 ore make 1 refined material. Start with Ferrite plates.</p><div id="strefine"></div></section>
  <section data-stpane="craft" id="stpane-craft" role="tabpanel" aria-labelledby="sttab-craft"><div class="stationintro"><h3>Craft your loadout</h3><p class="note">From your vault to your next flight.<br> Craft an item, then equip it here.</p></div><div class="craftfilters"><div class="craftcategories" role="group" aria-label="Equipment type"><button class="btn sm" data-cfilter="tools">Tools</button><button class="btn sm" data-cfilter="weapons">Weapons</button><button class="btn sm" data-cfilter="modules">Modules</button><button class="btn sm" data-cfilter="components">Components</button></div><label class="craftavailability"><input type="checkbox" id="craftable-only">Craftable now</label></div><div class="opts" id="stcraft"></div><div id="craft-empty" hidden><p class="note">No recipes in this category can be crafted here.</p><button class="textbtn" id="craft-show-all">Show all recipes</button></div></section>
- <section data-stpane="equip" id="stpane-equip" role="tabpanel" aria-labelledby="sttab-equip"><h3>Prepare your ship</h3><p class="note">Crafted gear works in Haven, the Drift and Black Rim only. Arena and ranked use your Hangar loadout. Fitted items are at risk in Black Rim; storage is safe.</p><div id="stfit"></div></section>
+ <section data-stpane="equip" id="stpane-equip" role="tabpanel" aria-labelledby="sttab-equip"><h3>Prepare your ship</h3><p class="note">Crafted gear works in Haven, the Drift and Black Rim only. Arena and ranked use your Hangar loadout. Fitted items are at risk in Black Rim; storage is safe.</p>
+  <fieldset id="ship-mounts"><legend>Hull mounts</legend>
+   <div class="mount-options">
+    <label>Cargo mounting<select id="hold-mount"><option value="center">Center hold</option><option value="racks">Outboard racks</option></select></label>
+    <label>Winch mounting<select id="winch-mount"><option value="center">Centerline</option><option value="port">Port · left</option><option value="starboard">Starboard · right</option></select></label>
+   </div>
+   <p id="mount-readout" aria-live="polite"></p><small id="mount-effect"></small>
+  </fieldset><div id="stfit"></div></section>
  <section data-stpane="sell" id="stpane-sell" role="tabpanel" aria-labelledby="sttab-sell"><h3>Sell your catch</h3><p class="note">Unload into the station first. Sold fish stay recorded in your collection.</p><div id="stfish"></div></section>
  </div>
 </section>
@@ -339,7 +346,12 @@ tr.me td{background:#0f2726}
 @media(max-width:600px){.score b{font-size:24px}.ab{width:68px}.status{width:46vw}}
 </style>
 <style>#hud.cockpit .status,#hud.cockpit #controls,#hud.cockpit .wrow,#hud.cockpit #landinghint,#hud.cockpit #modetag{display:none}#hud.cockpit #chat{bottom:270px}#garden-options .opts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}</style>
+<style>
+#hud-music{position:absolute;top:37px;left:16px;display:inline-flex;align-items:center;gap:5px;max-width:min(36vw,180px);padding:3px 7px;border-radius:4px;background:#0b151de0;color:#e1f3f2;font:12px/1.2 system-ui;pointer-events:none}
+#hud-music[hidden]{display:none}#hud-song{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hud-music-mode{font-size:10px;color:#a7bbb9}
+</style>
 <div id="hud" aria-hidden="true">
+  <div id="hud-music" hidden><span aria-label="Now playing">♫</span><strong id="hud-song"></strong><small id="hud-music-mode"></small></div>
   <div id="qline"></div>
   <div class="cargo"><span id="cargotxt"></span><div class="cbar"><i id="cargobar"></i></div><span id="cargoore"></span><span id="minetxt"></span></div>
   <div class="score"><b class="a" id="sa">0</b><div class="tm"><span id="tm">6:00</span><small id="goal">first to 15</small></div><b class="e" id="se">0</b></div>
@@ -411,6 +423,13 @@ tr.me td{background:#0f2726}
 </style>
 
 <style>
+/* Hull fittings share the Workshop's existing keyboard and controller navigation. */
+#ship-mounts{min-width:0;margin:0;padding:12px 14px;border:1px solid var(--line);background:#101c23}
+#ship-mounts legend{padding:0 6px;color:var(--ally);font-weight:700}
+.mount-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px 16px}
+.mount-options label{display:grid;gap:4px;font-size:13px}
+.mount-options select{width:100%;min-height:40px;background:#101820;border:1px solid var(--line);color:inherit;font:inherit;padding:4px 6px}
+#mount-readout{margin:10px 0 4px;font-variant-numeric:tabular-nums}#mount-effect{color:var(--dim)}
 /* Station workshop: quiet surfaces, equipment drawings and action-first cards. */
 #station{background:radial-gradient(ellipse at 50% 0,rgba(25,55,62,.25),rgba(3,8,14,.72));align-items:flex-start}
 #station .stationpanel{--accent:#9be8d4;width:min(1040px,100%);padding:0 32px 28px;background:linear-gradient(125deg,#111d26f7,#0b131dfc 70%);border:1px solid #354650;border-radius:12px;box-shadow:0 30px 100px #0009,inset 0 1px #b6e3dc14;gap:20px;scroll-padding-top:185px}
@@ -572,7 +591,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='d6634fc153';
+const BUILD='3e9be5ec09';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
@@ -1665,6 +1684,7 @@ function applyProf(p, quiet) {
     'vault',
     'cargo',
     'fit',
+    'mounts',
     'flog',
     'project',
     'projectRewards',
@@ -4783,22 +4803,41 @@ let AC = null,
   ENG = null;
 const lastS = {};
 // One repeating playlist, uninterrupted by menus, sectors, or matches.
-const MUSIC_TRACKS = [
-  { title: 'Menu theme', src: '/qub3menumusic.wav' },
-  { title: 'Flight theme', src: '/qub3spacemusic.wav' },
-];
+const MUSIC_TRACKS = S.MUSIC_TRACKS;
+let shuffleQueue = null;
+function nextMusicIndex() {
+  if (!me.set.shuffleMusic) return (musicIndex + 1) % MUSIC_TRACKS.length;
+  if (!shuffleQueue?.length) {
+    const firstCycle = shuffleQueue === null;
+    shuffleQueue = MUSIC_TRACKS.map((_, i) => i);
+    if (firstCycle && shuffleQueue.length > 1) shuffleQueue.splice(musicIndex, 1);
+    for (let i = shuffleQueue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffleQueue[i], shuffleQueue[j]] = [shuffleQueue[j], shuffleQueue[i]];
+    }
+    if (shuffleQueue.length > 1 && shuffleQueue.at(-1) === musicIndex)
+      [shuffleQueue[0], shuffleQueue[shuffleQueue.length - 1]] = [musicIndex, shuffleQueue[0]];
+  }
+  return shuffleQueue.pop();
+}
 let menuMusic = null,
   musicIndex = 0,
   musicPending = null,
   musicBlocked = false;
 function updateMusicReadout() {
   const title = $('#music-track');
-  if (!title) return;
-  title.textContent = MUSIC_TRACKS[musicIndex].title;
-  $('#music-state').textContent = menuMusic && !menuMusic.paused ? 'Now playing' : 'Selected track';
+  const name = MUSIC_TRACKS[musicIndex].title,
+    playing = menuMusic && !menuMusic.paused;
+  if (title) {
+    title.textContent = name;
+    $('#music-state').textContent = playing ? 'Now playing' : 'Selected track';
+  }
+  $('#hud-song').textContent = name;
+  $('#hud-music-mode').textContent = me.set.shuffleMusic ? 'Shuffle' : 'Loop';
+  $('#hud-music').hidden = !playing;
 }
 function nextMusicTrack() {
-  musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
+  musicIndex = nextMusicIndex();
   musicPending = null;
   if (menuMusic) menuMusic.src = MUSIC_TRACKS[musicIndex].src;
   musicOn();
@@ -5262,8 +5301,11 @@ function addShip(info) {
   s.vq = new T.Quaternion();
   s.vqprev = new T.Quaternion();
   s.corr = new T.Vector3();
+  s.mount = info.mount ? S.mountLayout(info.mount) : null;
+  s.cargoUnits = info.cargoUnits || 0;
   s.npcKind = info.npc || null;
   S.worldStats(s);
+  if (info.st) Object.assign(s.st, info.st);
   s.hub = G.sector === 'hub';
   s.engineOff = !!info.eo;
   s.gearDown = !!info.gd;
@@ -5284,6 +5326,7 @@ function addShip(info) {
   s.prot = info.prot || 0;
   s.protLeft = s.protSpan = s.prot;
   s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s));
+  updateHullMounts(s);
   s.mesh.visible = s.alive;
   scene.add(s.mesh);
   s.trail = makeTrail(s.team === G.myTeam ? 0 : 1);
@@ -5311,6 +5354,7 @@ function remesh(s, stage) {
   s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s), stage);
   s.mesh.position.copy(s.pos);
   s.mesh.quaternion.copy(s.q);
+  updateHullMounts(s);
   s.mesh.visible = old.visible;
   scene.add(s.mesh);
   disposeMesh(old);
@@ -5584,6 +5628,7 @@ function obClear() {
   if (G.ghIds) G.ghIds.clear();
 }
 function cleanup() {
+  peachFieldClear();
   stopFreecam(false);
   const b = $('#forfeit');
   G.dockPad = null;
@@ -5773,7 +5818,13 @@ function onMsg(m) {
         }
       }
       me.fit = m.fit;
+      if (m.mounts) me.mounts = m.mounts;
       G.cap = m.cap;
+      if (P && G.sector && m.mounts) {
+        P.mount = S.mountLayout(m.mounts[P.lo.hull]);
+        P.cargoUnits = m.used || 0;
+        updateHullMounts(P);
+      }
       if (P && m.st && G.sector) P.st = Object.assign({}, P.st, m.st);
       if ($('#station').classList.contains('on')) renderStation();
       if ($('#skills').classList.contains('on')) renderSkills();
@@ -5786,6 +5837,15 @@ function onMsg(m) {
       break;
     case 'fcatch':
       fishCatch(m);
+      break;
+    case 'peachTrail':
+      peachTrailStart(m);
+      break;
+    case 'peachPocket':
+      peachPocket(m);
+      break;
+    case 'peachMark':
+      peachMark(m);
       break;
     case 'hkr':
       hackResult(m);
@@ -6176,6 +6236,7 @@ function startMatch(m) {
   P.vq.copy(P.q);
   P.vqprev.copy(P.q);
   for (const s of G.ships) for (let st = 1; st < 4; st++) shipGeo(s.lo, teamCol(s), st); // damage stages built now, not mid-fight
+  peachFieldStart(m);
   for (const a of m.lines || []) {
     const s = G.byId.get(a[0]);
     if (s) fishLine(s, new T.Vector3(a[1], a[2], a[3]), a[4], true);
@@ -6280,6 +6341,8 @@ function applyCmd(s, c, replay) {
 function reconcile(m) {
   if (!P || !P.alive || m.sp !== P.spawnN || G.state !== 'match') return;
   _s.copy(P.pos);
+  P.winchLoad = m.winchLoad || null;
+  if (m.cargoUnits !== undefined) P.cargoUnits = m.cargoUnits;
   P.pos.set(...m.p);
   P.q.set(...m.q);
   P.vel.set(...m.v);
@@ -6842,7 +6905,9 @@ function onEvent(e) {
   } else if (k === 'lo') {
     if (!s) return;
     s.up = e[3] || {};
+    s.mount = G.sector && e[4] ? S.mountLayout(e[4]) : null;
     S.setLoadout(s, e[2]);
+    if (e[5]) Object.assign(s.st, e[5]);
     s.hp = s.st.hp;
     s.sh = s.st.sh;
     remesh(s, 0);
@@ -6882,6 +6947,11 @@ function onEvent(e) {
 }
 function killLocal(v, killer, slot) {
   if (!v.alive) return;
+  if (v === P && G.peach) {
+    peachTrailClear();
+    G.peach.offer = null;
+    G.peach.pocket = null;
+  }
   v.alive = false;
   explode(v);
   v.mesh.visible = false;
@@ -7721,6 +7791,7 @@ function update(dt) {
   if (G.sector && G.field) {
     rockTick();
     fishLines(dt);
+    peachFieldTick();
     for (const w of G.wrecks.values()) {
       w.m.rotation.x += dt * 0.6;
       w.m.rotation.y += dt * 0.9;
@@ -7776,6 +7847,7 @@ function update(dt) {
       const ck = s.ckT > 0 || !!(G.ghIds && G.ghIds.has(s.id)),
         want = ck ? MAT_CLOAK : s.mesh.userData.visualMaterial || MAT_BODY;
       const ch = s.mesh.children;
+      if (s.mesh.userData.mountParts) s.mesh.userData.mountParts.visible = !ck;
       if (ch[0].material !== want) {
         ch[0].material = want;
         ch[1].material = ck ? MAT_CLOAK : MAT_GLOW;
@@ -7992,7 +8064,7 @@ function nameTag(text) {
 }
 // the lobby line-up: your ship in the middle, party mates beside it (each with its own paint and weapons)
 function rebuildPreview() {
-  const crew = [{ lo: me.lo, name: '' }];
+  const crew = [{ lo: me.lo, mount: me.mounts?.[me.lo.hull], name: '' }];
   if (N.party)
     for (const m of N.party.members) if (m.pid !== N.pid && m.lo) crew.push({ lo: S.cleanLo(m.lo), name: m.name });
   const key = JSON.stringify(crew);
@@ -8024,6 +8096,7 @@ function rebuildPreview() {
       r = radius(c),
       x = (k - (n - 1) / 2) * gap,
       z = ci ? -3 : 0;
+    if (c.mount) updateHullMounts({ mesh: m, lo: c.lo, mount: c.mount });
     m.userData.eng.scale.setScalar(HULLS[c.lo.hull].r * 1.1);
     m.position.set(x, 0, z);
     m.rotation.y = ci * 0.9;
@@ -8557,6 +8630,7 @@ function drawHUD() {
           ctx.fillText(label, tx, ty, W - 64);
         } else if (arrow) edgeArrow(_c, col, 0.9, label);
       };
+    peachFieldMarkers(mark, rg);
     const dock = dockingGuidance();
     dockingVisual(dock);
     if (dock) {
@@ -8736,7 +8810,7 @@ function hudDOM(dt) {
   if (G.sector) {
     const cg = me.cargo || {},
       used = S.VAULT_KEYS.reduce((n, k) => n + (cg[k] || 0), 0),
-      cap = G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit);
+      cap = G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit, P.mount);
     setT(el.cargotxt, `Cargo ${used}/${cap}${used >= cap ? ' · full, head to the station' : ''}`);
     setW(el.cargobar, (used / cap) * 100);
     setT(
@@ -9343,6 +9417,7 @@ function renderStation() {
     `<span><b>${Number(me.credits || 0).toLocaleString()}</b> credits</span><span>Engineering <b>${L('engineering')}</b></span><span class="vaultsource">Materials from your vault</span>`;
   if (G.sector === 'hub') $('#stnote').textContent = G.stationNote || '';
   $('#stationfly').hidden = G.state !== 'match';
+  renderMountControls();
   renderFishMarket(v, esc);
   $('#stvault').innerHTML =
     S.VAULT_KEYS.filter(k => v[k])
@@ -9824,6 +9899,7 @@ function hackTarget() {
   return best && bd <= S.HACK_R + 60 ? { w: best, d: bd } : null;
 }
 function tryHack() {
+  if (peachFieldAction()) return;
   const t = hackTarget();
   if (!t || G.hack) return;
   if (t.w.own) return centerMsg('', 'That is your own wreck: fly through it to recover your cargo.', 2);
@@ -9850,6 +9926,14 @@ function hudMode() {
         : `Weapons offline · ${k('mode')} for tools`,
   );
   tag.className = G.tool ? 'tool' : '';
+  if (G.peach?.offer && P?.alive) {
+    setT(hint, k('hack') + ' · Tag and release' + (G.peach.offer.kept ? ' · Already in hold' : ' · Hold full'));
+    return;
+  }
+  if (G.peach?.pocket && P?.alive) {
+    setT(hint, k('hack') + ' · Share pocket with Haven');
+    return;
+  }
   const t = G.hack ? null : hackTarget();
   setT(
     hint,
@@ -9918,6 +10002,8 @@ function fishMsg(m) {
     f.dtn = 0;
     f.dpg = 0;
   }
+  f.tracked = !!m.tracked;
+  if (G.peach && m.ph === 'wait' && !was) G.peach.offer = null;
   if (m.ph === 'bite' && (!was || was.ph !== 'bite')) {
     f.winEnd = performance.now() + Math.max(0.2, m.w) * 1000;
     f.win = Math.max(0.2, m.w);
@@ -9942,15 +10028,17 @@ function fishHUD(rx, ry, h, rg) {
   ctx.save();
   ctx.textAlign = 'center';
   if (!F) {
-    if (rg) {
-      ctx.fillStyle = '#bff6ff';
-      ctx.fillText(
-        G.sector === 'hub'
+    if (rg && !G.peach?.offer && !G.peach?.pocket && !G.peach?.trail) {
+      const near = G.peach?.near && P.vpos.distanceToSquared(G.peach.near.puff) <= 120 * 120;
+      ctx.fillStyle = near ? '#ffcb9c' : '#bff6ff';
+      const hint = near
+        ? S.levelOf(me.skills?.fishing || 0) < S.FISH.haven_peachskip.l
+          ? 'Peachskip dust · Fishing ' + S.FISH.haven_peachskip.l + ' to hook'
+          : 'Cast ahead of the sideways dust'
+        : G.sector === 'hub'
           ? 'Take a gate out of the Hub to cast'
-          : 'Fire to cast anywhere · tow through gas clouds for bites',
-        rx,
-        ry + 46,
-      );
+          : 'Fire to cast anywhere · tow through gas clouds for bites';
+      ctx.fillText(hint, rx, ry + 46, W - 32);
     }
     ctx.restore();
     return;
@@ -9962,13 +10050,15 @@ function fishHUD(rx, ry, h, rg) {
   } else if (F.ph === 'wait') {
     ctx.fillStyle = '#bff6ff';
     ctx.fillText(
-      F.snag
-        ? 'Chain snagged · reverse around the obstacle'
-        : F.gas
-          ? F.drag
-            ? 'Towing through gas · watch for a bite'
-            : 'Line slack · reverse or strafe to tow the hook'
-          : 'No bites in clear space · tow the hook through a gas cloud',
+      F.tracked
+        ? 'Hook in the Peachskip’s path · watch for the bite'
+        : F.snag
+          ? 'Chain snagged · reverse around the obstacle'
+          : F.gas
+            ? F.drag
+              ? 'Towing through gas · watch for a bite'
+              : 'Line slack · reverse or strafe to tow the hook'
+            : 'No bites in clear space · tow the hook through a gas cloud',
       rx,
       ry + 46,
     );
@@ -10039,15 +10129,16 @@ function fishHUD(rx, ry, h, rg) {
 function fishCatch(m) {
   const f = S.FISH[m.id];
   if (!f) return;
+  if (G.peach) G.peach.offer = m.tag ? { tag: m.tag, kept: m.kept } : null;
   G.fish = null;
   if (P && P.fl) fishLine(P, null);
   sfx(m.junk ? 'ui' : f.r === 'legendary' || f.r === 'rare' ? 'cap' : 'kill');
   centerMsg(
     f.n,
-    `${RARNAME[f.r]} · +${m.xp} Fishing XP${m.kept ? ' · in your hold' : m.junk ? ' · not worth keeping' : ' · hold full, you let it go'}${m.lvl ? ` · Fishing level ${m.lvl}!` : ''}`,
+    `${RARNAME[f.r]} · +${m.xp} Fishing XP${m.kept ? ' · in your hold' : m.junk ? ' · not worth keeping' : m.tag ? ' · hold full, ready to tag' : ' · hold full, you let it go'}${m.lvl ? ` · Fishing level ${m.lvl}!` : ''}`,
     3.2,
   );
-  if (!m.kept && !m.junk) bigNote('Cargo hold full');
+  if (!m.kept && !m.junk && !m.tag) bigNote('Cargo hold full');
   const e = $('#fishcard');
   e.innerHTML = `${fishSprite(m.id, 72)}<div><b style="color:${RARCOL[f.r]}">${esc(f.n)}${m.first ? ' <span class="new">New</span>' : ''}</b><small>${RARNAME[f.r]} · ${S.SECTORS[f.s].name} · Fishing ${f.l}${f.r !== 'junk' ? ` · sells for ${S.fishPrice(m.id)} cr` : ''}</small><p>${esc(f.f)}</p><p class="x">${esc(f.x)}</p></div>`;
   e.classList.add('on');
@@ -10085,7 +10176,7 @@ function fishLog() {
   const lg = me.flog || {},
     caught = key => lg[key] > 0,
     n = S.FISH_KEYS.filter(caught).length;
-  return `<div class="flog"><h4>Fish log · ${n} of ${S.FISH_KEYS.length}</h4><p class="note">Craft Mk I at the Hub with 2 Ferrite plates (10 Ferrite ore). Equip it in Tool, fly to Haven and switch to tool mode. Cast in any direction, release fire and tow the hook through a gas cloud. Keep moving for bites, then press fire when you hear one. Hold to reel; release to ease strain. Return through the gate and unload to sell.</p>${[
+  return `<div class="flog"><h4>Fish log · ${n} of ${S.FISH_KEYS.length}</h4><p class="note">Craft Mk I at the Hub with 2 Ferrite plates (10 Ferrite ore). Equip it in Tool, fly to Haven and switch to tool mode. Cast in any direction, release fire and tow the hook through a gas cloud. Keep moving for bites, then press fire when you hear one. Hold to reel; release to ease strain. Return through the gate and unload to sell.</p><p class="note">Peachskip · Fishing 6 · Look beneath Haven overhangs for puffs of peach-colored dust. Cast ahead of the sideways hop. Tag and release the catch to follow it to a sheltered pocket you can mark for miners.</p>${[
     'haven',
     'drift',
     'rim',
@@ -10363,6 +10454,96 @@ document.addEventListener('keydown', e => {
           : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
   stationTab(tabs[n].dataset.stab);
   tabs[n].focus();
+});
+// Fixed sector fittings. Model parts share geometry and materials across ships and damage stages.
+const mountCube = new T.BoxGeometry(1, 1, 1);
+const mountMetal = new T.MeshLambertMaterial({ color: 0x586574 });
+const mountBand = new T.MeshLambertMaterial({ color: 0xa6b7c1 });
+const mountStripe = new T.MeshBasicMaterial({ color: 0xe49c4e });
+const mountOrigin = new T.Vector3();
+const mountOrientation = new T.Quaternion();
+
+function mountBlock(group, material, x, y, z, width, height, length) {
+  const part = new T.Mesh(mountCube, material);
+  part.position.set(x, y, z);
+  part.scale.set(width, height, length);
+  group.add(part);
+}
+
+function updateHullMounts(ship) {
+  const mesh = ship.mesh;
+  if (!mesh || ship.capital) return;
+  const layout = ship.mount;
+  const key = layout ? layout.hold + '/' + layout.winch : '';
+  if (mesh.userData.mountKey === key) return;
+  mesh.userData.mountKey = key;
+  const old = mesh.userData.mountParts;
+  if (old) mesh.remove(old);
+  mesh.userData.mountParts = null;
+  if (!layout || (layout.hold === 'center' && layout.winch === 'center')) return;
+
+  const parts = new T.Group();
+  parts.name = 'Hull mounts';
+  if (layout.hold === 'racks') {
+    const geometry = mesh.userData.visualShip.body;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const bounds = geometry.boundingBox;
+    const span = Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x));
+    const length = (bounds.max.z - bounds.min.z) * 0.43;
+    for (const side of [-1, 1]) {
+      const x = side * span * 0.84;
+      const y = -0.35;
+      mountBlock(parts, mountBand, x * 0.55, y, 0, Math.abs(x), 0.22, 0.48);
+      mountBlock(parts, mountMetal, x, y - 0.28, 0, 0.82, 0.86, length);
+      for (const z of [-length * 0.32, length * 0.32]) {
+        mountBlock(parts, mountStripe, x, y - 0.28, z, 0.86, 0.9, 0.18);
+      }
+    }
+  }
+  if (layout.winch !== 'center') {
+    const socket = S.fishAnchor(ship, mountOrigin, mountOrientation).divideScalar(mesh.scale.x);
+    mountBlock(parts, mountBand, socket.x * 0.5, socket.y + 0.26, socket.z, Math.abs(socket.x) + 0.32, 0.22, 0.42);
+    mountBlock(parts, mountMetal, socket.x, socket.y + 0.1, socket.z, 0.57, 0.32, 0.55);
+  }
+  mesh.add(parts);
+  mesh.userData.mountParts = parts;
+}
+
+function renderMountControls() {
+  const hull = (P?.lo || me.lo).hull;
+  const layout = S.mountLayout(me.mounts?.[hull]);
+  const capacity = S.cargoCap(hull, me.skills?.hauling, me.fit, layout);
+  const handling = S.mountHandling(hull, layout, capacity);
+  $('#ship-mounts').disabled = G.sector !== 'hub';
+  $('#hold-mount').value = layout.hold;
+  $('#winch-mount').value = layout.winch;
+  $('#mount-readout').textContent =
+    HULLS[hull].name +
+    ' · ' +
+    capacity +
+    ' cargo · ' +
+    Math.round(handling.turn * 100) +
+    '% turning and ' +
+    Math.round(handling.brake * 100) +
+    '% braking force at full load';
+  const hold =
+    layout.hold === 'racks'
+      ? 'Wing racks add capacity and free the center for a fitted shield booster.'
+      : 'The center hold keeps cargo close to the turning axis.';
+  const winch =
+    layout.winch === 'center'
+      ? 'The centerline winch pulls straight.'
+      : 'A tight line on this side can swing your bow.';
+  $('#mount-effect').textContent = hold + ' ' + winch;
+}
+
+$('#ship-mounts').addEventListener('change', () => {
+  if (G.sector !== 'hub' || !P) return;
+  const hold = $('#hold-mount').value;
+  const winch = $('#winch-mount').value;
+  send({ t: 'mount', hull: P.lo.hull, hold, winch });
+  // The active hull and controls reflect the server's accepted fitting.
+  renderMountControls();
 });
 // Local camera only. The real ship remains in the server simulation.
 const FREECAM = { pos: new T.Vector3(), angles: new T.Euler(0, 0, 0, 'YXZ'), move: new T.Vector3(), sector: null };
@@ -10654,6 +10835,146 @@ function fishCreatureTick(s, f, dt) {
     Math.sin(f.creatureAge * (3 + pull * 5)) * (0.12 + pull * 0.25),
     Math.sin(f.creatureAge * 4) * 0.12,
   );
+}
+
+// Haven field observations. The server supplies the habitat, catch and release route.
+function peachFieldStart(match) {
+  if (match.mode !== 'haven') return;
+  const sites = (match.peachSites || []).map(site => {
+    const puff = new T.Vector3(...site.puff);
+    const aim = new T.Vector3(...site.aim);
+    return { rock: site.rock, support: site.support, puff, aim, hop: aim.clone().sub(puff), nextPuff: 0 };
+  });
+  G.peach = { sites, near: null, offer: null, trail: null, pocket: null, marks: new Map() };
+  for (const marker of match.peachMarks || []) peachMark(marker, false);
+}
+
+function peachTrailClear() {
+  const trail = G.peach?.trail;
+  if (!trail) return;
+  scene.remove(trail.creature);
+  trail.creature.clear(); // Geometry and materials belong to FISH_ART.
+  G.peach.trail = null;
+}
+
+function peachFieldClear() {
+  peachTrailClear();
+  G.peach = null;
+}
+
+function peachTrailStart(message) {
+  const field = G.peach;
+  if (!field || !P?.alive || !message.path?.length) return;
+  peachTrailClear();
+  const path = message.path.map(point => new T.Vector3(...point));
+  const creature = fishArtMesh('haven_peachskip');
+  const model = QUB3_FISHVOX.model('haven_peachskip');
+  creature.scale.setScalar(3 / Math.max(...model.max.map((n, i) => n - model.min[i])));
+  creature.position.copy(path[0]);
+  scene.add(creature);
+  field.offer = null;
+  field.pocket = null;
+  field.trail = {
+    tag: message.tag,
+    path,
+    length: S.fishRopeLength(path),
+    speed: message.speed,
+    start: performance.now(),
+    creature,
+  };
+  G.fcardT = 0;
+  $('#fishcard').classList.remove('on');
+  centerMsg('Peachskip tagged', 'Follow its tag to a sheltered pocket.', 3);
+}
+
+function peachPocket(message) {
+  const field = G.peach;
+  if (!field || field.trail?.tag !== message.tag) return;
+  peachTrailClear();
+  field.pocket = { tag: message.tag, position: new T.Vector3(...message.p) };
+  centerMsg('Sheltered ore pocket found', 'Share its marker with pilots in Haven.', 3);
+}
+
+function peachMark(message, announce = true) {
+  const field = G.peach;
+  if (!field || !message.p) return;
+  const position = new T.Vector3(...message.p);
+  field.marks.set(message.p.join(','), { position, by: message.by, rock: message.rock, support: message.support });
+  if (field.pocket?.position.distanceToSquared(position) < 1) field.pocket = null;
+  if (announce) centerMsg('Pocket marked', message.by + ' shared a sheltered pocket in Haven.', 3);
+}
+
+function peachFieldTick() {
+  const field = G.peach;
+  if (!field || !P?.alive) return;
+  const now = performance.now();
+  let nearest = Infinity;
+  field.near = null;
+  for (const site of field.sites) {
+    if (G.mined?.get(site.rock)?.has(site.support)) continue;
+    const distance = P.vpos.distanceToSquared(site.puff);
+    if (distance < nearest) {
+      nearest = distance;
+      field.near = site;
+    }
+    if (distance > 220 * 220 || now < site.nextPuff) continue;
+    site.nextPuff = now + 1350;
+    for (let grain = 0; grain < 9; grain++) {
+      const velocity = site.hop.clone().multiplyScalar(0.65 + grain * 0.065);
+      velocity.x += rnd(-1.5, 1.5);
+      velocity.y += rnd(-1.5, 1.5);
+      velocity.z += rnd(-1.5, 1.5);
+      spawnP(site.puff, velocity, 0.85, rnd(0.65, 1.25), grain % 3 ? 0xffb082 : 0xffe4bc, 0);
+    }
+  }
+  const trail = field.trail;
+  if (!trail) return;
+  const distance = Math.min(trail.length, (now - trail.start) * 0.001 * trail.speed);
+  const position = S.fishRopePoint(trail.path, distance);
+  const next = S.fishRopePoint(trail.path, Math.min(trail.length, distance + 1));
+  trail.creature.position.copy(position);
+  if (position.distanceToSquared(next) > 0.01) trail.creature.lookAt(next);
+}
+
+function peachFieldAction() {
+  const field = G.peach;
+  if (!field || !P?.alive || G.released || G.freecam || G.hack || topOverlay() || overlayOn()) return false;
+  if (field.offer) {
+    send({ t: 'fishTag', tag: field.offer.tag });
+    return true;
+  }
+  if (field.pocket) {
+    send({ t: 'fishMark', tag: field.pocket.tag });
+    return true;
+  }
+  return false;
+}
+
+function peachFieldMarkers(mark, rig) {
+  const field = G.peach;
+  if (!field || !P.alive) return;
+  function label(position, name, color, arrow) {
+    mark(position, color, name + ' · ' + Math.round(P.vpos.distanceTo(position)) + ' m', arrow);
+  }
+  if (field.trail) label(field.trail.creature.position, 'Tagged Peachskip', '#ffc18b', true);
+  else if (field.pocket) label(field.pocket.position, 'Sheltered pocket', '#ffc18b', true);
+  else if (
+    rig &&
+    S.levelOf(me.skills?.fishing || 0) >= S.FISH.haven_peachskip.l &&
+    field.near &&
+    !G.fish &&
+    !field.offer &&
+    P.vpos.distanceToSquared(field.near.puff) > 120 * 120
+  ) {
+    label(field.near.puff, 'Haven overhang', '#ffcb9c', true);
+  }
+  let closest = null;
+  for (const marker of field.marks.values()) {
+    if (G.mined?.get(marker.rock)?.has(marker.support)) continue;
+    if (!closest || P.vpos.distanceToSquared(marker.position) < P.vpos.distanceToSquared(closest.position))
+      closest = marker;
+  }
+  if (closest) label(closest.position, 'Pocket · ' + closest.by, '#95e8c2', true);
 }
 // WebGL graphics settings. No gameplay or collision changes.
 const VIS_FEATURES = {
@@ -11964,7 +12285,7 @@ function renderSettings() {
   <div class="sg"><h3>Bindings</h3><label class="f">Search bindings<input type="text" role="searchbox" id="binding-search" aria-controls="binding-list" placeholder="Action, key or controller button" autocomplete="off" spellcheck="false"></label><p id="binding-empty" class="note" role="status" hidden>No matching bindings.</p><table class="binds" id="binding-list"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr data-action="${a}"><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press buttons together, then release…' : padActionName(a)}</button></td></tr>`).join('')}</tbody></table>
   <p class="note">Steering is always the mouse or the ${steerStick().toLowerCase()}. Mouse wheel also changes throttle. Default utility bindings: hold View, then press D-pad up for engines or D-pad down for landing gear. To rebind, press a button or combination together, then release all buttons. Unbound actions need an assignment here.</p><div><button class="btn" id="resetbinds">Reset bindings to defaults</button></div></div>`;
   } else if (setTab === 'audio') {
-    h += `<div class="sg"><div class="row"><span><span id="music-state"></span> · <strong id="music-track"></strong></span><button class="btn" id="next-track" type="button">Next track</button></div>${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
+    h += `<div class="sg"><div class="row"><span><span id="music-state"></span> · <strong id="music-track"></strong></span><button class="btn" id="next-track" type="button">Next track</button></div>${check('shuffleMusic', 'Shuffle playlist')}${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
   } else {
     const nat = NATIVE && NCFG;
     h += visualSettingsHTML();
@@ -12016,6 +12337,11 @@ function applySetting(k) {
     saveMe();
     const ps = document.querySelector('[data-preset]');
     if (ps) ps.value = 'custom';
+  }
+  if (k === 'shuffleMusic') {
+    shuffleQueue = null;
+    updateMusicReadout();
+    return;
   }
   if (k === 'padSwap') {
     renderSettings();
