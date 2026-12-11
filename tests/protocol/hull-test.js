@@ -106,13 +106,13 @@ ws.on('message', d => {
     for (const i of m.ships) {
       R.hullsInMatch[i.lo.hull] = (R.hullsInMatch[i.lo.hull] || 0) + 1;
       if (i.id === you) {
-        me = S.newShip({ id: i.id, team: i.team, lo: i.lo });
+        me = S.newShip({ id: i.id, team: i.team, lo: i.lo, human: i.human, up: i.up });
         me.pos.set(...i.p);
         me.q.set(...i.q);
         me.spawnN = i.sp;
         me.alive = true;
       } else {
-        const o = S.newShip({ id: i.id, team: i.team, lo: i.lo });
+        const o = S.newShip({ id: i.id, team: i.team, lo: i.lo, human: i.human, up: i.up });
         o.buf = [];
         o.alive = i.alive;
         others.set(i.id, o);

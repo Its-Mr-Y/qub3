@@ -591,7 +591,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='0844e9ca26';
+const BUILD='538a4f7fb4';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
@@ -6892,6 +6892,7 @@ function onEvent(e) {
     if (!s) return;
     feedText(s, ' left; an AI pilot took over');
     s.human = false;
+    S.setLoadout(s, s.lo);
     s.name = e[2];
   } else if (k === 'over') {
     const r = G.myTeam ? 1 - e[1] : e[1];
@@ -9657,9 +9658,10 @@ function renderStarter() {
     B = B0.filter(x => S.STARTERS.includes(x[0]));
   $('#starters').innerHTML = B.map(([k, tag, txt]) => {
     const h = HULLS[k],
+      speed = S.stats({ ...S.DEFLO, hull: k }, {}).spd,
       bar = (n, v, m, t) =>
         `<div class="st"><span>${n}</span><div class="bar"><i style="width:${clamp((v / m) * 100, 3, 100)}%"></i></div><span class="v">${t}</span></div>`;
-    return `<button class="starter" data-start="${k}"${h.lore ? ` title="${h.lore}"` : ''}><em>${tag}</em><b>${h.name}</b><p>${txt}</p><p class="skl">Skill · <b>${SKILLS[SHIPSKILL[k]].name}</b>: ${SKILLS[SHIPSKILL[k]].blurb}</p><div class="stats">${bar('Armor', h.hp + h.sh, 1900, h.hp + h.sh)}${bar('Speed', h.spd, 95, h.spd + ' m/s')}${bar('Agility', h.turn, 2.6, h.turn.toFixed(1))}</div></button>`;
+    return `<button class="starter" data-start="${k}"${h.lore ? ` title="${h.lore}"` : ''}><em>${tag}</em><b>${h.name}</b><p>${txt}</p><p class="skl">Skill · <b>${SKILLS[SHIPSKILL[k]].name}</b>: ${SKILLS[SHIPSKILL[k]].blurb}</p><div class="stats">${bar('Armor', h.hp + h.sh, 1900, h.hp + h.sh)}${bar('Speed', speed, 105, speed.toFixed(1) + ' m/s')}${bar('Agility', h.turn, 2.6, h.turn.toFixed(1))}</div></button>`;
   }).join('');
 }
 function renderHangar() {

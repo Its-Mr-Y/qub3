@@ -1225,6 +1225,7 @@ class Match {
       log(`match ${this.id}: ${s.name} left (${why}), ${d}`);
     }
     s.human = null;
+    S.setLoadout(s, s.lo);
     s.ref = null;
     s.skill = S.skillOf(s.rating);
     s.name = s.name + ' (AI)';

@@ -97,13 +97,13 @@ ws.on('message', d => {
     BOUND = SC ? SC.size : S.ARENA;
     for (const i of m.ships) {
       if (i.id === you) {
-        me = S.newShip({ id: i.id, team: i.team, lo: i.lo });
+        me = S.newShip({ id: i.id, team: i.team, lo: i.lo, human: i.human, up: i.up });
         me.pos.set(...i.p);
         me.q.set(...i.q);
         me.spawnN = i.sp;
         me.alive = true;
       } else {
-        const o = S.newShip({ id: i.id, team: i.team, lo: i.lo });
+        const o = S.newShip({ id: i.id, team: i.team, lo: i.lo, human: i.human, up: i.up });
         o.buf = [];
         o.alive = i.alive;
         others.set(i.id, o);
@@ -154,7 +154,7 @@ ws.on('message', d => {
       } else if (e[0] === 'add') {
         const i = e[1];
         if (i.id !== you && !others.has(i.id)) {
-          const o = S.newShip({ id: i.id, team: i.team, lo: i.lo });
+          const o = S.newShip({ id: i.id, team: i.team, lo: i.lo, human: i.human, up: i.up });
           o.buf = [];
           o.alive = false;
           others.set(i.id, o);

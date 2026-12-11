@@ -82,11 +82,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   clearInterval(iv);
   const dist = last.p.distanceTo(a),
     secs = (Date.now() - t0) / 1000,
-    max =
-      (S.HULLS.fighter.spd *
-        1.65 *
-        S.stats({ hull: 'fighter', wep: 'laser', wep2: 'laser', shd: 'adaptive' }, {}).spd) /
-      S.HULLS.fighter.spd;
+    max = S.stats({ ...S.DEFLO, hull: 'fighter' }, {}).spd * 1.65;
   console.log(
     'speed hack: server moved',
     dist.toFixed(0),
@@ -95,9 +91,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     's =',
     (dist / secs).toFixed(0),
     'm/s (legal top boost speed',
-    (S.HULLS.fighter.spd * 1.65).toFixed(0),
+    max.toFixed(0),
     'm/s; 3x would be ~',
-    (S.HULLS.fighter.spd * 1.65 * 3).toFixed(0),
+    (max * 3).toFixed(0),
     ')',
   );
   // 3. turn hack: yaw input of 50 (legal range is -1..1) for 1 s at the normal rate

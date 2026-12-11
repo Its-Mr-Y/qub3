@@ -625,13 +625,13 @@
     for (const k in UPGRADES) o[k] = clamp(Math.floor(+(up && up[k])) || 0, 0, UP_MAX);
     return o;
   }
-  function stats(lo, up) {
+  function stats(lo, up, player = true) {
     const h = HULLS[lo.hull],
       u = cleanUp(up);
     return {
       hp: Math.round(h.hp * (1 + 0.05 * u.hull)),
       sh: Math.round(h.sh * (1 + 0.05 * u.shield)),
-      spd: h.spd * (1 + 0.03 * u.engine),
+      spd: h.spd * (1 + 0.03 * u.engine) * (player ? 1.1 : 1),
       turn: h.turn * (1 + 0.03 * u.engine),
       heat: 1 - 0.08 * u.cool,
       dmg: 1,
@@ -922,7 +922,7 @@
   }
   function setLoadout(s, lo) {
     s.lo = cleanLo(lo);
-    s.st = stats(s.lo, s.up);
+    s.st = stats(s.lo, s.up, !!s.human);
     s.def = HULLS[s.lo.hull];
     s.r = s.def.r * s.def.size;
   }
