@@ -1,0 +1,44 @@
+QUB3 desktop launcher 0.3.2
+
+Build the Windows x64 installer
+
+Use Node.js 22.12.0 or later and npm. In this directory, run
+
+    npm ci
+    npm test
+    npm run dist
+    node scripts/verify-dist.cjs
+
+For development, run npm start. Pass --no-steam with npm start -- --no-steam
+to use the guest path. Desktop update checks run in installed Windows builds.
+The hosted game at https://qub3.dev/play/ supplies its current gameplay code.
+The build number on this launcher identifies the installed desktop package.
+
+Game news lives in launcher/news.json. The desktop app includes this feed
+for offline reading. To refresh news between desktop releases, an authorized
+publisher can serve the exported launcher-news.yml at
+https://qub3.dev/download/launcher-news.yml. JSON is valid YAML. The build
+copies the editable JSON source into this server-supported YAML filename.
+
+The installer and its update files are in dist/
+
+    QUB3-Setup-0.3.2.exe
+    QUB3-Setup-0.3.2.exe.blockmap
+    latest.yml
+    launcher-news.yml (optional independent news feed)
+
+The build script sets publish to never. Artifact verification compares the
+packaged launcher files to the source, checks the installer against the SHA-512
+in latest.yml and loads the unpacked Steam binding under the packaged runtime.
+
+When a desktop release has separate deployment authorization, distribute the
+installer and blockmap before publishing latest.yml to the configured generic
+feed at https://qub3.dev/download/. Clients check that feed for new versions.
+Windows shows a publisher warning for this unsigned local build.
+
+The standalone ZIP is also available through npm run pack:zip. Verify it with
+node scripts/verify-dist.cjs --zip. ZIP users upgrade manually. Both forms
+keep the established %APPDATA%\QUB3 settings path.
+
+For future revisions, edit the files in launcher/, update the package version
+and root lockfile version together, and build a fresh installer and manifest.

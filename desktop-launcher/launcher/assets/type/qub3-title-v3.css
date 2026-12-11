@@ -1,0 +1,34 @@
+@font-face {
+  font-family: 'QUB3 Deck';
+  src: url('qub3-deck-v1.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
+:root {
+  --qub3-display: 'QUB3 Deck', Oxanium, 'Arial Black', sans-serif;
+}
+
+.qub3-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  vertical-align: middle;
+}
+
+.qub3-brand::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  flex: none;
+  background: url('qub3-cube.svg') center / contain no-repeat;
+}
+
+.qub3-wordmark {
+  display: inline-block;
+  width: 4em;
+  max-width: 100%;
+  height: auto;
+  vertical-align: -0.08em;
+}
