@@ -161,8 +161,64 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     { timeout: 15000 },
   );
   assert.ok((await page.evaluate(() => musicTest.audio.currentSrc)).endsWith('/qub3menumusic.wav'));
+  if (await page.locator('#pname').isVisible()) {
+    await page.locator('#pnin').fill('Playlist Review');
+    await page.locator('#pnform button').click();
+    await page.locator('#pname').waitFor({ state: 'hidden' });
+  }
+  await page.evaluate(() => document.querySelector('#opensettings').click());
+  await page.locator('[data-tab="audio"]').click();
+  const track = page.locator('#music-track'),
+    next = page.getByRole('button', { name: 'Next track' });
+  assert.equal(await track.textContent(), 'Menu theme');
+  await page.evaluate(() => {
+    window.firstAudio = musicTest.audio;
+  });
+  await next.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => musicTest.index === 1 && !musicTest.audio.paused && musicTest.audio.currentTime > 0);
+  assert.equal(await track.textContent(), 'Flight theme');
+  assert.equal(await page.locator('#music-state').textContent(), 'Now playing');
+  await page.evaluate(() => {
+    musicTest.G.state = 'match';
+    musicTest.G.sector = 'haven';
+    musicTest.syncMusic();
+  });
+  assert.equal(await page.evaluate(() => musicTest.index), 1);
+  assert.equal(await page.evaluate(() => musicTest.audio === firstAudio && musicTest.audio.volume === 0.2), true);
+  await page.evaluate(() => {
+    musicTest.me.set.music = 0;
+    musicTest.applyAudio();
+  });
+  await next.focus();
+  await page.keyboard.press('Space');
+  assert.equal(await track.textContent(), 'Menu theme');
+  assert.equal(await page.evaluate(() => musicTest.audio.paused && musicTest.audio.volume === 0), true);
+  await page.evaluate(() => {
+    musicTest.me.set.music = 0.5;
+    musicTest.me.set.bgMute = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    musicTest.applyAudio();
+  });
+  await next.click();
+  assert.equal(await track.textContent(), 'Flight theme');
+  assert.equal(await page.evaluate(() => musicTest.audio.paused), true);
+  await page.evaluate(() => {
+    delete document.hidden;
+    musicTest.me.set.bgMute = false;
+    musicTest.applyAudio();
+  });
+  await page.waitForFunction(() => musicTest.audio.currentTime > 0 && !musicTest.audio.paused);
+  await page.evaluate(() => {
+    musicTest.audio.currentTime = musicTest.audio.duration - 0.2;
+  });
+  await page.waitForFunction(
+    () => document.querySelector('#music-track').textContent === 'Menu theme' && musicTest.audio.currentTime > 0,
+  );
   assert.deepEqual(errors, []);
-  console.log('PASS original → space → original playlist wrap using actual ended events, no browser errors');
+  console.log(
+    'PASS natural and manual playlist wrap, current title and single player across screens, volumes and background mute',
+  );
 })()
   .catch(e => {
     console.error(e);

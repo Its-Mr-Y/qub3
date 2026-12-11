@@ -125,7 +125,7 @@ async function pilot(token) {
   return page;
 }
 async function tp(page, p) {
-  await page.keyboard.down('y');
+  await page.keyboard.down('x');
   await page.evaluate(p => {
     const q = __q3;
     q.G.engineOff = false;
@@ -134,7 +134,7 @@ async function tp(page, p) {
     q.send({ t: 'tp', p, q: [0, 0, 0, 1] });
   }, p);
   await page.waitForFunction(p => !__q3.P.engineOff && __q3.P.pos.distanceTo(new THREE.Vector3(...p)) < 5, p);
-  await page.keyboard.up('y');
+  await page.keyboard.up('x');
 }
 (async () => {
   for (let i = 0; i < 100 && !log.includes('QUB3 server on'); i++) await sleep(100);
@@ -157,17 +157,17 @@ async function tp(page, p) {
   await a.waitForFunction(() => __q3.P.gearDown && __q3.P.mesh.userData.gear.scale.y > 0.95);
   await b.waitForFunction(id => __q3.G.byId.get(id)?.gearDown, aid);
   assert.equal(await a.evaluate(() => __q3.P.engineOff), false);
-  await a.keyboard.press('x');
+  await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff);
   assert.equal(await a.evaluate(() => __q3.P.gearDown), true);
   await a.keyboard.press('n');
   await a.waitForFunction(() => !__q3.P.gearDown && !__q3.P.mesh.userData.gear.visible);
   await b.waitForFunction(id => !__q3.G.byId.get(id)?.gearDown, aid);
   assert.equal(await a.evaluate(() => __q3.P.engineOff), true);
-  console.log('PASS N and X independently toggle synchronized gear and engines, including outside the Hub');
+  console.log('PASS N and Y independently toggle synchronized gear and engines, including outside the Hub');
   await b.close();
   await tp(a, [0, 24, 540]);
-  await a.keyboard.press('x');
+  await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff && !__q3.P.gearDown);
   const gearUpStep = await a.evaluate(() => __q3.N.seq);
   await a.waitForFunction(step => __q3.N.seq >= step + 30, gearUpStep);
@@ -196,7 +196,7 @@ async function tp(page, p) {
   });
   await sleep(500);
   await a.screenshot({ path: path.join(out, 'short-landing-gear.png') });
-  await a.keyboard.press('x');
+  await a.keyboard.press('y');
   await a.waitForFunction(() => !__q3.P.park && !__q3.P.engineOff);
   assert.equal(await a.evaluate(() => __q3.P.gearDown), true);
   await a.keyboard.press('n');
@@ -238,6 +238,17 @@ async function tp(page, p) {
     Math.min(...geometry.map(g => g.ratio)),
     Math.max(...geometry.map(g => g.ratio)),
   );
+  const bindingsFor = saved =>
+    a.evaluate(saved => {
+      __q3.me.set.binds = saved;
+      __q3.refreshBinds();
+      return [__q3.BK.engine, __q3.BK.brake];
+    }, saved);
+  assert.deepEqual(await bindingsFor({}), ['KeyY', 'KeyX']);
+  assert.deepEqual(await bindingsFor({ engine: { k: 'KeyX' } }), ['KeyX', 'KeyY']);
+  assert.deepEqual(await bindingsFor({ brake: { k: 'KeyY' } }), ['KeyX', 'KeyY']);
+  assert.deepEqual(await bindingsFor({ engine: { k: 'KeyX' }, flare: { k: 'KeyY' } }), ['KeyX', '']);
+  assert.deepEqual(await bindingsFor({ engine: { p: null }, brake: { k: '' } }), ['KeyY', '']);
   await a.evaluate(() => {
     __q3.me.set.binds.engine = { k: 'KeyN' };
     __q3.refreshBinds();
@@ -258,7 +269,7 @@ async function tp(page, p) {
   await a.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ', repeat: true })));
   assert.equal(await a.evaluate(() => __q3.G.gearDown), true);
   await a.keyboard.press('Enter');
-  await a.locator('#chatin').fill('n j x');
+  await a.locator('#chatin').fill('n j x y');
   assert.equal(await a.evaluate(() => __q3.G.gearDown), true);
   await a.keyboard.press('Escape');
   console.log('PASS custom bindings, occupied N fallback, held-key repeat and typing guards');

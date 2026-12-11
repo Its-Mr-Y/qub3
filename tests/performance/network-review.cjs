@@ -187,9 +187,9 @@ async function sample(page) {
       await page.evaluate(() => {
         __q3.view = { p: [1400, 650, 1600], at: [0, 200, 0] };
       });
-      await page.keyboard.down('KeyY');
+      await page.keyboard.down('KeyX');
       await sleep(1000);
-      await page.keyboard.up('KeyY');
+      await page.keyboard.up('KeyX');
       const modes = [];
       for (const enhanced of [false, true]) {
         await page.evaluate(on => __q3.setVisualMode(on), enhanced);
@@ -201,18 +201,18 @@ async function sample(page) {
         const data = await sample(page),
           p2 = await page.evaluate(() => __q3.P.pos.toArray());
         assert.ok(Math.hypot(...p2.map((n, i) => n - p[i])) > 10, 'real flight under relay');
-        await page.keyboard.down('KeyY');
+        await page.keyboard.down('KeyX');
         await sleep(1600);
-        await page.keyboard.up('KeyY');
+        await page.keyboard.up('KeyX');
         modes.push({ enhanced, ...data });
       }
-      await page.keyboard.press('KeyX');
+      await page.keyboard.press('KeyY');
       await page.waitForFunction(() => __q3.P.engineOff);
       await page.keyboard.press('KeyN');
       await page.waitForFunction(() => __q3.P.gearDown);
       await sleep(1500);
       assert.ok(await page.evaluate(() => __q3.P.engineOff && __q3.P.gearDown));
-      await page.keyboard.press('KeyX');
+      await page.keyboard.press('KeyY');
       await page.keyboard.press('KeyN');
       await page.keyboard.press('Escape');
       await page.locator('#menu [data-go="station"]').click();

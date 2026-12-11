@@ -4,7 +4,7 @@
 
 - Node 24 and pnpm 11.25.0 (see `package.json`). Production runs Node 20.19, so code must keep working there; CI tests both.
 - A WebGL 2 browser for interactive play.
-- Playwright Chromium for browser tests, or `CHROME_PATH` pointing to a browser executable. On Windows the helper also detects Chrome in its standard installation directory.
+- Install Playwright Chromium for browser tests. On Windows, the shared launcher selects the dedicated Chromium headless shell, including for pointer-lock tests. On other platforms, set `CHROME_PATH` to override the pinned Chromium executable.
 
 From the repository root:
 

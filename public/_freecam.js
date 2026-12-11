@@ -3,6 +3,20 @@ const FREECAM = { pos: new T.Vector3(), angles: new T.Euler(0, 0, 0, 'YXZ'), mov
 function freecamAvailable() {
   return !!(R && N.ok && G.state === 'match' && P?.alive && G.sector && !G.tut && !G.hack && G.cd <= 0 && !XR.on);
 }
+function freecamShortcutAvailable() {
+  return (
+    freecamAvailable() &&
+    !capture &&
+    !topOverlay() &&
+    (!overlayOn() || $('#menu').classList.contains('on')) &&
+    !$('#suggestiondialog').open &&
+    !document.activeElement?.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')
+  );
+}
+function toggleFreecam() {
+  if (G.freecam) takeStick(false);
+  else if (freecamShortcutAvailable()) startFreecam();
+}
 function freecamClearInput() {
   for (const k in K) K[k] = false;
   G.skLatch = 0;
@@ -63,14 +77,12 @@ function freecamLook(dx, dy) {
 }
 function freecamHint() {
   const key = a => (PAD.active ? padActionName(a, true) : keyName(BK[a]));
-  const text = `${PAD.active ? steerStick() : 'Drag mouse'} to look · ${key('thrUp')}/${key('thrDown')} forward/back · ${key('strafeL')}/${key('strafeR')} strafe · ${key('up')}/${key('down')} rise/lower · ${key('boost')} faster · ${PAD.active ? padName(BP.menu) : 'Esc'} exit`;
+  const text = `${PAD.active ? steerStick() : 'Drag mouse'} to look · ${key('thrUp')}/${key('thrDown')} forward/back · ${key('strafeL')}/${key('strafeR')} strafe · ${key('up')}/${key('down')} rise/lower · ${key('boost')} faster · ${PAD.active ? (BP.freecam == null ? '' : padName(BP.freecam) + ' return to ship · ') : keyName(BK.freecam) + ' return to ship · '}${PAD.active ? padName(BP.menu) : 'Esc'} flight deck`;
+  const distance = FREECAM.pos.distanceTo(P.vpos);
+  const range = distance < 1000 ? Math.round(distance) + ' m' : (distance / 1000).toFixed(1) + ' km';
+  const status = G.engineOff ? 'Coasting with engines off' : 'Braking · ' + Math.round(P.vel.length()) + ' m/s';
   setT($('#freecam-controls'), text);
-  setT(
-    $('#freecam-ship'),
-    G.engineOff
-      ? 'Your ship is coasting with engines off. The world keeps running.'
-      : `Your ship is braking · ${Math.round(P.vel.length())} m/s. The world keeps running.`,
-  );
+  setT($('#freecam-ship'), 'Ship distance: ' + range + ' · ' + status + '. The world keeps running.');
 }
 function freecamUpdate(dt) {
   if (!freecamAvailable() || G.sector !== FREECAM.sector) {
@@ -100,5 +112,4 @@ function freecamUpdate(dt) {
   freecamHint();
   return true;
 }
-$('#freecam').addEventListener('click', startFreecam);
 $('#freecam-exit').addEventListener('click', () => stopFreecam());

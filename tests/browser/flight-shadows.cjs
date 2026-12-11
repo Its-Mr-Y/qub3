@@ -21,7 +21,7 @@ fs.writeFileSync(
         lo: { hull: 'fighter' },
         owned: { hull: ['fighter'] },
         fitMoved: 1,
-        loc: { s: 'haven', p: [240, 282, -1225] },
+        loc: { s: 'haven', p: [0, 1800, 1600] },
       },
     },
   }),
@@ -166,13 +166,81 @@ async function sample(page, on) {
       localStorage.setItem('qub3_tok', JSON.stringify(token));
       localStorage.setItem(
         'qub3_me',
-        JSON.stringify({ set: { quality: 'high', scale: 1, aa: true, dynRes: false, fpsCap: 0, master: 0, music: 0 } }),
+        JSON.stringify({
+          set: { quality: 'high', cockpit: false, scale: 1, aa: true, dynRes: false, fpsCap: 0, master: 0, music: 0 },
+        }),
       );
     }, token);
     await page.route('**/favicon.ico', r => r.fulfill({ status: 204, body: '' }));
     await page.route('**/download/QUB3-win-x64.zip', r => r.fulfill({ status: 200, body: '' }));
     await page.goto('http://127.0.0.1:8364/play');
     await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'haven', null, { timeout: 60000 });
+    // Exercise the actual networked pilot and draw loop before setting up repeatable pixel comparisons.
+    await page.keyboard.down('KeyW');
+    await page.keyboard.down('ShiftLeft');
+    await page.waitForFunction(() => __q3.P.vel.length() > 25);
+    await page.keyboard.up('ShiftLeft');
+    await page.keyboard.up('KeyW');
+    for (const enhanced of [true, false]) {
+      await page.evaluate(enabled => __q3.setVisualMode(enabled, false), enhanced);
+      for (const quality of ['low', 'medium', 'high']) {
+        await page.evaluate(level => {
+          __q3.me.set.quality = level;
+        }, quality);
+        for (const cockpit of [false, true]) {
+          if ((await page.evaluate(() => __q3.me.set.cockpit)) !== cockpit) await page.keyboard.press('KeyV');
+          await page.waitForFunction(cockpit => __q3.COCK.visible === cockpit, cockpit);
+          const sample = await page.evaluate(async cockpit => {
+            const q = __q3,
+              start = q.P.pos.clone(),
+              previous = start.clone(),
+              frames = [];
+            let update = q.VIS_SHADOW.updates,
+              refreshes = 0;
+            const deadline = performance.now() + 5000;
+            // Uncapped compositor callbacks can run several times between physics ticks.
+            // Inspect each new shadow map for which the pilot has actually changed position.
+            while (frames.length < 6 && performance.now() < deadline) {
+              await new Promise(requestAnimationFrame);
+              if (q.VIS_SHADOW.updates === update) continue;
+              update = q.VIS_SHADOW.updates;
+              refreshes++;
+              if (previous.distanceToSquared(q.P.pos) < 1e-8) continue;
+              previous.copy(q.P.pos);
+              const body = q.P.mesh.children[0];
+              const casters = q.VIS_SHADOW.casters.filter(
+                m => m === body || m.geometry === q.P.mesh.userData.visualShip.body,
+              );
+              frames.push(
+                q.sun.castShadow &&
+                  casters.some(
+                    m =>
+                      m.castShadow &&
+                      m.layers.test(q.sun.shadow.camera.layers) &&
+                      m.layers.test(q.cam.layers) !== cockpit,
+                  ) &&
+                  q.P.mesh.visible !== cockpit,
+              );
+            }
+            const clearance = Math.min(...q.G.field.map(rock => rock.c.distanceTo(q.P.pos) - rock.r - q.P.r));
+            return {
+              frames,
+              refreshes,
+              travel: q.P.pos.distanceTo(start),
+              speed: q.P.vel.length(),
+              clearance,
+              sector: q.G.sector,
+            };
+          }, cockpit);
+          const context = JSON.stringify({ enhanced, quality, cockpit, ...sample });
+          assert.equal(sample.sector, 'haven');
+          assert.equal(sample.frames.length, 6, context);
+          assert.ok(sample.travel > 0 && sample.clearance > 0, context);
+          assert.ok(sample.frames.every(Boolean), context);
+          checks.push({ movingPilot: { enhanced, quality, cockpit, ...sample } });
+        }
+      }
+    }
     await page.evaluate(async () => {
       const q = __q3;
       __pauseFrames = true;
@@ -192,8 +260,7 @@ async function sample(page, on) {
         s.trail.l.visible = false;
         s.shimmer.visible = false;
       }
-      const ship = q.buildShip(QUB3.cleanLo({ hull: 'fighter' }), 0x3ee8d2);
-      q.scene.add(ship);
+      const ship = q.P.mesh;
       window.__shadowShip = ship;
       window.__rockScene = sector => {
         q.G.sector = sector;
@@ -258,6 +325,40 @@ async function sample(page, on) {
       assert.ok(Math.hypot(...state.center.map((n, i) => n - state.player[i])) < 1);
       checks.push({ sector, delta, ...state });
     }
+    // Compare the same sunlit rock from inside the real pilot's ship with only its shadow removed.
+    for (const enhanced of [false, true]) {
+      await page.evaluate(enabled => {
+        const q = __q3;
+        __rockScene('haven');
+        q.setVisualMode(enabled, false);
+        q.me.set.cockpit = true;
+        q.P.vq.setFromRotationMatrix(new THREE.Matrix4().lookAt(q.P.vpos, __shadowPoint, new THREE.Vector3(0, 1, 0)));
+        q.P.mesh.quaternion.copy(q.P.vq);
+        q.P.mesh.visible = false;
+        q.camUpdate(1);
+        q.cockpitInstruments();
+        q.P.hid = true;
+        q.VIS_SHADOW.last = -Infinity;
+      }, enhanced);
+      const clear = await capture(page, 'piloted-cockpit-' + enhanced + '-clear');
+      await page.evaluate(() => {
+        __q3.P.hid = false;
+        __q3.VIS_SHADOW.last = -Infinity;
+      });
+      const shadowed = await capture(page, 'piloted-cockpit-' + enhanced + '-shadow');
+      const delta = await difference(page, clear, shadowed);
+      assert.ok(
+        delta.darker > 30,
+        'pilot casts onto visible asteroid in cockpit: ' + JSON.stringify({ enhanced, delta }),
+      );
+      checks.push({ cockpitAsteroidPixels: { enhanced, ...delta } });
+    }
+    await page.evaluate(() => {
+      const q = __q3;
+      q.me.set.cockpit = false;
+      q.COCK.visible = false;
+      __rockScene('rim');
+    });
     // Real asteroid rebuilding must keep shadow participation through mining and LOD.
     const mining = await page.evaluate(() => {
       const q = __q3,
@@ -402,12 +503,12 @@ async function sample(page, on) {
       const reenabled = q.sun.castShadow && body.castShadow;
       q.setVisualMode(false, false);
       q.visualRender();
-      const before =
-        !q.R.shadowMap.enabled &&
-        !q.sun.castShadow &&
-        !body.receiveShadow &&
+      const baseline =
+        q.R.shadowMap.enabled &&
+        q.sun.castShadow &&
+        body.receiveShadow &&
         body.geometry === ship.userData.visualShip.body;
-      return { cloak, jump, distant, pad, hubFlight, arena, off, reenabled, before };
+      return { cloak, jump, distant, pad, hubFlight, arena, off, reenabled, baseline };
     });
     assert.ok(Object.values(lifecycle).every(Boolean), JSON.stringify(lifecycle));
     checks.push({ lifecycle });
@@ -449,7 +550,7 @@ async function sample(page, on) {
           checks,
           rows,
           errors,
-          note: 'Shadow-only off/on in frozen real game scenes at 1280x720. Three alternating rounds per quality; CPU submission and uncapped renderer throughput, not full gameplay FPS or physical handheld measurements.',
+          note: 'Live moving pilot samples plus shadow-only off/on in frozen real game scenes at 1280x720. Three alternating rounds per quality; CPU submission and uncapped renderer throughput, not full gameplay FPS or physical handheld measurements.',
         },
         null,
         2,

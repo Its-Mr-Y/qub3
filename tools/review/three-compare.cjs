@@ -3,11 +3,11 @@
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
-const { chromium, browserExecutable } = require('../../test-support/browser.cjs');
+const { launchBrowser, browserExecutable } = require('../../test-support/browser.cjs');
 (async () => {
   const [before, after] = process.argv.slice(2);
   assert.ok(before && after, 'Supply before and after render directories');
-  const browser = await chromium.launch({ headless: true, executablePath: browserExecutable });
+  const browser = await launchBrowser({ headless: true, executablePath: browserExecutable });
   try {
     const page = await browser.newPage(),
       results = [];

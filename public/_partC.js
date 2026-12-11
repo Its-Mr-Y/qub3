@@ -124,10 +124,11 @@ const ACTIONS = [
   ['chat', 'Chat (sector)', 'Enter', null],
   ['invite', 'Invite aimed pilot to party', 'KeyG', null],
   ['accept', 'Accept party invite', 'KeyU', null],
-  ['brake', 'Air brake (hold to slow to a stop)', 'KeyY', 2],
-  ['engine', 'Engines on / off', 'KeyX', [8, 12]],
+  ['brake', 'Air brake (hold to slow to a stop)', 'KeyX', 2],
+  ['engine', 'Engines on / off', 'KeyY', [8, 12]],
   ['gear', 'Landing gear up / down', 'KeyN', [8, 13]],
   ['pov', 'Switch view (cockpit / chase)', 'KeyV', 11],
+  ['freecam', 'Toggle freecam', 'KeyB', null],
   ['board', 'Scoreboard (hold)', 'Tab', 8],
   ['menu', 'Release controls', 'Escape', 9],
 ];
@@ -169,8 +170,19 @@ function refreshBinds() {
       ACTIONS.some(([b]) => b !== a && me.set.binds[b]?.p !== undefined && samePadBind(BP[a], BP[b]))
     )
       BP[a] = null;
+  // Let legacy custom keys take priority when applying the swapped keyboard defaults.
+  for (const [action, previousKey] of [
+    ['brake', 'KeyY'],
+    ['engine', 'KeyX'],
+  ]) {
+    if (me.set.binds[action]?.k !== undefined) continue;
+    const taken = key => ACTIONS.some(([other]) => other !== action && BK[other] === key);
+    if (taken(BK[action])) BK[action] = taken(previousKey) ? '' : previousKey;
+  }
   if (me.set.binds.gear?.k === undefined && ACTIONS.some(([a]) => a !== 'gear' && BK[a] === BK.gear))
     BK.gear = ['KeyN', 'KeyJ', 'KeyB', 'KeyM'].find(k => !ACTIONS.some(([a]) => a !== 'gear' && BK[a] === k)) || '';
+  if (me.set.binds.freecam?.k === undefined && ACTIONS.some(([a]) => a !== 'freecam' && BK[a] === BK.freecam))
+    BK.freecam = '';
 }
 refreshBinds();
 const keyName = c =>
@@ -314,6 +326,10 @@ function pollPad(dt) {
   PAD.rx = rx;
   PAD.ry = ry;
   if (PAD.b.some(x => x) || lx || ly || rx || ry) PAD.active = true;
+  if (padBindingEdge(BP.freecam) && (G.freecam || freecamShortcutAvailable())) {
+    toggleFreecam();
+    return;
+  }
   if (G.freecam) {
     if (padBindingEdge(BP.menu) || padEdge(9)) stopFreecam();
     return;
@@ -413,7 +429,8 @@ addEventListener('gamepaddisconnected', () => {
 
 // ---------- settings overlay
 let setTab = 'controls',
-  capture = null;
+  capture = null,
+  bindingQuery = '';
 function openSettings() {
   if (G.state === 'match') release();
   $('#setov').classList.add('on');
@@ -422,6 +439,7 @@ function openSettings() {
 }
 function closeSettings() {
   capture = null;
+  bindingQuery = '';
   $('#setov').classList.remove('on');
   $('#fps').style.visibility = 'visible';
 }
@@ -430,6 +448,18 @@ const range = (k, l, min, max, step, fmt) =>
 const check = (k, l, note) =>
   `<label class="sr"><span>${l}</span><input type="checkbox" data-set="${k}" ${me.set[k] ? 'checked' : ''}><span class="v">${note || ''}</span></label>`;
 const pct = v => Math.round(v * 100) + '%';
+function filterBindingRows() {
+  const query = bindingQuery.trim().toLowerCase();
+  let count = 0;
+  for (const row of $$('#binding-list tbody tr')) {
+    const action = row.dataset.action;
+    const labels = [row.cells[0].textContent, keyName(BK[action]), padActionName(action)];
+    row.hidden = !labels.some(label => label.toLowerCase().includes(query));
+    if (!row.hidden) count++;
+  }
+  $('#binding-list').hidden = count === 0;
+  $('#binding-empty').hidden = count !== 0;
+}
 function renderSettings() {
   $$('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === setTab)));
   let h = '';
@@ -437,10 +467,10 @@ function renderSettings() {
     h += `<div class="sg"><h3>Mouse</h3>${range('sens', 'Mouse sensitivity', 0.2, 3, 0.05, v => (+v).toFixed(2))}${check('inv', 'Invert Y')}${check('showControls', 'Show controls')}</div>
   <div class="sg"><h3>Controller</h3><p class="note">${PAD.gp ? `Connected: ${esc(PAD.name)}` : 'No controller detected. Press any button on it to connect.'} ${steerStick()} steers; ${moveStick().toLowerCase()} throttles and strafes. LS / RS mean left / right stick; L3 / R3 mean stick press. Button labels use the standard Xbox layout.</p>
   ${range('padSens', 'Stick sensitivity', 0.4, 2, 0.1, v => (+v).toFixed(1))}${range('padDead', 'Stick deadzone', 0.05, 0.35, 0.01, pct)}${check('padInv', 'Invert pitch on controller')}${check('padSwap', 'Swap sticks')}${check('rumble', 'Vibration')}</div>
-  <div class="sg"><h3>Bindings</h3><table class="binds"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press buttons together, then release…' : padActionName(a)}</button></td></tr>`).join('')}</tbody></table>
+  <div class="sg"><h3>Bindings</h3><label class="f">Search bindings<input type="text" role="searchbox" id="binding-search" aria-controls="binding-list" placeholder="Action, key or controller button" autocomplete="off" spellcheck="false"></label><p id="binding-empty" class="note" role="status" hidden>No matching bindings.</p><table class="binds" id="binding-list"><thead><tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th></tr></thead><tbody>${ACTIONS.map(([a, l]) => `<tr data-action="${a}"><td>${l}</td><td><button class="kb${capture && capture.a === a && capture.dev === 'k' ? ' wait' : ''}" data-bk="${a}">${capture && capture.a === a && capture.dev === 'k' ? 'Press a key or mouse button…' : keyName(BK[a])}</button></td><td><button class="kb${capture && capture.a === a && capture.dev === 'p' ? ' wait' : ''}" data-bp="${a}">${capture && capture.a === a && capture.dev === 'p' ? 'Press buttons together, then release…' : padActionName(a)}</button></td></tr>`).join('')}</tbody></table>
   <p class="note">Steering is always the mouse or the ${steerStick().toLowerCase()}. Mouse wheel also changes throttle. Default utility bindings: hold View, then press D-pad up for engines or D-pad down for landing gear. To rebind, press a button or combination together, then release all buttons. Unbound actions need an assignment here.</p><div><button class="btn" id="resetbinds">Reset bindings to defaults</button></div></div>`;
   } else if (setTab === 'audio') {
-    h += `<div class="sg">${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
+    h += `<div class="sg"><div class="row"><span><span id="music-state"></span> · <strong id="music-track"></strong></span><button class="btn" id="next-track" type="button">Next track</button></div>${range('master', 'Master volume', 0, 1, 0.05, pct)}${range('music', 'Music', 0, 1, 0.05, pct)}${range('sfx', 'Effects', 0, 1, 0.05, pct)}${range('eng', 'Engine hum', 0, 1, 0.05, pct)}${check('bgMute', 'Mute when the game is in the background')}</div>`;
   } else {
     const nat = NATIVE && NCFG;
     h += visualSettingsHTML();
@@ -470,6 +500,15 @@ function renderSettings() {
    ${needRestart || needReload ? `<div class="row"><button class="btn pri" id="applyrestart">${NATIVE ? 'Restart QUB3 now' : 'Reload now'}</button></div><p class="note">${needRestart ? 'VSync' : 'Anti-aliasing'} changes take effect after a restart.${G.state === 'match' && !G.practice ? ' Restarting mid-match counts as leaving it.' : ''}</p>` : ''}`;
   }
   $('#setbody').innerHTML = h;
+  if (setTab === 'controls') {
+    const search = $('#binding-search');
+    search.value = bindingQuery;
+    search.oninput = () => {
+      bindingQuery = search.value;
+      filterBindingRows();
+    };
+    filterBindingRows();
+  } else if (setTab === 'audio') updateMusicReadout();
 }
 function rendererURL(mode) {
   const u = new URL(location.href);
@@ -597,6 +636,13 @@ function captureTick() {
 }
 
 // ---------- input
+$('#craftable-only').addEventListener('change', renderStation);
+$('#craft-show-all').addEventListener('click', () => {
+  const filter = $('#craftable-only');
+  filter.checked = false;
+  renderStation();
+  filter.focus();
+});
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.matches('select[data-ctier]')) {
@@ -814,6 +860,10 @@ document.addEventListener('click', e => {
     closeSettings();
     return;
   }
+  if (id === 'next-track') {
+    nextMusicTrack();
+    return;
+  }
   if (id === 'vrgo') {
     XR.on ? exitVR() : enterVR();
     return;
@@ -1019,6 +1069,15 @@ addEventListener('mousedown', e => {
     setBind(capture.a, 'k', 'Mouse' + e.button);
     return;
   }
+  if (
+    'Mouse' + e.button === BK.freecam &&
+    (G.freecam || freecamShortcutAvailable()) &&
+    (e.target === cv || e.target.closest('#hud'))
+  ) {
+    e.preventDefault();
+    toggleFreecam();
+    return;
+  }
   if (G.freecam) {
     if (e.target === cv) e.preventDefault();
     return;
@@ -1101,7 +1160,7 @@ document.addEventListener('pointerlockchange', () => {
     G.cur.x = G.cur.y = 0;
     for (const k in K) K[k] = false;
   }
-  if (was && !G.locked && G.state === 'match') release();
+  if (was && !G.locked && !G.freecam && G.state === 'match') release();
 }); // Esc (the browser eats the key) still opens the menu; zone changes keep the lock
 addEventListener('keydown', e => {
   PAD.active = false;
@@ -1138,13 +1197,25 @@ addEventListener('keydown', e => {
     }
     return;
   }
+  if ($('#suggestiondialog').open) return;
+  if ($('#setov').classList.contains('on')) {
+    if (e.code === 'Escape' && !e.repeat) {
+      e.preventDefault();
+      closeSettings();
+    }
+    return;
+  }
   if (
-    $('#suggestiondialog').open ||
     e.target.tagName === 'TEXTAREA' ||
     e.target.tagName === 'SELECT' ||
     (e.target.tagName === 'INPUT' && e.target.type === 'text')
   )
     return;
+  if (e.code === BK.freecam && !e.ctrlKey && !e.altKey && !e.metaKey && (G.freecam || freecamShortcutAvailable())) {
+    e.preventDefault();
+    if (!e.repeat) toggleFreecam();
+    return;
+  }
   if (G.freecam) {
     e.preventDefault();
     if (e.code === 'Escape' || e.code === BK.menu) {
@@ -1168,10 +1239,6 @@ addEventListener('keydown', e => {
     } else abortHack();
     return;
   }
-  if (e.code === 'Escape' && $('#setov').classList.contains('on')) {
-    closeSettings();
-    return;
-  }
   if (tutorialComplete() && !topOverlay('setov')) {
     if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') {
       e.preventDefault();
@@ -1190,6 +1257,7 @@ addEventListener('keydown', e => {
     takeStick(false);
     return;
   }
+  if (G.released && $('#station').classList.contains('on')) return;
   if (G.state === 'match') {
     if (!e.repeat && e.code !== 'Escape' && e.code !== BK.menu && e.code !== BK.chat) flightCapture();
     const bound = Object.values(BK).includes(e.code);

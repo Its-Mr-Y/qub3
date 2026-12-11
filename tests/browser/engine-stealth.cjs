@@ -142,7 +142,7 @@ async function until(fn, label, timeout = 7500) {
       q.show(null);
       q.G.released = false;
       q.G.cur.x = q.G.cur.y = 0;
-      q.K.KeyY = true;
+      q.K.KeyX = true;
       return q.N.seq + 1;
     });
     // Old steering and throttle commands can still be queued after the menus
@@ -256,7 +256,7 @@ async function until(fn, label, timeout = 7500) {
               pilot: [q.P?.id, q.P?.pos.toArray(), q.P?.q.toArray()],
               peer: other && [other.id, other.pos.toArray(), other.q.toArray(), other.alive, other.hid],
               released: q.G.released,
-              brake: q.K.KeyY,
+              brake: q.K.KeyX,
             };
           }, info.id)
           .catch(e => e.message),
