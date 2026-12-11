@@ -10,7 +10,13 @@ An invited tester signs into their usual QUB3 account and launches the Playtest 
 | Night Survey | 40 hours | 4 |
 | Event Horizon (legendary) | 100 hours | 10 |
 
-Both totals apply to each tier. The server credits the linked pilot's recorded in-play time, including earlier browser and desktop sessions. Each saved Suggestion, Bug report or Balance receipt from the same account counts once, including while email delivery is pending. After enrollment, reaching either milestone triggers a check for every earned tier. Reconnects and restarts also reconcile eligible accounts. The Hangar lists permanent account-owned liveries. Grants write livery IDs only. The hull renderer, equip controls and paint inventory are separate.
+Both totals apply to each tier. The server credits the linked pilot's recorded in-play time, including earlier browser and desktop sessions. Each saved Suggestion, Bug report or Balance receipt from the same account counts once, including while email delivery is pending. After enrollment, reaching either milestone triggers a check for every earned tier. Reconnects and restarts also reconcile eligible accounts.
+
+## Equipping a livery
+
+Open **Hangar → Cosmetics** and select a fleet livery to preview it on your current ship. Locked items show their requirements. **Equip across fleet** saves one owned livery on the QUB3 account. **Saved hull finish → Restore saved finish** removes it and reveals each ship's regular finish. The Paint tab controls the underlying body, trim and engine colors. Garden Squadron owners can select their cosmetic hull in Cosmetics too.
+
+Other pilots see the confirmed selection in flight and in the party lineup. Preview and equip use the same ship geometry and materials. The equip command changes only the cosmetic selection, so switching liveries in flight preserves damage and equipment. Owning and wearing a livery continue after the earning period closes.
 
 ## Opening and closing grants
 

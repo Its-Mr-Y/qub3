@@ -2089,7 +2089,7 @@ function shipGeo(lo, teamHex, stage) {
   return g;
 }
 // meshes share cached geometry; only the engine glow sprite is per ship
-function buildShip(lo, teamHex, stage = 0) {
+function buildShip(lo, teamHex, stage = 0, livery = '') {
   const sg = shipGeo(lo, teamHex, stage),
     g = new T.Group();
   g.scale.setScalar(HULLS[lo.hull].size);
@@ -2111,6 +2111,7 @@ function buildShip(lo, teamHex, stage = 0) {
     ecBoost: ec.clone().lerp(new T.Color(0xffffff), 0.35),
   };
   addLandingGear(g, lo);
+  if (livery) dressShip(g, lo, livery);
   return g;
 }
 

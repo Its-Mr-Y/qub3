@@ -224,7 +224,7 @@ const TESTER_LIVERIES = [
   { id: 'sounding-line', name: 'Sounding Line', hours: 20, receipts: 2 },
   { id: 'redshift', name: 'Redshift', hours: 30, receipts: 3 },
   { id: 'night-survey', name: 'Night Survey', hours: 40, receipts: 4 },
-  { id: 'event-horizon', name: 'Event Horizon', hours: 100, receipts: 10 },
+  { id: 'event-horizon', name: 'Event Horizon', hours: 100, receipts: 10, rarity: 'Legendary' },
 ];
 function grantTesterLiveries(a, playSec, receipts) {
   const added = TESTER_LIVERIES.filter(
@@ -233,6 +233,12 @@ function grantTesterLiveries(a, playSec, receipts) {
   if (added.length) a.testerLiveries = [...(a.testerLiveries || []), ...added.map(t => t.id)];
   return added;
 }
+function ownsLivery(a, id) {
+  return TESTER_LIVERIES.some(item => item.id === id) && !!a?.testerLiveries?.includes(id);
+}
+function equippedLivery(a) {
+  return ownsLivery(a, a?.equippedLivery) ? a.equippedLivery : '';
+}
 function pub(a) {
   return {
     chatDisabled: !!a.chatDisabled,
@@ -240,6 +246,7 @@ function pub(a) {
     named: !!a.named,
     tester: a.testerLabel || null,
     steam: !!a.steam,
+    equippedLivery: equippedLivery(a),
     testerLiveries: TESTER_LIVERIES.filter(t => a.testerLiveries?.includes(t.id)).map(({ id, name }) => ({ id, name })),
   };
 }
@@ -557,6 +564,9 @@ module.exports = {
   pub,
   ensurePilot,
   grantTesterLiveries,
+  TESTER_LIVERIES,
+  ownsLivery,
+  equippedLivery,
   setName,
   ownerOf,
   admin,

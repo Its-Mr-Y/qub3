@@ -159,8 +159,8 @@ function visualSync() {
     if (sg) {
       const body = o.children[0],
         cloaked = body.material === MAT_CLOAK;
-      o.userData.visualMaterial = finishes ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : null;
-      body.geometry = finishes ? visualFinish(sg) : sg.body;
+      o.userData.visualMaterial = o.userData.liveryMaterial || (finishes ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : null);
+      body.geometry = o.userData.liveryMaterial ? sg.liveryBody : finishes ? visualFinish(sg) : sg.body;
       if (!cloaked) body.material = o.userData.visualMaterial || MAT_BODY;
     }
     shadowReceivers(o, shadows);

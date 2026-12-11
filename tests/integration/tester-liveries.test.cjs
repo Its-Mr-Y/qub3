@@ -160,7 +160,7 @@ test('verified launch, feedback, flight, persistence and the closed earning wind
     sockets.add(ws);
     ws.on('message', data => {
       const m = JSON.parse(data);
-      if (['welcome', 'refused', 'testerLiveries'].includes(m.t)) messages.push(m);
+      if (['welcome', 'refused', 'testerLiveries', 'liveryEquipped'].includes(m.t)) messages.push(m);
     });
     await once(ws, 'open');
     ws.send(JSON.stringify({ t: 'hello', steam: ticket ? { ticket } : undefined }));
@@ -200,10 +200,15 @@ test('verified launch, feedback, flight, persistence and the closed earning wind
   assert.equal((await submit(last)).status, 200);
   assert.deepEqual(await owned('veteran'), ids);
   assert.deepEqual((await until(() => veteran.messages[2])).added, ['Event Horizon']);
+  veteran.ws.send(JSON.stringify({ t: 'equipLivery', id: 'event-horizon' }));
+  assert.equal((await until(() => veteran.messages[3])).id, 'event-horizon');
   const rookie = await connect('rookie', rookieTicket);
   assert.deepEqual(await owned('rookie'), []);
+  rookie.ws.send(JSON.stringify({ t: 'equipLivery', id: 'event-horizon' }));
+  assert.equal((await until(() => rookie.messages[1])).id, '');
+  assert.ok(rookie.messages[1].error);
   rookie.ws.send(JSON.stringify({ t: 'sector' }));
-  assert.deepEqual((await until(() => rookie.messages[1], 22000)).added, ['Flight Recorder']);
+  assert.deepEqual((await until(() => rookie.messages[2], 22000)).added, ['Flight Recorder']);
   await until(() => read(file).accounts.rookie.testerLiveries?.length === 1);
   let saved = read(file);
   assert.deepEqual(saved.accounts.veteran.testerLiveries, ids);
@@ -226,6 +231,7 @@ test('verified launch, feedback, flight, persistence and the closed earning wind
   ]) {
     await start(steamApp, earningApp);
     const returning = await connect('veteran');
+    assert.equal(returning.welcome.acct.equippedLivery, 'event-horizon');
     assert.deepEqual(
       returning.welcome.acct.testerLiveries.map(x => x.id),
       ids,

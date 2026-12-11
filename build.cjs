@@ -12,6 +12,7 @@ let js =
   [
     '_partA.js',
     '_world.js',
+    '_liveries.js',
     '_guidance.js',
     '_cockpit.js',
     '_partB.js',

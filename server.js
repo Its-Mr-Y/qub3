@@ -900,6 +900,7 @@ class Match {
       id: this.nid++,
       name: c.prof.callsign,
       team,
+      livery: ACC.equippedLivery(c.acct),
       hub: this.sector === 'hub',
       lo: this.trial
         ? S.cleanLo({ ...c.prof.lo, hull: this.trial, wep: 'laser', wep2: 'laser', shd: 'adaptive' })
@@ -934,6 +935,7 @@ class Match {
   info(s) {
     return {
       npc: s.npcKind || null,
+      livery: s.livery || undefined,
       id: s.id,
       name: s.name,
       team: s.team,
@@ -1359,6 +1361,11 @@ class Match {
     if (g) {
       g.ghost = 0;
       g.human = c;
+      const livery = ACC.equippedLivery(c.acct);
+      if (g.livery !== livery) {
+        g.livery = livery;
+        this.ev.push(['livery', g.id, livery]);
+      }
       c.match = this;
       c.ship = g;
       g.inQ = [];
@@ -2576,6 +2583,7 @@ class Match {
         rating: s.rating,
         human: null,
         decoy: true,
+        livery: s.livery,
         owner: s,
         side,
         skill: 0,
@@ -3877,6 +3885,7 @@ function partyState(pt) {
     rating: c.prof.rating,
     hull: c.prof.lo.hull,
     lo: S.cleanLo(c.prof.lo),
+    livery: ACC.equippedLivery(c.acct),
     leader: c === pt.leader,
     busy: c.match ? (c.match.sector ? 'in ' + c.match.cfg.name : 'in a match') : lobby.conns.has(c) ? 'searching' : '',
   }));
@@ -4173,6 +4182,7 @@ async function hello(c, m) {
     chatDisabled: !chatAllowed(c),
     token: A ? null : tok,
     acct: A ? ACC.pub(A) : null,
+    liveryCatalog: ACC.TESTER_LIVERIES,
     pid: pidOf(tok),
     prof: pubProf(p),
     todo: DB.todo,
@@ -4423,6 +4433,24 @@ function handle(c, m) {
       ledger(c.tok, 'upgrade', { cr: -cost, item: k + ':' + (l + 1) });
     }
     return prof();
+  }
+  if (m.t === 'equipLivery') {
+    const a = c.acct;
+    if (!a || a.disabled || a.pilot !== c.tok || DB.accounts[a.id] !== a || (m.id !== '' && !ACC.ownsLivery(a, m.id))) {
+      return send(c, { t: 'liveryEquipped', id: ACC.equippedLivery(a), error: 'Choose a livery you own.' });
+    }
+    if (m.id !== ACC.equippedLivery(a)) {
+      a.equippedLivery = m.id;
+      save(c.tok);
+      if (c.match && c.ship) {
+        for (const ship of [c.ship, ...(c.ship.ghosts || [])]) {
+          ship.livery = m.id;
+          c.match.ev.push(['livery', ship.id, m.id]);
+        }
+      }
+      partyPing(c);
+    }
+    return send(c, { t: 'liveryEquipped', id: m.id });
   }
   if (m.t === 'lo') {
     if (p.owned.hull.length) {

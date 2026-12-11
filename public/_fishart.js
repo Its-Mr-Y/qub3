@@ -67,15 +67,17 @@ function fishArtMesh(k, sil = false) {
   }
   return template.clone(true);
 }
-function fishArtRender(k, px = 80, sil = false, width = px, height = px) {
-  if (!S.FISH[k]) return '';
+function hangarArtRenderer() {
   if (!FISH_ART.renderer) {
     FISH_ART.renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
     FISH_ART.renderer.setPixelRatio(1);
     FISH_ART.renderer.setClearColor(0, 0);
-    FISH_ART.renderer.outputColorSpace = T.SRGBColorSpace;
   }
-  const ren = FISH_ART.renderer,
+  return FISH_ART.renderer;
+}
+function fishArtRender(k, px = 80, sil = false, width = px, height = px) {
+  if (!S.FISH[k]) return '';
+  const ren = hangarArtRenderer(),
     sc = new T.Scene(),
     f = S.FISH[k],
     m = fishArtMesh(k, sil),
@@ -99,16 +101,24 @@ function fishArtRender(k, px = 80, sil = false, width = px, height = px) {
     rim.position.set(0.8, 0.3, -1);
     sc.add(rim);
   }
+  const cam = frameArtCamera(d.min, d.max, d.dir, width, height);
+  ren.outputColorSpace = T.SRGBColorSpace;
+  ren.setSize(width, height, false);
+  ren.render(sc, cam);
+  sc.remove(m);
+  return ren.domElement.toDataURL('image/png');
+}
+function frameArtCamera(low, high, direction, width, height) {
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
-  cam.position.fromArray(d.dir).normalize().multiplyScalar(100);
+  cam.position.fromArray(direction).normalize().multiplyScalar(100);
   cam.lookAt(0, 0, 0);
   cam.updateMatrixWorld();
   const min = new T.Vector3(Infinity, Infinity, Infinity),
     max = new T.Vector3(-Infinity, -Infinity, -Infinity),
     v = new T.Vector3();
-  for (const x of [d.min[0], d.max[0]])
-    for (const y of [d.min[1], d.max[1]])
-      for (const z of [d.min[2], d.max[2]]) {
+  for (const x of [low[0], high[0]])
+    for (const y of [low[1], high[1]])
+      for (const z of [low[2], high[2]]) {
         v.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);
         min.min(v);
         max.max(v);
@@ -122,10 +132,7 @@ function fishArtRender(k, px = 80, sil = false, width = px, height = px) {
   cam.top = cy + hh;
   cam.bottom = cy - hh;
   cam.updateProjectionMatrix();
-  ren.setSize(width, height, false);
-  ren.render(sc, cam);
-  sc.remove(m);
-  return ren.domElement.toDataURL('image/png');
+  return cam;
 }
 function fishSprite(k, px, sil = false) {
   if (!S.FISH[k]) return '';
