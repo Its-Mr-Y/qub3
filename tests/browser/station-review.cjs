@@ -23,6 +23,7 @@ fs.writeFileSync(
         owned: { hull: ['fighter', 'frigate'], wep: ['laser'], shd: ['adaptive'] },
         lo: { hull: 'fighter', wep: 'laser', shd: 'adaptive' },
         fitMoved: 1,
+        cargo: { scrap: 3 },
         vault: {
           ferrite: 15,
           plate: 1,
@@ -102,6 +103,13 @@ const check = (ok, message) => {
     (await page.locator('[data-go="hangar"]').isHidden()) && (await page.locator('[data-go="station"]').isHidden()),
     'Flying pilots see neither service tab',
   );
+  await page.locator('#ship-manifest summary').click();
+  check(
+    /Standard mining laser/.test(await page.locator('#manifest-fit').innerText()),
+    'Airborne pilots can inspect fitted equipment',
+  );
+  check(/scrap × 3/i.test(await page.locator('#manifest-cargo').innerText()), 'Airborne pilots can inspect their hold');
+  await page.locator('#ship-manifest summary').click();
   await require('./dock-pilot.cjs').parkBrowser(page);
   await page.locator('[data-go="hangar"]').click();
   await page.locator('[data-g="hull"][data-k="frigate"]').click();
@@ -438,6 +446,14 @@ const check = (ok, message) => {
     check(top.y >= 0 && top.y + top.height < 844, 'Flight action stays visible while scrolling at ' + width + 'px');
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => __q3.send({ t: 'tp', p: [0, 180, 850] }));
+  await page.locator('#menu.on').waitFor();
+  check(
+    (await page.locator('#station').isHidden()) && !(await page.evaluate(() => __q3.G.postBook)),
+    'Loss of berth closes the Workshop and clears market data',
+  );
+  await require('./dock-pilot.cjs').parkBrowser(page);
+  await page.locator('#menu [data-go="station"]').click();
   await page.locator('#stationfly').click();
   await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
   check(true, 'Return to flight closes the station');

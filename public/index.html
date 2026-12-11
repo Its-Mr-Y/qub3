@@ -127,9 +127,10 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
 <section id="menu" class="screen" aria-label="Main menu">
  <div class="panel side menu">
   <header class="menuhead"><div class="mhead"><div><span class="eyebrow">QUB3 <span class="stationdivider">/</span> PILOT MENU</span><h1>Flight deck<span class="menudot">.</span></h1><p class="net" id="net">Connecting…</p></div><div class="menupilot"><label class="f cs"><span>Pilot <em id="cssaved" aria-live="polite"></em></span><input id="cs" type="text" maxlength="16" autocomplete="off" spellcheck="false" title="Type a new name and press Enter to save"></label><button class="btn pri" id="haven" disabled>Fly to the Hub</button></div></div>
-  <nav class="mnav" aria-label="Menu"><button class="btn" data-go="station" hidden><b>Workshop</b><span>Craft &amp; equip</span></button><button class="btn" data-go="hangar" hidden><b>Hangar</b><span>Ship, guns &amp; paint</span></button><button class="btn" data-go="skills"><b>Skills</b><span>Levels &amp; XP</span></button><button class="btn" data-go="board"><b>Leaderboards</b><span>Human pilots</span></button><button class="btn" id="opensettings"><b>Settings</b><span>Video &amp; controls</span></button></nav><p id="dock-services-hint" class="note">Dock at a Hub berth for the Workshop, Hangar and Trading Post.</p></header>
+  <nav class="mnav" aria-label="Menu"><button class="btn" data-go="station" hidden><b>Workshop</b><span>Craft &amp; equip</span></button><button class="btn" data-go="hangar" hidden><b>Hangar</b><span>Ship, guns &amp; paint</span></button><button class="btn" data-go="skills"><b>Skills</b><span>Levels &amp; XP</span></button><button class="btn" data-go="board"><b>Leaderboards</b><span>Human pilots</span></button><button class="btn" id="opensettings"><b>Settings</b><span>Video &amp; controls</span></button></nav><p id="dock-services-hint" class="note">Lower landing gear in the Hub to find a berth. Dock for the Workshop, Hangar and Trading Post.</p></header>
   <div class="menubody"><div class="menujourney">
-  <section class="flightstart"><span class="eyebrow">YOUR NEXT FLIGHT</span><h2 id="journeytitle">Learn to fly</h2><p id="journeytext">A short, safe flight lesson. Explore at your own pace.</p><button class="btn" id="journeyaction" hidden>Open station</button><button class="btn" id="plot-wreck" hidden>Plot Drift wreck</button></section>
+  <section class="flightstart"><span class="eyebrow">YOUR NEXT FLIGHT</span><h2 id="journeytitle">Learn to fly</h2><p id="journeytext">A short, safe flight lesson. Explore at your own pace.</p><button class="btn" id="journeyaction" hidden>Open station</button></section>
+  <details class="menudetail" id="ship-manifest" hidden><summary>Ship manifest <span id="manifest-hull"></span></summary><div class="detailbody"><strong>Fitted equipment</strong><p class="note" id="manifest-fit"></p><strong>Cargo hold</strong><p class="note" id="manifest-cargo"></p><button class="btn" id="plot-wreck" hidden>Plot Drift wreck</button></div></details>
   <details class="menudetail" id="projectmenu"><summary>Your first ship license <span>Choose a project</span></summary><div class="detailbody"><p class="note">Finish any one project to choose an Interceptor or Frigate permanently. Try both in the Hangar first. One license per pilot.</p><div id="projectpanel"></div></div></details>
   <section class="menulesson"><div><span class="eyebrow">FLIGHT SCHOOL</span><p class="note" id="tutgate"></p></div><button class="btn" id="tutorial" disabled>Flight lesson</button></section>
   </div><div class="menuactivities">
@@ -217,7 +218,7 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
 </form></div>
 <section id="starter" class="screen" aria-label="Choose your ship">
   <div class="panel">
-    <div><h2>Choose your ship</h2><p class="sub">You can switch any time in the hangar.</p></div>
+    <div><h2>Choose your ship</h2><p class="sub">Dock at the Hub to switch ships in the Hangar.</p></div>
     <div class="starters" id="starters"></div>
   </div>
 </section>
@@ -602,7 +603,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='3681a3bb9a';
+const BUILD='e8c93cbaf3';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
@@ -5836,7 +5837,10 @@ function onMsg(m) {
       if (P && m.st && G.sector) P.st = Object.assign({}, P.st, m.st);
       if ($('#station').classList.contains('on')) renderStation();
       if ($('#skills').classList.contains('on')) renderSkills();
-      if ($('#menu.on')) renderJourney();
+      if ($('#menu.on')) {
+        renderJourney();
+        renderManifest();
+      }
       break;
     case 'hk':
       openHack(m);
@@ -7130,7 +7134,7 @@ function takeStick(captureMouse = true) {
   if (el.center.textContent.startsWith('Click')) el.center.textContent = '';
 }
 
-// ---------- pre-match loadout screen: see both wings, swap your own gear
+// ---------- pre-match loadout screen: inspect both wings
 function renderLoadout() {
   const o = $('#loadout');
   if (!P || G.cd <= COUNTDOWN) {
@@ -9584,7 +9588,32 @@ function badge(r) {
   const t = tier(r);
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="${t[2]}" opacity=".18"/><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="none" stroke="${t[2]}" stroke-width="2.5"/><path d="M32 15 47 24v16l-15 9-15-9V24Z" fill="${t[2]}"/><text x="32" y="38" text-anchor="middle" font-family="Oxanium" font-weight="800" font-size="13" fill="#0a0e16">${t[1][0]}</text></svg>`;
 }
+function renderManifest() {
+  const panel = $('#ship-manifest');
+  panel.hidden = !inSector() || !P?.alive;
+  if (panel.hidden) return;
+  const lo = P.lo,
+    fit = me.fit || {},
+    cargo = me.cargo || {};
+  $('#manifest-hull').textContent = HULLS[lo.hull].name;
+  const equipment = [
+    S.CRAFT[fit.gun1]?.name || WEAPONS[lo.wep].name,
+    S.CRAFT[fit.gun2]?.name || WEAPONS[lo.wep2].name,
+    SHIELDS[lo.shd].name,
+    S.CRAFT[fit.tool]?.name || 'Standard mining laser',
+    S.CRAFT[fit.util]?.name,
+    S.CRAFT[fit.mod]?.name,
+    me.bait?.n ? nmItem(me.bait.item) + ' × ' + me.bait.n : '',
+  ];
+  $('#manifest-fit').textContent = equipment.filter(Boolean).join(' · ');
+  $('#manifest-cargo').textContent =
+    S.VAULT_KEYS.filter(k => cargo[k])
+      .map(k => nmItem(k) + ' × ' + cargo[k])
+      .join(' · ') || 'Empty';
+  $('#plot-wreck').hidden = !me.vault?.wreckLead || !!me.wreckTrip;
+}
 function renderMenu() {
+  renderManifest();
   refreshDockServices();
   const t = tier(me.rating),
     nx = TIERS.find(x => x[0] > me.rating);
@@ -10427,7 +10456,6 @@ function firstOuting() {
 function renderJourney() {
   const j = firstOuting(),
     first = !me.tutDone && !inSector();
-  $('#plot-wreck').hidden = !inSector() || !P?.alive || !me.vault?.wreckLead || !!me.wreckTrip;
   $('#journeytitle').textContent = first ? 'Take your first flight' : j.title;
   $('#journeytext').textContent = first
     ? 'Learn to steer, stop and shoot in five short steps. Or explore the safe Hub now.'

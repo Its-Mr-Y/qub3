@@ -126,9 +126,9 @@ const check = (v, label) => {
     await page.locator('#haven').click();
     await page.waitForFunction(() => !__q3.G.released);
     await page.keyboard.press('KeyY');
-    await page.waitForFunction(() => __q3.P.engineOff);
-    await page.keyboard.press('KeyY');
     await page.waitForFunction(() => !__q3.P.engineOff);
+    await page.keyboard.press('KeyY');
+    await page.waitForFunction(() => __q3.P.engineOff);
     check(true, 'Keyboard engine toggle works');
     await page.keyboard.press('Escape');
     await page.locator('#arenamenu summary').click();

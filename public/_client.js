@@ -5231,7 +5231,10 @@ function onMsg(m) {
       if (P && m.st && G.sector) P.st = Object.assign({}, P.st, m.st);
       if ($('#station').classList.contains('on')) renderStation();
       if ($('#skills').classList.contains('on')) renderSkills();
-      if ($('#menu.on')) renderJourney();
+      if ($('#menu.on')) {
+        renderJourney();
+        renderManifest();
+      }
       break;
     case 'hk':
       openHack(m);
@@ -6525,7 +6528,7 @@ function takeStick(captureMouse = true) {
   if (el.center.textContent.startsWith('Click')) el.center.textContent = '';
 }
 
-// ---------- pre-match loadout screen: see both wings, swap your own gear
+// ---------- pre-match loadout screen: inspect both wings
 function renderLoadout() {
   const o = $('#loadout');
   if (!P || G.cd <= COUNTDOWN) {
@@ -8979,7 +8982,32 @@ function badge(r) {
   const t = tier(r);
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="${t[2]}" opacity=".18"/><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="none" stroke="${t[2]}" stroke-width="2.5"/><path d="M32 15 47 24v16l-15 9-15-9V24Z" fill="${t[2]}"/><text x="32" y="38" text-anchor="middle" font-family="Oxanium" font-weight="800" font-size="13" fill="#0a0e16">${t[1][0]}</text></svg>`;
 }
+function renderManifest() {
+  const panel = $('#ship-manifest');
+  panel.hidden = !inSector() || !P?.alive;
+  if (panel.hidden) return;
+  const lo = P.lo,
+    fit = me.fit || {},
+    cargo = me.cargo || {};
+  $('#manifest-hull').textContent = HULLS[lo.hull].name;
+  const equipment = [
+    S.CRAFT[fit.gun1]?.name || WEAPONS[lo.wep].name,
+    S.CRAFT[fit.gun2]?.name || WEAPONS[lo.wep2].name,
+    SHIELDS[lo.shd].name,
+    S.CRAFT[fit.tool]?.name || 'Standard mining laser',
+    S.CRAFT[fit.util]?.name,
+    S.CRAFT[fit.mod]?.name,
+    me.bait?.n ? nmItem(me.bait.item) + ' × ' + me.bait.n : '',
+  ];
+  $('#manifest-fit').textContent = equipment.filter(Boolean).join(' · ');
+  $('#manifest-cargo').textContent =
+    S.VAULT_KEYS.filter(k => cargo[k])
+      .map(k => nmItem(k) + ' × ' + cargo[k])
+      .join(' · ') || 'Empty';
+  $('#plot-wreck').hidden = !me.vault?.wreckLead || !!me.wreckTrip;
+}
 function renderMenu() {
+  renderManifest();
   refreshDockServices();
   const t = tier(me.rating),
     nx = TIERS.find(x => x[0] > me.rating);
@@ -9822,7 +9850,6 @@ function firstOuting() {
 function renderJourney() {
   const j = firstOuting(),
     first = !me.tutDone && !inSector();
-  $('#plot-wreck').hidden = !inSector() || !P?.alive || !me.vault?.wreckLead || !!me.wreckTrip;
   $('#journeytitle').textContent = first ? 'Take your first flight' : j.title;
   $('#journeytext').textContent = first
     ? 'Learn to steer, stop and shoot in five short steps. Or explore the safe Hub now.'
