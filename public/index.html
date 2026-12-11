@@ -129,6 +129,7 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
   <header class="menuhead"><div class="mhead"><div><span class="eyebrow">QUB3 <span class="stationdivider">/</span> PILOT MENU</span><h1>Flight deck<span class="menudot">.</span></h1><p class="net" id="net">Connecting…</p></div><div class="menupilot"><label class="f cs"><span>Pilot <em id="cssaved" aria-live="polite"></em></span><input id="cs" type="text" maxlength="16" autocomplete="off" spellcheck="false" title="Type a new name and press Enter to save"></label><button class="btn pri" id="haven" disabled>Fly to the Hub</button></div></div>
   <nav class="mnav" aria-label="Menu"><button class="btn" data-go="station" hidden><b>Workshop</b><span>Craft &amp; equip</span></button><button class="btn" data-go="hangar" hidden><b>Hangar</b><span>Ship, guns &amp; paint</span></button><button class="btn" data-go="skills"><b>Skills</b><span>Levels &amp; XP</span></button><button class="btn" data-go="board"><b>Leaderboards</b><span>Human pilots</span></button><button class="btn" id="opensettings"><b>Settings</b><span>Video &amp; controls</span></button></nav><p id="dock-services-hint" class="note">Lower landing gear in the Hub to find a berth. Dock for the Workshop, Hangar and Trading Post.</p></header>
   <div class="menubody"><div class="menujourney">
+  <section class="flightstart" id="dock-receipt" aria-labelledby="receipt-title" hidden><h2 id="receipt-title">Docking receipt</h2><p id="receipt-items"></p><strong id="receipt-xp"></strong><button type="button" class="btn" id="receipt-action">View storage</button></section>
   <section class="flightstart"><span class="eyebrow">YOUR NEXT FLIGHT</span><h2 id="journeytitle">Learn to fly</h2><p id="journeytext">A short, safe flight lesson. Explore at your own pace.</p><button class="btn" id="journeyaction" hidden>Open station</button></section>
   <details class="menudetail" id="ship-manifest" hidden><summary>Ship manifest <span id="manifest-hull"></span></summary><div class="detailbody"><strong>Fitted equipment</strong><p class="note" id="manifest-fit"></p><strong>Cargo hold</strong><p class="note" id="manifest-cargo"></p><button class="btn" id="plot-wreck" hidden>Plot Drift wreck</button></div></details>
   <details class="menudetail" id="projectmenu"><summary>Your first ship license <span>Choose a project</span></summary><div class="detailbody"><p class="note">Finish any one project to choose an Interceptor or Frigate permanently. Try both in the Hangar first. One license per pilot.</p><div id="projectpanel"></div></div></details>
@@ -603,7 +604,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='e8c93cbaf3';
+const BUILD='0deb66e531';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
@@ -5632,7 +5633,7 @@ function cleanup() {
   stopFreecam(false);
   const b = $('#forfeit');
   G.dockPad = null;
-  G.confirmedBerth = 0;
+  setConfirmedBerth(0);
   G.postBook = null;
   G.postRead = 0;
   G.leaveArm = 0;
@@ -5811,6 +5812,17 @@ function onMsg(m) {
       }
       me.vault = m.vault;
       me.cargo = m.cargo;
+      if (m.receipt) {
+        G.dockReceipt = m.receipt;
+        G.dockReceipt.canister = Object.keys(m.receipt.items).find(k => S.PAINT_CASES[k]);
+        $('#receipt-items').textContent =
+          'Moved to your vault · ' +
+          Object.entries(m.receipt.items)
+            .map(([k, n]) => n.toLocaleString() + ' × ' + postName(k))
+            .join(', ');
+        $('#receipt-xp').textContent = '+' + m.receipt.xp.toLocaleString() + ' Hauling XP';
+      }
+      renderDockReceipt();
       if (m.flog) me.flog = m.flog;
       if (typeof m.credits === 'number') me.credits = m.credits;
       applySkills(m.skills);
@@ -6367,7 +6379,7 @@ function reconcile(m) {
   P.gearDown = !!m.gd;
   P.park = m.park || 0;
   if (G.confirmedBerth !== P.park) {
-    G.confirmedBerth = P.park;
+    setConfirmedBerth(P.park);
     refreshDockServices();
     renderJourney();
   }
@@ -6772,7 +6784,7 @@ function onEvent(e) {
       P.engineOff = false;
       P.gearDown = false;
       P.park = 0;
-      G.confirmedBerth = 0;
+      setConfirmedBerth(0);
       G.engineOff = false;
       G.gearDown = false;
       P.boostE = 1;
@@ -6973,7 +6985,7 @@ function killLocal(v, killer, slot) {
   }
   v.alive = false;
   if (v === P && G.confirmedBerth) {
-    G.confirmedBerth = 0;
+    setConfirmedBerth(0);
     refreshDockServices();
   }
   explode(v);
@@ -7109,7 +7121,7 @@ function toggleEngine() {
   G.engineOff = !G.engineOff;
   P.engineOff = G.engineOff;
   if (!G.engineOff) {
-    G.confirmedBerth = 0;
+    setConfirmedBerth(0);
     refreshDockServices();
   }
   P.thr = 0;
@@ -9033,7 +9045,31 @@ function overlayOn() {
 function dockedAtHub() {
   return !!(N.ok && inSector() && G.sector === 'hub' && P?.alive && G.confirmedBerth && G.engineOff && G.gearDown);
 }
+function setConfirmedBerth(berth) {
+  G.confirmedBerth = berth;
+  if (G.dockReceipt?.berth !== berth) G.dockReceipt = null;
+}
+function renderDockReceipt() {
+  const receipt = G.dockReceipt;
+  $('#dock-receipt').hidden = !receipt || !dockedAtHub() || receipt.berth !== G.confirmedBerth;
+  if (!receipt) return;
+  const item = receipt.canister;
+  $('#receipt-action').textContent = me.vault?.[item]
+    ? 'Identify ' + S.PAINT_CASES[item][0] + ' canister'
+    : 'View storage';
+}
+$('#receipt-action').onclick = () => {
+  if (!dockedAtHub() || G.dockReceipt?.berth !== G.confirmedBerth) return;
+  const item = G.dockReceipt.canister;
+  G.stab = 'vault';
+  show('station');
+  if (item && me.vault?.[item]) {
+    G.dockReceipt.canister = null;
+    workshopAction('workshopItem', { action: 'identify', item });
+  }
+};
 function refreshDockServices() {
+  renderDockReceipt();
   const docked = dockedAtHub();
   for (const button of $$('#menu [data-go="station"],#menu [data-go="hangar"]')) button.hidden = !docked;
   $('#dock-services-hint').hidden = docked;

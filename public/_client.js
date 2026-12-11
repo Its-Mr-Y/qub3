@@ -5026,7 +5026,7 @@ function cleanup() {
   stopFreecam(false);
   const b = $('#forfeit');
   G.dockPad = null;
-  G.confirmedBerth = 0;
+  setConfirmedBerth(0);
   G.postBook = null;
   G.postRead = 0;
   G.leaveArm = 0;
@@ -5205,6 +5205,17 @@ function onMsg(m) {
       }
       me.vault = m.vault;
       me.cargo = m.cargo;
+      if (m.receipt) {
+        G.dockReceipt = m.receipt;
+        G.dockReceipt.canister = Object.keys(m.receipt.items).find(k => S.PAINT_CASES[k]);
+        $('#receipt-items').textContent =
+          'Moved to your vault · ' +
+          Object.entries(m.receipt.items)
+            .map(([k, n]) => n.toLocaleString() + ' × ' + postName(k))
+            .join(', ');
+        $('#receipt-xp').textContent = '+' + m.receipt.xp.toLocaleString() + ' Hauling XP';
+      }
+      renderDockReceipt();
       if (m.flog) me.flog = m.flog;
       if (typeof m.credits === 'number') me.credits = m.credits;
       applySkills(m.skills);
@@ -5761,7 +5772,7 @@ function reconcile(m) {
   P.gearDown = !!m.gd;
   P.park = m.park || 0;
   if (G.confirmedBerth !== P.park) {
-    G.confirmedBerth = P.park;
+    setConfirmedBerth(P.park);
     refreshDockServices();
     renderJourney();
   }
@@ -6166,7 +6177,7 @@ function onEvent(e) {
       P.engineOff = false;
       P.gearDown = false;
       P.park = 0;
-      G.confirmedBerth = 0;
+      setConfirmedBerth(0);
       G.engineOff = false;
       G.gearDown = false;
       P.boostE = 1;
@@ -6367,7 +6378,7 @@ function killLocal(v, killer, slot) {
   }
   v.alive = false;
   if (v === P && G.confirmedBerth) {
-    G.confirmedBerth = 0;
+    setConfirmedBerth(0);
     refreshDockServices();
   }
   explode(v);
@@ -6503,7 +6514,7 @@ function toggleEngine() {
   G.engineOff = !G.engineOff;
   P.engineOff = G.engineOff;
   if (!G.engineOff) {
-    G.confirmedBerth = 0;
+    setConfirmedBerth(0);
     refreshDockServices();
   }
   P.thr = 0;
@@ -8427,7 +8438,31 @@ function overlayOn() {
 function dockedAtHub() {
   return !!(N.ok && inSector() && G.sector === 'hub' && P?.alive && G.confirmedBerth && G.engineOff && G.gearDown);
 }
+function setConfirmedBerth(berth) {
+  G.confirmedBerth = berth;
+  if (G.dockReceipt?.berth !== berth) G.dockReceipt = null;
+}
+function renderDockReceipt() {
+  const receipt = G.dockReceipt;
+  $('#dock-receipt').hidden = !receipt || !dockedAtHub() || receipt.berth !== G.confirmedBerth;
+  if (!receipt) return;
+  const item = receipt.canister;
+  $('#receipt-action').textContent = me.vault?.[item]
+    ? 'Identify ' + S.PAINT_CASES[item][0] + ' canister'
+    : 'View storage';
+}
+$('#receipt-action').onclick = () => {
+  if (!dockedAtHub() || G.dockReceipt?.berth !== G.confirmedBerth) return;
+  const item = G.dockReceipt.canister;
+  G.stab = 'vault';
+  show('station');
+  if (item && me.vault?.[item]) {
+    G.dockReceipt.canister = null;
+    workshopAction('workshopItem', { action: 'identify', item });
+  }
+};
 function refreshDockServices() {
+  renderDockReceipt();
   const docked = dockedAtHub();
   for (const button of $$('#menu [data-go="station"],#menu [data-go="hangar"]')) button.hidden = !docked;
   $('#dock-services-hint').hidden = docked;

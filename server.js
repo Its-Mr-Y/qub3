@@ -1411,11 +1411,12 @@ class Match {
     s.noteAt = now;
     send(s.human, { t: 'note', msg });
   }
-  cargo(s) {
+  cargo(s, receipt) {
     const p = DB.players[s.tok];
     if (!p) return;
     s.cargoUnits = cargoUsed(p);
-    if (s.human) send(s.human, Object.assign(cgMsg(p, s.lo.hull, s.cargoUnits), { st: { hp: s.st.hp, sh: s.st.sh } }));
+    if (s.human)
+      send(s.human, Object.assign(cgMsg(p, s.lo.hull, s.cargoUnits), { receipt, st: { hp: s.st.hp, sh: s.st.sh } }));
   }
   mine(s, dir) {
     s.mineT = 0.1;
@@ -2509,10 +2510,11 @@ class Match {
       this.note(
         s,
         `Unloaded ${parts.join(', ')} into your vault: +${xp} Hauling XP (${km.toFixed(1)} item-km)` +
-          (after > before ? ` · Hauling level ${after}!` : ''),
+          (after > before ? ` · Hauling level ${after}!` : '') +
+          ' · Receipt on flight deck.',
       );
       if (after > before) this.ev.push(['lvl', s.id, 'hauling', after]);
-      this.cargo(s);
+      this.cargo(s, { items: mv, xp, berth: s.park });
       save(s.tok);
     }
     this.regrow(dt);

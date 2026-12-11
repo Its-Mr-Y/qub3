@@ -23,7 +23,8 @@ fs.writeFileSync(
         owned: { hull: ['fighter', 'frigate'], wep: ['laser'], shd: ['adaptive'] },
         lo: { hull: 'fighter', wep: 'laser', shd: 'adaptive' },
         fitMoved: 1,
-        cargo: { scrap: 3 },
+        cargo: { scrap: 3, mineralCase: 1 },
+        haulAcc: 10,
         vault: {
           ferrite: 15,
           plate: 1,
@@ -110,7 +111,34 @@ const check = (ok, message) => {
   );
   check(/scrap × 3/i.test(await page.locator('#manifest-cargo').innerText()), 'Airborne pilots can inspect their hold');
   await page.locator('#ship-manifest summary').click();
+  const receipt = page.locator('#dock-receipt');
+  check(await receipt.isHidden(), 'No receipt before docking');
   await require('./dock-pilot.cjs').parkBrowser(page);
+  await receipt.waitFor();
+  const landedXp = await page.evaluate(() => __q3.me.skills.hauling);
+  check(
+    landedXp > 0 && (await receipt.locator('#receipt-xp').innerText()) === '+' + landedXp + ' Hauling XP',
+    'Receipt shows the XP credited for this haul',
+  );
+  const items = await receipt.locator('#receipt-items').innerText();
+  check(
+    /3 × scrap/i.test(items) && /1 × unidentified paint · mineral/i.test(items) && !/ferrite/i.test(items),
+    'Receipt itemizes only the cargo moved into the vault',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'docking-receipt.png') });
+  await receipt.getByRole('button', { name: 'Identify Mineral canister' }).click();
+  await page.waitForFunction(
+    () => __q3.me.vault.mineralCase === 2 && document.querySelector('#stnote').textContent.includes('Revealed'),
+  );
+  check(await page.locator('#stpane-vault').isVisible(), 'Receipt identifies one canister and opens its vault result');
+  await page.keyboard.press('Escape');
+  await receipt.getByRole('button', { name: 'View storage' }).click();
+  check(
+    await page.locator('#stpane-vault').isVisible(),
+    'View storage reopens the vault without identifying another canister',
+  );
+  await page.locator('[data-stab="craft"]').click();
+  await page.keyboard.press('Escape');
   await page.locator('[data-go="hangar"]').click();
   await page.locator('[data-g="hull"][data-k="frigate"]').click();
   await page.waitForFunction(() => __q3.me.lo.hull === 'frigate' && __q3.P.lo.hull === 'frigate');
@@ -452,7 +480,12 @@ const check = (ok, message) => {
     (await page.locator('#station').isHidden()) && !(await page.evaluate(() => __q3.G.postBook)),
     'Loss of berth closes the Workshop and clears market data',
   );
+  check(await receipt.isHidden(), 'Departing clears the docking receipt');
   await require('./dock-pilot.cjs').parkBrowser(page);
+  check(
+    (await receipt.isHidden()) && (await page.evaluate(() => __q3.me.skills.hauling)) === landedXp,
+    'Docking again with an empty hold produces no receipt or extra hauling XP',
+  );
   await page.locator('#menu [data-go="station"]').click();
   await page.locator('#stationfly').click();
   await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
