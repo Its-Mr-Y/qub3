@@ -316,6 +316,20 @@ const check = (ok, message) => {
   );
   await page.locator('#post-submit').click();
   await page.locator('[data-cancel]').waitFor();
+  await page.locator('#book-side').selectOption('buy');
+  await page.locator('[data-stab="vault"]').click();
+  await page.locator('[data-stab="post"]').click();
+  await page.locator('[data-cancel]').waitFor();
+  check(
+    (await page.locator('#book-side').inputValue()) === 'sell' && (await page.locator('#post-form').isHidden()),
+    'Trading Post reopens on sale listings with order entry collapsed',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'trading-post.png') });
+  await page.locator('#post-toggle').click();
+  await page.locator('#post-side').selectOption('buy');
+  check(await page.locator('#post-submit').isVisible(), 'Place an order opens the funded buy order form');
+  await page.locator('#post-toggle').click();
+  await page.locator('#book-filters summary').click();
   await page.locator('#book-sort').selectOption('low');
   await page.locator('#book-search').fill('no matching listing');
   await page.getByText('No open orders match.', { exact: false }).waitFor();

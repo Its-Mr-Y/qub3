@@ -4258,7 +4258,7 @@ function show(id) {
       s.classList.toggle('ov', s.id === id);
     });
     $('#pause').classList.remove('on');
-    if (id === 'station') renderStation();
+    if (id === 'station') renderStation(true);
     if (id === 'menu') renderMenu();
     if (id === 'hangar') renderHangar();
     if (id === 'board') renderBoard();
@@ -4281,7 +4281,7 @@ function show(id) {
     dropHaven();
     buildRocks((Math.random() * 2 ** 31) | 0);
   }
-  if (id === 'station') renderStation();
+  if (id === 'station') renderStation(true);
   if (id === 'menu') renderMenu();
   if (id === 'hangar') renderHangar();
   if (id === 'board') renderBoard();
@@ -4644,7 +4644,7 @@ function stationArt(it, key) {
   const file = STATION_ART[it?.fam || key];
   return file ? '<img src="/assets/workshop/' + file + '" alt="" decoding="async" aria-hidden="true">' : '';
 }
-function renderStation() {
+function renderStation(opening = false) {
   const v = me.vault || {},
     sk = me.skills || {},
     fit = me.fit || {},
@@ -4765,7 +4765,7 @@ function renderStation() {
       category = sl === 'tool' ? 'tools' : sl.startsWith('gun') ? 'weapons' : 'modules';
     return `<div class="fitcard" data-kind="${sl.startsWith('gun') ? 'gun' : sl}"><div class="slotdrawing${stationArt(S.CRAFT[fit[sl]]) ? ' hasart' : ''}">${stationArt(S.CRAFT[fit[sl]]) || stationGlyph(sl === 'tool' && S.CRAFT[fit[sl]]?.fam === 'rig' ? 'rig' : sl.startsWith('gun') ? 'gun' : sl)}</div><label class="f"><span class="eyebrow">${{ tool: 'Tool', util: 'Utility', mod: 'Module', gun1: 'Primary gun', gun2: 'Secondary gun' }[sl]}</span><b>${esc(fit[sl] ? nm(fit[sl]) : base)}</b><select data-fit="${sl}" aria-label="${{ tool: 'Tool', util: 'Utility', mod: 'Module', gun1: 'Primary gun', gun2: 'Secondary gun' }[sl]}"><option value="">${base}${fit[sl] ? ' · Unequip' : ''}</option>${own.map(([k, it]) => `<option value="${k}"${fit[sl] === k ? ' selected' : ''}>${esc(it.name)}</option>`).join('')}</select></label><small>${fit[sl] ? 'Changing equipment returns the old item to your vault.' : sl === 'tool' ? 'Mine with the standard laser, or fit a fishing rig.' : 'Craft an upgrade to fit this slot.'}</small><button class="textbtn" data-browse-craft="${category}">Browse ${category} →</button></div>`;
   }).join('');
-  stationTab(G.stab || 'craft');
+  stationTab(G.stab || 'craft', opening);
   if (!dockedAtHub())
     for (const b of $$(
       '#station [data-craft],#station [data-refine],#station [data-fit],#station [data-equip],#station [data-sell]',
@@ -5706,10 +5706,13 @@ function targetHUD() {
     e.innerHTML = `<b>${esc(s.name)} · ${s.npcKind === 'dreadnought' ? 'Capital ship' : s.npcKind === 'guardian' ? 'Hub patrol' : s.npcKind === 'civilian' ? 'Civilian' : s.human ? 'Pilot' : 'AI'}</b><span>${esc(S.SHIELDS[s.lo.shd].name)}</span><small>Damage through shield: ${th}% primary · ${th2}% secondary</small>`;
   }
 }
-function stationTab(id) {
+function stationTab(id, opening = false) {
   const ids = ['craft', 'equip', 'refine', 'vault', 'sell', 'post'];
-  if (id === 'post' && dockedAtHub() && (G.stab !== 'post' || Date.now() - (G.postRead || 0) > 15000))
-    requestPostBook();
+  if (id === 'post' && dockedAtHub()) {
+    const entering = opening || G.stab !== 'post';
+    if (entering) resetPostListings();
+    if (entering || Date.now() - (G.postRead || 0) > 15000) requestPostBook();
+  }
   G.stab = ids.includes(id) ? id : 'craft';
   for (const b of $$('[data-stab]')) {
     const on = b.dataset.stab === G.stab;

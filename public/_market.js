@@ -24,8 +24,29 @@ function workshopAction(t, fields) {
     send({ t, seq: (me.tradeSeq || 0) + 1, ...fields });
 }
 $('#plot-wreck').onclick = () => workshopAction('workshopItem', { action: 'plot', item: 'wreckLead' });
+function setPostEditor(open) {
+  $('#post-editor').hidden = !open;
+  $('#post-toggle').setAttribute('aria-expanded', String(open));
+}
+$('#post-toggle').onclick = () => setPostEditor($('#post-editor').hidden);
+function resetPostListings() {
+  clearTimeout(bookSearchTimer);
+  setPostEditor(false);
+  $('#book-side').value = 'sell';
+  $('#book-search').value = '';
+  $('#book-item').value = '';
+  $('#book-sort').value = 'best';
+  $('#book-mine').checked = false;
+  $('#book-filters').open = false;
+  G.postBook = null;
+  $('#book-rows').textContent = 'Loading listings…';
+  $('#book-page').textContent = '';
+  $('#book-prev').disabled = $('#book-next').disabled = true;
+  $('#station .stationpanel').scrollTop = 0;
+}
 function requestPostBook(page = 0) {
   if (!dockedAtHub()) return;
+  $('#book-tax').hidden = $('#book-side').value === 'sell';
   G.postRead = Date.now();
   send({
     t: 'postBook',
@@ -140,7 +161,7 @@ function renderPostRows() {
         });
         return `<div class="postrow" data-order="${o.id}"><b>${o.side === 'sell' ? 'For sale' : 'Wanted'}</b> ${itemCaption(o.item)} <small>${o.left} ${o.side === 'sell' ? 'available' : 'wanted'} · ${o.price.toLocaleString()} cr each · Expires ${expiry}</small>${o.mine ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>` : `<input type="number" aria-label="Trade quantity" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}"><button class="btn pri" data-fill="${o.id}">${fillQuote(o, n)}</button>`}</div>`;
       })
-      .join('') || '<p class="note">No open orders match. Place an order above.</p>';
+      .join('') || '<p class="note">No open orders match.</p>';
   $('#book-page').textContent = book.page + 1 + ' / ' + book.pages;
   $('#book-prev').disabled = !book.page;
   $('#book-next').disabled = book.page + 1 >= book.pages;
@@ -299,6 +320,8 @@ $('#station').addEventListener('click', e => {
     $('#post-item').value = d.listItem;
     postTotal();
     stationTab('post');
+    setPostEditor(true);
+    $('#post-n').focus();
   }
   if (d.cancel) workshopAction('postOrder', { action: 'cancel', id: d.cancel });
   if (d.fill) {

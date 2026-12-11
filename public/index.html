@@ -241,9 +241,16 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
   </fieldset><div id="stfit"></div>
   <fieldset class="postbox"><legend>Rig bait</legend><p id="bait-state" aria-live="polite"></p><div class="postfields"><label>Bait from vault<select id="bait-item"></select></label><label>Pieces<input id="bait-n" type="number" min="1" max="50" value="10"></label><button class="btn" id="bait-load">Attach bait</button><button class="btn" id="bait-unload">Unload</button><button class="textbtn" data-browse-craft="bait">Craft bait →</button></div><small id="bait-effect"></small></fieldset></section>
  <section data-stpane="post" id="stpane-post" role="tabpanel" aria-labelledby="sttab-post">
-  <h3>Player Trading Post</h3><p class="note">Buy and sell orders expire after seven days. Cancelling or expiring returns the remaining items or credits.</p>
-  <fieldset class="postbox"><legend>Place an order</legend><p class="note">Posting costs 5% of the full order value, rounded up to a whole credit. The listing tax is nonrefundable.</p><form id="post-form" class="postfields"><label>Order<select id="post-side"><option value="sell">Sell from vault</option><option value="buy">Fund a buy order</option></select></label><label>Item<select id="post-item"></select></label><label>Quantity<input type="number" id="post-n" min="1" max="10000" value="1" required></label><label>Credits per unit<input type="number" id="post-price" min="1" max="1000000" value="10" required></label><button class="btn pri" id="post-submit" type="submit">Place order</button></form><small id="post-total"></small></fieldset>
-  <fieldset class="postbox"><legend>Open orders</legend><p class="note">Buy a sell listing at the displayed price. Sell into a buy order and 5% is deducted from proceeds, rounded up across partial fills.</p><div class="postfields"><label>Search items<input type="text" role="searchbox" id="book-search" maxlength="80" placeholder="Item name"></label><label>Sort by<select id="book-sort"><option value="best">Best unit price by side</option><option value="low">Unit price: low to high</option><option value="high">Unit price: high to low</option><option value="quantity">Largest quantity</option><option value="expiry">Expiring soonest</option><option value="newest">Newest first</option><option value="item">Item name: A–Z</option></select></label><label>Item<select id="book-item"></select></label><label>Show<select id="book-side"><option value="">All orders</option><option value="sell">For sale</option><option value="buy">Wanted</option></select></label><label><input id="book-mine" type="checkbox"> My orders</label><button class="btn" id="book-refresh">Refresh</button></div><div id="book-rows" class="postrows" aria-live="polite"></div><div class="postfields"><button class="btn" id="book-prev">Previous</button><span id="book-page"></span><button class="btn" id="book-next">Next</button></div></fieldset>
+  <div class="stationintro"><h3>Player Trading Post</h3><button class="btn" id="post-toggle" aria-expanded="false" aria-controls="post-editor">Place an order</button></div>
+  <fieldset class="postbox" id="post-editor" hidden><legend>New order</legend>
+   <p class="note">Orders expire after seven days. Unfilled items or credits return to your vault or balance. The 5% listing tax rounds up to a whole credit and is nonrefundable.</p>
+   <form id="post-form" class="postfields"><label>Order<select id="post-side"><option value="sell">Sell from vault</option><option value="buy">Fund a buy order</option></select></label><label>Item<select id="post-item"></select></label><label>Quantity<input type="number" id="post-n" min="1" max="10000" value="1" required></label><label>Credits per unit<input type="number" id="post-price" min="1" max="1000000" value="10" required></label><button class="btn pri" id="post-submit" type="submit">Place order</button></form><small id="post-total"></small>
+  </fieldset>
+  <div class="postfields"><label>Show<select id="book-side"><option value="sell">For sale</option><option value="buy">Wanted</option><option value="">All orders</option></select></label><button class="btn" id="book-refresh">Refresh</button></div>
+  <details id="book-filters"><summary>Search and filters</summary><div class="postfields"><label>Search items<input type="text" role="searchbox" id="book-search" maxlength="80" placeholder="Item name"></label><label>Sort by<select id="book-sort"><option value="best">Best unit price by side</option><option value="low">Unit price: low to high</option><option value="high">Unit price: high to low</option><option value="quantity">Largest quantity</option><option value="expiry">Expiring soonest</option><option value="newest">Newest first</option><option value="item">Item name: A–Z</option></select></label><label>Item<select id="book-item"></select></label><label><input id="book-mine" type="checkbox"> My orders</label></div></details>
+  <p class="note" id="book-tax" hidden>Selling into a buy order deducts 5% from proceeds, rounded up across partial fills.</p>
+  <div id="book-rows" class="postrows" aria-live="polite"></div>
+  <div class="postfields"><button class="btn" id="book-prev" disabled>Previous</button><span id="book-page"></span><button class="btn" id="book-next" disabled>Next</button></div>
  </section>
  <section data-stpane="sell" id="stpane-sell" role="tabpanel" aria-labelledby="sttab-sell"><h3>Sell your catch</h3><p class="note">Unload into the station first. Sold fish stay recorded in your collection.</p><div id="stfish"></div></section>
  </div>
@@ -603,7 +610,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='fe67d74ba9';
+const BUILD='2cc992c166';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
@@ -9071,7 +9078,7 @@ function show(id) {
       s.classList.toggle('ov', s.id === id);
     });
     $('#pause').classList.remove('on');
-    if (id === 'station') renderStation();
+    if (id === 'station') renderStation(true);
     if (id === 'menu') renderMenu();
     if (id === 'hangar') renderHangar();
     if (id === 'board') renderBoard();
@@ -9094,7 +9101,7 @@ function show(id) {
     dropHaven();
     buildRocks((Math.random() * 2 ** 31) | 0);
   }
-  if (id === 'station') renderStation();
+  if (id === 'station') renderStation(true);
   if (id === 'menu') renderMenu();
   if (id === 'hangar') renderHangar();
   if (id === 'board') renderBoard();
@@ -9457,7 +9464,7 @@ function stationArt(it, key) {
   const file = STATION_ART[it?.fam || key];
   return file ? '<img src="/assets/workshop/' + file + '" alt="" decoding="async" aria-hidden="true">' : '';
 }
-function renderStation() {
+function renderStation(opening = false) {
   const v = me.vault || {},
     sk = me.skills || {},
     fit = me.fit || {},
@@ -9578,7 +9585,7 @@ function renderStation() {
       category = sl === 'tool' ? 'tools' : sl.startsWith('gun') ? 'weapons' : 'modules';
     return `<div class="fitcard" data-kind="${sl.startsWith('gun') ? 'gun' : sl}"><div class="slotdrawing${stationArt(S.CRAFT[fit[sl]]) ? ' hasart' : ''}">${stationArt(S.CRAFT[fit[sl]]) || stationGlyph(sl === 'tool' && S.CRAFT[fit[sl]]?.fam === 'rig' ? 'rig' : sl.startsWith('gun') ? 'gun' : sl)}</div><label class="f"><span class="eyebrow">${{ tool: 'Tool', util: 'Utility', mod: 'Module', gun1: 'Primary gun', gun2: 'Secondary gun' }[sl]}</span><b>${esc(fit[sl] ? nm(fit[sl]) : base)}</b><select data-fit="${sl}" aria-label="${{ tool: 'Tool', util: 'Utility', mod: 'Module', gun1: 'Primary gun', gun2: 'Secondary gun' }[sl]}"><option value="">${base}${fit[sl] ? ' · Unequip' : ''}</option>${own.map(([k, it]) => `<option value="${k}"${fit[sl] === k ? ' selected' : ''}>${esc(it.name)}</option>`).join('')}</select></label><small>${fit[sl] ? 'Changing equipment returns the old item to your vault.' : sl === 'tool' ? 'Mine with the standard laser, or fit a fishing rig.' : 'Craft an upgrade to fit this slot.'}</small><button class="textbtn" data-browse-craft="${category}">Browse ${category} →</button></div>`;
   }).join('');
-  stationTab(G.stab || 'craft');
+  stationTab(G.stab || 'craft', opening);
   if (!dockedAtHub())
     for (const b of $$(
       '#station [data-craft],#station [data-refine],#station [data-fit],#station [data-equip],#station [data-sell]',
@@ -10519,10 +10526,13 @@ function targetHUD() {
     e.innerHTML = `<b>${esc(s.name)} · ${s.npcKind === 'dreadnought' ? 'Capital ship' : s.npcKind === 'guardian' ? 'Hub patrol' : s.npcKind === 'civilian' ? 'Civilian' : s.human ? 'Pilot' : 'AI'}</b><span>${esc(S.SHIELDS[s.lo.shd].name)}</span><small>Damage through shield: ${th}% primary · ${th2}% secondary</small>`;
   }
 }
-function stationTab(id) {
+function stationTab(id, opening = false) {
   const ids = ['craft', 'equip', 'refine', 'vault', 'sell', 'post'];
-  if (id === 'post' && dockedAtHub() && (G.stab !== 'post' || Date.now() - (G.postRead || 0) > 15000))
-    requestPostBook();
+  if (id === 'post' && dockedAtHub()) {
+    const entering = opening || G.stab !== 'post';
+    if (entering) resetPostListings();
+    if (entering || Date.now() - (G.postRead || 0) > 15000) requestPostBook();
+  }
   G.stab = ids.includes(id) ? id : 'craft';
   for (const b of $$('[data-stab]')) {
     const on = b.dataset.stab === G.stab;
@@ -10662,8 +10672,29 @@ function workshopAction(t, fields) {
     send({ t, seq: (me.tradeSeq || 0) + 1, ...fields });
 }
 $('#plot-wreck').onclick = () => workshopAction('workshopItem', { action: 'plot', item: 'wreckLead' });
+function setPostEditor(open) {
+  $('#post-editor').hidden = !open;
+  $('#post-toggle').setAttribute('aria-expanded', String(open));
+}
+$('#post-toggle').onclick = () => setPostEditor($('#post-editor').hidden);
+function resetPostListings() {
+  clearTimeout(bookSearchTimer);
+  setPostEditor(false);
+  $('#book-side').value = 'sell';
+  $('#book-search').value = '';
+  $('#book-item').value = '';
+  $('#book-sort').value = 'best';
+  $('#book-mine').checked = false;
+  $('#book-filters').open = false;
+  G.postBook = null;
+  $('#book-rows').textContent = 'Loading listings…';
+  $('#book-page').textContent = '';
+  $('#book-prev').disabled = $('#book-next').disabled = true;
+  $('#station .stationpanel').scrollTop = 0;
+}
 function requestPostBook(page = 0) {
   if (!dockedAtHub()) return;
+  $('#book-tax').hidden = $('#book-side').value === 'sell';
   G.postRead = Date.now();
   send({
     t: 'postBook',
@@ -10778,7 +10809,7 @@ function renderPostRows() {
         });
         return `<div class="postrow" data-order="${o.id}"><b>${o.side === 'sell' ? 'For sale' : 'Wanted'}</b> ${itemCaption(o.item)} <small>${o.left} ${o.side === 'sell' ? 'available' : 'wanted'} · ${o.price.toLocaleString()} cr each · Expires ${expiry}</small>${o.mine ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>` : `<input type="number" aria-label="Trade quantity" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}"><button class="btn pri" data-fill="${o.id}">${fillQuote(o, n)}</button>`}</div>`;
       })
-      .join('') || '<p class="note">No open orders match. Place an order above.</p>';
+      .join('') || '<p class="note">No open orders match.</p>';
   $('#book-page').textContent = book.page + 1 + ' / ' + book.pages;
   $('#book-prev').disabled = !book.page;
   $('#book-next').disabled = book.page + 1 >= book.pages;
@@ -10937,6 +10968,8 @@ $('#station').addEventListener('click', e => {
     $('#post-item').value = d.listItem;
     postTotal();
     stationTab('post');
+    setPostEditor(true);
+    $('#post-n').focus();
   }
   if (d.cancel) workshopAction('postOrder', { action: 'cancel', id: d.cancel });
   if (d.fill) {
