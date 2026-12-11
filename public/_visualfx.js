@@ -31,26 +31,7 @@ float visualHash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.
 float visualNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(visualHash(i),visualHash(i+vec3(1,0,0)),f.x),mix(visualHash(i+vec3(0,1,0)),visualHash(i+vec3(1,1,0)),f.x),f.y),mix(mix(visualHash(i+vec3(0,0,1)),visualHash(i+vec3(1,0,1)),f.x),mix(visualHash(i+vec3(0,1,1)),visualHash(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float visualFbm(vec3 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*visualNoise(p);p=p*2.03+vec3(7.1,3.2,5.7);a*=.5;}return v;}`;
-const VIS_SKY_BASE = SKY.material,
-  VIS_GAS = new WeakMap();
-const VIS_SKY = new T.ShaderMaterial({
-  side: T.BackSide,
-  depthWrite: false,
-  fog: false,
-  toneMapped: false,
-  uniforms: { time: VIS_TIME, tint: { value: VIS_SKY_BASE.color }, nebula: { value: new T.Color(0x387389) } },
-  vertexShader:
-    'varying vec3 vDirection;varying vec3 vBase;void main(){vDirection=normalize(position);vBase=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  vertexColors: true,
-  fragmentShader:
-    VIS_NOISE +
-    `uniform float time;uniform vec3 tint,nebula;varying vec3 vDirection,vBase;
- void main(){vec3 p=normalize(vDirection)*4.3;float warp=visualFbm(p+vec3(time*.003,0.,0.));
- float n=visualFbm(p*2.1+warp*1.7);float veil=smoothstep(.37,.72,n);float dust=smoothstep(.48,.69,visualFbm(p*3.7+8.));
- vec3 c=vBase*tint*(1.-dust*.3)+nebula*veil*.32*(1.-dust*.7);gl_FragColor=vec4(c,1.);}`,
-});
-// sectorLook updates this same color object on both original and enhanced skies.
-VIS_SKY.color = VIS_SKY_BASE.color;
+const VIS_GAS = new WeakMap();
 function visualGasMaterial(base) {
   let mat = VIS_GAS.get(base);
   if (mat) return mat;
@@ -81,10 +62,6 @@ function visualGasMaterial(base) {
 }
 function visualAtmosphereSync() {
   const on = VIS.active && VIS.features.atmosphere;
-  SKY.material = on ? VIS_SKY : VIS_SKY_BASE;
-  VIS_SKY.uniforms.nebula.value.setHex(
-    { hub: 0x34788f, haven: 0x3a9c89, drift: 0xb16c3e, rim: 0x8e3768 }[G.sector] || 0x575794,
-  );
   if (gasGroup)
     for (const puff of gasGroup.children) {
       const base = puff.userData.visualGasBase || (puff.userData.visualGasBase = puff.material);
