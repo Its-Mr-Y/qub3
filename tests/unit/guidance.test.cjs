@@ -6,7 +6,7 @@ const test = require('node:test'),
 const state = (x = 0, y = 20, z = 540) => ({
   pos: { x, y, z },
   velocity: { x: 0, y: 0, z: 0 },
-  lo: { hull: 'fighter' },
+  orientation: new T.Quaternion(),
   gear: false,
   engineOff: false,
   park: 0,
@@ -21,43 +21,30 @@ test('first-catch hook grace ends after a real creature catch and preserves vete
     assert.equal(S.fishHookWindow(rig, { junk_cargo_tab: 2 }), S.fishHookWindow(rig, {}));
   }
 });
-test('guidance follows real landing requirements and warns against switching off at speed', () => {
+test('ring guidance matches the shared capture requirements at every heading', () => {
   const s = state();
   assert.equal(docking(S, s).phase, 'gear');
   s.gear = true;
-  assert.equal(docking(S, s).phase, 'shutdown');
-  s.velocity.z = 20;
-  assert.equal(docking(S, s).phase, 'brake');
-  s.engineOff = true;
-  assert.equal(docking(S, s).phase, 'restart');
-  s.velocity.z = 0;
-  assert.equal(docking(S, s).phase, 'settling');
-  s.park = 1;
-  assert.equal(docking(S, s).phase, 'parked');
-});
-test('cargo unloads only when secured; occupied berths are avoided', () => {
-  assert.equal(docking(S, state()).unloadZone, false);
-  assert.equal(docking(S, { ...state(), park: 1 }).unloadZone, true);
-  assert.notEqual(docking(S, { ...state(), occupied: [0] }).pad, 0);
-  assert.equal(docking(S, { ...state(0, 600, 2100), cargo: false }), null);
-  assert.equal(docking(S, state(0, 200, 540)).phase, 'gear');
-  assert.equal(docking(S, { ...state(0, 200, 540), gear: true }).phase, 'descend');
-});
-test('all sixteen outer approaches clear the station and its beacon geometry', () => {
-  const rocks = S.hubBodies();
-  for (const b of S.HUB_PADS) {
-    const a = new T.Vector3((b.x * 720) / 540, 120, (b.z * 720) / 540),
-      end = new T.Vector3(b.x, 55, b.z);
-    for (let i = 0; i <= 80; i++) {
-      const p = a.clone().lerp(end, i / 80);
-      assert.equal(!!S.hitsWorldPt(p, rocks), false, 'approach intersects station');
-      assert.ok(S.hubShapeD(p, 'core') > 15);
-      assert.ok(S.hubShapeD(p, 'ring') > 15);
-    }
+  for (const off of [false, true]) {
+    s.engineOff = off;
+    s.velocity.z = S.HUB_DOCK.speed;
+    assert.equal(docking(S, s).phase, 'brake');
+    s.velocity.z = 0;
+    s.orientation.setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 6);
+    assert.equal(docking(S, s).phase, 'align');
+    s.orientation.identity();
+    assert.equal(docking(S, s).phase, 'settling');
   }
-});
-test('full station holds arrivals outside and retains a free selected berth', () => {
-  assert.equal(docking(S, { ...state(), occupied: S.HUB_PADS.map((_, i) => i) }).phase, 'occupied');
-  assert.equal(docking(S, { ...state(), padIndex: 1 }).pad, 1);
-  assert.notEqual(docking(S, { ...state(), padIndex: 1, occupied: [1] }).pad, 1);
+  assert.equal(docking(S, { ...s, park: 1 }).unloadZone, true);
+  assert.equal(docking(S, { ...s, pos: { x: 0, y: 80, z: 540 } }).phase, 'descend');
+  assert.equal(docking(S, { ...s, pos: { x: 0, y: -50, z: 540 } }).phase, 'climb');
+  assert.equal(docking(S, { ...state(0, 600, 2100), cargo: false }), null);
+  for (let i = 0; i < 32; i++) {
+    const a = ((i + 0.5) * Math.PI) / 16;
+    const far = state(Math.sin(a) * 900, 100, Math.cos(a) * 900);
+    const approach = docking(S, far);
+    assert.equal(approach.phase, 'approach');
+    assert.ok(Math.abs(Math.hypot(approach.p[0], approach.p[2]) - 540) < 0.001);
+    assert.equal(!!S.hitsWorldPt(new T.Vector3(...approach.p), S.hubBodies()), false);
+  }
 });

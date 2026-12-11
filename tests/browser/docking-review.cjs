@@ -76,8 +76,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.keyboard.up('KeyX');
     const guidance = await page.evaluate(() => __q3.dockingGuidance());
     assert.equal(guidance.phase, 'approach');
-    assert.equal(guidance.number, 1);
-    checks.push('Loaded returning pilot gets a numbered outer approach');
+    assert.ok(Math.abs(Math.hypot(guidance.p[0], guidance.p[2]) - 540) < 1e-6);
+    checks.push('Loaded returning pilot gets a ring approach');
     await page.evaluate(() => {
       __q3.view = { p: [180, 140, 900], at: [0, 25, 540] };
       __q3.setVisualMode(true);
@@ -119,14 +119,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const stages = await page.evaluate(() => {
       const q = __q3,
         p = q.P,
-        old = { pos: p.pos.clone(), vel: p.vel.clone(), gear: q.G.gearDown, off: q.G.engineOff };
+        old = {
+          orientation: p.q.clone(),
+          pos: p.pos.clone(),
+          vel: p.vel.clone(),
+          gear: q.G.gearDown,
+          off: q.G.engineOff,
+        };
+      p.q.identity();
       const cases = [];
       for (const c of [
         { y: 100, z: 850, v: 0, gear: false, off: false, expected: 'approach' },
         { y: 55, z: 540, v: 0, gear: true, off: false, expected: 'descend' },
         { y: 20, z: 540, v: 40, gear: true, off: false, expected: 'brake' },
-        { y: 20, z: 540, v: 0, gear: true, off: false, expected: 'shutdown' },
-        { y: 20, z: 540, v: 40, gear: true, off: true, expected: 'restart' },
+        { y: 20, z: 540, v: 0, gear: true, off: false, expected: 'settling' },
+        { y: 20, z: 540, v: 40, gear: true, off: true, expected: 'brake' },
       ]) {
         p.pos.set(0, c.y, c.z);
         p.vel.set(0, 0, c.v);
@@ -135,6 +142,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         const d = q.dockingGuidance();
         cases.push({ expected: c.expected, actual: d.phase, hint: d.hint });
       }
+      p.q.copy(old.orientation);
       p.pos.copy(old.pos);
       p.vel.copy(old.vel);
       q.G.gearDown = old.gear;
@@ -142,7 +150,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       return cases;
     });
     assert.ok(stages.every(s => s.actual === s.expected));
-    checks.push('Approach, descent, excessive speed, shutdown and restart instructions agree with flight state');
+    checks.push('Approach, descent, excessive speed and powered landing instructions agree with flight state');
     const overflow = await page.evaluate(() => {
       const q = __q3,
         issues = [],

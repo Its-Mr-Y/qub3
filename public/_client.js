@@ -880,74 +880,50 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.QUB3_GUIDANCE = api;
 })(globalThis, function () {
-  function docking(S, { pos, velocity, lo, gear, engineOff, park, cargo, requested, padIndex, occupied = [] }) {
-    const distance = b => Math.hypot(pos.x - b.x, pos.z - b.z),
-      available = S.HUB_PADS.map((p, i) => ({ p, i })).filter(x => !occupied.includes(x.i));
-    const candidates = available.length ? available : S.HUB_PADS.map((p, i) => ({ p, i }));
-    let pick = candidates.find(x => x.i === padIndex);
-    if (pick && distance(pick.p) > 1000) pick = null;
-    if (!pick) pick = candidates.reduce((a, b) => (distance(a.p) < distance(b.p) ? a : b));
-    const b = pick.p,
-      horizontal = distance(b),
-      altitude = pos.y - b.y,
-      speed = Math.hypot(velocity.x, velocity.y, velocity.z),
-      near = horizontal < 110 && altitude > -5 && altitude < 130;
-    if (!cargo && !requested && !park && !near) return null;
-    const number = pick.i + 1,
-      p = [b.x, 20, b.z];
-    let phase = 'align',
-      action = 'Align above the pad';
-    if (!available.length && !park) {
-      phase = 'occupied';
-      p[0] = (b.x * 720) / 540;
-      p[1] = 120;
-      p[2] = (b.z * 720) / 540;
-      action = 'All berths occupied · hold outside the ring';
-    } else if (park) {
+  function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff }) {
+    const { inner, outer, ceiling, speed: limit } = S.HUB_DOCK;
+    const radius = Math.hypot(pos.x, pos.z);
+    const gap = Math.max(inner - radius, 0, radius - outer);
+    if (!cargo && !requested && !park && (gap >= 110 || pos.y <= -5 || pos.y >= 130)) return null;
+    const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+    const targetRadius = gap ? (inner + outer) / 2 : radius;
+    const p = [
+      radius ? (pos.x / radius) * targetRadius : 0,
+      20,
+      radius ? (pos.z / radius) * targetRadius : targetRadius,
+    ];
+    let phase = 'settling',
+      action = 'Settling on the ring';
+    if (park) {
+      p[1] = pos.y;
       phase = 'parked';
-      action = 'Secured · restart engines to lift off';
-    } else if (horizontal > 190) {
+      action = 'Docked · raise gear to release';
+    } else if (gap) {
       phase = 'approach';
-      p[0] = (b.x * 720) / 540;
-      p[1] = 120;
-      p[2] = (b.z * 720) / 540;
-      action = 'Follow the outer approach';
-    } else if (engineOff && (horizontal > 22 || altitude > 35 || speed >= 10)) {
-      phase = 'restart';
-      action = 'Restart engines to steer and brake';
+      action = 'Approach any part of the ring';
       p[1] = 55;
-    } else if (horizontal > 22) {
-      p[1] = 55;
-      action = 'Align over the numbered pad';
-    } else if (speed >= 10) {
-      phase = 'brake';
-      action = 'Brake below 10 m/s before shutdown';
-    } else if (altitude < 0) {
+    } else if (pos.y < 0) {
       phase = 'climb';
-      action = 'Climb above the landing deck';
-      p[1] = 55;
+      action = 'Approach from above the ring';
+    } else if (speed >= limit) {
+      phase = 'brake';
+      action = engineOff ? 'Start engines to brake' : 'Brake below ' + limit + ' m/s';
     } else if (!gear) {
       phase = 'gear';
       action = 'Lower landing gear';
-    } else if (altitude > 35) {
+    } else if (pos.y >= ceiling) {
       phase = 'descend';
-      action = 'Descend above the pad';
-      p[1] = 20;
-    } else if (!engineOff) {
-      phase = 'shutdown';
-      action = 'Switch engines off to settle';
-    } else {
-      phase = 'settling';
-      action = 'Settling onto the pad';
+      action = 'Descend toward the ring';
+    } else if (!S.dockAligned(orientation)) {
+      phase = 'align';
+      action = engineOff ? 'Start engines to level the ship' : 'Level the ship with the deck';
     }
     return {
-      pad: pick.i,
-      number,
       phase,
       p,
       action,
       speed: Math.round(speed),
-      altitude: Math.round(altitude),
+      altitude: Math.round(pos.y),
       distance: Math.round(Math.hypot(pos.x - p[0], pos.y - p[1], pos.z - p[2])),
       cargo,
       unloadZone: !!park,
@@ -2032,7 +2008,7 @@ function buildHaven(name, mined, wrecks) {
   if (!cfg.station) return;
   buildGrandHub();
 }
-// A monumental port: stepped towers, luminous skybridges and eight quiet berths.
+// A monumental port: stepped towers, luminous skybridges and a continuous landing ring.
 function buildGrandHub() {
   buildLivingHub();
 }
@@ -3532,13 +3508,13 @@ function buildLivingHub() {
     }
   }
   const shape = new T.Shape();
-  shape.absarc(0, 0, 620, 0, Math.PI * 2, false);
+  shape.absarc(0, 0, S.HUB_DOCK.outer, 0, Math.PI * 2, false);
   const hole = new T.Path();
-  hole.absarc(0, 0, 460, 0, Math.PI * 2, true);
+  hole.absarc(0, 0, S.HUB_DOCK.inner, 0, Math.PI * 2, true);
   shape.holes.push(hole);
   const deck = mesh(new T.ExtrudeGeometry(shape, { depth: 24, bevelEnabled: false, curveSegments: 128 }), mats.deck);
   deck.rotation.x = Math.PI / 2;
-  for (const r of [460, 620]) {
+  for (const r of [S.HUB_DOCK.inner, S.HUB_DOCK.outer]) {
     torus(r, 3, 1, mats.gold);
     torus(r, 0.8, 5, mats.light);
   }
@@ -3568,42 +3544,7 @@ function buildLivingHub() {
     for (const r of [472, 608]) put(Math.sin(a) * r, 1.3, Math.cos(a) * r, 2, 1, 7, i % 4 ? 'light' : 'gold', a, hub);
     put(Math.sin(a) * 540, -16, Math.cos(a) * 540, 3, 12, 154, 'dark', a, hub);
   }
-  const label = (str, x, z) => {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
-    const x2 = c.getContext('2d');
-    x2.fillStyle = '#c8fff1';
-    x2.font = '600 62px sans-serif';
-    x2.textAlign = 'center';
-    x2.fillText(str, 128, 88);
-    const tex = new T.CanvasTexture(c),
-      mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: T.DoubleSide });
-    hubResources.push(tex, mat);
-    const o = mesh(new T.PlaneGeometry(27, 13.5), mat);
-    o.rotation.x = -Math.PI / 2;
-    o.position.set(x, 1.3, z);
-  };
-  for (const [b, i] of S.HUB_PADS.map((b, i) => [b, i])) {
-    const pad = torus(32, 0.5, 1.2, mats.light);
-    pad.position.x = b.x;
-    pad.position.z = b.z;
-    label(String(i + 1).padStart(2, '0'), b.x, b.z);
-    const a = (i * Math.PI) / 8;
-    put(604 * Math.sin(a), 14, 604 * Math.cos(a), 8, 28, 8, 'gold', 0, hub);
-    put(604 * Math.sin(a), 30, 604 * Math.cos(a), 10, 3, 10, 'light', 0, hub);
-  }
-  const guideMat = new T.MeshBasicMaterial({
-    color: 0x9effdf,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  hubResources.push(guideMat);
-  const guide = torus(30, 1.1, 2.6, guideMat);
-  guide.name = 'docking-guide';
-  guide.visible = false;
+  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, part.style, 0, hub);
   for (const { mat, parent, items } of Object.values(buckets)) {
     const im = new T.InstancedMesh(box, mat, items.length),
       obj = new T.Object3D();
@@ -3639,53 +3580,25 @@ function livingFrame(dt) {
 }
 function dockingGuidance() {
   if (!P?.alive || G.sector !== 'hub') return null;
-  const cargo = S.VAULT_KEYS.some(k => (me.cargo || {})[k] > 0),
-    occupied = G.ships.filter(s => s !== P && s.alive && s.park).map(s => s.park - 1);
+  const cargo = S.VAULT_KEYS.some(k => (me.cargo || {})[k] > 0);
   const d = QUB3_GUIDANCE.docking(S, {
     pos: P.pos,
     velocity: P.vel,
-    lo: P.lo,
+    orientation: P.q,
     gear: G.gearDown,
     engineOff: G.engineOff,
     park: P.park,
     cargo,
     requested: G.gearDown,
-    padIndex: G.dockPad,
-    occupied,
   });
-  if (!d) {
-    G.dockPad = null;
-    return null;
-  }
+  if (!d) return null;
   if (!cargo && !G.gearDown && !P.park && firstOuting().destination === 'haven') return null;
-  G.dockPad = d.pad;
   const key = a => (PAD.active ? padName(BP[a]) : keyName(BK[a]));
-  d.hint =
-    d.phase === 'brake'
-      ? `${key('brake')} brake · below 10 m/s`
-      : d.phase === 'gear'
-        ? `${key('gear')} lower gear`
-        : d.phase === 'shutdown'
-          ? `${key('engine')} engines off to settle`
-          : d.phase === 'restart'
-            ? `${key('engine')} restart · ${key('brake')} brake`
-            : d.phase === 'descend'
-              ? `${key('down')} descend · ${key('brake')} brake`
-              : d.phase === 'climb'
-                ? `${key('up')} climb above deck`
-                : d.phase === 'parked'
-                  ? `${key('engine')} restart to lift off · Esc for station services`
-                  : d.action;
+  if (d.phase === 'parked') d.hint = key('gear') + ' raise gear to release · Esc for services';
+  else if (d.phase === 'gear') d.hint = key('gear') + ' lower gear';
+  else if (d.phase === 'brake' && !G.engineOff) d.hint = key('brake') + ' · ' + d.action;
+  else d.hint = d.action;
   return d;
-}
-function dockingVisual(d) {
-  const marker = havenGroup?.getObjectByName('docking-guide');
-  if (!marker) return;
-  marker.visible = !!d;
-  if (!d) return;
-  const b = S.HUB_PADS[d.pad];
-  marker.position.set(b.x, 2.6, b.z);
-  marker.material.color.set(d.phase === 'brake' || d.phase === 'restart' ? 0xffc077 : 0x9effdf);
 }
 // Camera-space cockpit. The five projections use live game state, not sampled DOM text.
 let cockpitClock = 0;
@@ -4126,9 +4039,7 @@ function cockpitInstruments() {
       text(d.keys.engine + '  ENGINE ' + (d.engineOff ? 'OFF' : 'ON'), 32, 398, 28, d.engineOff ? amber : cyan);
       text(d.keys.gear + '  GEAR ' + (d.gearDown ? 'DOWN' : 'UP'), w - 310, 398, 28, d.gearDown ? amber : dim);
       wrap(
-        d.park
-          ? 'BERTH ' + d.park + ' / SECURED'
-          : d.landing || d.keys.brake + ' BRAKE  ·  ' + d.keys.view + ' CHANGE VIEW',
+        d.park ? 'HUB RING / DOCKED' : d.landing || d.keys.brake + ' BRAKE  ·  ' + d.keys.view + ' CHANGE VIEW',
         h - 44,
         23,
         dim,
@@ -4141,7 +4052,7 @@ function cockpitInstruments() {
       const gates = G.sector ? S.SECTORS[G.sector].gates : [];
       let y = 211;
       if (d.dock) {
-        text('BERTH ' + String(d.dock.number).padStart(2, '0') + ' / ' + d.dock.distance + ' m', 32, 211, 30, cyan);
+        text('HUB RING / ' + d.dock.distance + ' m', 32, 211, 30, cyan);
         wrap(d.dock.hint, 254, 27, white, w - 64, 2);
       } else if (d.route) {
         text('HAVEN ROUTE ' + d.route.step + '/3 / ' + d.route.distance + ' m', 32, 211, 30, cyan);
@@ -5025,8 +4936,7 @@ function cleanup() {
   peachFieldClear();
   stopFreecam(false);
   const b = $('#forfeit');
-  G.dockPad = null;
-  setConfirmedBerth(0);
+  setConfirmedDock(0);
   G.postBook = null;
   G.postRead = 0;
   G.leaveArm = 0;
@@ -5771,8 +5681,8 @@ function reconcile(m) {
   P.engineOff = !!m.eo;
   P.gearDown = !!m.gd;
   P.park = m.park || 0;
-  if (G.confirmedBerth !== P.park) {
-    setConfirmedBerth(P.park);
+  if (G.confirmedDock !== P.park) {
+    setConfirmedDock(P.park);
     refreshDockServices();
     renderJourney();
   }
@@ -6177,7 +6087,7 @@ function onEvent(e) {
       P.engineOff = false;
       P.gearDown = false;
       P.park = 0;
-      setConfirmedBerth(0);
+      setConfirmedDock(0);
       G.engineOff = false;
       G.gearDown = false;
       P.boostE = 1;
@@ -6377,8 +6287,8 @@ function killLocal(v, killer, slot) {
     G.peach.pocket = null;
   }
   v.alive = false;
-  if (v === P && G.confirmedBerth) {
-    setConfirmedBerth(0);
+  if (v === P && G.confirmedDock) {
+    setConfirmedDock(0);
     refreshDockServices();
   }
   explode(v);
@@ -6497,12 +6407,12 @@ function release() {
 }
 function toggleGear() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
-  if (P.park && G.gearDown) {
-    centerMsg('Landing gear supports the ship', 'Restart engines to lift off before retracting', 2.5);
-    return;
-  }
   G.gearDown = !G.gearDown;
   P.gearDown = G.gearDown;
+  if (!G.gearDown) {
+    setConfirmedDock(0);
+    refreshDockServices();
+  }
   centerMsg(
     G.gearDown ? 'Landing gear down' : 'Landing gear up',
     (PAD.active ? padName(BP.gear) : keyName(BK.gear)) + ' · landing gear',
@@ -6513,10 +6423,6 @@ function toggleEngine() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
   G.engineOff = !G.engineOff;
   P.engineOff = G.engineOff;
-  if (!G.engineOff) {
-    setConfirmedBerth(0);
-    refreshDockServices();
-  }
   P.thr = 0;
   audioOn();
   centerMsg(
@@ -8060,15 +7966,9 @@ function drawHUD() {
       };
     peachFieldMarkers(mark, rg);
     const dock = dockingGuidance();
-    dockingVisual(dock);
     if (dock) {
       _v.fromArray(dock.p);
-      mark(
-        _v,
-        dock.phase === 'brake' ? '#ffd49a' : ALLYC,
-        `BERTH ${String(dock.number).padStart(2, '0')} · ${dock.distance} m · ${dock.action}`,
-        true,
-      );
+      mark(_v, dock.phase === 'brake' ? '#ffd49a' : ALLYC, `HUB RING · ${dock.distance} m · ${dock.action}`, true);
     }
     for (const capital of G.ships)
       if (capital.capital && capital.alive)
@@ -8436,15 +8336,15 @@ function overlayOn() {
   return inSector() && $$('.screen').some(s => s.classList.contains('on'));
 }
 function dockedAtHub() {
-  return !!(N.ok && inSector() && G.sector === 'hub' && P?.alive && G.confirmedBerth && G.engineOff && G.gearDown);
+  return !!(N.ok && inSector() && G.sector === 'hub' && P?.alive && G.confirmedDock && G.gearDown);
 }
-function setConfirmedBerth(berth) {
-  G.confirmedBerth = berth;
-  if (G.dockReceipt?.berth !== berth) G.dockReceipt = null;
+function setConfirmedDock(docked) {
+  G.confirmedDock = docked;
+  if (!docked) G.dockReceipt = null;
 }
 function renderDockReceipt() {
   const receipt = G.dockReceipt;
-  $('#dock-receipt').hidden = !receipt || !dockedAtHub() || receipt.berth !== G.confirmedBerth;
+  $('#dock-receipt').hidden = !receipt || !dockedAtHub();
   if (!receipt) return;
   const item = receipt.canister;
   $('#receipt-action').textContent = me.vault?.[item]
@@ -8452,7 +8352,7 @@ function renderDockReceipt() {
     : 'View storage';
 }
 $('#receipt-action').onclick = () => {
-  if (!dockedAtHub() || G.dockReceipt?.berth !== G.confirmedBerth) return;
+  if (!dockedAtHub() || !G.dockReceipt) return;
   const item = G.dockReceipt.canister;
   G.stab = 'vault';
   show('station');
@@ -8829,7 +8729,7 @@ function engineHUD() {
   const h = $('#landinghint'),
     d = dockingGuidance();
   h.textContent = d
-    ? `BERTH ${String(d.number).padStart(2, '0')} · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads when docked' : ''}`
+    ? `HUB RING · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads when docked' : ''}`
     : P?.alive && G.engineOff
       ? 'Untargetable · ' + (PAD.active ? padName(BP.engine) : keyName(BK.engine)) + ' to restart'
       : '';
@@ -9871,7 +9771,7 @@ function firstOuting() {
       title: 'Bring your ore home',
       text:
         (G.sector === 'hub' ? '' : 'Take the gate to the Hub. ') +
-        'Follow the berth marker, slow down, lower your gear and shut down your engines over the pad. Cargo unloads once secured.',
+        'Approach anywhere above the Hub ring. Level your ship, lower the gear and slow below 12 m/s. Cargo unloads once secured.',
     };
   return {
     destination: 'haven',
@@ -11128,19 +11028,12 @@ function visualShadow() {
     state.triangles += c.triangles;
   }
   R.shadowMap.needsUpdate = true;
-  // Retain the pad diagnostic for older local review tools; it no longer gates shadows.
-  let index = -1;
-  if (G.sector === 'hub') {
-    let distance = 180 * 180;
-    S.HUB_PADS.forEach((pad, i) => {
-      const d = (focus.x - pad.x) ** 2 + (focus.z - pad.z) ** 2 + (focus.y - pad.y) ** 2;
-      if (d < distance) {
-        distance = d;
-        index = i;
-      }
-    });
-  }
-  VIS.shadowPad = index;
+  // Legacy review probes use zero when the camera focus is near the landing deck.
+  const radius = Math.hypot(focus.x, focus.z);
+  VIS.shadowPad =
+    G.sector === 'hub' && Math.hypot(Math.max(S.HUB_DOCK.inner - radius, 0, radius - S.HUB_DOCK.outer), focus.y) < 180
+      ? 0
+      : -1;
 }
 const VIS_VERTEX = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 function visualPipeline() {

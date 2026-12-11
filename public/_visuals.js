@@ -353,19 +353,12 @@ function visualShadow() {
     state.triangles += c.triangles;
   }
   R.shadowMap.needsUpdate = true;
-  // Retain the pad diagnostic for older local review tools; it no longer gates shadows.
-  let index = -1;
-  if (G.sector === 'hub') {
-    let distance = 180 * 180;
-    S.HUB_PADS.forEach((pad, i) => {
-      const d = (focus.x - pad.x) ** 2 + (focus.z - pad.z) ** 2 + (focus.y - pad.y) ** 2;
-      if (d < distance) {
-        distance = d;
-        index = i;
-      }
-    });
-  }
-  VIS.shadowPad = index;
+  // Legacy review probes use zero when the camera focus is near the landing deck.
+  const radius = Math.hypot(focus.x, focus.z);
+  VIS.shadowPad =
+    G.sector === 'hub' && Math.hypot(Math.max(S.HUB_DOCK.inner - radius, 0, radius - S.HUB_DOCK.outer), focus.y) < 180
+      ? 0
+      : -1;
 }
 const VIS_VERTEX = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 function visualPipeline() {

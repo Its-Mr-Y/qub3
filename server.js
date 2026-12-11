@@ -1444,7 +1444,7 @@ class Match {
       return this.note(
         s,
         this.cfg.station
-          ? 'Cargo hold full: dock at a Hub berth to unload'
+          ? 'Cargo hold full: dock on the Hub ring to unload'
           : 'Cargo hold full: take the gate back to the Hub and unload at the station',
       );
     s.mineT = s.fb ? s.fb.mine : S.MINE_T;
@@ -2514,7 +2514,7 @@ class Match {
           ' · Receipt on flight deck.',
       );
       if (after > before) this.ev.push(['lvl', s.id, 'hauling', after]);
-      this.cargo(s, { items: mv, xp, berth: s.park });
+      this.cargo(s, { items: mv, xp });
       save(s.tok);
     }
     this.regrow(dt);
@@ -4504,7 +4504,7 @@ function handle(c, m) {
   const plottingRoute =
     m.t === 'workshopItem' && m.action === 'plot' && m.item === 'wreckLead' && c.match?.sector && c.ship?.alive;
   if (dockServices.has(m.t) && !plottingRoute && !dockedAtHub(c))
-    return send(c, { t: 'note', msg: 'Dock at a Hub berth to use station services.' });
+    return send(c, { t: 'note', msg: 'Dock on the Hub ring to use station services.' });
   if (m.t === 'starter') {
     if (!p.picked && S.STARTERS.includes(m.hull)) {
       p.owned.hull = [m.hull];

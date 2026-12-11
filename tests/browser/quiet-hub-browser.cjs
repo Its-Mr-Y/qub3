@@ -207,7 +207,7 @@ async function tp(page, p) {
   await a.waitForFunction(() => __q3.ENG.g.gain.value < 0.001);
   assert.equal(await a.evaluate(() => __q3.P.mesh.userData.eng.visible), false);
   assert.equal(await b.evaluate(id => __q3.G.byId.get(id).mesh.userData.eng.visible, aid), false);
-  await a.waitForFunction(() => Math.abs(__q3.P.pos.y - (QUB3.landingHeight(__q3.P.lo) + 1)) < 0.1);
+  await a.waitForFunction(() => Math.abs(__q3.P.pos.y - QUB3.landingHeight(__q3.P.lo)) < 0.1);
   const p = await a.evaluate(() => __q3.P.pos.toArray());
   await a.keyboard.down('w');
   await a.keyboard.down('Shift');
@@ -228,6 +228,8 @@ async function tp(page, p) {
     __q3.view = null;
   });
   await a.keyboard.press('y');
+  await a.waitForFunction(() => !__q3.P.engineOff && !!__q3.P.park);
+  await a.keyboard.press('n');
   await a.waitForFunction(() => !__q3.P.engineOff && !__q3.P.park && __q3.P.pos.y > QUB3.landingHeight(__q3.P.lo) + 8);
   await b.waitForFunction(id => __q3.nearbyEngines.has(id), aid);
   await a.keyboard.down('w');

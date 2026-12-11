@@ -113,7 +113,7 @@ const check = (ok, message) => {
   await page.locator('#ship-manifest summary').click();
   const receipt = page.locator('#dock-receipt');
   check(await receipt.isHidden(), 'No receipt before docking');
-  await require('./dock-pilot.cjs').parkBrowser(page);
+  await require('./dock-pilot.cjs').parkBrowser(page, Math.PI / 16);
   await receipt.waitFor();
   const landedXp = await page.evaluate(() => __q3.me.skills.hauling);
   check(
@@ -478,10 +478,10 @@ const check = (ok, message) => {
   await page.locator('#menu.on').waitFor();
   check(
     (await page.locator('#station').isHidden()) && !(await page.evaluate(() => __q3.G.postBook)),
-    'Loss of berth closes the Workshop and clears market data',
+    'Leaving the ring closes the Workshop and clears market data',
   );
   check(await receipt.isHidden(), 'Departing clears the docking receipt');
-  await require('./dock-pilot.cjs').parkBrowser(page);
+  await require('./dock-pilot.cjs').parkBrowser(page, Math.PI / 16);
   check(
     (await receipt.isHidden()) && (await page.evaluate(() => __q3.me.skills.hauling)) === landedXp,
     'Docking again with an empty hold produces no receipt or extra hauling XP',
@@ -490,8 +490,8 @@ const check = (ok, message) => {
   await page.locator('#stationfly').click();
   await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
   check(true, 'Return to flight closes the station');
-  await page.keyboard.press('y');
-  await page.waitForFunction(() => !__q3.G.confirmedBerth && !__q3.P.engineOff);
+  await page.keyboard.press('n');
+  await page.waitForFunction(() => !__q3.G.confirmedDock && !__q3.P.engineOff);
   await page.evaluate(() => __q3.show('hangar'));
   check(await page.locator('#hangar').isHidden(), 'Hull changes lock again on departure');
   await page.keyboard.press('Escape');

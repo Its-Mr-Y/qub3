@@ -3932,19 +3932,19 @@
       depth = GEAR_SKIN_DEPTH[lo.skin];
     return ((depth === undefined ? GEAR_DEPTH[lo.hull] : depth * h.r) + h.r * 0.2) * h.size;
   }
-  const HUB_PADS = Array.from({ length: 16 }, (_, i) => {
-    const a = (i * Math.PI) / 8;
-    return { x: 540 * Math.sin(a), z: 540 * Math.cos(a), y: 1, r: 32 };
-  });
-  const HUB_PARTS = HUB_PADS.flatMap((p, i) => {
+  const HUB_DOCK = { inner: 460, outer: 620, ceiling: 37, speed: 12 };
+  const DOCK_UP_MIN = Math.cos(Math.PI / 12);
+  // A ship's local up axis must point within 15 degrees of the deck normal.
+  const dockAligned = q => 1 - 2 * (q.x * q.x + q.z * q.z) >= DOCK_UP_MIN;
+  const HUB_PARTS = Array.from({ length: 16 }, (_, i) => {
     const a = (i * Math.PI) / 8,
       x = 604 * Math.sin(a),
       z = 604 * Math.cos(a);
     return [
-      { p: [x, 14, z], size: [8, 28, 8], style: 'gold' },
-      { p: [x, 30, z], size: [10, 3, 10], style: 'light' },
+      { p: [x, -38, z], size: [8, 28, 8], style: 'gold' },
+      { p: [x, -54, z], size: [10, 3, 10], style: 'light' },
     ];
-  });
+  }).flat();
   const HUB_HALO = { p: [0, 550, 0], r: 330, tube: 6 };
   const hubBodies = () =>
     HUB_PARTS.map(b => ({
@@ -3957,11 +3957,9 @@
       { hubShape: 'core', c: new T.Vector3(0, 250, 0), r: 800 },
       { hubShape: 'ring', c: new T.Vector3(0, -12, 0), r: 625 },
     ]);
-  const hubPadAt = p =>
-    HUB_PADS.findIndex(b => Math.hypot(p.x - b.x, p.z - b.z) < b.r && p.y >= b.y - 2 && p.y < b.y + 36);
   const inHubDock = p => {
     const r = Math.hypot(p.x, p.z);
-    return r > 460 && r < 620 && p.y >= 0 && p.y < 80;
+    return r >= HUB_DOCK.inner && r <= HUB_DOCK.outer && p.y >= 0 && p.y < HUB_DOCK.ceiling;
   };
   function hubHaloD(p, n) {
     const x = p.x,
@@ -3986,10 +3984,10 @@
               [0, 1000],
             ]
           : [
-              [460, -24],
-              [620, -24],
-              [620, 0],
-              [460, 0],
+              [HUB_DOCK.inner, -24],
+              [HUB_DOCK.outer, -24],
+              [HUB_DOCK.outer, 0],
+              [HUB_DOCK.inner, 0],
             ];
     let best = Infinity,
       nr = 0,
@@ -5091,33 +5089,32 @@
         s.q.multiply(_q.setFromEuler(_e)).normalize();
       }
     }
+    if (s.hub && s.gearDown && inHubDock(s.pos) && dockAligned(s.q) && s.vel.lengthSq() < HUB_DOCK.speed ** 2) {
+      s.park = 1;
+      s.thr = 0;
+      s.boosting = false;
+      s.vel.set(0, 0, 0);
+      s.av.set(0, 0, 0);
+      fwdOf(s, _t);
+      _t.y = 0;
+      _m.lookAt(_v.set(0, 0, 0), _t, _up);
+      const settle = 1 - Math.exp(-dt * 4);
+      s.q.slerp(_q.setFromRotationMatrix(_m), settle);
+      s.pos.y = lerp(s.pos.y, landingHeight(s.lo), settle);
+      return;
+    }
+    if (s.park && !s.gearDown && !s.engineOff) {
+      s.pos.y += 8;
+      s.vel.set(0, 8, 0);
+    }
+    s.park = 0;
     if (s.engineOff) {
       s.thr = 0;
       s.boosting = false;
       s.av.multiplyScalar(Math.exp(-dt * 6));
       s.boostE = Math.min(1, s.boostE + dt * 0.13);
-      const pad = s.hub ? hubPadAt(s.pos) : -1;
-      if (s.gearDown && pad >= 0 && (s.park || s.vel.length() < 12)) {
-        s.park = pad + 1;
-        s.vel.set(0, 0, 0);
-        s.av.set(0, 0, 0);
-        fwdOf(s, _t);
-        _t.y = 0;
-        if (_t.lengthSq() < 0.001) _t.set(0, 0, -1);
-        _m.lookAt(_v.set(0, 0, 0), _t, _up);
-        s.q.slerp(_q.setFromRotationMatrix(_m), 1 - Math.exp(-dt * 4));
-        s.pos.y = lerp(s.pos.y, HUB_PADS[pad].y + landingHeight(s.lo), 1 - Math.exp(-dt * 4));
-        return;
-      }
-      // Engines off: preserve velocity until a collision or landing acts on the ship.
-      s.park = 0;
       s.pos.addScaledVector(s.vel, dt);
       return;
-    }
-    if (s.park) {
-      s.pos.y += 8;
-      s.vel.set(0, 8, 0);
-      s.park = 0;
     }
     const st = s.st,
       k = 1 - Math.exp(-dt * 8),
@@ -5372,10 +5369,7 @@
       if (dd >= m * m) continue;
       if (a.hubShape) {
         const d = hubShapeD(s.pos, a.hubShape, _n),
-          r =
-            a.hubShape === 'ring' && s.park && s.gearDown && s.engineOff && _n.y > 0.99
-              ? Math.min(s.r, landingHeight(s.lo))
-              : s.r;
+          r = a.hubShape === 'ring' && s.park && s.gearDown && _n.y > 0.99 ? Math.min(s.r, landingHeight(s.lo)) : s.r;
         if (d < r) bump2(_n, r - d);
         continue;
       }
@@ -5828,9 +5822,9 @@
     hubShapeD,
     HUB_HALO,
     HUB_PARTS,
-    HUB_PADS,
+    HUB_DOCK,
     hubBodies,
-    hubPadAt,
+    dockAligned,
     inHubDock,
     PROJECTS,
     genGasClouds,

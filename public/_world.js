@@ -206,13 +206,13 @@ function buildLivingHub() {
     }
   }
   const shape = new T.Shape();
-  shape.absarc(0, 0, 620, 0, Math.PI * 2, false);
+  shape.absarc(0, 0, S.HUB_DOCK.outer, 0, Math.PI * 2, false);
   const hole = new T.Path();
-  hole.absarc(0, 0, 460, 0, Math.PI * 2, true);
+  hole.absarc(0, 0, S.HUB_DOCK.inner, 0, Math.PI * 2, true);
   shape.holes.push(hole);
   const deck = mesh(new T.ExtrudeGeometry(shape, { depth: 24, bevelEnabled: false, curveSegments: 128 }), mats.deck);
   deck.rotation.x = Math.PI / 2;
-  for (const r of [460, 620]) {
+  for (const r of [S.HUB_DOCK.inner, S.HUB_DOCK.outer]) {
     torus(r, 3, 1, mats.gold);
     torus(r, 0.8, 5, mats.light);
   }
@@ -242,42 +242,7 @@ function buildLivingHub() {
     for (const r of [472, 608]) put(Math.sin(a) * r, 1.3, Math.cos(a) * r, 2, 1, 7, i % 4 ? 'light' : 'gold', a, hub);
     put(Math.sin(a) * 540, -16, Math.cos(a) * 540, 3, 12, 154, 'dark', a, hub);
   }
-  const label = (str, x, z) => {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
-    const x2 = c.getContext('2d');
-    x2.fillStyle = '#c8fff1';
-    x2.font = '600 62px sans-serif';
-    x2.textAlign = 'center';
-    x2.fillText(str, 128, 88);
-    const tex = new T.CanvasTexture(c),
-      mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: T.DoubleSide });
-    hubResources.push(tex, mat);
-    const o = mesh(new T.PlaneGeometry(27, 13.5), mat);
-    o.rotation.x = -Math.PI / 2;
-    o.position.set(x, 1.3, z);
-  };
-  for (const [b, i] of S.HUB_PADS.map((b, i) => [b, i])) {
-    const pad = torus(32, 0.5, 1.2, mats.light);
-    pad.position.x = b.x;
-    pad.position.z = b.z;
-    label(String(i + 1).padStart(2, '0'), b.x, b.z);
-    const a = (i * Math.PI) / 8;
-    put(604 * Math.sin(a), 14, 604 * Math.cos(a), 8, 28, 8, 'gold', 0, hub);
-    put(604 * Math.sin(a), 30, 604 * Math.cos(a), 10, 3, 10, 'light', 0, hub);
-  }
-  const guideMat = new T.MeshBasicMaterial({
-    color: 0x9effdf,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  hubResources.push(guideMat);
-  const guide = torus(30, 1.1, 2.6, guideMat);
-  guide.name = 'docking-guide';
-  guide.visible = false;
+  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, part.style, 0, hub);
   for (const { mat, parent, items } of Object.values(buckets)) {
     const im = new T.InstancedMesh(box, mat, items.length),
       obj = new T.Object3D();
