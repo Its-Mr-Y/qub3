@@ -98,7 +98,16 @@ for (const off of [false, true]) {
     s.pos.set(radius, height, 0);
     s.vel.set(speed, 0, 0);
     s.q.setFromAxisAngle(new T.Vector3(0, 0, 1), (tilt * Math.PI) / 180);
+    s.hp = 1;
+    s.sh = 0;
     S.fly(s, S.STEP, { ...control, gearDown: gear });
+    assert.equal(s.hp, expected ? s.st.hp : 1);
+    assert.equal(s.sh, 0);
+    if (expected) {
+      s.hp = 2;
+      S.fly(s, S.STEP, { ...control, gearDown: gear });
+      assert.equal(s.hp, 2, 'Repairs once per docking');
+    }
     assert.equal(s.park, expected, JSON.stringify({ off, radius, height, speed, tilt, gear, hub }));
   }
 }
