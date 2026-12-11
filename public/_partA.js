@@ -136,6 +136,8 @@ function applyProf(p, quiet) {
     'projectRewards',
     'solo',
     'cosmetics',
+    'equippedLivery',
+    'skillLiveries',
     'finishes',
     'bait',
     'tradeSeq',
@@ -2124,7 +2126,7 @@ function shipGeo(lo, teamHex, stage) {
   return g;
 }
 // meshes share cached geometry; only the engine glow sprite is per ship
-function buildShip(lo, teamHex, stage = 0) {
+function buildShip(lo, teamHex, stage = 0, livery = '') {
   const sg = shipGeo(lo, teamHex, stage),
     g = new T.Group();
   g.scale.setScalar(HULLS[lo.hull].size);
@@ -2149,6 +2151,7 @@ function buildShip(lo, teamHex, stage = 0) {
   };
   if (sg.hullPaint || sg.trimPaint) applyShipFinish(g, VIS.active && VIS.features.materials);
   addLandingGear(g, lo);
+  if (livery) dressShip(g, lo, livery);
   return g;
 }
 

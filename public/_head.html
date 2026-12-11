@@ -145,7 +145,11 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
 .hangar{gap:12px}.hhead{display:flex;justify-content:space-between;align-items:center;gap:12px}.hhead .cr{margin-left:auto}.hhead .btn{min-height:40px}
 .hsum{margin:0;padding:10px 12px;background:#0c121a;border:1px solid var(--line);font-size:14px;color:var(--dim)}.hsum b{color:var(--ink);font-family:Oxanium,sans-serif;font-size:17px;margin-right:6px}
 .htabs .tab{flex:1;padding:6px 8px}.hpane{display:grid;gap:10px}.hpane[hidden]{display:none}.hpane h3{margin:4px 0 0}
+.htabs{flex-wrap:wrap}.livery-stage{margin:0;position:relative;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 70%,#26394a,#101822 65%,#090f16);overflow:hidden}.livery-stage canvas{display:block;width:100%;height:auto}.livery-stage figcaption{position:absolute;left:12px;bottom:9px;font:500 12px Oxanium,sans-serif;color:#c1d1df}.livery-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.livery-controls select{flex:1;min-width:145px;max-width:100%;background:#101923;color:var(--ink);border:1px solid var(--line);padding:9px}.livery-controls label{font-weight:600}#livery-status:empty{display:none}
 .hstats{padding-top:12px;border-top:1px solid var(--line)}.hstats .stats{gap:5px}.hstats .st{font-size:13px}
+#hangar:has([data-htab=cosmetics][aria-selected=true]) :is(.hstats,.hangarwhy,.hsum){display:none}
+#hangar .htabs .tab{flex:1 0 auto;font-size:14px;padding:6px}
+#livery-apply:disabled{opacity:1;color:#aec0c6;background:#1c2b32;border-color:#354c54}
 .loadtag b{display:block;font-family:Oxanium,"Chakra Petch",sans-serif;font-size:28px;line-height:1.05}
 .loadtag span{color:var(--dim);font-size:14px}
 @media(max-height:820px){.side{gap:10px}.panel{padding:18px}h1{font-size:38px}.btn{min-height:42px}}
@@ -321,13 +325,20 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
     <header class="deckhead"><div><span class="eyebrow">QUB3 <span class="stationdivider">/</span> HANGAR</span><h2>Hangar<span class="menudot">.</span></h2></div><div class="deckexit"><span class="cr" id="hcr"></span><button class="btn" data-go="menu">← Flight deck</button></div></header>
     <p class="note hangarwhy">Your ship, guns and shield are bought here with credits and fly in every mode, including arena and ranked. Crafted sector gear is in the Workshop.</p>
     <p class="hsum" id="hsum"></p>
-    <div class="tabs htabs" role="tablist" aria-label="Hangar sections"><button class="tab" role="tab" data-htab="ship">Ship</button><button class="tab" role="tab" data-htab="weapons">Weapons</button><button class="tab" role="tab" data-htab="shield">Shield</button><button class="tab" role="tab" data-htab="paint">Paint</button><button class="tab" role="tab" data-htab="up">Upgrades</button></div>
+    <div class="tabs htabs" role="tablist" aria-label="Hangar sections"><button class="tab" role="tab" data-htab="ship">Ship</button><button class="tab" role="tab" data-htab="weapons">Weapons</button><button class="tab" role="tab" data-htab="shield">Shield</button><button class="tab" role="tab" data-htab="paint">Paint</button><button class="tab" role="tab" data-htab="cosmetics">Cosmetics</button><button class="tab" role="tab" data-htab="up">Upgrades</button></div>
     <div class="hpane" data-hpane="ship"><p class="note">Each ship keeps its own weapons, shield and paint.</p><div class="trialbox"><h3>Try a flight style</h3><p class="note">Private practice with bots. No purchase, rewards or progress. Your own equipment is kept.</p><div class="row"><button class="btn" data-trial="fighter">Try Fighter</button><button class="btn" data-trial="interceptor">Try Interceptor</button><button class="btn" data-trial="frigate">Try Frigate</button></div></div><div class="opts" id="o-hull"></div></div>
     <div class="hpane" data-hpane="weapons"><h3>Primary <span class="note">left click</span></h3><div class="opts" id="o-wep"></div><h3>Secondary <span class="note">right click</span></h3><div class="opts" id="o-wep2"></div></div>
     <div class="hpane" data-hpane="shield"><p class="note">Match your shield to the damage you expect. The loadout screen before each match shows the enemy mix.</p><div class="opts" id="o-shd"></div></div>
-    <div class="hpane" data-hpane="paint"><h3>Body</h3><div class="paints" id="o-paint"></div><h3>Trim</h3><div class="paints" id="o-trim"></div><h3>Landing gear</h3><div class="paints" id="o-gear-paint"></div><h3>Engines</h3><div class="paints" id="o-eng"></div><h3>Thruster trail</h3><div class="opts" id="o-trail"></div><p class="note">Craft colors in Workshop → Trails at Engineering 5.</p><p class="note">Cockpit and stripes always show your team colour.</p></div>
+    <div class="hpane" data-hpane="paint"><h3>Body</h3><div class="paints" id="o-paint"></div><h3>Trim</h3><div class="paints" id="o-trim"></div><h3>Landing gear</h3><div class="paints" id="o-gear-paint"></div><h3>Engines</h3><div class="paints" id="o-eng"></div><p class="note">Cockpit and stripes always show your team colour.</p></div>
     <div class="hpane" data-hpane="up"><p class="note">Credit upgrades count in Haven, the Drift and Black Rim only, and stack with crafted Workshop modules. Arena and ranked fly on base stats, so everyone is even.</p><div class="ups" id="o-up"></div></div>
-    <div id="garden-options"></div><div class="hstats"><h3>Ranked stats</h3><div class="stats" id="stats"></div></div>
+    <div class="hpane" data-hpane="cosmetics" hidden>
+      <div class="livery-controls"><label for="livery-choice">Fleet livery</label><select id="livery-choice"></select></div>
+      <figure class="livery-stage"><canvas id="livery-preview" width="640" height="270" aria-label="Livery preview"></canvas><figcaption id="livery-hull"></figcaption></figure>
+      <p class="note" id="livery-detail"></p>
+      <div class="row"><button type="button" class="btn" id="livery-rotate">Rotate preview</button><button type="button" class="btn pri" id="livery-apply">Equip livery</button></div>
+      <p class="note" role="status" id="livery-status"></p><h3>Thruster trail</h3><div class="opts" id="o-trail"></div><p class="note">Earn achievement trails or craft colors in Workshop → Trails at Engineering 5.</p><div id="garden-options"></div>
+    </div>
+    <div class="hstats"><h3>Ranked stats</h3><div class="stats" id="stats"></div></div>
   </div>
 </section>
 

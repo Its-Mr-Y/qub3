@@ -532,6 +532,7 @@ function addShip(info) {
     lo: info.lo,
     up: info.up || {},
     human: info.human,
+    livery: info.livery || '',
     rating: info.rating,
     buf: [],
   });
@@ -564,7 +565,7 @@ function addShip(info) {
   s.stage = 0;
   s.prot = info.prot || 0;
   s.protLeft = s.protSpan = s.prot;
-  s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s));
+  s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s), 0, s.livery);
   updateHullMounts(s);
   s.mesh.visible = s.alive;
   scene.add(s.mesh);
@@ -591,7 +592,7 @@ function addShip(info) {
 function remesh(s, stage) {
   const old = s.mesh,
     prev = s.stage || 0;
-  s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s), stage);
+  s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s), stage, s.livery);
   s.mesh.position.copy(s.pos);
   s.mesh.quaternion.copy(s.q);
   updateHullMounts(s);
@@ -1144,6 +1145,23 @@ function onMsg(m) {
       G.inv = { code: m.code, from: m.from, until: performance.now() + 20000 };
       chatAdd('', `${m.from} invited you to their party. Press ${keyName(BK.accept)} within 20 s to join.`);
       break;
+    case 'testerLiveries': {
+      if (!N.acct) break;
+      N.acct.testerLiveries = m.owned;
+      if (G.htab === 'cosmetics' && $('#hangar').classList.contains('on')) renderCosmetics();
+      const msg = 'Tester livery earned: ' + m.added.join(', ');
+      if (G.state === 'match') centerMsg('', msg, 4);
+      else notice(msg);
+      break;
+    }
+    case 'liveryEquipped':
+      me.equippedLivery = m.id;
+      G.liveryPending = false;
+      $('#livery-status').textContent =
+        m.error || (m.id ? 'Livery equipped across your fleet.' : 'Saved hull finish restored.');
+      if (G.htab === 'cosmetics' && $('#hangar').classList.contains('on')) renderCosmetics();
+      if (G.state === 'menu') rebuildPreview();
+      break;
     case 'note':
       if (m.loss) {
         me.lastRimLoss = m.loss;
@@ -1191,6 +1209,9 @@ function onMsg(m) {
       G.pinnedOrder = store.get('qub3_order_goal_' + N.pid, null);
       N.online = m.online;
       N.acct = m.acct || null;
+      N.liveryCatalog = m.liveryCatalog || [];
+      G.previewLivery = null;
+      G.liveryPending = false;
       if (m.token || !m.acct) store.set('qub3_tok', m.token);
       applyProf(m.prof, true);
       netStatus();
@@ -2181,6 +2202,11 @@ function onEvent(e) {
         p: t.pos.clone().add(_v.set(rnd(-3, 3), t.r + 2, rnd(-3, 3))),
         col: weak ? '#93a1ad' : TYPECOL[w.type],
       });
+  } else if (k === 'livery') {
+    if (s && s.livery !== e[2]) {
+      s.livery = e[2];
+      remesh(s, s.stage);
+    }
   } else if (k === 'lo') {
     if (!s) return;
     s.up = e[3] || {};
@@ -3390,9 +3416,12 @@ function nameTag(text) {
 }
 // the lobby line-up: your ship in the middle, party mates beside it (each with its own paint and weapons)
 function rebuildPreview() {
-  const crew = [{ lo: me.lo, mount: me.mounts?.[me.lo.hull], name: '' }];
+  const crew = [
+    { lo: me.lo, livery: me.equippedLivery ?? N.acct?.equippedLivery, mount: me.mounts?.[me.lo.hull], name: '' },
+  ];
   if (N.party)
-    for (const m of N.party.members) if (m.pid !== N.pid && m.lo) crew.push({ lo: S.cleanLo(m.lo), name: m.name });
+    for (const m of N.party.members)
+      if (m.pid !== N.pid && m.lo) crew.push({ lo: S.cleanLo(m.lo), livery: m.livery, name: m.name });
   const key = JSON.stringify(crew);
   if (key === prevKey && prevShips.length) return;
   prevKey = key;
@@ -3418,7 +3447,7 @@ function rebuildPreview() {
   }
   row.forEach((ci, k) => {
     const c = crew[ci],
-      m = buildShip(c.lo, ALLYC),
+      m = buildShip(c.lo, ALLYC, 0, c.livery),
       r = radius(c),
       x = (k - (n - 1) / 2) * gap,
       z = ci ? -3 : 0;
@@ -4369,6 +4398,8 @@ function refreshDockServices() {
 }
 function show(id) {
   if ((id === 'station' || id === 'hangar') && !dockedAtHub()) return;
+  G.previewLivery = null;
+  $('#livery-status').textContent = '';
   if (id) stopFreecam(false);
   if (inSector() && id) {
     if (!G.released) release();
@@ -5132,7 +5163,6 @@ function renderStarter() {
   }).join('');
 }
 function renderHangar() {
-  renderGardenOptions();
   const l = me.lo,
     wx = o =>
       `${o.type} · ${Math.round(o.dmg / o.rof)} dps · ${Math.round(o.beam ? o.range : o.spd * o.life)} m${o.beam ? ' beam' : ''}`,
@@ -5140,6 +5170,10 @@ function renderHangar() {
   $('#hcr').textContent = `${me.credits} credits`;
   $$('[data-htab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.htab === tab)));
   $$('[data-hpane]').forEach(p => (p.hidden = p.dataset.hpane !== tab));
+  if (tab === 'cosmetics') {
+    renderGardenOptions();
+    renderCosmetics();
+  }
   $('#hsum').innerHTML =
     `<b>${HULLS[l.hull].name}</b>${WEAPONS[l.wep].name} + ${WEAPONS[l.wep2].name} · ${SHIELDS[l.shd].name} · ${SKILLS[SHIPSKILL[l.hull]].name}`;
   const sw = (g, list, cur, start = 0) =>
