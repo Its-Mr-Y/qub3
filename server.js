@@ -10,6 +10,7 @@ const S = require('./shared.js')(T),
   RC = require('./racing.js');
 const { createStore, StoreRefusal } = require('./store.js');
 const { startWhale, stepWhale, whaleContact, whaleSnapshot } = require('./hub-whale.js');
+const MILESTONES = require('./milestones.js');
 const PROG = require('./progression.js')(S),
   PROJECT_REWARDS = process.env.QUB3_PROJECT_REWARDS !== 'off';
 const PORT = +process.env.PORT || 8080,
@@ -31,6 +32,8 @@ const MAXREW = process.env.MAXREW !== undefined ? +process.env.MAXREW : 500,
   HITLOG = !!process.env.HITLOG; // HITLOG: test only
 const _bn = new T.Vector3(),
   _bv = new T.Vector3();
+const _flightStart = new T.Vector3(),
+  _flightEnd = new T.Vector3();
 const _aim = new T.Vector3(),
   _mo = new T.Vector3(),
   _mv = new T.Vector3(),
@@ -1502,9 +1505,11 @@ class Match {
       z = h.a.vox[h.vi * 4 + 2];
     if ((Math.hypot(x, y, z) + 0.6) * S.AST_V >= h.a.r - S.AST_V) S.astRadius(h.a, gone);
     p.cargo[ore]++;
+    MILESTONES.mine(p, this.sector, ore);
     (s.minedAcc || (s.minedAcc = {}))[ore] = (s.minedAcc[ore] || 0) + 1;
     if (ore === 'qubite' && this.cfg.pvp && lvl >= S.PRISM_LVL && used + 1 < cap && Math.random() < S.PRISM_P) {
       p.cargo.prism++;
+      MILESTONES.collect(p, this.sector, 'mine', 'prism', 1);
       s.minedAcc.prism = (s.minedAcc.prism || 0) + 1;
       this.note(s, 'Prismatic Qubite! A legendary find, now in your hold.');
       log(`${this.sector}: ${s.name} found Prismatic Qubite`);
@@ -1514,6 +1519,7 @@ class Match {
       const bonus = roll < 0.012 ? 'mineralCase' : roll < 0.042 ? 'mineralPigment' : null;
       if (bonus) {
         p.cargo[bonus]++;
+        MILESTONES.collect(p, this.sector, 'mine', bonus, 1);
         s.minedAcc[bonus] = (s.minedAcc[bonus] || 0) + 1;
         this.note(s, S.NAMES2[bonus] + ' recovered.');
       }
@@ -1690,6 +1696,7 @@ class Match {
     let kept = false;
     if (!junk && cargoUsed(p) < S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount)) {
       p.cargo[F.id]++;
+      MILESTONES.collect(p, this.sector, 'fish', F.id, 1);
       kept = true;
       ledger(s.tok, 'fish', { cargo: { [F.id]: 1 } });
     }
@@ -1702,6 +1709,7 @@ class Match {
       const bonus = roll < 0.08 ? 'pearlCase' : roll < 0.22 ? 'pearlPigment' : null;
       if (bonus) {
         p.cargo[bonus]++;
+        MILESTONES.collect(p, this.sector, 'fish', bonus, 1);
         ledger(s.tok, 'fishing-bonus', { cargo: { [bonus]: 1 } });
         this.note(s, S.NAMES2[bonus] + ' recovered with the catch.');
       }
@@ -1873,6 +1881,7 @@ class Match {
     s.peachOffer = null;
     if (offer.kept) {
       p.cargo.haven_peachskip--;
+      MILESTONES.releaseFish(p, this.sector, 'haven_peachskip');
       ledger(s.tok, 'fishrelease', { cargo: { haven_peachskip: -1 } });
       this.cargo(s);
       save();
@@ -1966,6 +1975,7 @@ class Match {
           x = n * pct,
           d = Math.min(n, Math.floor(x) + (Math.random() < x % 1 ? 1 : 0));
         if (d > 0) {
+          MILESTONES.takeWreckField(L, k, d);
           L.items[k] -= d;
           lost[k] = d;
         }
@@ -1989,6 +1999,7 @@ class Match {
         const n = Math.min(L.items[k] || 0, room);
         if (n > 0) {
           p.cargo[k] += n;
+          MILESTONES.collect(p, this.sector, 'salvage', k, MILESTONES.takeWreckField(L, k, n));
           L.items[k] -= n;
           room -= n;
           got[k] = (got[k] || 0) + n;
@@ -1996,6 +2007,7 @@ class Match {
         }
         if (!L.items[k]) delete L.items[k];
       });
+      MILESTONES.hack(p);
       xp = (kind === 'cont' ? 22 : 9) * on.length;
       if (sxp) {
         const sb = S.levelOf(p.skills.salvage);
@@ -2230,7 +2242,9 @@ class Match {
       p.cargo[k] = 0;
     }
     p.haulAcc = 0;
+    delete p.fieldCargo;
     const wreck = this.wreck(s.pos, cargo, looter, null);
+    if (wreck) wreck.fieldItems = {};
     s.dropped = !!wreck;
     const kept = {};
     for (const slot of S.FIT_SLOTS) {
@@ -2490,6 +2504,7 @@ class Match {
             const n = Math.min(w.items[k], room);
             if (n <= 0) continue;
             p.cargo[k] += n;
+            MILESTONES.collect(p, this.sector, 'salvage', k, MILESTONES.takeWreckField(w, k, n));
             w.items[k] -= n;
             room -= n;
             gotN[k] = n;
@@ -2571,6 +2586,7 @@ class Match {
         p.cargo[k] = 0;
         mv[k] = n;
       }
+      MILESTONES.unload(p, mv);
       ledger(s.tok, 'unload', { cargo: neg(mv), vault: mv });
       PROG.event(
         p,
@@ -3296,11 +3312,13 @@ class Match {
           if (Math.random() < 0.04) it.wreckLead = 1;
           if (s.hunter && Math.random() < 0.05) it[Math.random() < 0.5 ? 'squadStencil' : 'hunterGlow'] = 1;
         }
+        const fieldItems = { ...it };
         for (const key in s.carry || {}) it[key] = (it[key] || 0) + s.carry[key];
         s.carry = {};
         s.bTier = 0;
         s.leaving = false;
         const w = this.wreck(s.pos, it, null, null);
+        if (w) w.fieldItems = fieldItems;
         if (s.npcKind === 'dreadnought') {
           s.returnAt = this.t + 900;
           if (w) w.until = this.t + 900;
@@ -3333,7 +3351,11 @@ class Match {
     if (k && k.team !== s.team && this.ships.includes(k)) {
       k.kills++;
       this.score[k.team] += this.def.kill;
-      for (const [x, t] of s.dmgBy) if (x !== k && x.team === k.team && this.t - t < 10) x.assists++;
+      for (const [x, t] of s.dmgBy) {
+        if (x === k || x.team !== k.team || this.t - t >= 10) continue;
+        x.assists++;
+        if (MILESTONES.ranked(this, x, 'assists')) refreshCosmetics(x.human.prof, x.tok);
+      }
     } else {
       k = null;
       this.score[1 - s.team] += this.def.kill;
@@ -3413,7 +3435,11 @@ class Match {
         if (Math.abs(b.prog) >= 1 && b.own !== t) {
           b.own = t;
           this.ev.push(['cap', i, t]);
-          for (const s of this.ships) if (s.alive && s.team === t && s.pos.distanceTo(b.p) < S.BEACON_R) s.caps++;
+          for (const s of this.ships) {
+            if (!s.alive || s.team !== t || s.pos.distanceTo(b.p) >= S.BEACON_R) continue;
+            s.caps++;
+            if (MILESTONES.ranked(this, s, 'captures')) refreshCosmetics(s.human.prof, s.tok);
+          }
         }
       }
       if (b.own >= 0) this.acc[b.own] += dt;
@@ -3506,6 +3532,9 @@ class Match {
           )
             s.activeTime = (s.activeTime || 0) + STEP;
           s.thr = c[6];
+          // Measure only this input's free flight. Warps, collision corrections and docking move the ship separately.
+          const flying = this.sector && !s.park;
+          if (flying) _flightStart.copy(s.pos);
           S.fly(
             s,
             STEP,
@@ -3522,7 +3551,12 @@ class Match {
               throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
             }),
           );
+          if (flying) _flightEnd.copy(s.pos);
           S.collide(s, this.rocks, a => this.damage(s, { k: a, hull: true }, null), this.bound || S.ARENA, this.mined);
+          if (flying && s.alive && !s.park && _flightEnd.equals(s.pos)) {
+            const p = s.human.prof;
+            if (MILESTONES.flight(p, _flightStart.distanceTo(s.pos))) refreshCosmetics(p, s.tok);
+          }
           S.gunCool(s, STEP);
           this.heal(s, STEP);
           S.skillTick(s, STEP);
@@ -4936,6 +4970,7 @@ function handle(c, m) {
         return send(c, cgMsg(p));
       }
       p.vault[m.item] += it.yield || 1;
+      MILESTONES.craft(p, it);
       if (it.slot === 'tool') PROG.event(p, 'crafted');
       ledger(c.tok, 'craft', { vault: Object.assign(neg(it.cost), { [m.item]: it.yield || 1 }) });
       const before = lv;

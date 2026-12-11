@@ -124,6 +124,7 @@ function world(sec = 'haven', full = false) {
     S,
     T,
     Math: Math0,
+    MILESTONES: require('./milestones.js'),
     DB: { players: { test: p } },
     send: (_, m) => messages.push(m),
     v3: v => v.toArray(),
@@ -215,6 +216,7 @@ test('tracked bait obeys fishing level, capture, keep/release accounting and dis
     assert.ok(tag > 0);
     assert.equal(p.cargo.haven_peachskip, full ? 0 : 1);
     assert.equal(p.flog.haven_peachskip, 1);
+    assert.equal(p.fieldCargo?.haven_peachskip?.['haven/fish'] || 0, full ? 0 : 1);
     m.peachMark(s, tag);
     assert.equal(m.peachMarks.size, 0);
     m.peachDecision(s, tag + 1, true);
@@ -222,6 +224,7 @@ test('tracked bait obeys fishing level, capture, keep/release accounting and dis
     m.peachDecision(s, tag, true);
     assert.equal(messages.at(-1).t, 'peachTrail');
     assert.equal(p.cargo.haven_peachskip, 0);
+    assert.equal(p.fieldCargo?.haven_peachskip, undefined);
     m.peachDecision(s, tag, true);
     assert.equal(messages.filter(x => x.t === 'peachTrail').length, 1);
     assert.equal(p.skills.fishing, startXP + S.fishXP('haven_peachskip'));
