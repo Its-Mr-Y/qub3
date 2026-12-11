@@ -674,7 +674,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='24aaa0ee51';
+const BUILD='945eb58af8';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
@@ -3758,9 +3758,9 @@ function buildShip(lo, teamHex, stage = 0, livery = '') {
     eng,
     visualShip: sg,
     ecIdle: lo.trail
-      ? new T.Color(S.TRAIL_RECIPES[lo.trail].edge)
+      ? new T.Color(S.TRAILS[lo.trail].edge)
       : ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
-    ecBoost: lo.trail ? new T.Color(S.TRAIL_RECIPES[lo.trail].core) : ec.clone().lerp(new T.Color(0xffffff), 0.35),
+    ecBoost: lo.trail ? new T.Color(S.TRAILS[lo.trail].core) : ec.clone().lerp(new T.Color(0xffffff), 0.35),
   };
   if (sg.hullPaint || sg.trimPaint) applyShipFinish(g, VIS.active && VIS.features.materials);
   addLandingGear(g, lo);
@@ -6541,7 +6541,7 @@ const TYPECOL = { Laser: '#9ff4ff', Kinetic: '#ffd27a', Explosive: '#ff8a3d', Mi
 const wsfx = w => (w.rocket ? 'rocket' : w === WEAPONS.mag ? 'mag' : w === WEAPONS.kinetic ? 'kinetic' : 'laser');
 function updateTrailColors(s) {
   const colors = s.trail.l.geometry.attributes.color;
-  const recipe = S.TRAIL_RECIPES[s.lo.trail];
+  const recipe = S.TRAILS[s.lo.trail];
   const core = new T.Color(recipe?.core ?? teamCol(s));
   const edge = recipe ? new T.Color(recipe.edge) : core;
   const sample = new T.Color();
@@ -6554,6 +6554,167 @@ function updateTrailColors(s) {
     colors.setXYZ(i, sample.r, sample.g, sample.b);
   }
   colors.needsUpdate = true;
+}
+// Local and observed ships share the same effect, anchored to the hull's exhaust socket.
+const plumeTransform = new T.Object3D(),
+  plumeColor = new T.Color();
+function buildAchievementPlume(def) {
+  const group = new T.Group(),
+    shape = def.shape;
+  const count = { cinder: 24, shoal: 21, bits: 39, rings: 8, stitch: 4, aurora: 16 }[shape];
+  const geometry =
+    shape === 'rings'
+      ? new T.TorusGeometry(1, 0.055, 4, 24)
+      : shape === 'shoal' || shape === 'aurora'
+        ? new T.OctahedronGeometry(1)
+        : new T.BoxGeometry(1, 1, 1);
+  const material = new T.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.88,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const particles = new T.InstancedMesh(geometry, material, count);
+  particles.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  particles.frustumCulled = false;
+  group.add(particles);
+  const core = new T.Color(def.core),
+    edge = new T.Color(def.edge);
+  const ribbons = [];
+  if (shape === 'stitch' || shape === 'aurora') {
+    const n = 32,
+      lanes = shape === 'stitch' ? 2 : 3;
+    for (let lane = 0; lane < lanes; lane++) {
+      const strip = new T.BufferGeometry(),
+        colors = [],
+        indices = [];
+      const positions = new T.BufferAttribute(new Float32Array(6 * (n + 1)), 3).setUsage(T.DynamicDrawUsage);
+      for (let i = 0; i <= n; i++) {
+        const u = i / n;
+        plumeColor
+          .copy(core)
+          .lerp(edge, shape === 'stitch' ? Math.min(1, u * 8) : (lane + u) / lanes)
+          .multiplyScalar(1 - u);
+        for (let side = 0; side < 2; side++) colors.push(plumeColor.r, plumeColor.g, plumeColor.b);
+        if (i < n) {
+          const a = 2 * i;
+          indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      strip.setAttribute('position', positions);
+      strip.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+      strip.setIndex(indices);
+      const mesh = new T.Mesh(
+        strip,
+        new T.MeshBasicMaterial({
+          vertexColors: true,
+          side: T.DoubleSide,
+          transparent: true,
+          opacity: shape === 'stitch' ? 0.87 : 0.56,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+          toneMapped: false,
+        }),
+      );
+      mesh.frustumCulled = false;
+      group.add(mesh);
+      ribbons.push(positions);
+    }
+  }
+  group.userData = { particles, ribbons, core, edge, shape };
+  return group;
+}
+function updateAchievementPlume(s, engine) {
+  const def = S.TRAILS[s.lo.trail];
+  if (!def?.shape) return;
+  let plume = s.mesh.userData.achievementPlume;
+  if (!plume) {
+    plume = s.mesh.userData.achievementPlume = buildAchievementPlume(def);
+    plume.position.copy(engine.position);
+    s.mesh.add(plume);
+  }
+  plume.visible = engine.visible && s.mesh.visible;
+  if (!plume.visible) return;
+  const { particles, ribbons, core, edge, shape } = plume.userData;
+  const t = G.t,
+    power = s.boosting ? 1.8 : 0.62 + 0.38 * Math.max(0, s.thr);
+  const length = 5.4 * power,
+    width = 0.73 * Math.sqrt(power),
+    transform = plumeTransform;
+  for (let lane = 0; lane < ribbons.length; lane++) {
+    const positions = ribbons[lane],
+      n = positions.count / 2 - 1;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n,
+        phase = u * 13 - t * 3;
+      const x =
+        shape === 'stitch'
+          ? (lane ? 1 : -1) * Math.sin(phase) * width * (0.25 + u)
+          : Math.sin(u * 10 - t * 2 + lane * 0.55) * width * (0.25 + u);
+      const y =
+        shape === 'stitch' ? (lane ? 1 : -1) * Math.cos(phase) * width * 0.11 : (lane - 1) * width * (0.12 + u * 0.4);
+      const w = width * (shape === 'stitch' ? 0.1 : 0.27) * (1 - 0.7 * u);
+      positions.setXYZ(i * 2, x, y - w, length * u);
+      positions.setXYZ(i * 2 + 1, x + 0.5 * w, y + w, length * u);
+    }
+    positions.needsUpdate = true;
+  }
+  for (let i = 0; i < particles.count; i++) {
+    let u = (t * 0.48 + i / particles.count) % 1,
+      x = 0,
+      y = 0,
+      z = 0,
+      size = 0.1;
+    transform.rotation.set(0, 0, 0);
+    if (shape === 'rings') {
+      size = width * (0.24 + 1.25 * u);
+      transform.scale.setScalar(size);
+    } else if (shape === 'cinder') {
+      u = (t * (0.42 + 0.08 * Math.sin(i)) + i * 0.618) % 1;
+      x = Math.cos(i * 2.4) * width * 2 * u;
+      y = Math.sin(i * 2.4) * width * 1.7 * u - u * u * 0.65;
+      transform.rotation.set(i + t, i * 2 + t * 1.9, i * 3);
+      transform.scale.setScalar((0.1 + 0.055 * (i % 3)) * (1 - u * 0.8));
+    } else if (shape === 'shoal') {
+      const school = Math.floor(i / 3),
+        member = (i % 3) - 1;
+      u = (t * 0.37 + school / 7) % 1;
+      x = Math.sin(u * 7 + school) * width * (0.16 + u) * 1.5 + member * width * 0.2;
+      y = Math.cos(u * 7 + school) * width * u * 0.6 + member * 0.1;
+      z = member * 0.16;
+      size = 0.105 * (1 - u * 0.75);
+      transform.scale.set(size * 1.2, size, size * 1.9);
+    } else if (shape === 'bits') {
+      const lane = (i % 3) - 1,
+        step = Math.floor(i / 3);
+      u = (t * 0.46 + (step + (lane + 1) * 0.32) / 13) % 1;
+      x = lane * width * (0.28 + 0.7 * u);
+      y = lane * width * 0.18;
+      transform.scale.set(0.1, 0.072, (step + i) % 5 === 0 ? 0.001 : length * 0.045);
+    } else if (shape === 'stitch') {
+      u = (((t * 3) % (Math.PI * 2)) + i * Math.PI * 2) / 13;
+      transform.rotation.z = 0.65;
+      size = u < 1 ? (1 - u) * 0.15 : 0;
+      transform.scale.set(size * 1.5, size, size);
+    } else {
+      u = (t * 0.27 + i * 0.618) % 1;
+      x = Math.sin(u * 10 - t * 2 + i * 0.7) * width * (0.25 + u) * 1.4;
+      y = Math.cos(i * 2.4) * width * (0.22 + u);
+      size = (1 - u) * 0.09;
+      transform.scale.set(size, size * 1.45, size);
+    }
+    transform.position.set(x, y, u * length + z);
+    transform.updateMatrix();
+    particles.setMatrixAt(i, transform.matrix);
+    plumeColor
+      .copy(core)
+      .lerp(edge, shape === 'stitch' || shape === 'aurora' ? 0 : i % 3 ? 0.86 : 0.18)
+      .multiplyScalar(Math.max(0, 1 - u));
+    particles.setColorAt(i, plumeColor);
+  }
+  particles.instanceMatrix.needsUpdate = true;
+  particles.instanceColor.needsUpdate = true;
 }
 function makeTrail() {
   const n = 28,
@@ -6579,6 +6740,13 @@ function disposeMesh(m) {
   scene.remove(m);
   const e = m.userData && m.userData.eng;
   if (e) e.material.dispose();
+  const plume = m.userData?.achievementPlume;
+  if (plume)
+    for (const child of plume.children) {
+      if (child.isInstancedMesh) child.dispose();
+      child.geometry.dispose();
+      child.material.dispose();
+    }
 } // geometry is cached and shared
 function addShip(info) {
   const s = S.newShip({
@@ -9305,6 +9473,7 @@ function update(dt) {
         (0.5 + Math.max(0, s.thr) * 0.5 + (s.boosting ? 0.9 : 0)) *
         (0.9 + Math.random() * 0.2),
     );
+    updateAchievementPlume(s, e);
     e.material.color.copy(s.boosting ? s.mesh.userData.ecBoost : s.mesh.userData.ecIdle);
     const tr = s.trail;
     tr.l.visible = !s.engineOff && me.set.quality !== 'low' && !s.hid && !(s.ckT > 0);
@@ -11246,7 +11415,7 @@ function renderHangar() {
   $('#o-eng').innerHTML = sw('eng', S.ENGINES, l.eng);
   $('#o-trail').innerHTML = [
     ['', 'Default exhaust'],
-    ...Object.entries(S.TRAIL_RECIPES)
+    ...Object.entries(S.TRAILS)
       .filter(([id]) => me.owned?.trails?.includes(id))
       .map(([id, it]) => [id, it.name]),
   ]

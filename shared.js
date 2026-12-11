@@ -753,6 +753,19 @@
       ['xenonWhite', 'Xenon White', '#ffffff', '#a9c6d8'],
     ].map(([id, name, core, edge]) => [id, { name, core, edge, eng: 5, cost: { plate: 1 } }]),
   );
+  const TRAILS = {
+    ...TRAIL_RECIPES,
+    ...Object.fromEntries(
+      [
+        ['slagShower', 'Slag Shower', 'cinder', '#ffe09b', '#ff6c32'],
+        ['lanternShoal', 'Lantern Shoal', 'shoal', '#adffcf', '#20c9bf'],
+        ['bitstream', 'Bitstream', 'bits', '#c6ff8a', '#45c991'],
+        ['slipRings', 'Slip Rings', 'rings', '#bceeff', '#598aff'],
+        ['victoryStitch', 'Victory Stitch', 'stitch', '#ffe69c', '#f05274'],
+        ['rimAurora', 'Rim Aurora', 'aurora', '#8affdf', '#ac6afe'],
+      ].map(([id, name, shape, core, edge]) => [id, { name, shape, core, edge }]),
+    ),
+  };
   function cleanLo(lo) {
     lo = Object.assign({}, DEFLO, lo && typeof lo === 'object' ? lo : {});
     const out = {};
@@ -768,7 +781,7 @@
       return Number.isFinite(v) && v >= 0 && v < n ? v : d;
     };
     out.skin = SKINS.includes(lo.skin) ? lo.skin : '';
-    out.trail = typeof lo.trail === 'string' && has(TRAIL_RECIPES, lo.trail) ? lo.trail : '';
+    out.trail = typeof lo.trail === 'string' && has(TRAILS, lo.trail) ? lo.trail : '';
     out.paint = ix(lo.paint, PAINTS.length, 0);
     out.trim = ix(lo.trim, PAINTS.length, DEFLO.trim);
     out.gearPaint = Number.isInteger(lo.gearPaint) ? ix(lo.gearPaint, PAINTS.length, DEFLO.gearPaint) : DEFLO.gearPaint;
@@ -6009,6 +6022,7 @@
     HAUL_K,
     ENGINES,
     TRAIL_RECIPES,
+    TRAILS,
     STARTERS,
     ROLE,
     skillAct,

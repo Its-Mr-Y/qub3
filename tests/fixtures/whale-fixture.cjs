@@ -18,7 +18,7 @@ async function until(read, label, timeout = 12000) {
   throw Error('Timed out waiting for ' + label);
 }
 
-async function startFixture(name, port) {
+async function startFixture(name, port, pilots = []) {
   const out = path.resolve(__dirname, '../test-results', name);
   fs.mkdirSync(out, { recursive: true });
   const db = path.join(out, 'players.json');
@@ -37,6 +37,7 @@ async function startFixture(name, port) {
         fit: i === 1 ? { tool: 'rig5' } : {},
         cargo: { ferrite: 3 },
         loc: { s: 'hub', p: [0, 1150, 400 + i * 80] },
+        ...pilots[i],
       },
     ]),
   );
