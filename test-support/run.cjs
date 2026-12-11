@@ -68,6 +68,7 @@ const jobs = [
   { name: 'world-routes', args: ['living-world.test.cjs'] },
   { name: 'whale-protocol', args: ['whale-protocol.cjs'], ports: [8410, 8411] },
   { name: 'whale-browser', args: ['whale-browser.cjs'], debug: true, ports: [8412, 8413] },
+  { name: 'achievement-trails', args: ['achievement-trails.cjs'], debug: true, ports: [8420, 8421] },
   { name: 'startup', args: ['hub-startup-test.cjs'] },
   { name: 'leaderboards', args: ['leaderboards-test.cjs'] },
   { name: 'landing-gear', args: ['landing-gear-browser.cjs'] },

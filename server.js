@@ -179,9 +179,7 @@ function migrate(p) {
     p.owned[k] = uniq(a);
   }
   p.picked = true; // no starter choice any more: everyone has the Fighter
-  p.owned.trails = Object.keys(S.TRAIL_RECIPES).filter(
-    k => Array.isArray(p.owned.trails) && p.owned.trails.includes(k),
-  );
+  p.owned.trails = Object.keys(S.TRAILS).filter(k => Array.isArray(p.owned.trails) && p.owned.trails.includes(k));
   p.up = S.cleanUp(p.up);
   if (p.owned.hull.length) p.lo = S.ownedLo(p.lo, p.owned, p.cosmetics, p.finishes);
   // each hull remembers its own weapons and shield
@@ -294,6 +292,7 @@ function pubProf(p) {
   return {
     cosmetics: p.cosmetics,
     project: PROG.status(p),
+    cosmeticReceipts: p.cosmeticReceipts || {},
     projectRewards: PROJECT_REWARDS,
     lastRimLoss: p.lastRimLoss || null,
     solo: p.solo,
@@ -324,6 +323,16 @@ function pubProf(p) {
     flog: p.flog,
     mounts: p.mounts,
   };
+}
+function refreshCosmetics(p, tok) {
+  const grants = PROG.awardCosmetics(p);
+  if (!grants.length) return;
+  save(tok);
+  for (const c of conns)
+    if (c.tok === tok && c.prof === p) {
+      send(c, { t: 'prof', prof: pubProf(p) });
+      send(c, { t: 'note', msg: 'Achievement unlocked · ' + grants.map(PROG.rewardName).join(', ') });
+    }
 }
 const flightBlock = (c, tut) => (!c.prof.named || (c.acct && !c.acct.named) ? 'Choose a pilot name first.' : null);
 
@@ -1428,6 +1437,7 @@ class Match {
   cargo(s, receipt) {
     const p = DB.players[s.tok];
     if (!p) return;
+    refreshCosmetics(p, s.tok);
     s.cargoUnits = cargoUsed(p);
     if (s.human)
       send(s.human, Object.assign(cgMsg(p, s.lo.hull, s.cargoUnits), { receipt, st: { hp: s.st.hp, sh: s.st.sh } }));
@@ -2325,6 +2335,7 @@ class Match {
       B.length = Math.min(B.length, 10);
     }
     const rank = B.findIndex(e => e.pid === pid) + 1;
+    refreshCosmetics(p, s.tok);
     save();
     log(`race ${c}: ${s.name} ${time}s in ${hull}${cr ? ` +${cr} cr` : ''}`);
     send(s.human, { t: 'race', k: 'end', time, pb, best: rec.best, medal: m, cr, rank });
@@ -3822,6 +3833,7 @@ function applySolo(tok, res, d, s) {
   r[res === 1 ? 'w' : res === 0 ? 'l' : 'd']++;
   r.kills += s.kills;
   r.deaths += s.deaths;
+  refreshCosmetics(p, tok);
   save(tok); // the pilot may have left before the match ended
 }
 function applyResult(tok, res, d, s) {
@@ -3835,6 +3847,7 @@ function applyResult(tok, res, d, s) {
   p.kills += s.kills;
   p.deaths += s.deaths;
   p.last = Date.now();
+  refreshCosmetics(p, tok);
   save(tok); // the pilot may have left before the match ended
 }
 
@@ -4326,6 +4339,7 @@ async function hello(c, m) {
     log(`pilot ${pidOf(tok)} linked to Steam ${sid}`);
   }
   if (sid) p.steamName = sname || p.steamName;
+  PROG.awardCosmetics(p);
   save(tok); // not in play yet: c.tok is set below
   for (const o of conns)
     if (o !== c && o.tok === tok) {
@@ -4495,8 +4509,10 @@ function handle(c, m) {
   if (m.t === 'license') {
     if (!PROJECT_REWARDS) return send(c, { t: 'note', msg: 'Project rewards are temporarily unavailable.' });
     try {
-      if (PROG.claim(p, m.hull, saveNow)) ledger(c.tok, 'license', { hull: m.hull });
-      else send(c, { t: 'note', msg: 'Complete a project and choose one unowned license hull.' });
+      if (PROG.claim(p, m.hull, saveNow)) {
+        refreshCosmetics(p, c.tok);
+        ledger(c.tok, 'license', { hull: m.hull });
+      } else send(c, { t: 'note', msg: 'Complete a project and choose one unowned license hull.' });
     } catch (e) {
       log('license save failed', e.message);
       send(c, { t: 'note', msg: 'Could not save the license. Please try again.' });
@@ -4581,6 +4597,7 @@ function handle(c, m) {
     if (typeof price === 'number' && !p.owned[cat].includes(m.key) && p.credits >= price) {
       p.credits -= price;
       p.owned[cat].push(m.key);
+      refreshCosmetics(p, c.tok);
       save();
       ledger(c.tok, 'buy', { cr: -price, item: cat + ':' + m.key });
     }
@@ -4898,6 +4915,7 @@ function handle(c, m) {
       note(`Sold ${cnt} ${cnt === 1 ? S.FISH[keys.find(k => mv[k])].n : 'fish'} for ${cr} cr`);
       send(c, { t: 'prof', prof: pubProf(p) });
     }
+    refreshCosmetics(p, c.tok);
     if (m.t === 'fit' && c.match && c.ship) c.match.reship(c.ship);
     save();
     return send(c, cgMsg(p));

@@ -2142,9 +2142,9 @@ function buildShip(lo, teamHex, stage = 0) {
     eng,
     visualShip: sg,
     ecIdle: lo.trail
-      ? new T.Color(S.TRAIL_RECIPES[lo.trail].edge)
+      ? new T.Color(S.TRAILS[lo.trail].edge)
       : ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
-    ecBoost: lo.trail ? new T.Color(S.TRAIL_RECIPES[lo.trail].core) : ec.clone().lerp(new T.Color(0xffffff), 0.35),
+    ecBoost: lo.trail ? new T.Color(S.TRAILS[lo.trail].core) : ec.clone().lerp(new T.Color(0xffffff), 0.35),
   };
   if (sg.hullPaint || sg.trimPaint) applyShipFinish(g, VIS.active && VIS.features.materials);
   addLandingGear(g, lo);
