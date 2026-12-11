@@ -190,6 +190,13 @@ const check = (ok, message) => {
     'Docked repeats while parked',
   );
   await receipt.waitFor();
+  await page.waitForFunction(
+    () =>
+      __q3.scene.getObjectByName('Welding arc')?.visible &&
+      __q3.scene.getObjectByName('Dock mechanic')?.visible &&
+      __q3.scene.getObjectByName('Dock mechanic').position.y > 0,
+  );
+  check(true, 'Mechanic reaches a full-health docked ship and welds');
   const landedXp = await page.evaluate(() => __q3.me.skills.hauling);
   check(
     landedXp > 0 && (await receipt.locator('#receipt-xp').innerText()) === '+' + landedXp + ' Hauling XP',
@@ -695,8 +702,25 @@ const check = (ok, message) => {
   await page.locator('#stationfly').click();
   await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
   check(true, 'Return to flight closes the station');
+  await page.waitForFunction(() => __q3.scene.getObjectByName('Welding arc').visible);
+  await page.evaluate(() => {
+    const bot = __q3.scene.getObjectByName('Dock mechanic');
+    __q3.view = {
+      p: bot.localToWorld(new THREE.Vector3(4.5, 2.3, 2.9)).toArray(),
+      at: bot.localToWorld(new THREE.Vector3(0, 1, 0.6)).toArray(),
+    };
+  });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: path.join(out, 'dock-mechanic.png'), style: '#hud, #center { visibility: hidden }' });
+  check(
+    await page.evaluate(() => __q3.scene.getObjectByName('Welding arc').visible),
+    'Welding continues with an empty hold until departure',
+  );
+  await page.evaluate(() => delete __q3.view);
   await page.keyboard.press('n');
   await page.waitForFunction(() => !__q3.G.confirmedDock && !__q3.P.engineOff);
+  await page.waitForFunction(() => !__q3.scene.getObjectByName('Dock mechanic').visible);
+  check(true, 'Mechanic retracts on gear release');
   await page.evaluate(() => __q3.show('hangar'));
   check(await page.locator('#hangar').isHidden(), 'Hull changes lock again on departure');
   await page.keyboard.press('Escape');

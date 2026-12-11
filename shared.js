@@ -5167,6 +5167,7 @@
       }
     }
     if (s.hub && s.gearDown && inHubDock(s.pos) && dockAligned(s.q) && s.vel.lengthSq() < HUB_DOCK.speed ** 2) {
+      if (!s.park) s.hp = s.st.hp;
       s.park = 1;
       s.thr = 0;
       s.boosting = false;

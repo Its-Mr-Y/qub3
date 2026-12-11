@@ -897,6 +897,7 @@ const CRATE_GEO = (() => {
 })();
 let hubResources = [];
 function dropHaven(nextSector = null) {
+  updateDockMechanic = null;
   hubMotion.length = 0;
   for (const r of hubResources) r.dispose();
   hubResources = [];
