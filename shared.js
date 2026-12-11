@@ -1703,7 +1703,7 @@
     'rim': {
       'arrival': 'Black Rim. Check what you brought.',
       'about':
-        'Red light settles on crowded rocks. Every pilot can turn on you, and hunters take what is left. Die here and your entire hold and every fitted module stay behind.',
+        'Red light settles on crowded rocks. Every pilot can turn on you, and hunters take what is left. If your ship is destroyed, your cargo stays in the wreck. Your fitted modules return with you.',
     },
     'hub': {
       'arrival': 'The Hub. Unload, refit, pick a gate.',
@@ -3685,9 +3685,9 @@
     return v;
   };
   // sectors: the Hub (safe, no rocks, the station: the only place to unload, refine, craft and change ship) has three gates,
-  // to Haven (safe mining), the Drift (pirates) and Black Rim (full-loot PvP, hunters, Qubite). Each of those has one gate back to the Hub.
+  // to Haven (safe mining), the Drift (pirates) and Black Rim (open PvP, hunters, Qubite). Each of those has one gate back to the Hub.
   // size: radius of the flyable space (a ranked arena is 1000 m). pve: guns are live. pvp: pilots can shoot each other,
-  // and everything carried or fitted drops on death. spool: seconds to jump out (any hit restarts it). wreckT: wreck lifetime.
+  // and the entire cargo hold drops on death. spool: seconds to jump out (any hit restarts it). wreckT: wreck lifetime.
   // qub: share of ore seams that are Qubite. cl/clf: number of rock clusters and the share of rocks in them.
   // The same solid station pieces drive rendering and collision on both peers.
   // The rotating spindle is axisymmetric in physics; the parking ring stays still.
