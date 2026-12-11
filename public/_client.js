@@ -10063,15 +10063,42 @@ function setPostEditor(open) {
   $('#post-editor').hidden = !open;
   $('#post-toggle').setAttribute('aria-expanded', String(open));
 }
-$('#post-toggle').onclick = () => setPostEditor($('#post-editor').hidden);
+let exchangeView = 'browse';
+function setExchangeView(view) {
+  exchangeView = view;
+  for (const button of $$('[data-market-view]'))
+    button.setAttribute('aria-pressed', String(button.dataset.marketView === view));
+  setPostEditor(false);
+  $('#book-side').value = { browse: 'sell', sell: 'buy', mine: '' }[view];
+  $('#book-title').textContent = { browse: 'Items for sale', sell: 'Buy orders', mine: 'My open orders' }[view];
+  $('#post-toggle').textContent = { browse: 'Place buy order', sell: 'List from vault', mine: 'Place an order' }[view];
+}
+function openExchangeOrder(side, item, price) {
+  $('#post-side').value = side;
+  renderPostInventory();
+  if (item) $('#post-item').value = item;
+  if (price) $('#post-price').value = price;
+  $('#post-n').value = 1;
+  postTotal();
+  setPostEditor(true);
+  $('#post-n').focus();
+}
+$('#post-toggle').onclick = () => {
+  if (!$('#post-editor').hidden) return setPostEditor(false);
+  openExchangeOrder(exchangeView === 'browse' ? 'buy' : 'sell');
+};
+for (const button of $$('[data-market-view]'))
+  button.onclick = () => {
+    setExchangeView(button.dataset.marketView);
+    requestPostBook();
+  };
 function resetPostListings() {
   clearTimeout(bookSearchTimer);
-  setPostEditor(false);
-  $('#book-side').value = 'sell';
+  setExchangeView('browse');
+  $('#book-category').value = '';
   $('#book-search').value = '';
   $('#book-item').value = '';
   $('#book-sort').value = 'best';
-  $('#book-mine').checked = false;
   $('#book-filters').open = false;
   G.postBook = null;
   $('#book-rows').textContent = 'Loading listings…';
@@ -10089,7 +10116,8 @@ function requestPostBook(page = 0) {
     item: $('#book-item').value,
     search: $('#book-search').value,
     sort: $('#book-sort').value,
-    mine: $('#book-mine').checked,
+    mine: exchangeView === 'mine',
+    category: $('#book-category').value,
     page,
   });
 }
@@ -10175,9 +10203,9 @@ function renderPostInventory() {
 }
 function fillQuote(order, n) {
   const gross = n * order.price;
-  if (order.side === 'sell') return 'Buy · ' + gross.toLocaleString() + ' cr';
+  if (order.side === 'sell') return 'Buy now · ' + gross.toLocaleString() + ' cr';
   const tax = S.marketTax(gross, order.filledGross);
-  return 'Sell · receive ' + (gross - tax).toLocaleString() + ' cr (' + tax.toLocaleString() + ' cr tax)';
+  return 'Sell now · receive ' + (gross - tax).toLocaleString() + ' cr (' + tax.toLocaleString() + ' cr tax)';
 }
 function renderPostRows() {
   const book = G.postBook;
@@ -10194,7 +10222,21 @@ function renderPostRows() {
           hour: 'numeric',
           minute: '2-digit',
         });
-        return `<div class="postrow" data-order="${o.id}"><b>${o.side === 'sell' ? 'For sale' : 'Wanted'}</b> ${itemCaption(o.item)} <small>${o.left} ${o.side === 'sell' ? 'available' : 'wanted'} · ${o.price.toLocaleString()} cr each · Expires ${expiry}</small>${o.mine ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>` : `<input type="number" aria-label="Trade quantity" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}"><button class="btn pri" data-fill="${o.id}">${fillQuote(o, n)}</button>`}</div>`;
+        const category = S.marketCategory(o.item);
+        const art =
+          stationArt(S.CRAFT[o.item], o.item) ||
+          stationGlyph(S.CRAFT[o.item]?.slot || (category === 'Materials' ? 'part' : 'util'));
+        const offerSide = o.side === 'sell' ? 'buy' : 'sell';
+        const canOffer = offerSide === 'buy' || me.vault?.[o.item] > 0;
+        const actions = o.mine
+          ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>`
+          : `<input type="number" aria-label="Trade quantity for ${postName(o.item)}" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}">
+             <button class="btn pri" data-fill="${o.id}">${fillQuote(o, n)}</button>
+             ${canOffer ? `<button class="textbtn ex-offer" data-offer="${o.id}">${offerSide === 'buy' ? 'Bid your price' : 'List your price'}</button>` : ''}`;
+        return `<div class="postrow" data-order="${o.id}">
+          <div class="ex-asset"><span class="ex-icon" aria-hidden="true">${art}</span><div>${itemCaption(o.item)}<small>${category} · Expires ${expiry}</small></div></div>
+          <div class="ex-price"><b>${o.price.toLocaleString()} cr each</b><small>${o.left.toLocaleString()} ${o.side === 'sell' ? 'available' : 'wanted'}</small></div>
+          <div class="ex-actions">${actions}</div></div>`;
       })
       .join('') || '<p class="note">No open orders match.</p>';
   $('#book-page').textContent = book.page + 1 + ' / ' + book.pages;
@@ -10321,7 +10363,16 @@ $('#stpane-post').addEventListener('input', e => {
   } else postTotal();
 });
 $('#post-side').onchange = renderPostInventory;
-for (const key of ['item', 'side', 'mine', 'sort']) $('#book-' + key).onchange = () => requestPostBook();
+for (const key of ['item', 'category', 'sort']) $('#book-' + key).onchange = () => requestPostBook();
+$('#book-side').onchange = () => {
+  const side = $('#book-side').value;
+  if (exchangeView !== 'mine') {
+    setExchangeView(side === 'buy' ? 'sell' : 'browse');
+    $('#book-side').value = side;
+    if (!side) $('#book-title').textContent = 'All open orders';
+  }
+  requestPostBook();
+};
 let bookSearchTimer;
 $('#book-search').oninput = () => {
   clearTimeout(bookSearchTimer);
@@ -10350,13 +10401,12 @@ $('#station').addEventListener('click', e => {
     $('#finish-preview').scrollIntoView({ block: 'nearest' });
   }
   if (d.listItem) {
-    $('#post-side').value = 'sell';
-    renderPostInventory();
-    $('#post-item').value = d.listItem;
-    postTotal();
     stationTab('post');
-    setPostEditor(true);
-    $('#post-n').focus();
+    openExchangeOrder('sell', d.listItem);
+  }
+  if (d.offer) {
+    const order = G.postBook?.rows.find(o => o.id === d.offer);
+    if (order) openExchangeOrder(order.side === 'sell' ? 'buy' : 'sell', order.item, order.price);
   }
   if (d.cancel) workshopAction('postOrder', { action: 'cancel', id: d.cancel });
   if (d.fill) {

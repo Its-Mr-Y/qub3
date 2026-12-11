@@ -3878,6 +3878,13 @@
   const FIT_SLOTS = ['tool', 'util', 'mod', 'gun1', 'gun2'],
     fitsSlot = (it, sl) => !!it && (it.slot === sl || (it.slot === 'gun' && (sl === 'gun1' || sl === 'gun2'))),
     VAULT_KEYS = [...new Set(RAW.concat(LEGEND, Object.keys(REFINE), Object.keys(CRAFT), FISH_KEYS, TRADE_EXTRAS))];
+  function marketCategory(item) {
+    if (FINISHES[item] || PAINT_CASES[item] || ['hunterGlow', 'mineralPigment', 'pearlPigment'].includes(item))
+      return 'Cosmetics';
+    if (BAITS[item] || FISH[item]) return 'Fishing';
+    if (CRAFT[item]?.slot) return 'Equipment';
+    return item === 'wreckLead' ? 'Salvage' : 'Materials';
+  }
   // Credits are whole units. Carry rounding across fills on the same buy order.
   const marketTax = (gross, priorGross = 0) => Math.ceil((priorGross + gross) / 20) - Math.ceil(priorGross / 20);
   function fitBonus(fit, mount) {
@@ -5965,6 +5972,7 @@
     CRAFT,
     FIT_SLOTS,
     VAULT_KEYS,
+    marketCategory,
     marketTax,
     BAITS,
     BAIT_CAP,

@@ -13,7 +13,23 @@ const db = path.join(out, 'players.json'),
 fs.writeFileSync(
   db,
   JSON.stringify({
+    marketOrders: [
+      ['review-plates', 'plate', 'sell', 2, 18],
+      ['review-laser', 'mlaser2', 'sell', 180, 1],
+      ['review-bait', 'softBait', 'sell', 5, 40],
+      ['review-finish', 'coronaGold', 'sell', 850, 2],
+      ['review-bid', 'plate', 'buy', 4, 3],
+    ].map(([id, item, side, price, left]) => ({
+      id,
+      item,
+      side,
+      price,
+      left,
+      owner: '9'.repeat(48),
+      until: Date.now() + 86400000,
+    })),
     players: {
+      ['9'.repeat(48)]: { callsign: 'MarketPilot', credits: 500, vault: { plate: 2 } },
       [token]: {
         callsign: 'WorkshopPilot',
         credits: 10,
@@ -316,7 +332,19 @@ const check = (ok, message) => {
   );
   await page.locator('#post-submit').click();
   await page.locator('[data-cancel]').waitFor();
-  await page.locator('#book-side').selectOption('buy');
+  await page.locator('[data-market-view="sell"]').click();
+  await page.locator('[data-fill="review-bid"]').waitFor();
+  check((await page.locator('#book-title').innerText()) === 'Buy orders', 'Sell opens funded buy orders');
+  await page.locator('[data-market-view="mine"]').click();
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('#book-rows [data-order]').length === 1 &&
+      document.querySelector('#book-rows [data-cancel]'),
+  );
+  check(
+    (await page.locator('#book-title').innerText()) === 'My open orders',
+    'My orders isolates the pilot’s active listing',
+  );
   await page.locator('[data-stab="vault"]').click();
   await page.locator('[data-stab="post"]').click();
   await page.locator('[data-cancel]').waitFor();
@@ -325,6 +353,36 @@ const check = (ok, message) => {
     'Exchange reopens on sale listings with order entry collapsed',
   );
   await page.screenshot({ animations: 'disabled', path: path.join(out, 'exchange.png') });
+  await page.locator('#book-category').selectOption('Equipment');
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('#book-rows [data-order]').length === 1 &&
+      document.querySelector('[data-offer="review-laser"]'),
+  );
+  await page.locator('[data-offer="review-laser"]').click();
+  check(
+    (await page.locator('#post-item').inputValue()) === 'mlaser2' &&
+      (await page.locator('#post-side').inputValue()) === 'buy' &&
+      (await page.locator('#post-price').inputValue()) === '180',
+    'An item bid opens at the displayed price for the selected equipment',
+  );
+  await page.locator('#post-toggle').click();
+  await page.locator('#book-category').selectOption('');
+  await page.locator('[data-fill="review-plates"]').waitFor();
+  const before = await page.evaluate(() => __q3.me.vault.plate);
+  await page.locator('[data-fill="review-plates"]').click();
+  await page.waitForFunction(n => __q3.me.vault.plate === n + 1, before);
+  check(true, 'Buy now delivers a unit from the selected sell listing to the vault');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fits = await page.locator('.exchange-shell').evaluate(el => el.scrollWidth <= el.clientWidth + 1);
+  check(fits, 'Exchange listings fit a phone viewport');
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'exchange-mobile.png') });
+  await page.locator('[data-market-view="sell"]').click();
+  await page.locator('[data-fill="review-bid"]').click();
+  await page.waitForFunction(n => __q3.me.vault.plate === n, before);
+  check(true, 'Sell now fills a funded buy order from the vault');
+  await page.locator('[data-market-view="browse"]').click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator('#post-toggle').click();
   await page.locator('#post-side').selectOption('buy');
   check(await page.locator('#post-submit').isVisible(), 'Place an order opens the funded buy order form');

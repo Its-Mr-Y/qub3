@@ -127,6 +127,11 @@ test('search, filters and sort are applied to the complete book before paging', 
     });
   }
   db.marketOrders.push({ id: 'other', owner: 'a', item: 'plate', side: 'sell', price: 99, left: 1, until: 101 });
+  assert.deepEqual(
+    m.book('b', { category: 'Materials' }).rows.map(o => o.id),
+    ['other'],
+  );
+  assert.equal(m.book('b', { category: 'Fishing', page: 1 }).rows.length, 3);
   const query = { search: '  SoFt  ', side: 'buy' };
   for (const sort of ['high', 'quantity', 'expiry', 'best']) {
     const book = m.book('a', { ...query, sort });

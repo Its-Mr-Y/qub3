@@ -25,6 +25,40 @@ button{cursor:pointer}
 .finishsw{position:relative}.finishsw [role=tooltip]{display:none;position:absolute;z-index:8;bottom:100%;left:0;min-width:9em;padding:6px;color:var(--rarity);background:#09151e;border:1px solid var(--rarity)}.finishsw:is(:focus-visible,:hover) [role=tooltip]{display:block}
 #station .postbox{margin:12px 0;padding:14px;border:1px solid #3d5965;min-width:0}
 .postbox legend{padding:0 7px;color:#a7e2d7}.postfields,.postrow,#finish-preview:not([hidden]){display:flex;align-items:end;flex-wrap:wrap;gap:10px}.postfields label,#finish-preview label{display:grid;gap:4px;color:#bfd3d7;font-size:12px}.postfields label:has(input[type=checkbox]){display:flex;align-items:center}.postfields input[type=number],.postfields #book-search,.postfields select,.postrow input{box-sizing:border-box;max-width:100%;padding:6px;color:#e6f4f5;background:#13252f;border:1px solid #4b6974}.postfields select{max-width:min(240px,72vw)}.postfields input[type=number],.postrow input{width:85px}.postrows{display:grid;gap:6px;margin:12px 0}.postrow{position:relative;align-items:center;border-left:3px solid var(--rarity,#58777e);background:#11232e;padding:8px}.postrow strong{color:var(--rarity,#d8edeb)}.postrow small{color:#b6c8cc}.postrow .itemtip{position:relative;display:inline-flex;gap:8px;align-items:center}.itemtip i{display:inline-block;width:1em;height:1em;border:1px solid #c8d4d5;background:var(--swatch)}.itemtip [role=tooltip]{display:none;position:absolute;bottom:100%;left:0;z-index:4;padding:8px;background:#09151e;border:1px solid var(--rarity);color:var(--rarity);white-space:nowrap}.itemtip:hover [role=tooltip],.itemtip:focus [role=tooltip]{display:block}#finish-preview canvas{max-width:100%;background:#101f29;border:1px solid #415966}#station .stationtabs{flex-wrap:wrap}
+
+.exchange-shell{display:grid;grid-template-columns:154px minmax(0,1fr);border:1px solid #35505b;background:#0c1821}
+.exchange-nav{padding:20px 12px;background:linear-gradient(150deg,#203a41,#11252e 85%);border-right:1px solid #35505b}
+#station .exchange-nav h3{margin:0 4px 22px;font-size:18px}
+.exchange-modes{display:grid;gap:5px}
+.exchange-modes button{font:inherit;text-align:left;padding:11px 12px;color:#bbcbce;background:transparent;border:0;border-left:3px solid transparent;cursor:pointer}
+.exchange-modes button[aria-pressed=true]{color:#d4fff1;background:#28453f;border-color:#92e4c9}
+.exchange-modes button:hover{background:#203b43}
+.exchange-main{padding:16px;min-width:0}
+.exchange-main .stationintro{flex-wrap:wrap}
+.exchange-search{position:relative;margin:14px 0;align-items:end}
+.exchange-search label:first-child{flex:1 1 125px}
+#station #book-search{width:100%;min-width:0}
+.exchange-search summary{cursor:pointer;padding:6px;color:#b4dacf}
+#book-filters[open]{flex:1 0 100%}#book-filters[open]>.postfields{box-sizing:border-box;background:#162c35;border:1px solid #38545e;padding:12px}
+#book-rows{margin:12px 0}
+#book-rows .postrow{display:grid;grid-template-columns:minmax(155px,1fr) minmax(65px,.36fr) minmax(120px,.85fr);gap:12px;margin-top:3px;border:0;border-bottom:1px solid #29444f;background:#142832;padding:10px}
+#book-rows .postrow:nth-child(2n){background:#11232c}
+.ex-asset{display:flex;align-items:center;gap:10px;min-width:0}
+.ex-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;overflow:hidden;background:#192e38;border:1px solid #41616b;color:#96cdbe}
+.ex-icon img,.ex-icon svg{width:100%;height:100%;object-fit:cover}
+.ex-icon svg{width:70%}
+.ex-asset small,.ex-price small{display:block;color:#9cb2b8;font-size:11px}
+.ex-price b{color:#e8d69d;font-variant-numeric:tabular-nums}
+.ex-price small{margin-top:3px}
+.ex-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+#station .ex-actions .btn{font-size:12px;padding:6px 10px;min-height:34px}
+#book-rows .ex-actions input{width:54px}
+#station .ex-offer{color:#a2c8c0;font-size:12px}
+.exchange-foot,.book-pages{display:flex;align-items:center;gap:8px}
+.exchange-foot{justify-content:space-between;border-top:1px solid #324b54;padding-top:8px}
+#station .book-pages button{min-height:30px;padding:3px 10px}
+@media(max-width:800px){.exchange-shell{grid-template-columns:minmax(0,1fr)}.exchange-nav{padding:10px;border-right:0;border-bottom:1px solid #35505b}.exchange-modes{display:flex;flex-wrap:wrap}.exchange-modes button{padding:7px 12px}#station .exchange-nav h3{margin:0 0 7px}.exchange-main{padding:12px}}
+@media(max-width:600px){#book-rows .postrow{grid-template-columns:minmax(0,1fr) auto;gap:8px}.ex-actions{grid-column:1/-1;justify-content:flex-start}#book-filters[open]>.postfields{position:static}.exchange-search{align-items:start}.exchange-search details[open]{width:100%}.exchange-main .stationintro{gap:8px}.ex-icon{width:30px;height:30px}}
 </style></head><body>
 
 <style>
@@ -241,16 +275,31 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
   </fieldset><div id="stfit"></div>
   <fieldset class="postbox"><legend>Rig bait</legend><p id="bait-state" aria-live="polite"></p><div class="postfields"><label>Bait from vault<select id="bait-item"></select></label><label>Pieces<input id="bait-n" type="number" min="1" max="50" value="10"></label><button class="btn" id="bait-load">Attach bait</button><button class="btn" id="bait-unload">Unload</button><button class="textbtn" data-browse-craft="bait">Craft bait →</button></div><small id="bait-effect"></small></fieldset></section>
  <section data-stpane="post" id="stpane-post" role="tabpanel" aria-labelledby="sttab-post">
-  <div class="stationintro"><h3>Hub Exchange</h3><button class="btn" id="post-toggle" aria-expanded="false" aria-controls="post-editor">Place an order</button></div>
-  <fieldset class="postbox" id="post-editor" hidden><legend>New order</legend>
+  <div class="exchange-shell">
+   <nav class="exchange-nav" aria-label="Exchange views">
+    <h3>Hub Exchange</h3>
+    <div class="exchange-modes">
+     <button type="button" data-market-view="browse" aria-pressed="true">Buy</button>
+     <button type="button" data-market-view="sell" aria-pressed="false">Sell</button>
+     <button type="button" data-market-view="mine" aria-pressed="false">My orders</button>
+    </div>
+   </nav>
+   <div class="exchange-main">
+    <div class="stationintro"><h3 id="book-title">Items for sale</h3><button class="btn" id="post-toggle" aria-expanded="false" aria-controls="post-editor">Place buy order</button></div>
+    <fieldset class="postbox" id="post-editor" hidden><legend>New order</legend>
    <p class="note">Orders expire after seven days. Unfilled items or credits return to your vault or balance. The 5% listing tax rounds up to a whole credit and is nonrefundable.</p>
    <form id="post-form" class="postfields"><label>Order<select id="post-side"><option value="sell">Sell from vault</option><option value="buy">Fund a buy order</option></select></label><label>Item<select id="post-item"></select></label><label>Quantity<input type="number" id="post-n" min="1" max="10000" value="1" required></label><label>Credits per unit<input type="number" id="post-price" min="1" max="1000000" value="10" required></label><button class="btn pri" id="post-submit" type="submit">Place order</button></form><small id="post-total"></small>
   </fieldset>
-  <div class="postfields"><label>Show<select id="book-side"><option value="sell">For sale</option><option value="buy">Wanted</option><option value="">All orders</option></select></label><button class="btn" id="book-refresh">Refresh</button></div>
-  <details id="book-filters"><summary>Search and filters</summary><div class="postfields"><label>Search items<input type="text" role="searchbox" id="book-search" maxlength="80" placeholder="Item name"></label><label>Sort by<select id="book-sort"><option value="best">Best unit price by side</option><option value="low">Unit price: low to high</option><option value="high">Unit price: high to low</option><option value="quantity">Largest quantity</option><option value="expiry">Expiring soonest</option><option value="newest">Newest first</option><option value="item">Item name: A–Z</option></select></label><label>Item<select id="book-item"></select></label><label><input id="book-mine" type="checkbox"> My orders</label></div></details>
-  <p class="note" id="book-tax" hidden>Selling into a buy order deducts 5% from proceeds, rounded up across partial fills.</p>
-  <div id="book-rows" class="postrows" aria-live="polite"></div>
-  <div class="postfields"><button class="btn" id="book-prev" disabled>Previous</button><span id="book-page"></span><button class="btn" id="book-next" disabled>Next</button></div>
+    <div class="postfields exchange-search">
+     <label>Search items<input type="search" id="book-search" maxlength="80" placeholder="Search by name"></label>
+     <label>Category<select id="book-category"><option value="">All categories</option><option>Materials</option><option>Equipment</option><option>Fishing</option><option>Cosmetics</option><option>Salvage</option></select></label>
+     <details id="book-filters"><summary>More filters</summary><div class="postfields"><label>Sort by<select id="book-sort"><option value="best">Best unit price by side</option><option value="low">Unit price: low to high</option><option value="high">Unit price: high to low</option><option value="quantity">Largest quantity</option><option value="expiry">Expiring soonest</option><option value="newest">Newest first</option><option value="item">Item name: A–Z</option></select></label><label>Item<select id="book-item"></select></label><label>Order type<select id="book-side"><option value="sell">For sale</option><option value="buy">Wanted</option><option value="">All orders</option></select></label></div></details>
+    </div>
+    <p class="note" id="book-tax" hidden>Sales to buy orders incur a 5% tax. The sell button shows your proceeds.</p>
+    <div id="book-rows" aria-live="polite"></div>
+    <div class="exchange-foot"><button class="textbtn" id="book-refresh">Refresh listings</button><span class="book-pages"><button class="btn" id="book-prev" aria-label="Previous page" disabled>‹</button><span id="book-page"></span><button class="btn" id="book-next" aria-label="Next page" disabled>›</button></span></div>
+   </div>
+  </div>
  </section>
  <section data-stpane="sell" id="stpane-sell" role="tabpanel" aria-labelledby="sttab-sell"><h3>Sell your catch</h3><p class="note">Unload into the station first. Sold fish stay recorded in your collection.</p><div id="stfish"></div></section>
  </div>

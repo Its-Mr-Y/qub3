@@ -38,6 +38,7 @@ function tradingPost(S, db, save, ledger) {
     const rows = orders.filter(
       o =>
         (!query.item || o.item === query.item) &&
+        (!query.category || S.marketCategory(o.item) === query.category) &&
         (!search || names.get(o.item).toLowerCase().includes(search) || o.item.toLowerCase().includes(search)) &&
         (!query.side || o.side === query.side) &&
         (!query.mine || o.owner === owner),
