@@ -1419,11 +1419,12 @@ class Match {
     s.noteAt = now;
     send(s.human, { t: 'note', msg });
   }
-  cargo(s) {
+  cargo(s, receipt) {
     const p = DB.players[s.tok];
     if (!p) return;
     s.cargoUnits = cargoUsed(p);
-    if (s.human) send(s.human, Object.assign(cgMsg(p, s.lo.hull, s.cargoUnits), { st: { hp: s.st.hp, sh: s.st.sh } }));
+    if (s.human)
+      send(s.human, Object.assign(cgMsg(p, s.lo.hull, s.cargoUnits), { receipt, st: { hp: s.st.hp, sh: s.st.sh } }));
   }
   mine(s, dir) {
     s.mineT = 0.1;
@@ -1451,7 +1452,7 @@ class Match {
       return this.note(
         s,
         this.cfg.station
-          ? 'Cargo hold full: dock at a Hub berth to unload'
+          ? 'Cargo hold full: dock on the Hub ring to unload'
           : 'Cargo hold full: take the gate back to the Hub and unload at the station',
       );
     s.mineT = s.fb ? s.fb.mine : S.MINE_T;
@@ -2517,10 +2518,11 @@ class Match {
       this.note(
         s,
         `Unloaded ${parts.join(', ')} into your vault: +${xp} Hauling XP (${km.toFixed(1)} item-km)` +
-          (after > before ? ` · Hauling level ${after}!` : ''),
+          (after > before ? ` · Hauling level ${after}!` : '') +
+          ' · Receipt on flight deck.',
       );
       if (after > before) this.ev.push(['lvl', s.id, 'hauling', after]);
-      this.cargo(s);
+      this.cargo(s, { items: mv, xp });
       save(s.tok);
     }
     this.regrow(dt);
@@ -4510,7 +4512,7 @@ function handle(c, m) {
   const plottingRoute =
     m.t === 'workshopItem' && m.action === 'plot' && m.item === 'wreckLead' && c.match?.sector && c.ship?.alive;
   if (dockServices.has(m.t) && !plottingRoute && !dockedAtHub(c))
-    return send(c, { t: 'note', msg: 'Dock at a Hub berth to use station services.' });
+    return send(c, { t: 'note', msg: 'Dock on the Hub ring to use station services.' });
   if (m.t === 'starter') {
     if (!p.picked && S.STARTERS.includes(m.hull)) {
       p.owned.hull = [m.hull];

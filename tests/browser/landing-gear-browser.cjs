@@ -184,7 +184,7 @@ async function tp(page, p) {
   const landing = await a.waitForFunction(
     step => {
       const { P, N } = __q3,
-        height = 1 + QUB3.landingHeight(P.lo);
+        height = QUB3.landingHeight(P.lo);
       if (Math.abs(P.pos.y - height) < 0.01 || N.seq >= step + 150)
         return { y: P.pos.y, height, parked: P.park, steps: N.seq - step };
     },
@@ -193,7 +193,6 @@ async function tp(page, p) {
   );
   const settled = await landing.jsonValue();
   assert.ok(settled.parked > 0 && Math.abs(settled.y - settled.height) < 0.01, JSON.stringify(settled));
-  await a.keyboard.press('n');
   assert.equal(await a.evaluate(() => __q3.G.gearDown), true);
   await a.evaluate(() => {
     __q3.view = { p: [8, 5, 552], at: [0, 2.5, 540] };
@@ -201,11 +200,12 @@ async function tp(page, p) {
   await sleep(500);
   await a.screenshot({ path: path.join(out, 'short-landing-gear.png') });
   await a.keyboard.press('y');
-  await a.waitForFunction(() => !__q3.P.park && !__q3.P.engineOff);
+  await a.waitForFunction(() => !!__q3.P.park && !__q3.P.engineOff);
   assert.equal(await a.evaluate(() => __q3.P.gearDown), true);
   await a.keyboard.press('n');
   await a.waitForFunction(() => !__q3.P.gearDown);
-  console.log('PASS gear required to settle, grounded retraction guard, and independent takeoff/retraction');
+  await a.waitForFunction(() => !__q3.P.park);
+  console.log('PASS gear required to dock, engine restart while docked, and gear-up departure');
   const geometry = await a.evaluate(() => {
     const results = [];
     for (const hull of Object.keys(QUB3.HULLS))

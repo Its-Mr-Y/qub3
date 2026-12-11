@@ -836,8 +836,7 @@ function cleanup() {
   peachFieldClear();
   stopFreecam(false);
   const b = $('#forfeit');
-  G.dockPad = null;
-  G.confirmedBerth = 0;
+  setConfirmedDock(0);
   G.postBook = null;
   G.postRead = 0;
   G.leaveArm = 0;
@@ -1016,6 +1015,17 @@ function onMsg(m) {
       }
       me.vault = m.vault;
       me.cargo = m.cargo;
+      if (m.receipt) {
+        G.dockReceipt = m.receipt;
+        G.dockReceipt.canister = Object.keys(m.receipt.items).find(k => S.PAINT_CASES[k]);
+        $('#receipt-items').textContent =
+          'Moved to your vault · ' +
+          Object.entries(m.receipt.items)
+            .map(([k, n]) => n.toLocaleString() + ' × ' + postName(k))
+            .join(', ');
+        $('#receipt-xp').textContent = '+' + m.receipt.xp.toLocaleString() + ' Hauling XP';
+      }
+      renderDockReceipt();
       if (m.flog) me.flog = m.flog;
       if (typeof m.credits === 'number') me.credits = m.credits;
       applySkills(m.skills);
@@ -1571,8 +1581,8 @@ function reconcile(m) {
   P.engineOff = !!m.eo;
   P.gearDown = !!m.gd;
   P.park = m.park || 0;
-  if (G.confirmedBerth !== P.park) {
-    G.confirmedBerth = P.park;
+  if (G.confirmedDock !== P.park) {
+    setConfirmedDock(P.park);
     refreshDockServices();
     renderJourney();
   }
@@ -1977,7 +1987,7 @@ function onEvent(e) {
       P.engineOff = false;
       P.gearDown = false;
       P.park = 0;
-      G.confirmedBerth = 0;
+      setConfirmedDock(0);
       G.engineOff = false;
       G.gearDown = false;
       P.boostE = 1;
@@ -2177,8 +2187,8 @@ function killLocal(v, killer, slot) {
     G.peach.pocket = null;
   }
   v.alive = false;
-  if (v === P && G.confirmedBerth) {
-    G.confirmedBerth = 0;
+  if (v === P && G.confirmedDock) {
+    setConfirmedDock(0);
     refreshDockServices();
   }
   explode(v);
@@ -2297,12 +2307,12 @@ function release() {
 }
 function toggleGear() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
-  if (P.park && G.gearDown) {
-    centerMsg('Landing gear supports the ship', 'Restart engines to lift off before retracting', 2.5);
-    return;
-  }
   G.gearDown = !G.gearDown;
   P.gearDown = G.gearDown;
+  if (!G.gearDown) {
+    setConfirmedDock(0);
+    refreshDockServices();
+  }
   centerMsg(
     G.gearDown ? 'Landing gear down' : 'Landing gear up',
     (PAD.active ? padName(BP.gear) : keyName(BK.gear)) + ' · landing gear',
@@ -2313,10 +2323,6 @@ function toggleEngine() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
   G.engineOff = !G.engineOff;
   P.engineOff = G.engineOff;
-  if (!G.engineOff) {
-    G.confirmedBerth = 0;
-    refreshDockServices();
-  }
   P.thr = 0;
   audioOn();
   centerMsg(
@@ -3860,15 +3866,9 @@ function drawHUD() {
       };
     peachFieldMarkers(mark, rg);
     const dock = dockingGuidance();
-    dockingVisual(dock);
     if (dock) {
       _v.fromArray(dock.p);
-      mark(
-        _v,
-        dock.phase === 'brake' ? '#ffd49a' : ALLYC,
-        `BERTH ${String(dock.number).padStart(2, '0')} · ${dock.distance} m · ${dock.action}`,
-        true,
-      );
+      mark(_v, dock.phase === 'brake' ? '#ffd49a' : ALLYC, `HUB RING · ${dock.distance} m · ${dock.action}`, true);
     }
     for (const capital of G.ships)
       if (capital.capital && capital.alive)
@@ -4236,9 +4236,33 @@ function overlayOn() {
   return inSector() && $$('.screen').some(s => s.classList.contains('on'));
 }
 function dockedAtHub() {
-  return !!(N.ok && inSector() && G.sector === 'hub' && P?.alive && G.confirmedBerth && G.engineOff && G.gearDown);
+  return !!(N.ok && inSector() && G.sector === 'hub' && P?.alive && G.confirmedDock && G.gearDown);
 }
+function setConfirmedDock(docked) {
+  G.confirmedDock = docked;
+  if (!docked) G.dockReceipt = null;
+}
+function renderDockReceipt() {
+  const receipt = G.dockReceipt;
+  $('#dock-receipt').hidden = !receipt || !dockedAtHub();
+  if (!receipt) return;
+  const item = receipt.canister;
+  $('#receipt-action').textContent = me.vault?.[item]
+    ? 'Identify ' + S.PAINT_CASES[item][0] + ' canister'
+    : 'View storage';
+}
+$('#receipt-action').onclick = () => {
+  if (!dockedAtHub() || !G.dockReceipt) return;
+  const item = G.dockReceipt.canister;
+  G.stab = 'vault';
+  show('station');
+  if (item && me.vault?.[item]) {
+    G.dockReceipt.canister = null;
+    workshopAction('workshopItem', { action: 'identify', item });
+  }
+};
 function refreshDockServices() {
+  renderDockReceipt();
   const docked = dockedAtHub();
   for (const button of $$('#menu [data-go="station"],#menu [data-go="hangar"]')) button.hidden = !docked;
   $('#dock-services-hint').hidden = docked;
@@ -4605,7 +4629,7 @@ function engineHUD() {
   const h = $('#landinghint'),
     d = dockingGuidance();
   h.textContent = d
-    ? `BERTH ${String(d.number).padStart(2, '0')} · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads when docked' : ''}`
+    ? `HUB RING · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads when docked' : ''}`
     : P?.alive && G.engineOff
       ? 'Untargetable · ' + (PAD.active ? padName(BP.engine) : keyName(BK.engine)) + ' to restart'
       : '';
@@ -5649,7 +5673,7 @@ function firstOuting() {
       title: 'Bring your ore home',
       text:
         (G.sector === 'hub' ? '' : 'Take the gate to the Hub. ') +
-        'Follow the berth marker, slow down, lower your gear and shut down your engines over the pad. Cargo unloads once secured.',
+        'Approach anywhere above the Hub ring. Level your ship, lower the gear and slow below 12 m/s. Cargo unloads once secured.',
     };
   return {
     destination: 'haven',

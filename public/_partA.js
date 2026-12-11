@@ -1072,7 +1072,7 @@ function buildHaven(name, mined, wrecks) {
   if (!cfg.station) return;
   buildGrandHub();
 }
-// A monumental port: stepped towers, luminous skybridges and eight quiet berths.
+// A monumental port: stepped towers, luminous skybridges and a continuous landing ring.
 function buildGrandHub() {
   buildLivingHub();
 }

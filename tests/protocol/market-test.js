@@ -61,7 +61,7 @@ async function connect(token) {
   ];
   for (const packet of flightRequests) {
     const denial = await request(packet, m => m.t === 'note');
-    assert.match(denial.msg, /Dock at a Hub berth/);
+    assert.match(denial.msg, /Dock on the Hub ring/);
   }
   await require('./dock-pilot.cjs').parkProtocol(request, token === a ? 0 : 1);
   let seq = welcome.prof.tradeSeq;
@@ -146,7 +146,7 @@ async function connect(token) {
   assert.equal(fitted.prof.lo.paint, index);
   const undock = await seller.request({ t: 'postBook' }, m => m.t === 'm' && m.park);
   await seller.request(
-    { t: 'in', sp: undock.sp, c: [[undock.ack + 1, 0, 0, 0, 0, 0, 0, false, 256]] },
+    { t: 'in', sp: undock.sp, c: [[undock.ack + 1, 0, 0, 0, 0, 0, 0, false, 0]] },
     m => m.t === 'm' && !m.park,
   );
   const locked = await seller.request({ t: 'postBook' }, m => m.t === 'note');

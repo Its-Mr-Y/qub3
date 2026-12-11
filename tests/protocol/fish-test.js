@@ -202,7 +202,7 @@ const facing = P => {
   await until(() => A.mode && A.cg, 4000);
   ok(A.mode === 'hub', 'A is at the Hub');
   A.docking = true;
-  A.ws.send(JSON.stringify({ t: 'tp', p: [0, 20, 540] }));
+  A.ws.send(JSON.stringify({ t: 'tp', p: [0, 20, 540], q: [0, 0, 0, 1] }));
   ok(await until(() => A.park, 3000), 'A is docked before using the Workshop');
   A.ws.send(JSON.stringify({ t: 'craft', item: 'rig1' }));
   ok(await until(() => A.cg && A.cg.vault.rig1 === 1, 3000), 'A crafts a Fishing Rig Mk I at the current recipe cost');

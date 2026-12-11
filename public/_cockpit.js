@@ -437,9 +437,7 @@ function cockpitInstruments() {
       text(d.keys.engine + '  ENGINE ' + (d.engineOff ? 'OFF' : 'ON'), 32, 398, 28, d.engineOff ? amber : cyan);
       text(d.keys.gear + '  GEAR ' + (d.gearDown ? 'DOWN' : 'UP'), w - 310, 398, 28, d.gearDown ? amber : dim);
       wrap(
-        d.park
-          ? 'BERTH ' + d.park + ' / SECURED'
-          : d.landing || d.keys.brake + ' BRAKE  ·  ' + d.keys.view + ' CHANGE VIEW',
+        d.park ? 'HUB RING / DOCKED' : d.landing || d.keys.brake + ' BRAKE  ·  ' + d.keys.view + ' CHANGE VIEW',
         h - 44,
         23,
         dim,
@@ -452,7 +450,7 @@ function cockpitInstruments() {
       const gates = G.sector ? S.SECTORS[G.sector].gates : [];
       let y = 211;
       if (d.dock) {
-        text('BERTH ' + String(d.dock.number).padStart(2, '0') + ' / ' + d.dock.distance + ' m', 32, 211, 30, cyan);
+        text('HUB RING / ' + d.dock.distance + ' m', 32, 211, 30, cyan);
         wrap(d.dock.hint, 254, 27, white, w - 64, 2);
       } else if (d.route) {
         text('HAVEN ROUTE ' + d.route.step + '/3 / ' + d.route.distance + ' m', 32, 211, 30, cyan);

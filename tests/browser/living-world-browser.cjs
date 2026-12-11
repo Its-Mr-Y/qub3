@@ -162,7 +162,7 @@ async function tp(page, p) {
     await a.evaluate(skin => __q3.send({ t: 'lo', lo: { ...__q3.me.lo, skin } }), skin);
     await a.waitForFunction(skin => __q3.P.lo.skin === skin, skin);
     await a.waitForFunction(() => __q3.P.park > 0 && __q3.P.mesh.userData.gear.visible);
-    await a.waitForFunction(() => Math.abs(__q3.P.pos.y - (QUB3.landingHeight(__q3.P.lo) + 1)) < 0.04);
+    await a.waitForFunction(() => Math.abs(__q3.P.pos.y - QUB3.landingHeight(__q3.P.lo)) < 0.04);
     await a.evaluate(() => {
       __q3.view = { p: [9, 7, 552], at: [0, 4, 540] };
       document.querySelector('#hud').style.opacity = 0;
