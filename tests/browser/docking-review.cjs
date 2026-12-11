@@ -98,8 +98,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     );
     await page.evaluate(() => {
       __q3.scene.background = new THREE.Color('#ffffff');
-      __q3.VIS_SKY.visible = false;
-      __q3.VIS_SKY_BASE.visible = false;
+      __q3.scene.getObjectByName('Rotating starbox').visible = false;
     });
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(out, 'cockpit-light-panels.png') });

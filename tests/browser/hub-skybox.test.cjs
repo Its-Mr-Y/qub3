@@ -47,8 +47,17 @@ server.stdout.on('data', d => (log += d));
 server.stderr.on('data', d => (log += d));
 const errors = [],
   warnings = [];
+const paintings = {
+  'hub': 'qub3-skybox-4-b9d05f58.jpg',
+  'haven': 'qub3-skybox-1-starless-d0aab598.jpg',
+  'drift': 'qub3-skybox-3-unsmooth-315aa31f.jpg',
+  'rim': 'qub3-skybox-5-starless-5722bc71.jpg',
+};
 const assets = {
-  'qub3testskybox3-v1.jpg': 'fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead',
+  'qub3-skybox-4-b9d05f58.jpg': '6e8099b127ddc34ce76bbadaa3d78d43daeefc4b75e35097afccf0869c069e3f',
+  'qub3-skybox-1-starless-d0aab598.jpg': '642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4',
+  'qub3-skybox-3-unsmooth-315aa31f.jpg': 'd2532edb7d2ffd0019ac0cbe639bc142ad7d2af520507f84bb9696ec345f33f7',
+  'qub3-skybox-5-starless-5722bc71.jpg': '39697fceb76ae49de02e3ef675710dcc15d56377bfec2e788456d6bd47d1ed2d',
   'qub3-starbox-v1.png': '75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25',
 };
 (async () => {
@@ -91,64 +100,58 @@ const assets = {
   await page.waitForFunction(
     () =>
       __q3.scene.background?.image?.width > 0 &&
-      __q3.scene.getObjectByName('Hub rotating starbox')?.material.uniforms.starMap.value?.image?.width > 0,
+      __q3.scene.getObjectByName('Rotating starbox')?.material.uniforms.starMap.value?.image?.width > 0,
   );
   assert.equal(await page.evaluate(() => __q3.G.sector), 'hub');
   const skySize = await page.evaluate(() => ({
     width: __q3.scene.background.image.width,
     height: __q3.scene.background.image.height,
   }));
-  assert.deepEqual(skySize, { width: 3413, height: 2048 }, 'panorama GPU allocation stays bounded');
+  assert.deepEqual(
+    skySize,
+    { width: Math.round((4096 * 2048) / 2458), height: 2048 },
+    'panorama GPU allocation stays bounded',
+  );
   const initialAngle = await page.evaluate(
-    () => __q3.scene.getObjectByName('Hub rotating starbox').material.uniforms.angle.value,
+    () => __q3.scene.getObjectByName('Rotating starbox').material.uniforms.angle.value,
   );
   await page.waitForFunction(
-    angle => __q3.scene.getObjectByName('Hub rotating starbox').material.uniforms.angle.value !== angle,
+    angle => __q3.scene.getObjectByName('Rotating starbox').material.uniforms.angle.value !== angle,
     initialAngle,
   );
   for (const enhanced of [false, true]) {
     await page.evaluate(enabled => __q3.setVisualMode(enabled, false), enhanced);
-    for (const sector of ['haven', 'drift', 'rim', 'hub']) {
-      const state = await page.evaluate(name => {
-        __q3.sectorLook(name);
-        const stars = __q3.scene.getObjectByName('Hub rotating starbox');
-        return { background: !!__q3.scene.background, stars: stars.visible, enhanced: __q3.VIS.active };
-      }, sector);
-      assert.deepEqual(state, { background: sector === 'hub', stars: sector === 'hub', enhanced });
+    for (const sector of ['haven', 'drift', 'rim', null, 'hub']) {
+      await page.evaluate(name => __q3.sectorLook(name), sector);
+      await page.waitForFunction(file => __q3.scene.background?.name === file, paintings[sector || 'hub']);
+      const state = await page.evaluate(() => ({
+        stars: __q3.scene.getObjectByName('Rotating starbox').visible,
+        height: __q3.scene.background.image.height,
+        enhanced: __q3.VIS.active,
+      }));
+      assert.deepEqual(state, { stars: true, height: 2048, enhanced });
+      if (sector && enhanced) await page.screenshot({ path: path.join(out, sector + '.png') });
     }
-    await page.screenshot({ path: path.join(out, enhanced ? 'hub-enhanced.png' : 'hub-original.png') });
   }
   assert.deepEqual(errors, []);
   assert.equal(
-    warnings.some(w => /skybox could not load|starbox could not load/i.test(w)),
+    warnings.some(w => /panorama could not load|starbox could not load/i.test(w)),
     false,
   );
 
-  // Missing media must retain a usable procedural sky rather than leave the background empty.
+  // A missing painting leaves only the independently loaded star layer.
   await page.close();
   const fallback = await context.newPage();
   fallback.on('pageerror', e => errors.push(e.message));
-  await fallback.route('**/media/qub3*', route => route.fulfill({ status: 404, body: 'fixture missing image' }));
+  await fallback.route('**/media/*.jpg', route => route.fulfill({ status: 404, body: 'missing' }));
   await fallback.goto(base + '/play/');
   await fallback.waitForSelector('#hud.on', { timeout: 60000 });
-  const fallbackState = await fallback.evaluate(() => {
-    __q3.sectorLook('hub');
-    return {
-      background: __q3.scene.background,
-      stars: __q3.scene.getObjectByName('Hub rotating starbox').visible,
-      procedural: __q3.scene.children.some(
-        o => o.visible && (o.material === __q3.VIS_SKY_BASE || o.material === __q3.VIS_SKY),
-      ),
-    };
-  });
-  assert.equal(fallbackState.background, null);
-  assert.equal(fallbackState.stars, false);
-  assert.equal(fallbackState.procedural, true);
-  // Read the rendered canvas as well: the fallback must still render without an exception.
+  await fallback.waitForFunction(() => __q3.scene.getObjectByName('Rotating starbox').visible);
+  assert.equal(await fallback.evaluate(() => __q3.scene.background), null);
   assert.ok(await fallback.locator('canvas').count());
   assert.deepEqual(errors, []);
   console.log(
-    'PASS real media hashes/authentication, Hub panorama and rotating stars, both graphics modes, sector isolation and missing-image fallback',
+    'PASS real media hashes/authentication, four painted panoramas and rotating stars, both graphics modes, sector isolation and missing-image fallback',
   );
   fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify({ passed: true, assets, errors, warnings }, null, 2));
 })()

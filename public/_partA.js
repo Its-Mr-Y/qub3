@@ -247,9 +247,6 @@ if (R) {
   R.outputColorSpace = T.LinearSRGBColorSpace;
   R.toneMapping = T.NoToneMapping;
 }
-let SKY = null,
-  SUNSPR = null,
-  SKY_STARS = null;
 const scene = new T.Scene();
 scene.fog = new T.FogExp2(0x0a0e1c, 0.00052);
 const cam = new T.PerspectiveCamera(50, 1, 0.5, 12000);
@@ -275,62 +272,9 @@ function radTex() {
   return new T.CanvasTexture(c);
 }
 const GLOW = radTex();
-{
-  const g = new T.SphereGeometry(6000, 48, 32),
-    p = g.attributes.position,
-    col = [],
-    v = new T.Vector3();
-  const blobs = [
-    [[0.6, 0.7, -0.4], [0.62, 0.34, 0.16], 7],
-    [[-0.7, 0.1, 0.5], [0.05, 0.34, 0.36], 5],
-    [[0.1, -0.6, 0.8], [0.3, 0.07, 0.12], 6],
-    [[-0.3, 0.45, -0.8], [0.04, 0.2, 0.32], 5],
-    [[0.9, -0.2, 0.3], [0.2, 0.12, 0.05], 4],
-  ].map(([d, c, e]) => [new T.Vector3(...d).normalize(), c, e]);
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    let c = [0.012, 0.016, 0.035];
-    const n = 0.65 + 0.35 * Math.sin(v.x * 9 + v.y * 4) * Math.sin(v.z * 7 - v.y * 5);
-    for (const [d, cc, e] of blobs) {
-      const k = Math.max(0, v.dot(d)) ** e * n;
-      c = c.map((x, j) => x + cc[j] * k * 0.8);
-    }
-    col.push(...c);
-  }
-  g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-  SKY = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }));
-  scene.add(SKY);
-  const sp = [],
-    sc = [];
-  for (let i = 0; i < 3200; i++) {
-    v.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(5500);
-    sp.push(v.x, v.y, v.z);
-    const b = rnd(0.35, 1),
-      w = Math.random();
-    sc.push(b * (w < 0.2 ? 1 : 0.8), b * 0.9, b * (w > 0.8 ? 1 : 0.85));
-  }
-  const sg = new T.BufferGeometry();
-  sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
-  sg.setAttribute('color', new T.Float32BufferAttribute(sc, 3));
-  SKY_STARS = new T.Points(
-    sg,
-    new T.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, fog: false }),
-  );
-  scene.add(SKY_STARS);
-  const s = new T.Sprite(
-    new T.SpriteMaterial({ map: GLOW, color: 0xffd2a0, fog: false, depthWrite: false, blending: T.AdditiveBlending }),
-  );
-  s.position.copy(sun.position).normalize().multiplyScalar(5200);
-  s.scale.setScalar(1400);
-  scene.add(s);
-  SUNSPR = s;
-}
-// The supplied Hub panorama stays at infinity in both normal and enhanced graphics.
-// Keep the procedural sky until the image is ready, including on load failure.
-const HUB_SKY = { sector: null, texture: null };
 // Independent additive stars: two turns per hour around a gently tilted axis.
 // Project at the far plane using camera rotation only, with no translation/parallax.
-const HUB_STARBOX = new T.Mesh(
+const STARBOX = new T.Mesh(
   new T.SphereGeometry(1, 64, 32),
   new T.ShaderMaterial({
     side: T.BackSide,
@@ -348,72 +292,83 @@ const HUB_STARBOX = new T.Mesh(
  void main(){gl_FragColor=vec4(texture2D(starMap,vUv).rgb*brightness,1.);}`,
   }),
 );
-HUB_STARBOX.name = 'Hub rotating starbox';
-HUB_STARBOX.visible = false;
-HUB_STARBOX.frustumCulled = false;
-HUB_STARBOX.renderOrder = -10000;
-HUB_STARBOX.material.userData.visualBloom = true;
-HUB_STARBOX.onBeforeRender = () => {
-  HUB_STARBOX.material.uniforms.angle.value = ((performance.now() % 1800000) / 1800000) * Math.PI * 2;
+STARBOX.name = 'Rotating starbox';
+STARBOX.visible = false;
+STARBOX.frustumCulled = false;
+STARBOX.renderOrder = -10000;
+STARBOX.material.userData.visualBloom = true;
+STARBOX.onBeforeRender = () => {
+  STARBOX.material.uniforms.angle.value = ((performance.now() % 1800000) / 1800000) * Math.PI * 2;
 };
-scene.add(HUB_STARBOX);
-function hubSkySync() {
-  const texture = HUB_SKY.sector === 'hub' ? HUB_SKY.texture : null;
-  scene.background = texture;
-  SKY.visible = SKY_STARS.visible = SUNSPR.visible = !texture;
-  HUB_STARBOX.visible = HUB_SKY.sector === 'hub' && !!HUB_STARBOX.material.uniforms.starMap.value;
-}
+scene.add(STARBOX);
 new T.TextureLoader().load(
   '/media/qub3-starbox-v1.png',
   texture => {
     texture.colorSpace = T.NoColorSpace;
     texture.wrapS = T.RepeatWrapping;
-    HUB_STARBOX.material.uniforms.starMap.value = texture;
-    hubSkySync();
+    STARBOX.material.uniforms.starMap.value = texture;
+    STARBOX.visible = true;
   },
   undefined,
-  () => console.warn('Hub starbox could not load; keeping the existing sky.'),
+  () => console.warn('Rotating starbox could not load.'),
 );
-new T.TextureLoader().load(
-  '/media/qub3testskybox3-v1.jpg',
-  texture => {
-    // Three converts panoramas into six square faces based on image height.
-    // The 6000px source can exceed 1 GiB with mipmaps and lose the GL context.
-    // Keep the original asset intact; bound only its in-memory sky texture.
-    if (texture.image.height > 2048) {
-      const image = document.createElement('canvas');
-      image.height = 2048;
-      image.width = Math.round((texture.image.width * image.height) / texture.image.height);
-      image.getContext('2d').drawImage(texture.image, 0, 0, image.width, image.height);
-      texture.image = image;
-      texture.needsUpdate = true;
-    }
-    texture.mapping = T.EquirectangularReflectionMapping;
-    // Preserve the artwork's display values in QUB3's unmanaged linear-output renderer.
-    texture.colorSpace = T.NoColorSpace;
-    HUB_SKY.texture = texture;
-    hubSkySync();
-  },
-  undefined,
-  () => console.warn('Hub skybox could not load; using the procedural sky.'),
-);
+const PANORAMAS = {
+  'hub': 'qub3-skybox-4-b9d05f58.jpg',
+  'haven': 'qub3-skybox-1-starless-d0aab598.jpg',
+  'drift': 'qub3-skybox-3-unsmooth-315aa31f.jpg',
+  'rim': 'qub3-skybox-5-starless-5722bc71.jpg',
+};
+let requestedPanorama = null;
+let panorama = null;
+function selectPanorama(file) {
+  if (requestedPanorama === file) return;
+  requestedPanorama = file;
+  scene.background = null;
+  panorama?.dispose();
+  panorama = null;
+  new T.TextureLoader().load(
+    '/media/' + file,
+    texture => {
+      if (requestedPanorama !== file || panorama) {
+        texture.dispose();
+        return;
+      }
+      // Cap the cube target that Three derives from the panorama height.
+      if (texture.image.height > 2048) {
+        const image = document.createElement('canvas');
+        image.height = 2048;
+        image.width = Math.round((texture.image.width * image.height) / texture.image.height);
+        image.getContext('2d').drawImage(texture.image, 0, 0, image.width, image.height);
+        texture.image = image;
+        texture.needsUpdate = true;
+      }
+      texture.mapping = T.EquirectangularReflectionMapping;
+      // Preserve the artwork's display values in QUB3's unmanaged linear-output renderer.
+      texture.colorSpace = T.NoColorSpace;
+      texture.name = file;
+      scene.background = panorama = texture;
+    },
+    undefined,
+    () => {
+      if (requestedPanorama === file && !panorama) requestedPanorama = null;
+      console.warn('Panorama could not load:', file);
+    },
+  );
+}
+selectPanorama(PANORAMAS.hub);
 // each sector has its own sky: Black Rim sits under a dim red star
 function sectorLook(name) {
   const looks = {
-      hub: { t: [0.75, 0.95, 1], fog: 0x091523, sun: 0xd5edff, i: 1.25, size: 1100 },
-      haven: { t: [0.72, 1, 0.87], fog: 0x08191a, sun: 0xffe6af, i: 1.2, size: 1400 },
-      drift: { t: [1, 0.72, 0.44], fog: 0x21130c, sun: 0xffbd78, i: 1.15, size: 1800 },
-      rim: { t: [1, 0.42, 0.36], fog: 0x170909, sun: 0xff7a5a, i: 0.85, size: 2300 },
+      hub: { fog: 0x091523, sun: 0xd5edff, i: 1.25 },
+      haven: { fog: 0x08191a, sun: 0xffe6af, i: 1.2 },
+      drift: { fog: 0x21130c, sun: 0xffbd78, i: 1.15 },
+      rim: { fog: 0x170909, sun: 0xff7a5a, i: 0.85 },
     },
-    v = looks[name] || { t: [1, 1, 1], fog: 0x0a0e1c, sun: 0xffe4c4, i: 1.15, size: 1400 };
-  SKY.material.color.setRGB(...v.t);
+    v = looks[name] || { fog: 0x0a0e1c, sun: 0xffe4c4, i: 1.15 };
   scene.fog.color.setHex(v.fog);
   sun.color.setHex(v.sun);
   sun.intensity = v.i * LIGHT_SCALE;
-  SUNSPR.material.color.setHex(v.sun);
-  SUNSPR.scale.setScalar(v.size);
-  HUB_SKY.sector = name;
-  hubSkySync();
+  selectPanorama(PANORAMAS[name] || PANORAMAS.hub);
 }
 const FACES = [
   [1, 0, 0],
@@ -936,12 +891,12 @@ const CRATE_GEO = (() => {
   return geoOf([voxGeo(b, 0.7, sd)]);
 })();
 let hubResources = [];
-function dropHaven() {
+function dropHaven(nextSector = null) {
   hubMotion.length = 0;
   for (const r of hubResources) r.dispose();
   hubResources = [];
   dropGasClouds();
-  sectorLook(null);
+  sectorLook(nextSector);
   if (havenGroup) {
     scene.remove(havenGroup);
     havenGroup.traverse(o => o.geometry && o.geometry.dispose());
@@ -1033,7 +988,7 @@ function buildHaven(name, mined, wrecks) {
     rockGroup.traverse(o => o.geometry && o.geometry.dispose());
     rockGroup = null;
   }
-  dropHaven();
+  dropHaven(name);
   havenGroup = new T.Group();
   scene.add(havenGroup);
   const sd = sectorData(name);
@@ -1108,7 +1063,6 @@ function buildHaven(name, mined, wrecks) {
       havenGroup.add(m);
       G.rings.push(m);
     }
-  sectorLook(name);
   G.wrecks = new Map();
   for (const w of wrecks || []) wreckAdd(w[0], w[1], w[2], w[3], w[4], w[5], w[6]);
   if (!cfg.station) return;

@@ -213,7 +213,7 @@ async function sample(page, duration) {
       const q = __q3;
       __pauseFrames = true;
       await new Promise(r => setTimeout(r, 80));
-      const stars = q.scene.getObjectByName('Hub rotating starbox');
+      const stars = q.scene.getObjectByName('Rotating starbox');
       if (stars) {
         stars.onBeforeRender();
         const angle = stars.material.uniforms.angle.value;
@@ -433,12 +433,9 @@ async function sample(page, duration) {
       const expired = !fx.shield.visible;
       const detail = s.mesh.children[0].geometry.getAttribute('visualCavity').array;
       const crevices = detail.some(x => x > 0) && detail.some(x => x === 0);
+      const background = q.scene.background;
       q.setVisualFeature('atmosphere', false);
-      const skyRestores =
-        q.scene.children.includes(q.preview) &&
-        q.VIS_SKY_BASE ===
-          q.scene.children.find(o => o.geometry?.type === 'SphereGeometry' && o.geometry.parameters.radius === 6000)
-            ?.material;
+      const skyRestores = background?.isTexture && q.scene.background === background;
       q.setVisualFeature('atmosphere', true);
       return { exhaust, thrustResponse, off, hidden, damage, expired, crevices, skyRestores };
     });
@@ -472,15 +469,8 @@ async function sample(page, duration) {
       await snapshot(page, 'metal-angle-' + i);
     }
     await page.evaluate(() => __q3.setVisualMode(false, false));
-    assert.equal(
-      await page.evaluate(
-        () =>
-          __q3.scene.children.find(o => o.geometry?.type === 'SphereGeometry' && o.geometry.parameters.radius === 6000)
-            ?.material === __q3.VIS_SKY_BASE,
-      ),
-      true,
-    );
-    checks.push('Original sky returns after disabling all enhancements');
+    assert.equal(await page.evaluate(() => !!__q3.scene.background?.isTexture), true);
+    checks.push('Painted panorama persists with enhancements disabled');
     assert.deepEqual(errors, []);
     assert.deepEqual(warnings, []);
     assert.doesNotMatch(log, /handler error|match step error/);

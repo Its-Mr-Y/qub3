@@ -213,7 +213,7 @@ async function sample(page, duration) {
       const q = __q3;
       __pauseFrames = true;
       await new Promise(r => setTimeout(r, 80));
-      const stars = q.scene.getObjectByName('Hub rotating starbox');
+      const stars = q.scene.getObjectByName('Rotating starbox');
       if (stars) {
         stars.onBeforeRender();
         const angle = stars.material.uniforms.angle.value;

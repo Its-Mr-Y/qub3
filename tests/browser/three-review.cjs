@@ -63,12 +63,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       }, quality);
       await page.route('**/favicon.ico', route => route.fulfill({ status: 204, body: '' }));
       await page.route('**/download/QUB3-win-x64.zip', route => route.fulfill({ status: 200, body: '' }));
-      // This suite uses the auth stub, which deliberately has no media routes.
-      // Render the tracked assets; hub-skybox separately checks real HTTP serving.
-      for (const asset of ['qub3testskybox3-v1.jpg', 'qub3-starbox-v1.png'])
-        await page.route('**/media/' + asset, route =>
-          route.fulfill({ path: path.join(__dirname, 'public/media', asset) }),
-        );
       await page.goto('http://127.0.0.1:8198/play');
       await page.waitForFunction(() => window.__q3?.R, null, { polling: 100, timeout: 30000 });
       assert.equal(await page.evaluate(() => THREE.REVISION), revision);

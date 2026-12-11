@@ -4,7 +4,7 @@ const VIS_FEATURES = {
   bloom: 'Selective bloom',
   shadows: 'Ship + asteroid shadows',
   combat: 'Engine exhaust + shield impacts',
-  atmosphere: 'Nebula + cloud atmosphere',
+  atmosphere: 'Gas cloud atmosphere',
   detail: 'Crevice shading + surface detail',
 };
 const VIS = {
@@ -409,9 +409,7 @@ function visualDark(material, o) {
 }
 function visualBloomSource(o, m) {
   return (
-    o !== SUNSPR &&
-    !m.userData.visualGas &&
-    (m === MAT_GLOW || m.userData.visualBloom || (o.isSprite && m.map === GLOW && o !== SUNSPR) || o === bolts)
+    !m.userData.visualGas && (m === MAT_GLOW || m.userData.visualBloom || (o.isSprite && m.map === GLOW) || o === bolts)
   );
 }
 function visualRender() {
