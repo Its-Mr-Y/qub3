@@ -36,7 +36,7 @@ const server = spawn(process.execPath, ['server.js'], {
     ADMIN_PORT: '8231',
     QUB3_DATA: db,
     QUB3_LEDGER: path.join(out, 'ledger.jsonl'),
-    QUB3_TEST: '0',
+    QUB3_TEST: '1',
     QUB3_ACCOUNTS: 'off',
     STUB_OPEN: '1',
     PIRATES: '0',
@@ -93,6 +93,7 @@ const check = (v, label) => {
     check((await page.locator('#sklist [data-skill]').count()) === 7, 'Esc menu opens all seven skills');
     await page.screenshot({ path: path.join(out, 'skills.png') });
     await page.keyboard.press('Escape');
+    await require('./dock-pilot.cjs').parkBrowser(page);
     await page.locator('#menu [data-go="station"]').click();
     await page.locator('#stpane-craft').waitFor();
     await page.waitForFunction(() =>
@@ -125,10 +126,10 @@ const check = (v, label) => {
     await page.locator('#haven').click();
     await page.waitForFunction(() => !__q3.G.released);
     await page.keyboard.press('KeyY');
-    await page.waitForFunction(() => __q3.P.engineOff);
+    await page.waitForFunction(() => __q3.P.engineOff && __q3.P.park);
     await page.keyboard.press('KeyY');
-    await page.waitForFunction(() => !__q3.P.engineOff);
-    check(true, 'Keyboard engine toggle works');
+    await page.waitForFunction(() => !__q3.P.engineOff && __q3.P.park);
+    check(true, 'Keyboard engine toggle works while docked');
     await page.keyboard.press('Escape');
     await page.locator('#arenamenu summary').click();
     await page.locator('#practice').click();

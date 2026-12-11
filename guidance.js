@@ -4,77 +4,53 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.QUB3_GUIDANCE = api;
 })(globalThis, function () {
-  function docking(S, { pos, velocity, lo, gear, engineOff, park, cargo, requested, padIndex, occupied = [] }) {
-    const distance = b => Math.hypot(pos.x - b.x, pos.z - b.z),
-      available = S.HUB_PADS.map((p, i) => ({ p, i })).filter(x => !occupied.includes(x.i));
-    const candidates = available.length ? available : S.HUB_PADS.map((p, i) => ({ p, i }));
-    let pick = candidates.find(x => x.i === padIndex);
-    if (pick && distance(pick.p) > 1000) pick = null;
-    if (!pick) pick = candidates.reduce((a, b) => (distance(a.p) < distance(b.p) ? a : b));
-    const b = pick.p,
-      horizontal = distance(b),
-      altitude = pos.y - b.y,
-      speed = Math.hypot(velocity.x, velocity.y, velocity.z),
-      near = horizontal < 110 && altitude > -5 && altitude < 130;
-    if (!cargo && !requested && !park && !near) return null;
-    const number = pick.i + 1,
-      p = [b.x, 20, b.z];
-    let phase = 'align',
-      action = 'Align above the pad';
-    if (!available.length && !park) {
-      phase = 'occupied';
-      p[0] = (b.x * 720) / 540;
-      p[1] = 120;
-      p[2] = (b.z * 720) / 540;
-      action = 'All berths occupied · hold outside the ring';
-    } else if (park) {
+  function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff }) {
+    const { inner, outer, ceiling, speed: limit } = S.HUB_DOCK;
+    const radius = Math.hypot(pos.x, pos.z);
+    const gap = Math.max(inner - radius, 0, radius - outer);
+    if (!cargo && !requested && !park && (gap >= 110 || pos.y <= -5 || pos.y >= 130)) return null;
+    const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+    const targetRadius = gap ? (inner + outer) / 2 : radius;
+    const p = [
+      radius ? (pos.x / radius) * targetRadius : 0,
+      20,
+      radius ? (pos.z / radius) * targetRadius : targetRadius,
+    ];
+    let phase = 'settling',
+      action = 'Settling on the ring';
+    if (park) {
+      p[1] = pos.y;
       phase = 'parked';
-      action = 'Secured · restart engines to lift off';
-    } else if (horizontal > 190) {
+      action = 'Docked · raise gear to release';
+    } else if (gap) {
       phase = 'approach';
-      p[0] = (b.x * 720) / 540;
-      p[1] = 120;
-      p[2] = (b.z * 720) / 540;
-      action = 'Follow the outer approach';
-    } else if (engineOff && (horizontal > 22 || altitude > 35 || speed >= 10)) {
-      phase = 'restart';
-      action = 'Restart engines to steer and brake';
+      action = 'Approach any part of the ring';
       p[1] = 55;
-    } else if (horizontal > 22) {
-      p[1] = 55;
-      action = 'Align over the numbered pad';
-    } else if (speed >= 10) {
-      phase = 'brake';
-      action = 'Brake below 10 m/s before shutdown';
-    } else if (altitude < 0) {
+    } else if (pos.y < 0) {
       phase = 'climb';
-      action = 'Climb above the landing deck';
-      p[1] = 55;
+      action = 'Approach from above the ring';
+    } else if (speed >= limit) {
+      phase = 'brake';
+      action = engineOff ? 'Start engines to brake' : 'Brake below ' + limit + ' m/s';
     } else if (!gear) {
       phase = 'gear';
       action = 'Lower landing gear';
-    } else if (altitude > 35) {
+    } else if (pos.y >= ceiling) {
       phase = 'descend';
-      action = 'Descend above the pad';
-      p[1] = 20;
-    } else if (!engineOff) {
-      phase = 'shutdown';
-      action = 'Switch engines off to settle';
-    } else {
-      phase = 'settling';
-      action = 'Settling onto the pad';
+      action = 'Descend toward the ring';
+    } else if (!S.dockAligned(orientation)) {
+      phase = 'align';
+      action = engineOff ? 'Start engines to level the ship' : 'Level the ship with the deck';
     }
     return {
-      pad: pick.i,
-      number,
       phase,
       p,
       action,
       speed: Math.round(speed),
-      altitude: Math.round(altitude),
+      altitude: Math.round(pos.y),
       distance: Math.round(Math.hypot(pos.x - p[0], pos.y - p[1], pos.z - p[2])),
       cargo,
-      unloadZone: S.inHubDock(pos),
+      unloadZone: !!park,
     };
   }
   return { docking };

@@ -773,16 +773,12 @@ document.addEventListener('click', e => {
     send({ t: 'upgrade', k: up.dataset.upg });
     return;
   }
-  const ql = e.target.closest('[data-ql]');
-  if (ql) {
-    const [gk, k] = ql.dataset.ql.split(':');
-    me.lo[gk] = k;
-    saveMe();
-    send({ t: 'lo', lo: me.lo });
-    return;
-  }
   const ht = e.target.closest('[data-htab]');
   if (ht) {
+    if (G.htab !== ht.dataset.htab) {
+      G.previewLivery = null;
+      $('#livery-status').textContent = '';
+    }
     G.htab = ht.dataset.htab;
     renderHangar();
     return;
@@ -790,12 +786,8 @@ document.addEventListener('click', e => {
   const o = e.target.closest('[data-g]');
   if (o) {
     const k = o.dataset.g;
-    me.lo[k] = ['paint', 'trim', 'eng'].includes(k) ? +o.dataset.k : o.dataset.k;
-    me.lo = S.cleanLo(me.lo);
-    saveMe();
-    send({ t: 'lo', lo: me.lo });
-    rebuildPreview();
-    renderHangar();
+    const value = ['paint', 'trim', 'gearPaint', 'eng'].includes(k) ? +o.dataset.k : o.dataset.k;
+    send({ t: 'lo', lo: S.cleanLo({ ...me.lo, [k]: value }) });
     return;
   }
   const filter = e.target.closest('[data-cfilter]');

@@ -49,11 +49,29 @@ function renderGardenOptions() {
 }
 const GEAR_MAT = new T.MeshStandardMaterial({ color: 0x8299a6, metalness: 0.65, roughness: 0.4 }),
   GEAR_FOOT = new T.MeshStandardMaterial({ color: 0x263844, metalness: 0.3, roughness: 0.8 }),
-  GEAR_BOX = new T.BoxGeometry(1, 1, 1);
+  GEAR_BOX = new T.BoxGeometry(1, 1, 1),
+  gearPaintMaterials = new Map();
+function landingGearMaterials(index) {
+  const paint = PAINTS[index];
+  if (!paint) return [GEAR_MAT, GEAR_FOOT];
+  if (!gearPaintMaterials.has(index)) {
+    const finish = S.FINISHES[paint[2]];
+    const leg = new T.MeshStandardMaterial({
+      color: paint[1],
+      metalness: finish?.metalness ?? GEAR_MAT.metalness,
+      roughness: finish?.roughness ?? GEAR_MAT.roughness,
+    });
+    const foot = leg.clone();
+    foot.color.multiplyScalar(0.55);
+    gearPaintMaterials.set(index, [leg, foot]);
+  }
+  return gearPaintMaterials.get(index);
+}
 function addLandingGear(g, lo) {
   const r = HULLS[lo.hull].r,
     geo = g.children[0].geometry;
   geo.computeBoundingBox();
+  const [legMaterial, footMaterial] = landingGearMaterials(lo.gearPaint);
   const bb = geo.boundingBox,
     top = clamp(bb.min.y * 0.7, -r * 0.75, r * 0.2),
     bottom = -S.landingHeight(lo) / HULLS[lo.hull].size + r * 0.09,
@@ -66,11 +84,11 @@ function addLandingGear(g, lo) {
     [ax, az],
     [0, -az],
   ]) {
-    const leg = new T.Mesh(GEAR_BOX, GEAR_MAT);
+    const leg = new T.Mesh(GEAR_BOX, legMaterial);
     leg.position.set(x, (top + bottom) / 2, z);
     leg.scale.set(0.08 * r, span, 0.08 * r);
     gear.add(leg);
-    const foot = new T.Mesh(GEAR_BOX, GEAR_FOOT);
+    const foot = new T.Mesh(GEAR_BOX, footMaterial);
     foot.position.set(x, bottom - r * 0.045, z);
     foot.scale.set(0.26 * r, 0.09 * r, 0.34 * r);
     gear.add(foot);
@@ -149,6 +167,189 @@ function buildCapital(kind) {
   g.userData = { all: [], eng, visualShip: cached, ecIdle: ec.clone(), ecBoost: ec.clone() };
   return g;
 }
+// A lift inside each ring support opens at deck level. One local mechanic services the pilot.
+let updateDockMechanic;
+function buildDockMechanic(hub, mats, put) {
+  const ports = [];
+  for (const part of S.HUB_PARTS) {
+    if (part.style !== 'gold') continue;
+    const [x, , z] = part.p;
+    ports.push(new T.Vector3(x, 0, z));
+    put(x, 0.05, z, 3.6, 0.1, 3.6, 'gold', 0, hub);
+    put(x, 0.12, z, 3.25, 0.06, 3.25, 'dark', 0, hub);
+  }
+
+  const bot = new T.Group(),
+    head = new T.Group(),
+    arm = new T.Group();
+  bot.name = 'Dock mechanic';
+  bot.visible = false;
+  hub.add(bot);
+  bot.add(head, arm);
+  const cube = new T.BoxGeometry(1, 1, 1);
+  const lids = new T.InstancedMesh(cube, mats.hull, ports.length * 2);
+  const lid = new T.Object3D();
+  lid.scale.set(1.52, 0.07, 3.05);
+  function slideHatch(index, open) {
+    for (const [half, side] of [
+      [0, -1],
+      [1, 1],
+    ]) {
+      lid.position.copy(ports[index]);
+      lid.position.x += side * (0.8 + open * 1.45);
+      lid.position.y = 0.19;
+      lid.updateMatrix();
+      lids.setMatrixAt(index * 2 + half, lid.matrix);
+    }
+    lids.instanceMatrix.needsUpdate = true;
+  }
+  for (let i = 0; i < ports.length; i++) slideHatch(i, 0);
+  hub.add(lids);
+  function block(parent, mat, x, y, z, w, h, d) {
+    const o = new T.Mesh(cube, mat);
+    o.position.set(x, y, z);
+    o.scale.set(w, h, d);
+    parent.add(o);
+    return o;
+  }
+  block(bot, mats.gold, 0, 0.68, 0, 1.12, 0.78, 1);
+  block(bot, mats.dark, 0, 0.65, -0.53, 0.74, 0.35, 0.12);
+  for (const x of [-0.57, 0.57]) {
+    for (const z of [-0.22, 0, 0.22]) block(bot, mats.dark, x, 0.83, z, 0.05, 0.16, 0.07);
+  }
+  block(bot, mats.dark, 0, 1.13, 0.04, 0.36, 0.22, 0.32);
+  block(bot, mats.dark, -0.37, 1.23, -0.33, 0.08, 0.67, 0.08);
+  block(bot, mats.window, -0.37, 1.58, -0.33, 0.14, 0.12, 0.14);
+  head.position.set(0, 1.16, 0.04);
+  block(head, mats.hull, 0, 0.24, 0, 1.15, 0.54, 0.58);
+  block(head, mats.dark, 0, 0.24, 0.3, 1.04, 0.4, 0.1);
+  for (const side of [-1, 1]) block(head, mats.light, side * 0.29, 0.24, 0.37, 0.24, 0.19, 0.08);
+  const wheels = [];
+  const tire = new T.CylinderGeometry(0.31, 0.31, 0.24, 10);
+  for (const x of [-0.59, 0.59]) {
+    for (const z of [-0.38, 0.38]) {
+      const wheel = new T.Mesh(tire, mats.dark);
+      wheel.position.set(x, 0.31, z);
+      wheel.rotation.order = 'ZXY';
+      wheel.rotation.z = Math.PI / 2;
+      block(wheel, mats.gold, 0.1, -Math.sign(x) * 0.13, 0, 0.13, 0.06, 0.28);
+      bot.add(wheel);
+      wheels.push(wheel);
+    }
+  }
+  arm.position.set(0.44, 0.83, 0.37);
+  const tool = block(arm, mats.hull, 0, 0, 0.34, 0.16, 0.16, 0.68);
+  block(arm, mats.dark, 0, 0, 0.19, 0.29, 0.28, 0.45);
+  const nozzle = block(arm, mats.gold, 0, 0, 0.59, 0.24, 0.24, 0.26);
+  const arc = block(arm, mats.light, 0, 0, 0.72, 0.16, 0.16, 0.16);
+  arc.name = 'Welding arc';
+  const tip = new T.Vector3(),
+    stand = new T.Vector3(),
+    localTip = new T.Vector3();
+  const approach = new T.Vector3(),
+    offset = new T.Vector3(),
+    point = new T.Vector3();
+  let port,
+    hatchIndex,
+    lastOpen = 0,
+    shipMesh,
+    progress = 0,
+    duration = 1,
+    returning = false,
+    sparkTime = 0;
+
+  function pickContact() {
+    shipMesh = P.mesh;
+    // Pick an exposed voxel facing the hatch, low enough for the tool to reach.
+    let best = Infinity;
+    const scale = VOX * shipMesh.scale.x,
+      settledY = S.landingHeight(P.lo);
+    for (const voxel of shipMesh.userData.all) {
+      point.fromArray(voxel).multiplyScalar(scale).applyQuaternion(P.q);
+      const lateral = point.x * approach.z - point.z * approach.x;
+      const height = point.y + settledY - 1.3;
+      const score = lateral * lateral + height * height - 3 * point.dot(approach);
+      if (score < best) {
+        best = score;
+        localTip.fromArray(voxel).multiplyScalar(scale);
+      }
+    }
+  }
+  return function tick(dt) {
+    const docked = dockedAtHub();
+    if (docked && (!bot.visible || returning)) {
+      const candidates = ports.filter(p => Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > P.r + 3);
+      const next = candidates.reduce((a, b) => (a.distanceToSquared(P.pos) < b.distanceToSquared(P.pos) ? a : b));
+      if (port !== next || !bot.visible) {
+        if (lastOpen) slideHatch(hatchIndex, 0);
+        progress = 0;
+        lastOpen = 0;
+      }
+      port = next;
+      hatchIndex = ports.indexOf(port);
+      approach.subVectors(port, P.pos).setY(0).normalize();
+      pickContact();
+      duration = Math.max(0.9, port.distanceTo(P.pos) / 38);
+      returning = false;
+      bot.visible = true;
+    }
+    if (!bot.visible) return;
+    if (docked) {
+      if (P.mesh !== shipMesh) pickContact();
+      tip
+        .copy(localTip)
+        .applyQuaternion(P.q)
+        .add(P.pos)
+        .addScaledVector(approach, VOX * shipMesh.scale.x * 0.5);
+      stand.copy(tip).addScaledVector(approach, 1.8).setY(0.16);
+    } else returning = true;
+    progress = clamp(progress + ((returning ? -1 : 1) * dt) / (duration + 0.45), 0, 1);
+    const elapsed = progress * (duration + 0.45);
+    const travel = clamp((elapsed - 0.45) / duration, 0, 1);
+    const open = clamp(elapsed / 0.18, 0, 1) * (1 - clamp((travel * port.distanceTo(stand)) / 3 - 1, 0, 1));
+    if (open !== lastOpen) {
+      slideHatch(hatchIndex, open);
+      lastOpen = open;
+    }
+    bot.position.lerpVectors(port, stand, travel);
+    bot.position.y = lerp(-2, 0.18, clamp((elapsed - 0.12) / 0.33, 0, 1));
+    bot.rotation.y = Math.atan2(-approach.x, -approach.z);
+    for (const wheel of wheels) wheel.rotation.y = (travel * port.distanceTo(stand)) / 0.31;
+    const working = docked && progress === 1 && Math.abs(P.pos.y - S.landingHeight(P.lo)) < 0.4;
+    arc.visible = working;
+    head.rotation.z = working ? 0.12 * Math.sin(G.t * 2.4) : 0.07;
+    if (working) {
+      arm.getWorldPosition(offset);
+      const length = offset.distanceTo(tip);
+      arm.lookAt(tip);
+      tool.scale.z = length;
+      tool.position.z = length / 2;
+      nozzle.position.z = Math.max(0.2, length - 0.18);
+      arc.position.z = length;
+      arc.scale.setScalar(0.15 + 0.13 * Math.abs(Math.sin(G.t * 19)));
+      sparkTime -= dt;
+      if (sparkTime <= 0) {
+        sparkTime = 0.16;
+        for (let i = 0; i < 3; i++) {
+          offset.copy(approach).multiplyScalar(rnd(1, 3));
+          offset.x += rnd(-1.6, 1.6);
+          offset.z += rnd(-1.6, 1.6);
+          offset.y = rnd(1, 3);
+          spawnP(tip, offset, 0.34, 0.12, i ? 0xffb750 : 0xffebad);
+        }
+      }
+    } else {
+      arm.rotation.set(-0.6, 0, 0);
+      nozzle.position.z = 0.59;
+      tool.scale.z = 0.68;
+      tool.position.z = 0.34;
+    }
+    if (returning && progress === 0) {
+      bot.visible = false;
+      shipMesh = null;
+    }
+  };
+}
 function buildLivingHub() {
   const hub = new T.Group();
   hub.name = 'The Commons · 1.5 km spindle';
@@ -206,13 +407,13 @@ function buildLivingHub() {
     }
   }
   const shape = new T.Shape();
-  shape.absarc(0, 0, 620, 0, Math.PI * 2, false);
+  shape.absarc(0, 0, S.HUB_DOCK.outer, 0, Math.PI * 2, false);
   const hole = new T.Path();
-  hole.absarc(0, 0, 460, 0, Math.PI * 2, true);
+  hole.absarc(0, 0, S.HUB_DOCK.inner, 0, Math.PI * 2, true);
   shape.holes.push(hole);
   const deck = mesh(new T.ExtrudeGeometry(shape, { depth: 24, bevelEnabled: false, curveSegments: 128 }), mats.deck);
   deck.rotation.x = Math.PI / 2;
-  for (const r of [460, 620]) {
+  for (const r of [S.HUB_DOCK.inner, S.HUB_DOCK.outer]) {
     torus(r, 3, 1, mats.gold);
     torus(r, 0.8, 5, mats.light);
   }
@@ -242,42 +443,8 @@ function buildLivingHub() {
     for (const r of [472, 608]) put(Math.sin(a) * r, 1.3, Math.cos(a) * r, 2, 1, 7, i % 4 ? 'light' : 'gold', a, hub);
     put(Math.sin(a) * 540, -16, Math.cos(a) * 540, 3, 12, 154, 'dark', a, hub);
   }
-  const label = (str, x, z) => {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
-    const x2 = c.getContext('2d');
-    x2.fillStyle = '#c8fff1';
-    x2.font = '600 62px sans-serif';
-    x2.textAlign = 'center';
-    x2.fillText(str, 128, 88);
-    const tex = new T.CanvasTexture(c),
-      mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: T.DoubleSide });
-    hubResources.push(tex, mat);
-    const o = mesh(new T.PlaneGeometry(27, 13.5), mat);
-    o.rotation.x = -Math.PI / 2;
-    o.position.set(x, 1.3, z);
-  };
-  for (const [b, i] of S.HUB_PADS.map((b, i) => [b, i])) {
-    const pad = torus(32, 0.5, 1.2, mats.light);
-    pad.position.x = b.x;
-    pad.position.z = b.z;
-    label(String(i + 1).padStart(2, '0'), b.x, b.z);
-    const a = (i * Math.PI) / 8;
-    put(604 * Math.sin(a), 14, 604 * Math.cos(a), 8, 28, 8, 'gold', 0, hub);
-    put(604 * Math.sin(a), 30, 604 * Math.cos(a), 10, 3, 10, 'light', 0, hub);
-  }
-  const guideMat = new T.MeshBasicMaterial({
-    color: 0x9effdf,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  hubResources.push(guideMat);
-  const guide = torus(30, 1.1, 2.6, guideMat);
-  guide.name = 'docking-guide';
-  guide.visible = false;
+  updateDockMechanic = buildDockMechanic(hub, mats, put);
+  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, part.style, 0, hub);
   for (const { mat, parent, items } of Object.values(buckets)) {
     const im = new T.InstancedMesh(box, mat, items.length),
       obj = new T.Object3D();
@@ -295,6 +462,7 @@ function buildLivingHub() {
 }
 function livingFrame(dt) {
   if (G.sector === 'hub') {
+    updateDockMechanic?.(dt);
     const t = srvNow() / 1000;
     for (const m of hubMotion) {
       if (m.speed) m.o.rotation.y = t * m.speed;

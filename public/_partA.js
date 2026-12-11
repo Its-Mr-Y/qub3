@@ -136,6 +136,13 @@ function applyProf(p, quiet) {
     'projectRewards',
     'solo',
     'cosmetics',
+    'equippedLivery',
+    'skillLiveries',
+    'finishes',
+    'bait',
+    'tradeSeq',
+    'wreckTrip',
+    'lastRimLoss',
   ])
     if (p[k] !== undefined) me[k] = p[k];
   if (p.lo) me.lo = S.cleanLo(p.lo);
@@ -892,6 +899,7 @@ const CRATE_GEO = (() => {
 })();
 let hubResources = [];
 function dropHaven(nextSector = null) {
+  updateDockMechanic = null;
   hubMotion.length = 0;
   for (const r of hubResources) r.dispose();
   hubResources = [];
@@ -1068,7 +1076,7 @@ function buildHaven(name, mined, wrecks) {
   if (!cfg.station) return;
   buildGrandHub();
 }
-// A monumental port: stepped towers, luminous skybridges and eight quiet berths.
+// A monumental port: stepped towers, luminous skybridges and a continuous landing ring.
 function buildGrandHub() {
   buildLivingHub();
 }
@@ -2066,15 +2074,42 @@ function shipGeo(lo, teamHex, stage) {
   const body = [],
     glow = [],
     all = [],
-    finish = [[], [], []];
+    hullPaint = S.FINISHES[PAINTS[lo.paint][2]],
+    trimPaint = S.FINISHES[PAINTS[lo.trim ?? 6][2]],
+    finish = hullPaint || trimPaint ? [[], [], [], []] : [[], [], []];
   let ez = 0;
   for (const [x, y, z, kk] of list) {
-    const c = C[kk],
-      j = 1 + ((hsh(x, y, z) % 7) - 3) * 0.015,
+    const painted = kk === 'p' || kk === 'l' ? PAINTS[lo.paint] : kk === 'd' || kk === 'm' ? PAINTS[lo.trim] : null;
+    const finishInfo = painted && S.FINISHES[painted[2]];
+    let c = C[kk];
+    if (finishInfo?.patterned) {
+      const vein = Math.sin(z * 0.7 + Math.abs(x) * 0.85 + y * 0.28);
+      const stencil = painted[2] === 'squadStencil';
+      const accent = stencil
+        ? '#ffc278'
+        : finishInfo.family === 'pearlCase'
+          ? '#b8ffed'
+          : finishInfo.tier === 4
+            ? '#ffb24e'
+            : '#a5d6ff';
+      const blend = stencil
+        ? vein > 0.55
+          ? 0.85
+          : 0
+        : finishInfo.tier === 4
+          ? Math.max(0, vein - 0.62) * 2.3
+          : (1 + vein) * 0.09 * (finishInfo.tier - 1);
+      c = c.clone().lerp(new T.Color(accent), blend);
+    }
+    const j = 1 + ((hsh(x, y, z) % 7) - 3) * 0.015,
       v = [x, y, z, c.r * j, c.g * j, c.b * j];
     all.push(v);
     ('ges'.includes(kk) ? glow : body).push(v);
-    if (!'ges'.includes(kk)) finish[kk === 'k' ? 2 : 'mw'.includes(kk) ? 1 : 0].push(v);
+    if (!'ges'.includes(kk)) {
+      let group = kk === 'k' ? 2 : 'mw'.includes(kk) ? 1 : 0;
+      if (finish.length === 4 && (kk === 'd' || (kk === 'm' && trimPaint))) group = 3;
+      finish[group].push(v);
+    }
     if (kk === 'e') ez = Math.max(ez, z);
   }
   g = {
@@ -2083,13 +2118,15 @@ function shipGeo(lo, teamHex, stage) {
     all,
     ez,
     finish,
+    hullPaint,
+    trimPaint,
     solid,
   };
   SHIPGEO.set(k, g);
   return g;
 }
 // meshes share cached geometry; only the engine glow sprite is per ship
-function buildShip(lo, teamHex, stage = 0) {
+function buildShip(lo, teamHex, stage = 0, livery = '') {
   const sg = shipGeo(lo, teamHex, stage),
     g = new T.Group();
   g.scale.setScalar(HULLS[lo.hull].size);
@@ -2107,10 +2144,14 @@ function buildShip(lo, teamHex, stage = 0) {
     all: sg.all,
     eng,
     visualShip: sg,
-    ecIdle: ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
-    ecBoost: ec.clone().lerp(new T.Color(0xffffff), 0.35),
+    ecIdle: lo.trail
+      ? new T.Color(S.TRAILS[lo.trail].edge)
+      : ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
+    ecBoost: lo.trail ? new T.Color(S.TRAILS[lo.trail].core) : ec.clone().lerp(new T.Color(0xffffff), 0.35),
   };
+  if (sg.hullPaint || sg.trimPaint) applyShipFinish(g, VIS.active && VIS.features.materials);
   addLandingGear(g, lo);
+  if (livery) dressShip(g, lo, livery);
   return g;
 }
 

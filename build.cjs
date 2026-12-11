@@ -12,10 +12,13 @@ let js =
   [
     '_partA.js',
     '_world.js',
+    '_whale.js',
+    '_liveries.js',
     '_guidance.js',
     '_cockpit.js',
     '_partB.js',
     '_mounts.js',
+    '_market.js',
     '_freecam.js',
     '_fishart.js',
     '_visuals.js',

@@ -5,6 +5,7 @@ const fs = require('fs'),
   crypto = require('crypto'),
   readline = require('readline');
 const n = x => (Number.isFinite(x) ? Math.max(0, x) : 0);
+const categories = ['Suggestion', 'Bug report', 'Balance'];
 function create(o) {
   const { DB, ACC, S, publicDir, dataDir, connections, pidOf } = o,
     log = o.log || console.log;
@@ -57,7 +58,8 @@ function create(o) {
       .filter(f => /^[a-f0-9]{32}\.json$/.test(f))
       .map(f => {
         try {
-          return JSON.parse(fs.readFileSync(path.join(outdir, f), 'utf8'));
+          const record = JSON.parse(fs.readFileSync(path.join(outdir, f), 'utf8'));
+          return record && record.id + '.json' === f ? record : null;
         } catch {
           return null;
         }
@@ -65,6 +67,18 @@ function create(o) {
       .filter(Boolean);
   }
   let delivering = false;
+  // Build once from durable receipts so reconnects and flight ticks never rescan the outbox.
+  let receiptCounts;
+  function countSuggestions(accountId) {
+    if (!receiptCounts) {
+      const counts = new Map();
+      for (const r of records()) {
+        if (r.account && categories.includes(r.category)) counts.set(r.account, (counts.get(r.account) || 0) + 1);
+      }
+      receiptCounts = counts;
+    }
+    return receiptCounts.get(accountId) || 0;
+  }
   async function deliver() {
     if (delivering || !transport) return;
     delivering = true;
@@ -143,7 +157,7 @@ function create(o) {
     if (
       !b ||
       typeof b.text !== 'string' ||
-      !['Suggestion', 'Bug report', 'Balance'].includes(b.category) ||
+      !categories.includes(b.category) ||
       typeof b.id !== 'string' ||
       !/^[a-f0-9]{32}$/.test(b.id)
     )
@@ -176,6 +190,8 @@ function create(o) {
         attempts: 0,
       };
     write(r);
+    if (receiptCounts) receiptCounts.set(a.id, (receiptCounts.get(a.id) || 0) + 1);
+    o.onSuggestionSaved?.(a);
     json(res, 202, { ok: true, id: r.id, status: 'queued' });
     void deliver();
   }
@@ -429,6 +445,7 @@ function create(o) {
       return true;
     },
     snapshot,
+    countSuggestions,
     deliver,
     close() {
       clearInterval(timer);

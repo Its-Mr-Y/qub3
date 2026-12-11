@@ -285,6 +285,7 @@ function cockpitReadouts() {
     used,
     cap: G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit),
     cargo: keys.slice(0, 3).map(k => nmItem(k) + ' ' + cargo[k]),
+    orderGoal: G.pinnedOrder ? orderGoalText(dockedAtHub()) : '',
     skill: (activeSkill === 'fishing' ? 'Fishing' : 'Mining') + ' ' + level + ' / ' + progress + '%',
     tool: G.tool ? (myRig() ? 'FISHING RIG' : 'MINING LASER') : 'WEAPONS',
     fish: G.fish,
@@ -437,9 +438,7 @@ function cockpitInstruments() {
       text(d.keys.engine + '  ENGINE ' + (d.engineOff ? 'OFF' : 'ON'), 32, 398, 28, d.engineOff ? amber : cyan);
       text(d.keys.gear + '  GEAR ' + (d.gearDown ? 'DOWN' : 'UP'), w - 310, 398, 28, d.gearDown ? amber : dim);
       wrap(
-        d.park
-          ? 'BERTH ' + d.park + ' / SECURED'
-          : d.landing || d.keys.brake + ' BRAKE  ·  ' + d.keys.view + ' CHANGE VIEW',
+        d.park ? 'HUB RING / DOCKED' : d.landing || d.keys.brake + ' BRAKE  ·  ' + d.keys.view + ' CHANGE VIEW',
         h - 44,
         23,
         dim,
@@ -452,7 +451,7 @@ function cockpitInstruments() {
       const gates = G.sector ? S.SECTORS[G.sector].gates : [];
       let y = 211;
       if (d.dock) {
-        text('BERTH ' + String(d.dock.number).padStart(2, '0') + ' / ' + d.dock.distance + ' m', 32, 211, 30, cyan);
+        text('HUB RING / ' + d.dock.distance + ' m', 32, 211, 30, cyan);
         wrap(d.dock.hint, 254, 27, white, w - 64, 2);
       } else if (d.route) {
         text('HAVEN ROUTE ' + d.route.step + '/3 / ' + d.route.distance + ' m', 32, 211, 30, cyan);
@@ -468,7 +467,8 @@ function cockpitInstruments() {
       text(d.used + ' / ' + d.cap, 32, 135, 62);
       text('HOLD', w - 188, 135, 30, dim);
       let y = 182;
-      for (const item of d.cargo.slice(0, 2)) {
+      if (d.orderGoal) y = wrap(d.orderGoal, y, 30, amber, w - 64, 1) + 3;
+      for (const item of d.cargo.slice(0, d.orderGoal ? 1 : 2)) {
         y = wrap(item, y, 30, cyan, w - 64, 1) + 3;
       }
       if (!d.cargo.length) text('CARGO HOLD EMPTY', 32, y, 30, dim);

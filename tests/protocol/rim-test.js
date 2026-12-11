@@ -1,8 +1,6 @@
 // Black Rim test: two headless pilots.
-//  A waits at the Hub's Black Rim gate with cargo and a fitted module: it must get the gate warning, not jump until it
-//  confirms, then spool and arrive in Black Rim. B waits in Black Rim behind A's arrival point and shoots A down.
-//  Checks: free-for-all teams, A loses its whole hold and its fitted module into the wreck, A is sent home to Haven,
-//  B scoops the module, then B logs off (its ship stays in space) and logs back in to the same ship.
+//  A confirms the gate warning and loses a fight to B. The whole hold drops in a public wreck and the fit returns to the Hub.
+//  B disconnects, rejoins the same ship, and flies home through the gate.
 // usage: node rim-test.js --seed /tmp/rim.json   (writes a data file with the two pilots)
 //        QUB3_TEST=1 RIM_HUNTERS=0 QUB3_DATA=/tmp/rim.json PORT=8099 node server.js   then   node rim-test.js
 const WebSocket = require('ws'),
@@ -46,8 +44,11 @@ if (process.argv[2] === '--seed') {
       players: {
         [TA]: base({
           callsign: 'RimA',
-          cargo: { ferrite: 20, pyrene: 5 },
-          fit: { util: 'armor1' },
+          cargo: { ferrite: 20, pyrene: 5, rim_hushkite: 1, armor1: 1, prismBait: 2 },
+          vault: { haven_crumbpod: 2 },
+          flog: { haven_crumbpod: 7 },
+          fit: { util: 'armor1', tool: 'rig1' },
+          bait: { item: 'prismBait', n: 3 },
           loc: { s: 'hub', p: [g[0] * 0.99, g[1], g[2] * 0.99] },
         }),
         [TB]: base({
@@ -103,6 +104,7 @@ function pilot(name, tok) {
       });
       ws.on('message', d => {
         const m = JSON.parse(d);
+        if (m.loss) P.loss = m.loss;
         if (m.t === 'match') {
           P.mode = m.mode;
           P.id = m.you;
@@ -241,8 +243,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   ok(A.mode === 'hub', 'A resumes in the Hub at the Black Rim gate');
   ok(await until(() => A.warn, 3000), 'A gets the gate warning');
   ok(
-    A.warn && A.warn.cargo.ferrite === 20 && A.warn.cargo.pyrene === 5 && A.warn.fit.includes('armor1') && A.warn.v > 0,
-    `warning lists cargo and fit (${JSON.stringify(A.warn)})`,
+    A.warn &&
+      A.warn.cargo.ferrite === 20 &&
+      A.warn.cargo.pyrene === 5 &&
+      A.warn.cargo.armor1 === 1 &&
+      A.warn.v === Math.round(S.carryValue({ ferrite: 20, pyrene: 5, rim_hushkite: 1, armor1: 1, prismBait: 2 })),
+    `warning values only the cargo, including the spare module (${JSON.stringify(A.warn)})`,
   );
   await sleep(4000);
   ok(A.mode === 'hub', 'no jump without confirming (4 s)');
@@ -298,11 +304,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   const kt = Date.now();
   await sleep(500);
   ok(
-    A.cg && Object.values(A.cg.cargo).every(n => !n) && !A.cg.fit.util,
-    `A lost the whole hold and the fitted module (${A.cg && JSON.stringify(A.cg.cargo)} fit ${A.cg && JSON.stringify(A.cg.fit)})`,
+    A.cg && Object.values(A.cg.cargo).every(n => !n) && A.cg.fit.util === 'armor1',
+    `A lost the whole hold and kept the fitted module (${A.cg && JSON.stringify(A.cg.cargo)} fit ${A.cg && JSON.stringify(A.cg.fit)})`,
   );
   const wk = [...B.wrecks.entries()].pop();
-  ok(!!wk && B.wN[wk[0]] === 26, `a wreck is left in space holding all 26 items (${wk && B.wN[wk[0]]})`);
+  ok(!!wk && B.wN[wk[0]] === 29, `a wreck is left in space holding all 29 items (${wk && B.wN[wk[0]]})`);
   ok(
     await until(() => A.mode === 'hub', 9000),
     `A is sent home to the Hub after the respawn timer (${((Date.now() - kt) / 1000).toFixed(1)} s)`,
@@ -310,6 +316,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   ok(
     A.notes.some(n => /lost in Black Rim/.test(n)),
     'A is told the ship was lost',
+  );
+  ok(
+    A.loss?.dropped.armor1 === 1 &&
+      A.loss.kept.armor1 === 1 &&
+      A.loss.dropped.prismBait === 2 &&
+      A.loss.kept.prismBait === 3 &&
+      A.loss.kept.rig1 === 1 &&
+      !B.loss,
+    'private respawn receipt separates spare and fitted armor and loose and loaded bait',
+  );
+  ok(A.cg.fit.util === 'armor1', 'the armor is still fitted after respawn at the Hub');
+  ok(
+    A.cg.fit.tool === 'rig1' && A.cg.bait?.item === 'prismBait' && A.cg.bait.n === 3,
+    'the fitted rig returns with its three loaded baits',
+  );
+  ok(
+    A.cg.fit.tool === 'rig1' && A.cg.vault.haven_crumbpod === 2 && A.cg.flog.haven_crumbpod === 7,
+    'the fishing rig, vault and catch log survive',
   );
   // B logs off: ship stays; B comes back to the same ship
   const bid = B.id;
@@ -321,14 +345,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   await B2.connect();
   await until(() => B2.mode, 3000);
   ok(B2.mode === 'rim' && B2.id === bid, `B logs back in to the same ship (${B2.mode}, ship ${B2.id} vs ${bid})`);
-  // B heads for the gate: 6 s spool, then the Hub
+  // B heads for the gate and spools back to the Hub.
   B2.cmd = { to: new T.Vector3(...S.SECTORS.rim.gates[0].p), hold: true };
-  const sp0 = await until(() => B2.notes.some(n => /spooling to The Hub: [56] s/.test(n)), 40000);
-  ok(sp0, 'B starts a 6 s spool at the Black Rim gate');
+  const sp0 = await until(
+    () => B2.notes.some(n => n.startsWith('Jump drive spooling to ' + S.SECTORS.hub.name + ':')),
+    40000,
+  );
+  ok(sp0, 'B starts spooling at the Black Rim gate');
   const ts = Date.now();
   ok(
     await until(() => B2.mode === 'hub', 9000),
     `B jumps to the Hub (${((Date.now() - ts) / 1000).toFixed(1)} s after the spool started)`,
+  );
+  const stored = JSON.parse(fs.readFileSync(process.env.QUB3_DATA, 'utf8')).players[TA];
+  ok(
+    stored.fit.util === 'armor1' && stored.fit.tool === 'rig1' && Object.values(stored.cargo).every(n => !n),
+    'saved pilot retains both fittings and an empty hold',
+  );
+  ok(JSON.stringify(stored.lastRimLoss) === JSON.stringify(A.loss), 'loss receipt survives saving for reconnect');
+  const drops = fs
+    .readFileSync(process.env.QUB3_LEDGER, 'utf8')
+    .trim()
+    .split('\n')
+    .map(line => JSON.parse(line))
+    .filter(e => e.k === 'drop' && e.name === 'RimA');
+  ok(
+    drops.length === 1 && !drops[0].fit && drops[0].cargo.armor1 === -1 && drops[0].cargo.rim_hushkite === -1,
+    'one ledger entry debits the loose armor and catch',
   );
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

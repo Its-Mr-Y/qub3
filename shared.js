@@ -318,6 +318,139 @@
     ['Violet', '#b48cff'],
     ['Gold', '#ffd23d'],
   ];
+  const PAINT_TIERS = [
+    ['Mk I', 'Common', '#A3A3A3', 55],
+    ['Mk II', 'Uncommon', '#4CCB65', 28],
+    ['Mk III', 'Rare', '#549DFF', 12],
+    ['Mk IV', 'Epic', '#B781FF', 4],
+    ['Mk V', 'Legendary', '#FFAE42', 1],
+  ];
+  const PAINT_CASES = {
+    mineralCase: ['Mineral', 'Dock Primer', 'Copper Oxide', 'Pyrene Glass', 'Black Rim Opal', 'Solar Flare'],
+    pearlCase: ['Pearl', 'Shell Chalk', 'Reed Enamel', 'Haven Pearl', 'Moon Abalone', 'Leviathan Pearl'],
+    salvageCase: ['Salvage', 'Hull Undercoat', 'Salvager Olive', 'Cobalt Squadron', 'Hunter Dazzle', 'Crownfire'],
+  };
+  const caseColors = {
+    mineralCase: ['#79838a', '#ac6747', '#db644a', '#7348ad', '#422632'],
+    pearlCase: ['#c8c5b5', '#729575', '#45aaa1', '#9976bc', '#47788d'],
+    salvageCase: ['#71808c', '#6a723f', '#4475b8', '#7d628c', '#302f44'],
+  };
+  // Roughness and metalness diverge in two directions as rarity rises. Material
+  // profiles are shared across colors so a fleet only needs ten paint materials.
+  const surfaces = {
+    matte: [
+      ['Eggshell', 0.55, 0.13],
+      ['Satin matte', 0.66, 0.09],
+      ['Powder coat', 0.78, 0.05],
+      ['Ceramic matte', 0.89, 0.02],
+      ['Velvet ceramic', 0.98, 0.0],
+    ],
+    metal: [
+      ['Satin alloy', 0.53, 0.24],
+      ['Brushed alloy', 0.43, 0.41],
+      ['Burnished metal', 0.32, 0.59],
+      ['Polished metal', 0.22, 0.76],
+      ['Mirror alloy', 0.13, 0.92],
+    ],
+  };
+  const FINISHES = {};
+  const casePools = Object.fromEntries(Object.keys(PAINT_CASES).map(k => [k, PAINT_TIERS.map(() => [])]));
+  function addPaint(key, name, color, family, tier, surface) {
+    const [finishName, roughness, metalness] = surfaces[surface][tier];
+    FINISHES[key] = { name, tier, family, index: PAINTS.length, surface, finishName, roughness, metalness };
+    PAINTS.push([name, color, key]);
+    if (family) casePools[family][tier].push(key);
+  }
+  // These original entries and the stencil occupy saved indices 22 through 37.
+  const originalSurfaces = {
+    mineralCase: ['matte', 'metal', 'metal', 'metal', 'metal'],
+    pearlCase: ['matte', 'matte', 'metal', 'metal', 'metal'],
+    salvageCase: ['matte', 'matte', 'metal', 'matte', 'metal'],
+  };
+  for (const [family, names] of Object.entries(PAINT_CASES)) {
+    names.slice(1).forEach((name, tier) => {
+      const key = family + (tier + 1);
+      addPaint(key, name, caseColors[family][tier], family, tier, originalSurfaces[family][tier]);
+      FINISHES[key].patterned = tier >= 2;
+    });
+  }
+  addPaint('squadStencil', 'Hunter chevron stencil', '#424f68', null, 3, 'matte');
+  FINISHES.squadStencil.patterned = true;
+  PAINTS[FINISHES.squadStencil.index][0] = 'Hunter Chevron';
+  // Append new colors in catalog order. The item key and palette index both persist in saves.
+  const newPaints = [
+    [
+      // Mk I
+      ['saltFog', 'Salt Fog', '#b5bcb7', 'pearlCase', 'matte'],
+      ['claySlip', 'Clay Slip', '#bb826e', 'mineralCase', 'matte'],
+      ['spruceDust', 'Spruce Dust', '#668778', 'salvageCase', 'matte'],
+      ['fadedIris', 'Faded Iris', '#9388ad', 'pearlCase', 'matte'],
+      ['tinBlue', 'Tin Blue', '#748ba4', 'salvageCase', 'metal'],
+      ['pennyRed', 'Penny Red', '#ad5b44', 'mineralCase', 'metal'],
+      ['brassShaving', 'Brass Shaving', '#aa925f', 'salvageCase', 'metal'],
+      ['seaGlass', 'Sea Glass', '#6ca7a5', 'pearlCase', 'metal'],
+    ],
+    [
+      // Mk II
+      ['saffronDust', 'Saffron Dust', '#d89c39', 'mineralCase', 'matte'],
+      ['orchardPlum', 'Orchard Plum', '#92516f', 'pearlCase', 'matte'],
+      ['dryLichen', 'Dry Lichen', '#9da66a', 'salvageCase', 'matte'],
+      ['stormSlate', 'Storm Slate', '#475d76', 'salvageCase', 'matte'],
+      ['riverNickel', 'River Nickel', '#8ea8b7', 'pearlCase', 'metal'],
+      ['malachiteWire', 'Malachite Wire', '#299b78', 'mineralCase', 'metal'],
+      ['roseCopper', 'Rose Copper', '#ce827c', 'mineralCase', 'metal'],
+      ['weldBlue', 'Weld Blue', '#476cc7', 'salvageCase', 'metal'],
+    ],
+    [
+      // Mk III
+      ['kilnVermilion', 'Kiln Vermilion', '#e85232', 'mineralCase', 'matte'],
+      ['tidalInk', 'Tidal Ink', '#224e68', 'pearlCase', 'matte'],
+      ['violetAsh', 'Violet Ash', '#826798', 'salvageCase', 'matte'],
+      ['celadonShell', 'Celadon Shell', '#b1d7b4', 'pearlCase', 'matte'],
+      ['blueTitanium', 'Blue Titanium', '#317ab3', 'salvageCase', 'metal'],
+      ['sulfurGold', 'Sulfur Gold', '#c0ab38', 'mineralCase', 'metal'],
+      ['abaloneRose', 'Abalone Rose', '#ce759f', 'pearlCase', 'metal'],
+      ['oxidizedTurquoise', 'Oxidized Turquoise', '#25adab', 'mineralCase', 'metal'],
+    ],
+    [
+      // Mk IV
+      ['basaltNight', 'Basalt Night', '#313747', 'mineralCase', 'matte'],
+      ['anemonePink', 'Anemone Pink', '#e04a91', 'pearlCase', 'matte'],
+      ['signalOchre', 'Signal Ochre', '#dc8824', 'salvageCase', 'matte'],
+      ['glacierMilk', 'Glacier Milk', '#c2dee3', 'pearlCase', 'matte'],
+      ['amethystFoil', 'Amethyst Foil', '#9762da', 'mineralCase', 'metal'],
+      ['petrolSteel', 'Petrol Steel', '#287b86', 'salvageCase', 'metal'],
+      ['coralSilver', 'Coral Silver', '#e9afa3', 'pearlCase', 'metal'],
+      ['moltenTopaz', 'Molten Topaz', '#eea348', 'mineralCase', 'metal'],
+    ],
+    [
+      // Mk V
+      ['eclipseCarbon', 'Eclipse Carbon', '#292a35', 'salvageCase', 'matte'],
+      ['ultramarinePorcelain', 'Ultramarine Porcelain', '#354bc5', 'mineralCase', 'matte'],
+      ['redTide', 'Red Tide', '#bc2849', 'pearlCase', 'matte'],
+      ['lunarKaolin', 'Lunar Kaolin', '#e4dfd3', 'mineralCase', 'matte'],
+      ['coronaGold', 'Corona Gold', '#efbf55', 'mineralCase', 'metal'],
+      ['deepwaterChrome', 'Deepwater Chrome', '#399ab4', 'pearlCase', 'metal'],
+      ['heliotropeChrome', 'Heliotrope Chrome', '#b367d8', 'salvageCase', 'metal'],
+      ['palladiumIce', 'Palladium Ice', '#c3d3df', 'salvageCase', 'metal'],
+    ],
+  ];
+  newPaints.forEach((rows, tier) => {
+    for (const [key, name, color, family, surface] of rows) addPaint(key, name, color, family, tier, surface);
+  });
+  ENGINES.push(['Hunter Amber', '#ffa347', 'hunterGlow']);
+  function rollPaint(family, random = Math.random) {
+    if (!Object.hasOwn(PAINT_CASES, family)) return null;
+    let roll = random() * 100;
+    for (const [tier, entry] of PAINT_TIERS.entries()) {
+      roll -= entry[3];
+      if (roll < 0 || tier === PAINT_TIERS.length - 1) {
+        const pool = casePools[family][tier];
+        return pool[Math.floor(random() * pool.length)];
+      }
+    }
+    return null;
+  }
   const TIERS = [
     [0, 'Bronze', '#c08a55'],
     [1100, 'Silver', '#b9c4ce'],
@@ -452,7 +585,16 @@
     'Krill-40',
     'Yard-9',
   ];
-  const DEFLO = { hull: 'fighter', wep: 'laser', wep2: 'laser', shd: 'adaptive', paint: 2, trim: 6, eng: 0 };
+  const DEFLO = {
+    hull: 'fighter',
+    wep: 'laser',
+    wep2: 'laser',
+    shd: 'adaptive',
+    paint: 2,
+    trim: 6,
+    gearPaint: -1,
+    eng: 0,
+  };
   // gun mounts in voxel units: primary (wings), secondary (belly/nose); mirrored left/right
   const GUNS = {
       interceptor: [8, -2, -8],
@@ -600,6 +742,30 @@
   }
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const SKINS = ['frog', 'bee', 'strawberry', 'carrot', 'eggplant', 'pea-pod'];
+  // Permanent pilot unlocks, separate from tradable Workshop inventory.
+  const TRAIL_RECIPES = Object.fromEntries(
+    [
+      ['ionBlue', 'Ion Blue', '#74dfff', '#2878ff'],
+      ['signalRed', 'Signal Red', '#ff927e', '#f02d48'],
+      ['arcGreen', 'Arc Green', '#acff9b', '#20bf6a'],
+      ['sodiumAmber', 'Sodium Amber', '#ffdf86', '#fc851e'],
+      ['irisViolet', 'Iris Violet', '#ebc6ff', '#9349ee'],
+      ['xenonWhite', 'Xenon White', '#ffffff', '#a9c6d8'],
+    ].map(([id, name, core, edge]) => [id, { name, core, edge, eng: 5, cost: { plate: 1 } }]),
+  );
+  const TRAILS = {
+    ...TRAIL_RECIPES,
+    ...Object.fromEntries(
+      [
+        ['slagShower', 'Slag Shower', 'cinder', '#ffe09b', '#ff6c32'],
+        ['lanternShoal', 'Lantern Shoal', 'shoal', '#adffcf', '#20c9bf'],
+        ['bitstream', 'Bitstream', 'bits', '#c6ff8a', '#45c991'],
+        ['slipRings', 'Slip Rings', 'rings', '#bceeff', '#598aff'],
+        ['victoryStitch', 'Victory Stitch', 'stitch', '#ffe69c', '#f05274'],
+        ['rimAurora', 'Rim Aurora', 'aurora', '#8affdf', '#ac6afe'],
+      ].map(([id, name, shape, core, edge]) => [id, { name, shape, core, edge }]),
+    ),
+  };
   function cleanLo(lo) {
     lo = Object.assign({}, DEFLO, lo && typeof lo === 'object' ? lo : {});
     const out = {};
@@ -615,8 +781,10 @@
       return Number.isFinite(v) && v >= 0 && v < n ? v : d;
     };
     out.skin = SKINS.includes(lo.skin) ? lo.skin : '';
+    out.trail = typeof lo.trail === 'string' && has(TRAILS, lo.trail) ? lo.trail : '';
     out.paint = ix(lo.paint, PAINTS.length, 0);
     out.trim = ix(lo.trim, PAINTS.length, DEFLO.trim);
+    out.gearPaint = Number.isInteger(lo.gearPaint) ? ix(lo.gearPaint, PAINTS.length, DEFLO.gearPaint) : DEFLO.gearPaint;
     out.eng = ix(lo.eng, ENGINES.length, 0);
     return out;
   }
@@ -625,13 +793,13 @@
     for (const k in UPGRADES) o[k] = clamp(Math.floor(+(up && up[k])) || 0, 0, UP_MAX);
     return o;
   }
-  function stats(lo, up) {
+  function stats(lo, up, player = true) {
     const h = HULLS[lo.hull],
       u = cleanUp(up);
     return {
       hp: Math.round(h.hp * (1 + 0.05 * u.hull)),
       sh: Math.round(h.sh * (1 + 0.05 * u.shield)),
-      spd: h.spd * (1 + 0.03 * u.engine),
+      spd: h.spd * (1 + 0.03 * u.engine) * (player ? 1.1 : 1),
       turn: h.turn * (1 + 0.03 * u.engine),
       heat: 1 - 0.08 * u.cool,
       dmg: 1,
@@ -641,9 +809,14 @@
     };
   }
   // keep a loadout inside what the pilot owns
-  function ownedLo(lo, owned, cosmetics = []) {
+  function ownedLo(lo, owned, cosmetics = [], finishes = []) {
     lo = cleanLo(lo);
     if (!cosmetics.includes(lo.skin)) lo.skin = '';
+    if (!owned.trails?.includes(lo.trail)) lo.trail = '';
+    for (const field of ['paint', 'trim', 'gearPaint', 'eng']) {
+      const item = (field === 'eng' ? ENGINES : PAINTS)[lo[field]]?.[2];
+      if (item && !finishes.includes(item)) lo[field] = DEFLO[field];
+    }
     for (const [k, cat] of [
       ['hull', 'hull'],
       ['wep', 'wep'],
@@ -922,7 +1095,7 @@
   }
   function setLoadout(s, lo) {
     s.lo = cleanLo(lo);
-    s.st = stats(s.lo, s.up);
+    s.st = stats(s.lo, s.up, !!s.human);
     s.def = HULLS[s.lo.hull];
     s.r = s.def.r * s.def.size;
   }
@@ -1703,7 +1876,7 @@
     'rim': {
       'arrival': 'Black Rim. Check what you brought.',
       'about':
-        'Red light settles on crowded rocks. Every pilot can turn on you, and hunters take what is left. Die here and your entire hold and every fitted module stay behind.',
+        'Red light settles on crowded rocks. Every pilot can turn on you, and hunters take what is left. If your ship is destroyed, your cargo stays in the wreck. Your fitted modules return with you.',
     },
     'hub': {
       'arrival': 'The Hub. Unload, refit, pick a gate.',
@@ -3190,6 +3363,26 @@
   // Sweep the whole hook, not just its endpoint. Voxel boxes are expanded by the
   // hook radius; ships use their existing collision spheres. Contacts slide without
   // damaging or moving the other body. The chain uses the same sweeps with its radius.
+  // The station bounds contain open flight paths. Trace the surfaces used by ships for hook and chain contact.
+  function fishHubSweep(start, end, body, radius) {
+    const delta = end.clone().sub(start),
+      length = delta.length(),
+      point = start.clone();
+    const clearance = normal =>
+      (body.hubShape ? hubShapeD(point, body.hubShape, normal) : hubHaloD(point, normal) - HUB_HALO.tube) - radius;
+    let travel = 0;
+    while (true) {
+      const gap = clearance();
+      if (gap <= 1e-6) {
+        const n = new T.Vector3();
+        clearance(n);
+        return { t: length ? travel / length : 0, n, depth: Math.max(0, -gap) };
+      }
+      if (travel === length || gap > length - travel) return null;
+      travel = Math.min(length, travel + Math.max(gap, 0.1));
+      point.copy(start).addScaledVector(delta, travel / length);
+    }
+  }
   function fishMove(
     from,
     to,
@@ -3199,6 +3392,7 @@
     owner = null,
     moving = false,
     radius = FISH_HOOK_RADIUS,
+    onTravel,
   ) {
     const p = from.clone(),
       goal = to.clone(),
@@ -3210,7 +3404,7 @@
       const keep = h => {
         if (h && (!best || h.t < best.t)) best = h;
       };
-      const box = (c, half) => {
+      const box = (c, extents) => {
         const rel = p.clone().sub(c);
         let enter = 0,
           leave = 1,
@@ -3221,6 +3415,7 @@
           exitAxis = 'x',
           exitSign = 1;
         for (const k of ['x', 'y', 'z']) {
+          const half = typeof extents === 'number' ? extents : extents[k];
           const gap = half - Math.abs(rel[k]);
           if (gap <= 0) inside = false;
           if (gap < depth) {
@@ -3284,6 +3479,14 @@
           segment = delta.lengthSq(),
           u = segment ? clamp(a.c.clone().sub(p).dot(delta) / segment, 0, 1) : 0;
         if (p.clone().addScaledVector(delta, u).distanceToSquared(a.c) > bound * bound) continue;
+        if (a.hubShape || a.hubHalo) {
+          keep(fishHubSweep(p, goal, a, radius));
+          continue;
+        }
+        if (a.hubBox) {
+          box(a.c, a.half.clone().addScalar(radius));
+          continue;
+        }
         if (!a.idx) {
           sphere(a.c, a.c, a.r + radius);
           continue;
@@ -3329,7 +3532,11 @@
         const start = moving && s.pp ? s.pp.clone().lerp(s.pos, time) : s.pos;
         sphere(start, s.pos, s.r + radius);
       }
-      if (!best) return goal;
+      if (!best) {
+        if (onTravel) onTravel(p, goal);
+        return goal;
+      }
+      if (onTravel) onTravel(p, p.clone().addScaledVector(delta, best.t));
       p.addScaledVector(delta, best.t).addScaledVector(best.n, best.depth + skin);
       const rest = delta.multiplyScalar(1 - best.t),
         travel = best.travel ? best.travel.clone().multiplyScalar(1 - best.t) : new T.Vector3();
@@ -3409,7 +3616,7 @@
       const u = len ? clamp(c.clone().sub(a).dot(d) / len, 0, 1) : 0;
       return a.clone().addScaledVector(d, u).distanceToSquared(c) < r * r - 1e-8;
     };
-    const box = (x, y, z, h) => {
+    const box = (x, y, z, extents) => {
       let lo = 0,
         hi = 1;
       for (const [k, c] of [
@@ -3417,6 +3624,7 @@
         ['y', y],
         ['z', z],
       ]) {
+        const h = typeof extents === 'number' ? extents : extents[k];
         if (Math.abs(d[k]) < 1e-12) {
           if (Math.abs(a[k] - c) >= h - 1e-8) return false;
           continue;
@@ -3432,6 +3640,14 @@
     };
     for (const r of rocks || []) {
       if (!r.r || !sphere(r.c, r.r + radius + AST_V)) continue;
+      if (r.hubShape || r.hubHalo) {
+        if (fishHubSweep(a, b, r, radius)) return true;
+        continue;
+      }
+      if (r.hubBox) {
+        if (box(r.c.x, r.c.y, r.c.z, r.half.clone().addScalar(radius))) return true;
+        continue;
+      }
       if (!r.idx) {
         if (sphere(r.c, r.r + radius)) return true;
         continue;
@@ -3626,10 +3842,10 @@
   }
   // A loose hook stays put until its paid-out line is taut, then follows its wrapped path.
   // Only actual hook motion inside gas counts as fishing time (casting and idle lines do not).
-  function fishTow(F, pos, range, dt, clouds, rocks = [], mined = null, ships = [], owner = null) {
+  function fishTow(F, pos, range, dt, clouds, rocks = [], mined = null, ships = [], owner = null, onHookTravel) {
     const old = F.b.clone(),
       budget = range * FISH_SNAP;
-    F.b.copy(fishMove(old, F.b, rocks, mined, ships, owner, true));
+    F.b.copy(fishMove(old, F.b, rocks, mined, ships, owner, true, FISH_HOOK_RADIUS, onHookTravel));
     if (!fishRope(F, pos, F.b, rocks, mined, ships, owner, budget, true)) return 0;
     const length =
       F.ph === 'retrieve'
@@ -3644,7 +3860,7 @@
       const target = F.rope[i],
         dist = F.b.distanceTo(target),
         want = F.b.clone().lerp(target, Math.min(1, pull / Math.max(0.001, dist))),
-        next = fishMove(F.b, want, rocks, mined, ships, owner);
+        next = fishMove(F.b, want, rocks, mined, ships, owner, false, FISH_HOOK_RADIUS, onHookTravel);
       const moved = F.b.distanceTo(next);
       F.b.copy(next);
       pull -= moved;
@@ -3656,9 +3872,90 @@
     F.drag = dt > 0 && old.distanceTo(F.b) >= FISH_TOW_SPEED * dt;
     return F.gas && F.drag ? dt : 0;
   }
+  const BAIT_CAP = 50;
+  const BAITS = {
+    prismBait: {
+      name: 'Prism lure',
+      cost: { lumen: 3, circuitry: 1 },
+      effect: 'Favors rarer catches within your Fishing level.',
+    },
+    softBait: {
+      name: 'Soft-grip bait',
+      cost: { ferrite: 3, scrap: 1 },
+      effect: 'Widens the hook window by 0.4 s and cuts reeling strain by 30%.',
+    },
+    peachBait: {
+      name: 'Peachskip lure',
+      cost: { pearlPigment: 1, lumen: 3 },
+      effect: 'In Haven, one in four hooks attracts a Peachskip once you meet its Fishing level.',
+    },
+    flashBait: {
+      name: 'Flash bait',
+      cost: { pyrene: 2, ferrite: 2 },
+      effect: 'Cuts the wait for a bite by 60% while towing in gas.',
+    },
+  };
+  for (const [key, bait] of Object.entries(BAITS)) {
+    CRAFT[key] = {
+      name: bait.name,
+      cost: bait.cost,
+      eng: 1,
+      xp: 5,
+      part: true,
+      category: 'bait',
+      yield: 10,
+      blurb: 'Makes 10 pieces. ' + bait.effect,
+    };
+  }
+  function baitedRig(rig, type) {
+    if (!rig || !Object.hasOwn(BAITS, type)) return rig;
+    if (type === 'prismBait') return { ...rig, luck: rig.luck + 0.16 };
+    if (type === 'softBait') return { ...rig, hook: rig.hook + 0.4, tens: rig.tens * 0.7 };
+    if (type === 'flashBait') return { ...rig, waitScale: 0.4 };
+    return rig;
+  }
+  function baitedCatch(sector, level, luck, bait, random = Math.random) {
+    const target = FISH.haven_peachskip;
+    if (bait === 'peachBait' && sector === target.s && level >= target.l && random() < 0.25) return 'haven_peachskip';
+    return fishRoll(sector, level, luck, random);
+  }
+  Object.assign(NAMES2, {
+    mineralPigment: 'Mineral pigment',
+    pearlPigment: 'Pearl concentrate',
+    hunterGlow: 'Hunter Amber engine kit',
+    wreckLead: 'Drift wreck coordinates',
+  });
+  for (const [key, item] of Object.entries(FINISHES)) NAMES2[key] = item.name;
+  for (const [key, names] of Object.entries(PAINT_CASES)) NAMES2[key] = 'Unidentified paint · ' + names[0];
+  CRAFT.pearlCase3 = {
+    name: 'Haven Pearl',
+    part: true,
+    category: 'finishes',
+    eng: 1,
+    xp: 20,
+    cost: { mineralPigment: 2, pearlPigment: 2, lens: 1 },
+    blurb: 'Blend mineral pigment and pearl concentrate into a tradable Rare hull and trim finish.',
+  };
+  const TRADE_EXTRAS = [
+    ...Object.keys(PAINT_CASES),
+    ...Object.keys(FINISHES),
+    'mineralPigment',
+    'pearlPigment',
+    'hunterGlow',
+    'wreckLead',
+  ];
   const FIT_SLOTS = ['tool', 'util', 'mod', 'gun1', 'gun2'],
     fitsSlot = (it, sl) => !!it && (it.slot === sl || (it.slot === 'gun' && (sl === 'gun1' || sl === 'gun2'))),
-    VAULT_KEYS = RAW.concat(LEGEND, Object.keys(REFINE), Object.keys(CRAFT), FISH_KEYS);
+    VAULT_KEYS = [...new Set(RAW.concat(LEGEND, Object.keys(REFINE), Object.keys(CRAFT), FISH_KEYS, TRADE_EXTRAS))];
+  function marketCategory(item) {
+    if (FINISHES[item] || PAINT_CASES[item] || ['hunterGlow', 'mineralPigment', 'pearlPigment'].includes(item))
+      return 'Cosmetics';
+    if (BAITS[item] || FISH[item]) return 'Fishing';
+    if (CRAFT[item]?.slot) return 'Equipment';
+    return item === 'wreckLead' ? 'Salvage' : 'Materials';
+  }
+  // Credits are whole units. Carry rounding across fills on the same buy order.
+  const marketTax = (gross, priorGross = 0) => Math.ceil((priorGross + gross) / 20) - Math.ceil(priorGross / 20);
   function fitBonus(fit, mount) {
     const f = fit || {},
       b = { mine: MINE_T, cargo: 1, hp: 1, dmg: 1, sh: 1, g1: 1, g2: 1 };
@@ -3685,9 +3982,9 @@
     return v;
   };
   // sectors: the Hub (safe, no rocks, the station: the only place to unload, refine, craft and change ship) has three gates,
-  // to Haven (safe mining), the Drift (pirates) and Black Rim (full-loot PvP, hunters, Qubite). Each of those has one gate back to the Hub.
+  // to Haven (safe mining), the Drift (pirates) and Black Rim (open PvP, hunters, Qubite). Each of those has one gate back to the Hub.
   // size: radius of the flyable space (a ranked arena is 1000 m). pve: guns are live. pvp: pilots can shoot each other,
-  // and everything carried or fitted drops on death. spool: seconds to jump out (any hit restarts it). wreckT: wreck lifetime.
+  // and the entire cargo hold drops on death. spool: seconds to jump out (any hit restarts it). wreckT: wreck lifetime.
   // qub: share of ore seams that are Qubite. cl/clf: number of rock clusters and the share of rocks in them.
   // The same solid station pieces drive rendering and collision on both peers.
   // The rotating spindle is axisymmetric in physics; the parking ring stays still.
@@ -3723,19 +4020,19 @@
       depth = GEAR_SKIN_DEPTH[lo.skin];
     return ((depth === undefined ? GEAR_DEPTH[lo.hull] : depth * h.r) + h.r * 0.2) * h.size;
   }
-  const HUB_PADS = Array.from({ length: 16 }, (_, i) => {
-    const a = (i * Math.PI) / 8;
-    return { x: 540 * Math.sin(a), z: 540 * Math.cos(a), y: 1, r: 32 };
-  });
-  const HUB_PARTS = HUB_PADS.flatMap((p, i) => {
+  const HUB_DOCK = { inner: 460, outer: 620, ceiling: 37, speed: 12 };
+  const DOCK_UP_MIN = Math.cos(Math.PI / 12);
+  // A ship's local up axis must point within 15 degrees of the deck normal.
+  const dockAligned = q => 1 - 2 * (q.x * q.x + q.z * q.z) >= DOCK_UP_MIN;
+  const HUB_PARTS = Array.from({ length: 16 }, (_, i) => {
     const a = (i * Math.PI) / 8,
       x = 604 * Math.sin(a),
       z = 604 * Math.cos(a);
     return [
-      { p: [x, 14, z], size: [8, 28, 8], style: 'gold' },
-      { p: [x, 30, z], size: [10, 3, 10], style: 'light' },
+      { p: [x, -38, z], size: [8, 28, 8], style: 'gold' },
+      { p: [x, -54, z], size: [10, 3, 10], style: 'light' },
     ];
-  });
+  }).flat();
   const HUB_HALO = { p: [0, 550, 0], r: 330, tube: 6 };
   const hubBodies = () =>
     HUB_PARTS.map(b => ({
@@ -3748,11 +4045,9 @@
       { hubShape: 'core', c: new T.Vector3(0, 250, 0), r: 800 },
       { hubShape: 'ring', c: new T.Vector3(0, -12, 0), r: 625 },
     ]);
-  const hubPadAt = p =>
-    HUB_PADS.findIndex(b => Math.hypot(p.x - b.x, p.z - b.z) < b.r && p.y >= b.y - 2 && p.y < b.y + 36);
   const inHubDock = p => {
     const r = Math.hypot(p.x, p.z);
-    return r > 460 && r < 620 && p.y >= 0 && p.y < 80;
+    return r >= HUB_DOCK.inner && r <= HUB_DOCK.outer && p.y >= 0 && p.y < HUB_DOCK.ceiling;
   };
   function hubHaloD(p, n) {
     const x = p.x,
@@ -3777,10 +4072,10 @@
               [0, 1000],
             ]
           : [
-              [460, -24],
-              [620, -24],
-              [620, 0],
-              [460, 0],
+              [HUB_DOCK.inner, -24],
+              [HUB_DOCK.outer, -24],
+              [HUB_DOCK.outer, 0],
+              [HUB_DOCK.inner, 0],
             ];
     let best = Infinity,
       nr = 0,
@@ -4863,6 +5158,8 @@
       .multiplyScalar(clamp(fish.tn, 0, 1))
       .toArray();
   }
+  const THROTTLE_STOP_SPEED = 10;
+  const THROTTLE_STOP_FLAG = 512;
   function fly(s, dt, c) {
     s.boostCooldown = Math.max(0, (s.boostCooldown || 0) - dt);
     if (s.hub) {
@@ -4882,33 +5179,33 @@
         s.q.multiply(_q.setFromEuler(_e)).normalize();
       }
     }
+    if (s.hub && s.gearDown && inHubDock(s.pos) && dockAligned(s.q) && s.vel.lengthSq() < HUB_DOCK.speed ** 2) {
+      if (!s.park) s.hp = s.st.hp;
+      s.park = 1;
+      s.thr = 0;
+      s.boosting = false;
+      s.vel.set(0, 0, 0);
+      s.av.set(0, 0, 0);
+      fwdOf(s, _t);
+      _t.y = 0;
+      _m.lookAt(_v.set(0, 0, 0), _t, _up);
+      const settle = 1 - Math.exp(-dt * 4);
+      s.q.slerp(_q.setFromRotationMatrix(_m), settle);
+      s.pos.y = lerp(s.pos.y, landingHeight(s.lo), settle);
+      return;
+    }
+    if (s.park && !s.gearDown && !s.engineOff) {
+      s.pos.y += 8;
+      s.vel.set(0, 8, 0);
+    }
+    s.park = 0;
     if (s.engineOff) {
       s.thr = 0;
       s.boosting = false;
       s.av.multiplyScalar(Math.exp(-dt * 6));
       s.boostE = Math.min(1, s.boostE + dt * 0.13);
-      const pad = s.hub ? hubPadAt(s.pos) : -1;
-      if (s.gearDown && pad >= 0 && (s.park || s.vel.length() < 12)) {
-        s.park = pad + 1;
-        s.vel.set(0, 0, 0);
-        s.av.set(0, 0, 0);
-        fwdOf(s, _t);
-        _t.y = 0;
-        if (_t.lengthSq() < 0.001) _t.set(0, 0, -1);
-        _m.lookAt(_v.set(0, 0, 0), _t, _up);
-        s.q.slerp(_q.setFromRotationMatrix(_m), 1 - Math.exp(-dt * 4));
-        s.pos.y = lerp(s.pos.y, HUB_PADS[pad].y + landingHeight(s.lo), 1 - Math.exp(-dt * 4));
-        return;
-      }
-      // Engines off: preserve velocity until a collision or landing acts on the ship.
-      s.park = 0;
       s.pos.addScaledVector(s.vel, dt);
       return;
-    }
-    if (s.park) {
-      s.pos.y += 8;
-      s.vel.set(0, 8, 0);
-      s.park = 0;
     }
     const st = s.st,
       k = 1 - Math.exp(-dt * 8),
@@ -4972,6 +5269,14 @@
       const L = _gd.length();
       if (L > 1) _t.addScaledVector(_gd, TH_PULL / L);
     } // Dash and ramming keep their existing committed movement.
+    // Cancel only low longitudinal motion on a neutral-stop command.
+    if (c.throttleStop && s.thr === 0 && !rm && !th && !(s.dashT > 0) && !s.winchLoad) {
+      const forwardSpeed = s.vel.dot(_gv);
+      if (Math.abs(forwardSpeed) < THROTTLE_STOP_SPEED) {
+        s.vel.addScaledVector(_gv, -forwardSpeed);
+        if (s.vel.lengthSq() < 1e-16) s.vel.set(0, 0, 0);
+      }
+    }
     s.vel.lerp(_t, 1 - Math.exp(-dt * (c.brake ? ACCEL * 3 : rm ? ACCEL * 1.6 : ACCEL)));
     s.pos.addScaledVector(s.vel, dt);
   }
@@ -5163,10 +5468,7 @@
       if (dd >= m * m) continue;
       if (a.hubShape) {
         const d = hubShapeD(s.pos, a.hubShape, _n),
-          r =
-            a.hubShape === 'ring' && s.park && s.gearDown && s.engineOff && _n.y > 0.99
-              ? Math.min(s.r, landingHeight(s.lo))
-              : s.r;
+          r = a.hubShape === 'ring' && s.park && s.gearDown && _n.y > 0.99 ? Math.min(s.r, landingHeight(s.lo)) : s.r;
         if (d < r) bump2(_n, r - d);
         continue;
       }
@@ -5586,6 +5888,8 @@
     { title: 'Enigma', src: '/music/enigma.wav' },
     { title: 'Stalled', src: '/music/stalled.wav' },
     { title: 'Fling', src: '/music/fling.mp3' },
+    { title: 'Adrift', src: '/music/adrift.mp3' },
+    { title: 'Docked', src: '/music/docked.mp3', docked: true },
   ];
   return {
     MUSIC_TRACKS,
@@ -5597,6 +5901,8 @@
     peachHabitats,
     peachCastSite,
     targetable,
+    THROTTLE_STOP_SPEED,
+    THROTTLE_STOP_FLAG,
     BRAKE_RATE,
     BOOST_RECOVERY,
     fishHookWindow,
@@ -5619,9 +5925,9 @@
     hubShapeD,
     HUB_HALO,
     HUB_PARTS,
-    HUB_PADS,
+    HUB_DOCK,
     hubBodies,
-    hubPadAt,
+    dockAligned,
     inHubDock,
     PROJECTS,
     genGasClouds,
@@ -5715,6 +6021,8 @@
     hitsWorldPt,
     HAUL_K,
     ENGINES,
+    TRAIL_RECIPES,
+    TRAILS,
     STARTERS,
     ROLE,
     skillAct,
@@ -5744,6 +6052,16 @@
     CRAFT,
     FIT_SLOTS,
     VAULT_KEYS,
+    marketCategory,
+    marketTax,
+    BAITS,
+    BAIT_CAP,
+    baitedRig,
+    baitedCatch,
+    FINISHES,
+    PAINT_CASES,
+    PAINT_TIERS,
+    rollPaint,
     fitBonus,
     carryValue,
     SECTORS,

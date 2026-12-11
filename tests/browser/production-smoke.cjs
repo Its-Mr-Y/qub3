@@ -59,10 +59,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   await page.evaluate(() => document.querySelector('#haven').click());
   await page.waitForSelector('#hud.on');
   await page.evaluate(() => document.querySelector('[data-go="station"]').click());
-  await page.waitForSelector('#station.on');
-  assert.match(await page.locator('#stcraft').innerText(), /Fishing Rig Mk I/);
-  assert.match(await page.locator('#stfish').innerText(), /40%/);
-  await page.screenshot({ path: path.join(out, 'production-station.png') });
+  assert.equal(await page.locator('#station').isVisible(), false);
+  await page.keyboard.press('Escape');
+  await page.locator('#menu.on').waitFor();
+  assert.equal(await page.locator('#menu [data-go="hangar"]').isVisible(), false);
+  assert.equal(await page.locator('#dock-services-hint').isVisible(), true);
   await page.evaluate(() => document.querySelector('[data-go="skills"]').click());
   await page.locator('[data-skill="fishing"]').click();
   assert.equal(await page.locator('.flgrid .fl').count(), 36);
@@ -89,7 +90,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   }
   assert.deepEqual(errors, []);
   console.log(
-    'PASS production client loads, opens station and all 36 collection entries; no debug hooks or browser errors',
+    'PASS production client loads, locks airborne station access and all 36 collection entries; no debug hooks or browser errors',
   );
   fs.writeFileSync(path.join(out, 'production-smoke.log'), 'ALL PASS\n');
 })()

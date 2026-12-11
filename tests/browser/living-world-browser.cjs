@@ -141,13 +141,17 @@ async function tp(page, p) {
     await a.evaluate(p => __q3.G.ships.find(s => s.capital).pos.distanceTo(new THREE.Vector3(...p)) > 5, before),
   );
   console.log('PASS shared guardian and six moving civilian ships');
+  await require('./dock-pilot.cjs').parkBrowser(a);
+  await require('./dock-pilot.cjs').parkBrowser(b, 1);
   await b.evaluate(() => __q3.send({ t: 'lo', lo: { ...__q3.me.lo, skin: 'frog' } }));
   await sleep(300);
   assert.equal(await b.evaluate(() => __q3.me.lo.skin), '');
   await b.evaluate(() => __q3.show('hangar'));
+  await b.locator('[data-htab="cosmetics"]').click();
   assert.equal(await b.locator('#garden-options').isVisible(), false);
   await b.keyboard.press('Escape');
   await a.evaluate(() => __q3.show('hangar'));
+  await a.locator('[data-htab="cosmetics"]').click();
   await a.locator('[data-g="skin"][data-k="frog"]').click();
   await a.waitForFunction(() => __q3.P.lo.skin === 'frog');
   await b.waitForFunction(() => __q3.G.ships.some(s => s.name === 'Reco' && s.lo.skin === 'frog'));
@@ -159,11 +163,8 @@ async function tp(page, p) {
   for (const skin of ['frog', 'bee', 'strawberry', 'carrot', 'eggplant', 'pea-pod']) {
     await a.evaluate(skin => __q3.send({ t: 'lo', lo: { ...__q3.me.lo, skin } }), skin);
     await a.waitForFunction(skin => __q3.P.lo.skin === skin, skin);
-    await tp(a, [0, 24, 540]);
-    await a.keyboard.press('n');
-    await a.evaluate(() => __q3.toggleEngine());
     await a.waitForFunction(() => __q3.P.park > 0 && __q3.P.mesh.userData.gear.visible);
-    await a.waitForFunction(() => Math.abs(__q3.P.pos.y - (QUB3.landingHeight(__q3.P.lo) + 1)) < 0.04);
+    await a.waitForFunction(() => Math.abs(__q3.P.pos.y - QUB3.landingHeight(__q3.P.lo)) < 0.04);
     await a.evaluate(() => {
       __q3.view = { p: [9, 7, 552], at: [0, 4, 540] };
       document.querySelector('#hud').style.opacity = 0;
@@ -200,6 +201,9 @@ async function tp(page, p) {
   });
   await tp(a, [-2122, 160, 1225]);
   await a.waitForFunction(() => __q3.G.rimWarn);
+  const warning = await a.evaluate(() => __q3.G.rimWarn.lines.join(' '));
+  assert.match(warning, /drop the entire hold/);
+  assert.match(warning, /Hub with your fitted modules/);
   await a.evaluate(() => __q3.send({ t: 'rimok' }));
   await a.waitForFunction(() => __q3.G.sector === 'rim');
   await a.waitForFunction(() => __q3.G.ships.some(s => s.npcKind === 'dreadnought'));

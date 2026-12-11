@@ -324,6 +324,55 @@ server.stderr.on('data', d => (log += d));
         authoritativeRest: true,
       },
     });
+    // Release both edges in one event turn to exercise a tap shorter than a simulation tick.
+    async function tapThrottle(code) {
+      await page.evaluate(code => {
+        for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+      }, code);
+    }
+    for (const [from, opposite, sign] of [
+      ['KeyW', 'KeyS', 1],
+      ['KeyS', 'KeyW', -1],
+    ]) {
+      for (const hold of [false, true]) {
+        await tapThrottle(from);
+        await page.waitForFunction(sign => __q3.P.thr * sign > 0 && __q3.P.vel.length() > 1, sign);
+        const start = sent.length;
+        if (hold) {
+          await page.keyboard.down(opposite);
+          await page.waitForFunction(sign => __q3.P.thr * sign < -0.05, sign);
+          await page.keyboard.up(opposite);
+        } else {
+          await tapThrottle(opposite);
+          await page.waitForFunction(() => __q3.P.thr === 0 && __q3.P.vel.length() < 0.05);
+        }
+        await page.waitForTimeout(350);
+        const commands = sent
+          .slice(start)
+          .filter(m => m.t === 'in')
+          .flatMap(m => m.c);
+        const stop = commands.findIndex(c => c[6] === 0 && c[8] & 512);
+        assert.ok(stop >= 0, 'opposite press must send a neutral command');
+        const after = commands.slice(stop + 1);
+        assert.ok(after.length);
+        if (hold) {
+          assert.ok(
+            after.some(c => c[6] * sign < 0),
+            'held input continues past neutral',
+          );
+          await page.keyboard.down('KeyX');
+          await page.waitForFunction(() => __q3.P.vel.length() === 0);
+          await page.keyboard.up('KeyX');
+        } else {
+          assert.ok(
+            after.every(c => c[6] === 0),
+            'released tap stays at neutral',
+          );
+          assert.ok(states.some(s => s.ack >= commands[stop][0] && Math.hypot(...s.v) < 0.05));
+        }
+      }
+    }
+    checks.push('Forward and reverse taps stop on the server; held inputs resume after neutral');
     // Reload with a separate Haven pilot to exercise finite boost on the real server.
     await page.evaluate(token => localStorage.setItem('qub3_tok', JSON.stringify(token)), tokens[1]);
     await page.reload();

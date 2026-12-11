@@ -210,7 +210,7 @@ const pass = s => console.log('PASS ' + s);
   await cast(r);
   r.send({ t: 'tp', hurt: 1e9 });
   await until(() => r.mode === 'hub', 'Rim death', 8000);
-  assert.equal(r.cg.fit.tool, null);
+  assert.equal(r.cg.fit.tool, 'rig1');
   assert.equal(
     S.FISH_KEYS.reduce((n, k) => n + r.cg.cargo[k], 0),
     0,
@@ -218,7 +218,7 @@ const pass = s => console.log('PASS ' + s);
   assert.equal(r.cg.vault.haven_crumbpod, 2);
   assert.equal(r.cg.flog.haven_crumbpod, 7);
   assert.ok(!r.fs);
-  pass('Black Rim death drops fish and rig, preserving vault and collection log');
+  pass('Black Rim death drops fish and preserves the fitted rig, vault and collection log');
   assert.ok(!pilots.some(p => p.msgs.some(m => m.t === 'left' && m.error)));
   console.log('ALL PASS');
 })()

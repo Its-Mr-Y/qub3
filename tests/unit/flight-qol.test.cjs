@@ -11,6 +11,28 @@ function ship(hull = 'fighter') {
   s.thr = 1;
   return s;
 }
+test('every player hull flies 10% faster at every engine tier in cruise and boost', () => {
+  for (const [hull, def] of Object.entries(S.HULLS)) {
+    const lo = { ...S.DEFLO, hull };
+    for (let engine = 0; engine <= S.UP_MAX; engine++) {
+      for (const boost of [false, true]) {
+        const up = { engine };
+        const player = S.newShip({ lo, up, human: true });
+        const npc = S.newShip({ lo, up, human: null });
+        assert.equal(npc.st.spd, def.spd * (1 + 0.03 * engine));
+        assert.equal(player.st.spd, npc.st.spd * 1.1);
+        assert.equal(S.stats(lo, up).spd, player.st.spd);
+        for (const s of [player, npc]) {
+          s.thr = 1;
+          S.fly(s, S.STEP, { ...idle, boost, strafe: 0.5, lift: 0.5 });
+        }
+        assert.ok(npc.vel.length() > 0);
+        assert.ok(player.vel.distanceTo(npc.vel.clone().multiplyScalar(1.1)) < 1e-9);
+      }
+    }
+  }
+});
+
 test('braking is gradual, monotonic and reaches exact rest for every hull and direction', () => {
   for (const hull of Object.keys(S.HULLS))
     for (const direction of [
@@ -173,4 +195,19 @@ test('a taut chain pulls along its first span and offset winches rotate in oppos
   assert.equal(center.x, 0);
   assert.ok(port.x < 0 && starboard.x > 0 && port.flow < 0 && starboard.flow > 0);
   assert.equal(port.flow, -starboard.flow);
+});
+
+test('neutral stop cancels forward and reverse motion below 10 m/s and preserves lateral drift', () => {
+  for (const speed of [-10, -9.99, -2, 2, 9.99, 10]) {
+    const s = ship();
+    s.thr = 0;
+    s.vel.set(3, 0, -speed);
+    S.fly(s, S.STEP, { ...idle, throttleStop: true });
+    if (Math.abs(speed) < 10) assert.equal(s.vel.z, 0);
+    else assert.ok(s.vel.z * speed < 0);
+    assert.ok(s.vel.x > 0);
+    s.vel.set(0, 0, -speed);
+    S.fly(s, S.STEP, { ...idle, throttleStop: true });
+    if (Math.abs(speed) < 10) assert.equal(s.vel.length(), 0);
+  }
 });

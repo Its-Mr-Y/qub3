@@ -880,77 +880,53 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.QUB3_GUIDANCE = api;
 })(globalThis, function () {
-  function docking(S, { pos, velocity, lo, gear, engineOff, park, cargo, requested, padIndex, occupied = [] }) {
-    const distance = b => Math.hypot(pos.x - b.x, pos.z - b.z),
-      available = S.HUB_PADS.map((p, i) => ({ p, i })).filter(x => !occupied.includes(x.i));
-    const candidates = available.length ? available : S.HUB_PADS.map((p, i) => ({ p, i }));
-    let pick = candidates.find(x => x.i === padIndex);
-    if (pick && distance(pick.p) > 1000) pick = null;
-    if (!pick) pick = candidates.reduce((a, b) => (distance(a.p) < distance(b.p) ? a : b));
-    const b = pick.p,
-      horizontal = distance(b),
-      altitude = pos.y - b.y,
-      speed = Math.hypot(velocity.x, velocity.y, velocity.z),
-      near = horizontal < 110 && altitude > -5 && altitude < 130;
-    if (!cargo && !requested && !park && !near) return null;
-    const number = pick.i + 1,
-      p = [b.x, 20, b.z];
-    let phase = 'align',
-      action = 'Align above the pad';
-    if (!available.length && !park) {
-      phase = 'occupied';
-      p[0] = (b.x * 720) / 540;
-      p[1] = 120;
-      p[2] = (b.z * 720) / 540;
-      action = 'All berths occupied · hold outside the ring';
-    } else if (park) {
+  function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff }) {
+    const { inner, outer, ceiling, speed: limit } = S.HUB_DOCK;
+    const radius = Math.hypot(pos.x, pos.z);
+    const gap = Math.max(inner - radius, 0, radius - outer);
+    if (!cargo && !requested && !park && (gap >= 110 || pos.y <= -5 || pos.y >= 130)) return null;
+    const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+    const targetRadius = gap ? (inner + outer) / 2 : radius;
+    const p = [
+      radius ? (pos.x / radius) * targetRadius : 0,
+      20,
+      radius ? (pos.z / radius) * targetRadius : targetRadius,
+    ];
+    let phase = 'settling',
+      action = 'Settling on the ring';
+    if (park) {
+      p[1] = pos.y;
       phase = 'parked';
-      action = 'Secured · restart engines to lift off';
-    } else if (horizontal > 190) {
+      action = 'Docked · raise gear to release';
+    } else if (gap) {
       phase = 'approach';
-      p[0] = (b.x * 720) / 540;
-      p[1] = 120;
-      p[2] = (b.z * 720) / 540;
-      action = 'Follow the outer approach';
-    } else if (engineOff && (horizontal > 22 || altitude > 35 || speed >= 10)) {
-      phase = 'restart';
-      action = 'Restart engines to steer and brake';
+      action = 'Approach any part of the ring';
       p[1] = 55;
-    } else if (horizontal > 22) {
-      p[1] = 55;
-      action = 'Align over the numbered pad';
-    } else if (speed >= 10) {
-      phase = 'brake';
-      action = 'Brake below 10 m/s before shutdown';
-    } else if (altitude < 0) {
+    } else if (pos.y < 0) {
       phase = 'climb';
-      action = 'Climb above the landing deck';
-      p[1] = 55;
+      action = 'Approach from above the ring';
+    } else if (speed >= limit) {
+      phase = 'brake';
+      action = engineOff ? 'Start engines to brake' : 'Brake below ' + limit + ' m/s';
     } else if (!gear) {
       phase = 'gear';
       action = 'Lower landing gear';
-    } else if (altitude > 35) {
+    } else if (pos.y >= ceiling) {
       phase = 'descend';
-      action = 'Descend above the pad';
-      p[1] = 20;
-    } else if (!engineOff) {
-      phase = 'shutdown';
-      action = 'Switch engines off to settle';
-    } else {
-      phase = 'settling';
-      action = 'Settling onto the pad';
+      action = 'Descend toward the ring';
+    } else if (!S.dockAligned(orientation)) {
+      phase = 'align';
+      action = engineOff ? 'Start engines to level the ship' : 'Level the ship with the deck';
     }
     return {
-      pad: pick.i,
-      number,
       phase,
       p,
       action,
       speed: Math.round(speed),
-      altitude: Math.round(altitude),
+      altitude: Math.round(pos.y),
       distance: Math.round(Math.hypot(pos.x - p[0], pos.y - p[1], pos.z - p[2])),
       cargo,
-      unloadZone: S.inHubDock(pos),
+      unloadZone: !!park,
     };
   }
   return { docking };
@@ -1096,6 +1072,13 @@ function applyProf(p, quiet) {
     'projectRewards',
     'solo',
     'cosmetics',
+    'equippedLivery',
+    'skillLiveries',
+    'finishes',
+    'bait',
+    'tradeSeq',
+    'wreckTrip',
+    'lastRimLoss',
   ])
     if (p[k] !== undefined) me[k] = p[k];
   if (p.lo) me.lo = S.cleanLo(p.lo);
@@ -1852,6 +1835,7 @@ const CRATE_GEO = (() => {
 })();
 let hubResources = [];
 function dropHaven(nextSector = null) {
+  updateDockMechanic = null;
   hubMotion.length = 0;
   for (const r of hubResources) r.dispose();
   hubResources = [];
@@ -2028,7 +2012,7 @@ function buildHaven(name, mined, wrecks) {
   if (!cfg.station) return;
   buildGrandHub();
 }
-// A monumental port: stepped towers, luminous skybridges and eight quiet berths.
+// A monumental port: stepped towers, luminous skybridges and a continuous landing ring.
 function buildGrandHub() {
   buildLivingHub();
 }
@@ -3026,15 +3010,42 @@ function shipGeo(lo, teamHex, stage) {
   const body = [],
     glow = [],
     all = [],
-    finish = [[], [], []];
+    hullPaint = S.FINISHES[PAINTS[lo.paint][2]],
+    trimPaint = S.FINISHES[PAINTS[lo.trim ?? 6][2]],
+    finish = hullPaint || trimPaint ? [[], [], [], []] : [[], [], []];
   let ez = 0;
   for (const [x, y, z, kk] of list) {
-    const c = C[kk],
-      j = 1 + ((hsh(x, y, z) % 7) - 3) * 0.015,
+    const painted = kk === 'p' || kk === 'l' ? PAINTS[lo.paint] : kk === 'd' || kk === 'm' ? PAINTS[lo.trim] : null;
+    const finishInfo = painted && S.FINISHES[painted[2]];
+    let c = C[kk];
+    if (finishInfo?.patterned) {
+      const vein = Math.sin(z * 0.7 + Math.abs(x) * 0.85 + y * 0.28);
+      const stencil = painted[2] === 'squadStencil';
+      const accent = stencil
+        ? '#ffc278'
+        : finishInfo.family === 'pearlCase'
+          ? '#b8ffed'
+          : finishInfo.tier === 4
+            ? '#ffb24e'
+            : '#a5d6ff';
+      const blend = stencil
+        ? vein > 0.55
+          ? 0.85
+          : 0
+        : finishInfo.tier === 4
+          ? Math.max(0, vein - 0.62) * 2.3
+          : (1 + vein) * 0.09 * (finishInfo.tier - 1);
+      c = c.clone().lerp(new T.Color(accent), blend);
+    }
+    const j = 1 + ((hsh(x, y, z) % 7) - 3) * 0.015,
       v = [x, y, z, c.r * j, c.g * j, c.b * j];
     all.push(v);
     ('ges'.includes(kk) ? glow : body).push(v);
-    if (!'ges'.includes(kk)) finish[kk === 'k' ? 2 : 'mw'.includes(kk) ? 1 : 0].push(v);
+    if (!'ges'.includes(kk)) {
+      let group = kk === 'k' ? 2 : 'mw'.includes(kk) ? 1 : 0;
+      if (finish.length === 4 && (kk === 'd' || (kk === 'm' && trimPaint))) group = 3;
+      finish[group].push(v);
+    }
     if (kk === 'e') ez = Math.max(ez, z);
   }
   g = {
@@ -3043,13 +3054,15 @@ function shipGeo(lo, teamHex, stage) {
     all,
     ez,
     finish,
+    hullPaint,
+    trimPaint,
     solid,
   };
   SHIPGEO.set(k, g);
   return g;
 }
 // meshes share cached geometry; only the engine glow sprite is per ship
-function buildShip(lo, teamHex, stage = 0) {
+function buildShip(lo, teamHex, stage = 0, livery = '') {
   const sg = shipGeo(lo, teamHex, stage),
     g = new T.Group();
   g.scale.setScalar(HULLS[lo.hull].size);
@@ -3067,10 +3080,14 @@ function buildShip(lo, teamHex, stage = 0) {
     all: sg.all,
     eng,
     visualShip: sg,
-    ecIdle: ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
-    ecBoost: ec.clone().lerp(new T.Color(0xffffff), 0.35),
+    ecIdle: lo.trail
+      ? new T.Color(S.TRAILS[lo.trail].edge)
+      : ec.clone().lerp(new T.Color(0xff8040), lo.eng ? 0.25 : 0.45),
+    ecBoost: lo.trail ? new T.Color(S.TRAILS[lo.trail].core) : ec.clone().lerp(new T.Color(0xffffff), 0.35),
   };
+  if (sg.hullPaint || sg.trimPaint) applyShipFinish(g, VIS.active && VIS.features.materials);
   addLandingGear(g, lo);
+  if (livery) dressShip(g, lo, livery);
   return g;
 }
 
@@ -3341,11 +3358,29 @@ function renderGardenOptions() {
 }
 const GEAR_MAT = new T.MeshStandardMaterial({ color: 0x8299a6, metalness: 0.65, roughness: 0.4 }),
   GEAR_FOOT = new T.MeshStandardMaterial({ color: 0x263844, metalness: 0.3, roughness: 0.8 }),
-  GEAR_BOX = new T.BoxGeometry(1, 1, 1);
+  GEAR_BOX = new T.BoxGeometry(1, 1, 1),
+  gearPaintMaterials = new Map();
+function landingGearMaterials(index) {
+  const paint = PAINTS[index];
+  if (!paint) return [GEAR_MAT, GEAR_FOOT];
+  if (!gearPaintMaterials.has(index)) {
+    const finish = S.FINISHES[paint[2]];
+    const leg = new T.MeshStandardMaterial({
+      color: paint[1],
+      metalness: finish?.metalness ?? GEAR_MAT.metalness,
+      roughness: finish?.roughness ?? GEAR_MAT.roughness,
+    });
+    const foot = leg.clone();
+    foot.color.multiplyScalar(0.55);
+    gearPaintMaterials.set(index, [leg, foot]);
+  }
+  return gearPaintMaterials.get(index);
+}
 function addLandingGear(g, lo) {
   const r = HULLS[lo.hull].r,
     geo = g.children[0].geometry;
   geo.computeBoundingBox();
+  const [legMaterial, footMaterial] = landingGearMaterials(lo.gearPaint);
   const bb = geo.boundingBox,
     top = clamp(bb.min.y * 0.7, -r * 0.75, r * 0.2),
     bottom = -S.landingHeight(lo) / HULLS[lo.hull].size + r * 0.09,
@@ -3358,11 +3393,11 @@ function addLandingGear(g, lo) {
     [ax, az],
     [0, -az],
   ]) {
-    const leg = new T.Mesh(GEAR_BOX, GEAR_MAT);
+    const leg = new T.Mesh(GEAR_BOX, legMaterial);
     leg.position.set(x, (top + bottom) / 2, z);
     leg.scale.set(0.08 * r, span, 0.08 * r);
     gear.add(leg);
-    const foot = new T.Mesh(GEAR_BOX, GEAR_FOOT);
+    const foot = new T.Mesh(GEAR_BOX, footMaterial);
     foot.position.set(x, bottom - r * 0.045, z);
     foot.scale.set(0.26 * r, 0.09 * r, 0.34 * r);
     gear.add(foot);
@@ -3441,6 +3476,189 @@ function buildCapital(kind) {
   g.userData = { all: [], eng, visualShip: cached, ecIdle: ec.clone(), ecBoost: ec.clone() };
   return g;
 }
+// A lift inside each ring support opens at deck level. One local mechanic services the pilot.
+let updateDockMechanic;
+function buildDockMechanic(hub, mats, put) {
+  const ports = [];
+  for (const part of S.HUB_PARTS) {
+    if (part.style !== 'gold') continue;
+    const [x, , z] = part.p;
+    ports.push(new T.Vector3(x, 0, z));
+    put(x, 0.05, z, 3.6, 0.1, 3.6, 'gold', 0, hub);
+    put(x, 0.12, z, 3.25, 0.06, 3.25, 'dark', 0, hub);
+  }
+
+  const bot = new T.Group(),
+    head = new T.Group(),
+    arm = new T.Group();
+  bot.name = 'Dock mechanic';
+  bot.visible = false;
+  hub.add(bot);
+  bot.add(head, arm);
+  const cube = new T.BoxGeometry(1, 1, 1);
+  const lids = new T.InstancedMesh(cube, mats.hull, ports.length * 2);
+  const lid = new T.Object3D();
+  lid.scale.set(1.52, 0.07, 3.05);
+  function slideHatch(index, open) {
+    for (const [half, side] of [
+      [0, -1],
+      [1, 1],
+    ]) {
+      lid.position.copy(ports[index]);
+      lid.position.x += side * (0.8 + open * 1.45);
+      lid.position.y = 0.19;
+      lid.updateMatrix();
+      lids.setMatrixAt(index * 2 + half, lid.matrix);
+    }
+    lids.instanceMatrix.needsUpdate = true;
+  }
+  for (let i = 0; i < ports.length; i++) slideHatch(i, 0);
+  hub.add(lids);
+  function block(parent, mat, x, y, z, w, h, d) {
+    const o = new T.Mesh(cube, mat);
+    o.position.set(x, y, z);
+    o.scale.set(w, h, d);
+    parent.add(o);
+    return o;
+  }
+  block(bot, mats.gold, 0, 0.68, 0, 1.12, 0.78, 1);
+  block(bot, mats.dark, 0, 0.65, -0.53, 0.74, 0.35, 0.12);
+  for (const x of [-0.57, 0.57]) {
+    for (const z of [-0.22, 0, 0.22]) block(bot, mats.dark, x, 0.83, z, 0.05, 0.16, 0.07);
+  }
+  block(bot, mats.dark, 0, 1.13, 0.04, 0.36, 0.22, 0.32);
+  block(bot, mats.dark, -0.37, 1.23, -0.33, 0.08, 0.67, 0.08);
+  block(bot, mats.window, -0.37, 1.58, -0.33, 0.14, 0.12, 0.14);
+  head.position.set(0, 1.16, 0.04);
+  block(head, mats.hull, 0, 0.24, 0, 1.15, 0.54, 0.58);
+  block(head, mats.dark, 0, 0.24, 0.3, 1.04, 0.4, 0.1);
+  for (const side of [-1, 1]) block(head, mats.light, side * 0.29, 0.24, 0.37, 0.24, 0.19, 0.08);
+  const wheels = [];
+  const tire = new T.CylinderGeometry(0.31, 0.31, 0.24, 10);
+  for (const x of [-0.59, 0.59]) {
+    for (const z of [-0.38, 0.38]) {
+      const wheel = new T.Mesh(tire, mats.dark);
+      wheel.position.set(x, 0.31, z);
+      wheel.rotation.order = 'ZXY';
+      wheel.rotation.z = Math.PI / 2;
+      block(wheel, mats.gold, 0.1, -Math.sign(x) * 0.13, 0, 0.13, 0.06, 0.28);
+      bot.add(wheel);
+      wheels.push(wheel);
+    }
+  }
+  arm.position.set(0.44, 0.83, 0.37);
+  const tool = block(arm, mats.hull, 0, 0, 0.34, 0.16, 0.16, 0.68);
+  block(arm, mats.dark, 0, 0, 0.19, 0.29, 0.28, 0.45);
+  const nozzle = block(arm, mats.gold, 0, 0, 0.59, 0.24, 0.24, 0.26);
+  const arc = block(arm, mats.light, 0, 0, 0.72, 0.16, 0.16, 0.16);
+  arc.name = 'Welding arc';
+  const tip = new T.Vector3(),
+    stand = new T.Vector3(),
+    localTip = new T.Vector3();
+  const approach = new T.Vector3(),
+    offset = new T.Vector3(),
+    point = new T.Vector3();
+  let port,
+    hatchIndex,
+    lastOpen = 0,
+    shipMesh,
+    progress = 0,
+    duration = 1,
+    returning = false,
+    sparkTime = 0;
+
+  function pickContact() {
+    shipMesh = P.mesh;
+    // Pick an exposed voxel facing the hatch, low enough for the tool to reach.
+    let best = Infinity;
+    const scale = VOX * shipMesh.scale.x,
+      settledY = S.landingHeight(P.lo);
+    for (const voxel of shipMesh.userData.all) {
+      point.fromArray(voxel).multiplyScalar(scale).applyQuaternion(P.q);
+      const lateral = point.x * approach.z - point.z * approach.x;
+      const height = point.y + settledY - 1.3;
+      const score = lateral * lateral + height * height - 3 * point.dot(approach);
+      if (score < best) {
+        best = score;
+        localTip.fromArray(voxel).multiplyScalar(scale);
+      }
+    }
+  }
+  return function tick(dt) {
+    const docked = dockedAtHub();
+    if (docked && (!bot.visible || returning)) {
+      const candidates = ports.filter(p => Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > P.r + 3);
+      const next = candidates.reduce((a, b) => (a.distanceToSquared(P.pos) < b.distanceToSquared(P.pos) ? a : b));
+      if (port !== next || !bot.visible) {
+        if (lastOpen) slideHatch(hatchIndex, 0);
+        progress = 0;
+        lastOpen = 0;
+      }
+      port = next;
+      hatchIndex = ports.indexOf(port);
+      approach.subVectors(port, P.pos).setY(0).normalize();
+      pickContact();
+      duration = Math.max(0.9, port.distanceTo(P.pos) / 38);
+      returning = false;
+      bot.visible = true;
+    }
+    if (!bot.visible) return;
+    if (docked) {
+      if (P.mesh !== shipMesh) pickContact();
+      tip
+        .copy(localTip)
+        .applyQuaternion(P.q)
+        .add(P.pos)
+        .addScaledVector(approach, VOX * shipMesh.scale.x * 0.5);
+      stand.copy(tip).addScaledVector(approach, 1.8).setY(0.16);
+    } else returning = true;
+    progress = clamp(progress + ((returning ? -1 : 1) * dt) / (duration + 0.45), 0, 1);
+    const elapsed = progress * (duration + 0.45);
+    const travel = clamp((elapsed - 0.45) / duration, 0, 1);
+    const open = clamp(elapsed / 0.18, 0, 1) * (1 - clamp((travel * port.distanceTo(stand)) / 3 - 1, 0, 1));
+    if (open !== lastOpen) {
+      slideHatch(hatchIndex, open);
+      lastOpen = open;
+    }
+    bot.position.lerpVectors(port, stand, travel);
+    bot.position.y = lerp(-2, 0.18, clamp((elapsed - 0.12) / 0.33, 0, 1));
+    bot.rotation.y = Math.atan2(-approach.x, -approach.z);
+    for (const wheel of wheels) wheel.rotation.y = (travel * port.distanceTo(stand)) / 0.31;
+    const working = docked && progress === 1 && Math.abs(P.pos.y - S.landingHeight(P.lo)) < 0.4;
+    arc.visible = working;
+    head.rotation.z = working ? 0.12 * Math.sin(G.t * 2.4) : 0.07;
+    if (working) {
+      arm.getWorldPosition(offset);
+      const length = offset.distanceTo(tip);
+      arm.lookAt(tip);
+      tool.scale.z = length;
+      tool.position.z = length / 2;
+      nozzle.position.z = Math.max(0.2, length - 0.18);
+      arc.position.z = length;
+      arc.scale.setScalar(0.15 + 0.13 * Math.abs(Math.sin(G.t * 19)));
+      sparkTime -= dt;
+      if (sparkTime <= 0) {
+        sparkTime = 0.16;
+        for (let i = 0; i < 3; i++) {
+          offset.copy(approach).multiplyScalar(rnd(1, 3));
+          offset.x += rnd(-1.6, 1.6);
+          offset.z += rnd(-1.6, 1.6);
+          offset.y = rnd(1, 3);
+          spawnP(tip, offset, 0.34, 0.12, i ? 0xffb750 : 0xffebad);
+        }
+      }
+    } else {
+      arm.rotation.set(-0.6, 0, 0);
+      nozzle.position.z = 0.59;
+      tool.scale.z = 0.68;
+      tool.position.z = 0.34;
+    }
+    if (returning && progress === 0) {
+      bot.visible = false;
+      shipMesh = null;
+    }
+  };
+}
 function buildLivingHub() {
   const hub = new T.Group();
   hub.name = 'The Commons · 1.5 km spindle';
@@ -3498,13 +3716,13 @@ function buildLivingHub() {
     }
   }
   const shape = new T.Shape();
-  shape.absarc(0, 0, 620, 0, Math.PI * 2, false);
+  shape.absarc(0, 0, S.HUB_DOCK.outer, 0, Math.PI * 2, false);
   const hole = new T.Path();
-  hole.absarc(0, 0, 460, 0, Math.PI * 2, true);
+  hole.absarc(0, 0, S.HUB_DOCK.inner, 0, Math.PI * 2, true);
   shape.holes.push(hole);
   const deck = mesh(new T.ExtrudeGeometry(shape, { depth: 24, bevelEnabled: false, curveSegments: 128 }), mats.deck);
   deck.rotation.x = Math.PI / 2;
-  for (const r of [460, 620]) {
+  for (const r of [S.HUB_DOCK.inner, S.HUB_DOCK.outer]) {
     torus(r, 3, 1, mats.gold);
     torus(r, 0.8, 5, mats.light);
   }
@@ -3534,42 +3752,8 @@ function buildLivingHub() {
     for (const r of [472, 608]) put(Math.sin(a) * r, 1.3, Math.cos(a) * r, 2, 1, 7, i % 4 ? 'light' : 'gold', a, hub);
     put(Math.sin(a) * 540, -16, Math.cos(a) * 540, 3, 12, 154, 'dark', a, hub);
   }
-  const label = (str, x, z) => {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
-    const x2 = c.getContext('2d');
-    x2.fillStyle = '#c8fff1';
-    x2.font = '600 62px sans-serif';
-    x2.textAlign = 'center';
-    x2.fillText(str, 128, 88);
-    const tex = new T.CanvasTexture(c),
-      mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: T.DoubleSide });
-    hubResources.push(tex, mat);
-    const o = mesh(new T.PlaneGeometry(27, 13.5), mat);
-    o.rotation.x = -Math.PI / 2;
-    o.position.set(x, 1.3, z);
-  };
-  for (const [b, i] of S.HUB_PADS.map((b, i) => [b, i])) {
-    const pad = torus(32, 0.5, 1.2, mats.light);
-    pad.position.x = b.x;
-    pad.position.z = b.z;
-    label(String(i + 1).padStart(2, '0'), b.x, b.z);
-    const a = (i * Math.PI) / 8;
-    put(604 * Math.sin(a), 14, 604 * Math.cos(a), 8, 28, 8, 'gold', 0, hub);
-    put(604 * Math.sin(a), 30, 604 * Math.cos(a), 10, 3, 10, 'light', 0, hub);
-  }
-  const guideMat = new T.MeshBasicMaterial({
-    color: 0x9effdf,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  hubResources.push(guideMat);
-  const guide = torus(30, 1.1, 2.6, guideMat);
-  guide.name = 'docking-guide';
-  guide.visible = false;
+  updateDockMechanic = buildDockMechanic(hub, mats, put);
+  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, part.style, 0, hub);
   for (const { mat, parent, items } of Object.values(buckets)) {
     const im = new T.InstancedMesh(box, mat, items.length),
       obj = new T.Object3D();
@@ -3587,6 +3771,7 @@ function buildLivingHub() {
 }
 function livingFrame(dt) {
   if (G.sector === 'hub') {
+    updateDockMechanic?.(dt);
     const t = srvNow() / 1000;
     for (const m of hubMotion) {
       if (m.speed) m.o.rotation.y = t * m.speed;
@@ -3603,55 +3788,1094 @@ function livingFrame(dt) {
     cockpitInstruments();
   }
 }
+// Hub wildlife. Server snapshots own the flight path, contacts and departure.
+let whaleView = null;
+const whaleProfile = [
+  [-390, 20, 25, 12],
+  [-280, 54, 54, 8],
+  [-150, 96, 84, 4],
+  [0, 126, 103, 0],
+  [150, 145, 110, 0],
+  [280, 143, 96, 0],
+  [400, 118, 71, -4],
+  [480, 77, 42, -6],
+  [518, 25, 15, -7],
+];
+
+function whaleSkinNormals(geo) {
+  // Blend the cut voxel faces with the broad curvature of the animal. The stepped
+  // silhouette stays crisp while the light travels continuously around the flanks.
+  const p = geo.attributes.position,
+    normals = geo.attributes.normal,
+    rounded = new T.Vector3(),
+    face = new T.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    const end = whaleProfile.findIndex(row => row[0] >= z);
+    if (end < 1) continue;
+    const a = whaleProfile[end - 1],
+      b = whaleProfile[end],
+      span = b[0] - a[0],
+      t = (z - a[0]) / span;
+    const width = lerp(a[1], b[1], t),
+      height = lerp(a[2], b[2], t),
+      cy = y - lerp(a[3], b[3], t);
+    const nx = x / width,
+      ny = cy / height;
+    if (nx * nx + ny * ny < 0.64) continue;
+    rounded
+      .set(
+        nx / width,
+        ny / height,
+        -((nx * nx * (b[1] - a[1])) / width + (ny * ny * (b[2] - a[2])) / height + (ny * (b[3] - a[3])) / height) /
+          span,
+      )
+      .normalize();
+    face.fromBufferAttribute(normals, i).lerp(rounded, 0.7).normalize();
+    normals.setXYZ(i, face.x, face.y, face.z);
+  }
+}
+
+function whaleModel() {
+  const skin = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x122033 }),
+    markings = new T.MeshBasicMaterial({ vertexColors: true }),
+    eye = new T.MeshBasicMaterial({ color: 0x88fff0 }),
+    eyeSocket = new T.MeshLambertMaterial({ color: 0x122237 }),
+    eyeLight = new T.SpriteMaterial({
+      map: GLOW,
+      color: 0x66ffe2,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+    palette = [
+      '#20364f',
+      '#2a4765',
+      '#385c76',
+      '#4d788a',
+      '#789ba4',
+      '#b1c1bb',
+      '#dfd7be',
+      '#607f85',
+      '#294253',
+      '#273143',
+      '#614652',
+      '#77b9ba',
+      '#b5e6d8',
+    ].map(hex => new T.Color(hex));
+  const step = 10;
+  // Store only exposed faces in the final static buffers. Each articulated section needs one or two draw calls.
+  function section(cells, pivot, curved = false) {
+    const group = new T.Group(),
+      solid = new Set(),
+      matte = [],
+      bright = [];
+    for (const [x, y, z, index] of cells) {
+      solid.add(key(x, y, z));
+      const c = palette[index];
+      (index >= 11 ? bright : matte).push([x, y, z, c.r, c.g, c.b]);
+    }
+    for (const [voxels, material] of [
+      [matte, skin],
+      [bright, markings],
+    ]) {
+      if (!voxels.length) continue;
+      const geo = geoOf([voxGeo(voxels, step, solid)]);
+      if (curved) whaleSkinNormals(geo);
+      geo.translate(-pivot[0], -pivot[1], -pivot[2]);
+      group.add(new T.Mesh(geo, material));
+    }
+    group.position.set(...pivot);
+    return group;
+  }
+  const trunkCells = [],
+    jawCells = [],
+    flukeCells = [],
+    finCells = [];
+  for (let iz = -38; iz <= 51; iz++) {
+    const z = iz * step;
+    const end = whaleProfile.findIndex(row => row[0] >= z);
+    const a = whaleProfile[end - 1],
+      b = whaleProfile[end],
+      t = (z - a[0]) / (b[0] - a[0]);
+    const width = lerp(a[1], b[1], t),
+      height = lerp(a[2], b[2], t),
+      center = lerp(a[3], b[3], t);
+    for (let ix = -Math.floor(width / step); ix <= Math.floor(width / step); ix++) {
+      const lateral = Math.abs(ix * step) / width;
+      const cap = Math.sqrt(1 - lateral * lateral) * height;
+      const seam = -29 + (z - 195) * 0.068 + 9 * (1 - lateral);
+      const arch = 1 - 0.32 * T.MathUtils.smoothstep(z, 265, 475);
+      const cheek = 0.9 + 0.1 * T.MathUtils.smoothstep(z, 45, 215);
+      for (let iy = Math.ceil((center - cap * cheek) / step); iy <= Math.floor((center + cap * arch) / step); iy++) {
+        const y = iy * step,
+          level = (y - center) / height;
+        const jaw = z >= 192 && y < seam;
+        const marbling = Math.sin(iz * 0.34 + iy * 0.5) + 0.5 * Math.cos(iz * 0.65 - iy * 0.4 + Math.abs(ix) * 0.3);
+        let color = level < -0.44 ? 5 : level < -0.29 ? 4 : level < -0.14 ? 3 : level < 0.34 ? 2 : 1;
+        if (level > 0.44 && marbling > 0.72) color = 2;
+        if (level > 0.75 && marbling < 0.35) color = 0;
+        // Pleated throat, dark mouth line and wine-colored inner palate.
+        if (y < seam - 4 && z > 4) {
+          const throatAngle = Math.atan2(Math.abs(ix * step) / width, Math.max(0.15, -level));
+          const pleat = Math.sin(throatAngle * 26 - z * 0.0018);
+          color = pleat > 0.55 ? 7 : pleat < 0 ? 6 : 5;
+        }
+        if (z >= 192 && Math.abs(y - seam) < 6) color = lateral > 0.71 ? 8 : jaw ? 10 : 9;
+        // Soft countershading and two interrupted rows of small luminous photophores.
+        const stripe = 0.02 + 0.15 * Math.sin(z / 76);
+        if (z > -280 && z < 210 && lateral > 0.78 && Math.abs(level - stripe) < 0.09) color = 3;
+        if (z > -260 && z < 200 && lateral > 0.8 && Math.abs(level - stripe) < 0.065 && Math.abs(iz) % 4 === 1)
+          color = 11;
+        if (
+          z > -70 &&
+          z < 315 &&
+          lateral > 0.62 &&
+          Math.abs(level - (0.32 + 0.12 * Math.cos(z / 76))) < 0.06 &&
+          Math.abs(iz) % 6 === 2
+        )
+          color = 11;
+        if (z > 65 && z < 435 && level > 0.24 && level < 0.74 && (7 * Math.abs(ix) + 19 * iy + 23 * iz) % 41 === 0)
+          color = 12;
+        // Paired blowholes sit on a lighter saddle behind the broad crown.
+        if (z > 210 && z < 265 && Math.abs(ix) < 3 && level > 0.78) color = Math.abs(ix) === 1 && iz < 25 ? 8 : 3;
+        (jaw ? jawCells : trunkCells).push([ix, iy, iz, color]);
+      }
+      // Rounded tubercles trace the rostrum. The two lateral rows sit lower than the center ridge.
+      if (
+        z >= 300 &&
+        ((ix === 0 && iz % 4 === 0) || (Math.abs(ix) === Math.round((width * 0.65) / step) && iz % 5 === 1))
+      ) {
+        trunkCells.push([ix, Math.floor((center + cap * arch) / step) + 1, iz, 3]);
+      }
+    }
+  }
+  // Low swept dorsal keel. Its leading edge has the steeper rise.
+  for (let iz = -25; iz <= -13; iz++) {
+    const u = (iz + 25) / 12,
+      h = 6 + (u < 0.6 ? u / 0.6 : (1 - u) / 0.4) * 4.3;
+    for (let iy = 6; iy < h; iy++) trunkCells.push([0, iy, iz, 1]);
+  }
+  // Horizontal forked tail. The V-notch and the swept outer tips are visible from the Hub ring.
+  for (let ix = -20; ix <= 20; ix++) {
+    const t = Math.abs(ix) / 20,
+      lead = -350 - 139 * t * t,
+      trail = -415 - 102 * Math.sin(t * 1.65) ** 0.66 + 14 * (t > 0.8 ? (t - 0.8) / 0.2 : 0),
+      rise = 1 + Math.round(1.15 * t * t);
+    for (let iz = Math.ceil(trail / step); iz <= Math.floor(lead / step); iz++) {
+      const thickness = t < 0.25 ? 2 : 1;
+      for (let iy = 0; iy < thickness; iy++)
+        flukeCells.push([ix, iy + rise, iz, iz === Math.ceil(trail / step) ? 5 : iy ? 3 : 2]);
+    }
+  }
+  // Humpback-style pectorals are longer than the head and angle down and aft.
+  for (let ix = 9; ix <= 26; ix++) {
+    const t = (ix - 9) / 17,
+      mid = 90 - 190 * t ** 1.38,
+      chord = 49 * Math.sin(0.84 + 2.29 * t) ** 0.7 + 4,
+      y = Math.round((-22 - 52 * Math.sin(t * 1.3) + 11 * t * t) / step);
+    for (let iz = Math.ceil((mid - chord) / step); iz <= Math.floor((mid + chord) / step); iz++) {
+      finCells.push([ix, y, iz, iz === Math.floor((mid + chord) / step) && ix % 3 !== 0 ? 6 : t > 0.56 ? 4 : 3]);
+      if (t < 0.82) finCells.push([ix, y - 1, iz, 6]);
+    }
+  }
+  const body = section(trunkCells, [0, 0, 0], true),
+    jaw = section(jawCells, [0, -25, 162], true),
+    tail = section(flukeCells, [0, 12, -354]),
+    rightFin = section(finCells, [96, -20, 96]),
+    leftFin = rightFin.clone();
+  leftFin.scale.x = -1;
+  leftFin.position.x = -rightFin.position.x;
+  body.name = 'whale-body';
+  body.add(jaw, tail, leftFin, rightFin);
+  const eyeGeo = new T.BoxGeometry(1, 1, 1);
+  for (const sign of [-1, 1]) {
+    const socket = new T.Mesh(eyeGeo, eyeSocket);
+    socket.position.set(sign * 142, 9, 262);
+    socket.scale.set(12, 15, 32);
+    const iris = new T.Mesh(eyeGeo, eye);
+    iris.name = 'whale-eye';
+    iris.position.set(sign * 149, 10, 265);
+    iris.scale.set(4, 12, 21);
+    const pupil = new T.Mesh(eyeGeo, eyeSocket);
+    pupil.position.set(sign * 151.5, 10, 264);
+    pupil.scale.set(1, 6.3, 8);
+    const glint = new T.Sprite(eyeLight);
+    glint.position.set(sign * 153, 10, 265);
+    glint.scale.setScalar(66);
+    body.add(socket, iris, pupil, glint);
+  }
+  return { body, tail, jaw, leftFin, rightFin, eye, eyeLight, materials: [skin, markings, eye, eyeSocket] };
+}
+
+function whalePortalTexture() {
+  // Painted spiral filaments have transparent edges and an opaque dark throat.
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const c = canvas.getContext('2d'),
+    rng = S.rng(0x767368);
+  c.translate(256, 256);
+  const halo = c.createRadialGradient(0, 0, 0, 0, 0, 253);
+  for (const [r, color] of [
+    [0, '#050b1a'],
+    [0.52, '#10192f'],
+    [0.65, '#1f4c64'],
+    [0.73, '#4ca5bd'],
+    [0.76, '#cff6e5'],
+    [0.79, '#76d1ce'],
+    [0.84, 'rgba(71,109,169,0.59)'],
+    [1, 'rgba(20,37,65,0)'],
+  ])
+    halo.addColorStop(r, color);
+  c.fillStyle = halo;
+  c.fillRect(-256, -256, 512, 512);
+  for (let n = 0; n < 96; n++) {
+    const angle = rng() * Math.PI * 2,
+      inner = 90 + rng() * 101,
+      span = 15 + rng() * 40,
+      twist = 0.25 + rng() * 1.3;
+    c.strokeStyle = n % 4 === 0 ? 'rgba(236,250,230,.53)' : 'rgba(122,209,216,.48)';
+    c.lineWidth = 0.6 + rng() * 2;
+    c.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20,
+        r = inner + span * t,
+        a = angle + twist * t;
+      const x = Math.cos(a) * r,
+        y = Math.sin(a) * r;
+      if (i) c.lineTo(x, y);
+      else c.moveTo(x, y);
+    }
+    c.stroke();
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+}
+
+function buildWhaleView(packet) {
+  const v = whaleModel(),
+    root = new T.Group(),
+    portal = new T.Group(),
+    cloud = new T.Group();
+  root.name = 'hub-space-whale';
+  portal.name = 'whale-wormhole';
+  cloud.name = 'whale-cloud';
+  root.add(v.body, portal, cloud);
+  const texture = whalePortalTexture();
+  const disc = new T.Mesh(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({
+      map: texture,
+      side: T.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  const lip = new T.Mesh(
+    new T.TorusGeometry(0.375, 0.009, 8, 64),
+    new T.MeshBasicMaterial({ color: 0x9cfff0, transparent: true, depthWrite: false, toneMapped: false }),
+  );
+  portal.add(disc, lip);
+  portal.visible = false;
+  // One shared material per tint. GLOW belongs to the rest of the game.
+  const mists = [0x77b9ba, 0x7d99bb, 0xbcb4c8].map(
+    color => new T.SpriteMaterial({ map: GLOW, color, transparent: true, depthWrite: false }),
+  );
+  const rng = S.rng(0x687562);
+  for (let i = 0; i < 17; i++) {
+    const puff = new T.Sprite(mists[i % 3]);
+    puff.position.set((rng() - 0.5) * 590, (rng() - 0.5) * 320, (rng() - 0.5) * 560);
+    puff.scale.setScalar(360 + rng() * 430);
+    cloud.add(puff);
+  }
+  scene.add(root);
+  v.body.position.fromArray(packet.p);
+  const direction = new T.Vector3().fromArray(packet.dir);
+  v.body.lookAt(direction.add(v.body.position));
+  const surfaces = [];
+  v.body.traverse(o => {
+    if (o.isMesh) surfaces.push(o);
+  });
+  Object.assign(v, {
+    root,
+    portal,
+    cloud,
+    disc,
+    lip,
+    texture,
+    mists,
+    surfaces,
+    id: packet.id,
+    targetP: new T.Vector3(),
+    targetQ: new T.Quaternion(),
+    aim: new T.Object3D(),
+    axis: new T.Vector3(),
+    plane: new T.Plane(),
+    ray: new T.Raycaster(),
+    hits: [],
+    clipping: false,
+    nextSong: 0,
+  });
+  return v;
+}
+
+function clearWhaleView() {
+  G.whale = null;
+  if (!whaleView) return;
+  const v = whaleView,
+    geometries = new Set(),
+    materials = new Set();
+  if (v.clipping) R.localClippingEnabled = v.previousClipping;
+  scene.remove(v.root);
+  v.root.traverse(o => {
+    // Three.js shares one internal quad across all sprites in the scene.
+    if (o.geometry && !o.isSprite) geometries.add(o.geometry);
+    if (o.material) materials.add(o.material);
+  });
+  for (const g of geometries) g.dispose();
+  for (const m of materials) m.dispose();
+  v.texture.dispose();
+  whaleView = null;
+}
+
+function syncWhaleView(packet) {
+  if (!packet || G.sector !== 'hub') {
+    if (whaleView) clearWhaleView();
+    return;
+  }
+  if (whaleView?.id !== packet.id) {
+    clearWhaleView();
+    whaleView = buildWhaleView(packet);
+  }
+  const v = whaleView;
+  const phaseChanged = v.root.userData.phase !== packet.phase;
+  G.whale = packet;
+  v.root.userData.phase = packet.phase;
+  v.received = performance.now() / 1000;
+  v.targetP.fromArray(packet.p);
+  v.axis.fromArray(packet.dir);
+  v.aim.position.copy(v.targetP);
+  v.aim.lookAt(v.axis.clone().add(v.targetP));
+  v.targetQ.copy(v.aim.quaternion);
+  if (packet.portal) v.portal.position.fromArray(packet.portal);
+  if (packet.cloud) v.cloud.position.fromArray(packet.cloud);
+  if (phaseChanged && packet.phase === 'chase') sfx('whaleAlarm', v.targetP, 3200);
+}
+
+function whaleBeamDistance(origin, dir, range) {
+  const v = whaleView;
+  if (!v || origin.distanceToSquared(v.targetP) > (range + 560) ** 2) return range;
+  v.ray.set(origin, dir);
+  v.ray.far = range;
+  v.hits.length = 0;
+  v.ray.intersectObjects(v.surfaces, false, v.hits);
+  return v.hits.length ? v.hits[0].distance : range;
+}
+
+function whaleFrame(dt) {
+  const w = G.whale,
+    v = whaleView;
+  if (!v || !w) return;
+  const time = performance.now() / 1000,
+    age = w.age + Math.min(0.25, time - v.received);
+  const chasing = w.phase === 'chase',
+    swallowed = w.phase === 'swallowed',
+    portal = w.phase === 'wormhole',
+    cloud = w.phase === 'cloud';
+  const smooth = 1 - Math.exp(-dt * (chasing ? 28 : 19));
+  if (!chasing && !swallowed && !portal && time > v.nextSong) {
+    sfx('whaleSong', v.targetP, 4200);
+    v.nextSong = time + 41;
+  }
+  v.body.position.lerp(v.targetP, smooth);
+  v.body.quaternion.slerp(v.targetQ, smooth);
+  const stroke = Math.sin((cloud ? 240 + age : age) * (chasing ? 3.8 : 0.85));
+  v.tail.rotation.x = stroke * (chasing ? 0.23 : 0.11);
+  v.leftFin.rotation.z = 0.075 + 0.065 * stroke;
+  v.rightFin.rotation.z = -v.leftFin.rotation.z;
+  const gape = chasing ? 0.39 : swallowed ? Math.max(0, 0.39 - age * 1.6) : 0.032;
+  v.jaw.rotation.x = lerp(v.jaw.rotation.x, gape, 1 - Math.exp(-dt * 12));
+  const angry = chasing || swallowed || portal;
+  v.eye.color.setHex(angry ? 0xff2b27 : 0x88fff0);
+  v.eyeLight.color.setHex(angry ? 0xff190d : 0x66ffe2);
+  v.eyeLight.opacity = angry ? 0.95 : 0.47;
+
+  v.cloud.visible = !!w.cloud && !angry;
+  for (const m of v.mists)
+    m.opacity = cloud ? (0.19 + 0.12 * Math.min(age / 6, 1)) * (1 - T.MathUtils.smoothstep(age, 11, 15)) : 0.14;
+  const fade = cloud ? 1 - T.MathUtils.smoothstep(age, 1.5, 14.8) : 1;
+  for (const m of v.materials) {
+    if (m.transparent !== fade < 1) {
+      m.transparent = fade < 1;
+      m.needsUpdate = true;
+    }
+    m.opacity = fade;
+  }
+  v.eyeLight.opacity *= fade;
+  v.portal.visible = !!w.portal && (swallowed || portal);
+  if (v.portal.visible) {
+    v.portal.quaternion.copy(v.targetQ);
+    const open = swallowed ? T.MathUtils.smoothstep(age, 0.15, 1.9) : 1 - T.MathUtils.smoothstep(age, 3.3, 4);
+    v.portal.scale.setScalar(Math.max(0.01, open) * 700);
+    v.disc.rotation.z = time * 0.31;
+    v.lip.material.opacity = 0.65 + 0.18 * Math.sin(time * 4);
+  }
+  if (portal && w.portal && !v.clipping && R.isWebGLRenderer) {
+    // Geometry beyond the aperture disappears nose-first, from every viewing angle.
+    v.previousClipping = R.localClippingEnabled;
+    R.localClippingEnabled = true;
+    v.plane.setFromNormalAndCoplanarPoint(v.axis.clone().negate(), v.portal.position);
+    for (const m of [...v.materials, v.eyeLight]) {
+      m.clippingPlanes = [v.plane];
+      m.needsUpdate = true;
+    }
+    v.clipping = true;
+  }
+}
+// Art coordinates are normalized across the full, undamaged hull. Only the body mesh receives a finish.
+const LIVERY_LAYOUTS = new Map(),
+  LIVERY_MATERIALS = new Map();
+const LIVERY_WIDTH = 0.96; // reserve a white strip for weapons and mechanical parts
+// Positive-side deck cells from the approved Flight Recorder fittings. The opposite wing mirrors them.
+const RECORDER_CELLS = {
+  interceptor: [
+    [6, 3],
+    [7, 3],
+    [8, -8],
+    [8, -6],
+    [8, -3],
+    [8, -1],
+    [9, -8],
+    [9, -6],
+    [9, -3],
+    [9, -1],
+  ],
+  fighter: [
+    [7, 7],
+    [7, 8],
+    [9, 7],
+    [9, 8],
+    [11, 7],
+    [11, 8],
+    [13, 7],
+    [13, 8],
+    [15, 7],
+    [15, 8],
+  ],
+  frigate: [
+    [6, -11],
+    [7, -11],
+    [7, -6],
+    [7, -2],
+    [7, 2],
+    [7, 6],
+    [8, -6],
+    [8, -2],
+    [8, 2],
+    [8, 6],
+  ],
+  recon: [
+    [6, -9],
+    [6, -7],
+    [6, 1],
+    [7, -9],
+    [7, -7],
+    [7, 1],
+    [8, -5],
+    [8, -1],
+    [9, -5],
+    [9, -1],
+  ],
+  mirage: [
+    [6, -8],
+    [6, -5],
+    [7, -8],
+    [7, -5],
+    [7, -2],
+    [7, 1],
+    [7, 4],
+    [8, -2],
+    [8, 1],
+    [8, 4],
+  ],
+  engineer: [
+    [4, -6],
+    [4, 0],
+    [4, 2],
+    [5, -6],
+    [5, 0],
+    [5, 2],
+    [6, -2],
+    [6, 4],
+    [7, -2],
+    [7, 4],
+  ],
+  lancer: [
+    [3, -13],
+    [3, -6],
+    [3, -1],
+    [3, 3],
+    [4, -13],
+    [4, -11],
+    [4, -6],
+    [4, -1],
+    [4, 3],
+    [5, -11],
+  ],
+  harpoon: [
+    [4, -13],
+    [4, -9],
+    [4, -5],
+    [5, -13],
+    [5, -9],
+    [5, -5],
+    [6, 0],
+    [7, 0],
+    [7, 3],
+    [8, 3],
+  ],
+  aegis: [
+    [6, -9],
+    [7, -9],
+    [7, -6],
+    [7, -2],
+    [7, 2],
+    [7, 6],
+    [8, -6],
+    [8, -2],
+    [8, 2],
+    [8, 6],
+  ],
+  prism: [
+    [2, -9],
+    [3, -9],
+    [4, -3],
+    [5, -3],
+    [6, -1],
+    [7, -1],
+    [8, 1],
+    [8, 3],
+    [9, 1],
+    [9, 3],
+  ],
+  sapper: [
+    [4, -9],
+    [5, -9],
+    [7, -4],
+    [7, -1],
+    [7, 2],
+    [7, 6],
+    [8, -4],
+    [8, -1],
+    [8, 2],
+    [8, 6],
+  ],
+  breaker: [
+    [5, 4],
+    [5, 6],
+    [5, 1],
+    [6, -8],
+    [6, -5],
+    [6, 4],
+    [6, 6],
+    [6, 1],
+    [7, -8],
+    [7, -5],
+  ],
+  breacher: [
+    [6, -10],
+    [7, -10],
+    [7, -6],
+    [7, -2],
+    [7, 1],
+    [7, 5],
+    [8, -6],
+    [8, -2],
+    [8, 1],
+    [8, 5],
+  ],
+  anchor: [
+    [2, -9],
+    [2, -6],
+    [3, -9],
+    [3, -6],
+    [7, 1],
+    [7, 3],
+    [8, -1],
+    [8, 1],
+    [8, 3],
+    [9, -1],
+  ],
+  oracle: [
+    [4, -3],
+    [5, -1],
+    [5, -3],
+    [6, -1],
+    [6, 1],
+    [7, 1],
+    [9, 3],
+    [9, 5],
+    [10, 3],
+    [10, 5],
+  ],
+  furnace: [
+    [4, -9],
+    [5, -9],
+    [7, -6],
+    [7, -2],
+    [7, 0],
+    [7, 4],
+    [8, -6],
+    [8, -2],
+    [8, 0],
+    [8, 4],
+  ],
+};
+function liveryLayout(lo, sg) {
+  const id = lo.skin ? lo.skin + '|' + lo.hull : lo.hull;
+  if (LIVERY_LAYOUTS.has(id)) return LIVERY_LAYOUTS.get(id);
+  const box = new T.Box3(),
+    shades = new Map();
+  if (lo.skin) {
+    // Garden models are scaled to the base hull. Cache their normalized projection per scale.
+    sg.body.computeBoundingBox();
+    LIVERY_LAYOUTS.set(id, { box: sg.body.boundingBox, shades });
+    return LIVERY_LAYOUTS.get(id);
+  }
+  for (const [x, y, z, shade] of shipVox(lo.hull)) {
+    box.expandByPoint(new T.Vector3((x - 1) * VOX, (y - 1) * VOX, (z - 1) * VOX));
+    box.expandByPoint(new T.Vector3(x * VOX, y * VOX, z * VOX));
+    shades.set(key(x, y, z), shade);
+  }
+  const layout = { box, shades };
+  LIVERY_LAYOUTS.set(id, layout);
+  return layout;
+}
+function liveryBody(sg, layout) {
+  if (sg.liveryBody) return sg.liveryBody;
+  const body = new T.BufferGeometry(),
+    { position, normal, color } = sg.body.attributes;
+  body.setAttribute('position', position);
+  body.setAttribute('normal', normal);
+  const colors = new Float32Array(position.count * 3),
+    uv = new Float32Array(position.count * 2),
+    coords = new Float32Array(position.count * 4);
+  const { min, max } = layout.box;
+  for (let f = 0; f < position.count; f += 6) {
+    // voxGeo emits two triangles per face. Opposite corners locate its original voxel.
+    const cell = axis =>
+      Math.round(
+        (position.array[f * 3 + axis] + position.array[(f + 2) * 3 + axis]) / (2 * VOX) +
+          0.5 -
+          normal.array[f * 3 + axis] / 2,
+      );
+    const shade = layout.shades.get(key(cell(0), cell(1), cell(2)));
+    const bare = shade === 'w' || shade === 'k' || shade === 'm';
+    const light = shade === 'd' ? 0.78 : shade === 'l' ? 0.68 : 1;
+    for (let i = f; i < f + 6; i++) {
+      for (let j = 0; j < 3; j++)
+        colors[i * 3 + j] = bare ? (shade === 'w' ? color.array[i * 3 + j] : shade === 'k' ? 0.07 : 0.42) : light;
+      coords[i * 4] = (2 * (position.getX(i) - min.x)) / (max.x - min.x) - 1;
+      coords[i * 4 + 1] = (2 * (position.getY(i) - min.y)) / (max.y - min.y) - 1;
+      coords[i * 4 + 2] = (2 * (position.getZ(i) - min.z)) / (max.z - min.z) - 1;
+      coords[i * 4 + 3] = Number(bare);
+      uv[i * 2] = bare ? 0.99 : (LIVERY_WIDTH * (position.getX(i) - min.x)) / (max.x - min.x);
+      uv[i * 2 + 1] = bare ? 0.5 : (max.z - position.getZ(i)) / (max.z - min.z);
+    }
+  }
+  body.setAttribute('color', new T.BufferAttribute(colors, 3));
+  body.setAttribute('liveryCoord', new T.BufferAttribute(coords, 4));
+  body.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  sg.liveryBody = body;
+  return body;
+}
+// Approved level-60 finish patterns use undamaged hull coordinates, with the bow at negative Z.
+const SKILL_PATTERNS = {
+  'skill-mining': 'mineral(vFinishCoord.xz)',
+  'skill-fishing': 'skimmer(vFinishCoord.xyz, normalize(vFinishNormal))',
+  'skill-salvage': 'salvage(vFinishCoord.xz)',
+  'skill-engineering': 'joinery(vFinishCoord.xz)',
+  'skill-hacking': 'circuit(vFinishCoord.xz)',
+  'skill-hauling': 'waybill(vFinishCoord.xz)',
+  'skill-piloting': 'intercept(vFinishCoord.xz)',
+};
+const SKILL_FINISH_GLSL = `float ink(float distance, float width) {
+  return 1.0 - smoothstep(width, width + .009, distance);
+}
+float stroke(vec2 p, vec2 a, vec2 b, float width) {
+  vec2 d = b - a;
+  return ink(length(p - a - d * clamp(dot(p-a,d)/dot(d,d),0.,1.)), width);
+}
+float gate(vec2 p, vec2 center) {
+  vec2 d = abs(p-center);
+  return ink(abs(max(d.x,d.y)-.086),.019);
+}
+vec3 circuit(vec2 p) {
+  vec3 c = mix(vec3(.08,.12,.15), vec3(.12,.22,.21),step(.33,abs(p.x)));
+  vec2 a=vec2(-.12,-.54), b=vec2(.19,-.10), d=vec2(-.15,.48);
+  vec2 j=vec2(a.x,-.36), k=vec2(b.x,-.05), m=vec2(d.x,.30);
+  float path=max(max(stroke(p,a,j,.035),stroke(p,j,b,.035)),
+                 max(stroke(p,b,k,.035),max(stroke(p,k,m,.035),stroke(p,m,d,.035))));
+  c=mix(c,vec3(.28,.89,.83),path);
+  // Three solder pads interrupt a continuous etched trace.
+  for(int i=0;i<3;i++) {
+    vec2 center = i==0?a:(i==1?b:d);
+    vec2 delta=abs(p-center);
+    c=mix(c,vec3(.07,.11,.19),ink(max(delta.x,delta.y),.083));
+    c=mix(c,i==2?vec3(.98,.65,.36):vec3(.80,1.,.49),gate(p,center));
+    c=mix(c,vec3(.97,.83,.54),ink(max(delta.x,delta.y),.034));
+  }
+  return c;
+}
+float fish(vec2 p) {
+  float body=ink(abs(p.x)/.075 + abs(p.y)/.15,1.);
+  float tail=step(.105,p.y)*step(p.y,.208)*step(abs(p.x),.85*(p.y-.097));
+  return max(body,tail);
+}
+vec3 skimmer(vec3 p,vec3 n) {
+  float x=abs(p.x), z=p.z;
+  vec3 c=mix(vec3(.13,.38,.43),vec3(.28,.66,.62),clamp(.38+.36*p.y+.20*z,0.,1.));
+  float ribbon=.13+.25*x;
+  c=mix(c,vec3(.85,.80,.93),ink(abs(z-ribbon),.137));
+  float shoal=0.;
+  for(int i=0;i<3;i++){
+    float t=.17+float(i)*.31;
+    shoal=max(shoal,fish(vec2(z-ribbon,(x-t)*1.38)));
+  }
+  c=mix(c,vec3(.17,.12,.27),shoal);
+  float belly=max(step(n.y,-.5),(1.-step(.5,n.y))*(1.-smoothstep(-.36,-.17,p.y)));
+  return mix(c,vec3(.99,.91,.81),belly);
+}
+vec3 intercept(vec2 p) {
+  float sweep=p.y-1.32*abs(p.x);
+  vec3 c=mix(vec3(.16,.24,.54),vec3(.10,.14,.29),step(.34,p.y));
+  c=mix(c,vec3(.94,.95,.87),ink(abs(sweep+.62),.105));
+  c=mix(c,vec3(.40,.75,1.),ink(abs(sweep+.31),.047));
+  if(p.y<-.79) c=vec3(1.,.32,.17);
+  return c;
+}
+vec3 mineral(vec2 p) {
+  // A displaced mineral bed crosses the whole beam. A bright narrow vein follows its footwall.
+  float h=p.y+.44*p.x+.14*abs(p.x+.28)-.10*abs(p.x-.36)+.16*step(.12,p.x);
+  vec3 c=vec3(.17,.16,.21);
+  if(h>-.58) c=vec3(.49,.28,.29);
+  if(h>-.34) c=vec3(.84,.53,.31);
+  if(h>-.15) c=vec3(.24,.42,.40);
+  if(h>.09) c=vec3(.35,.76,.68);
+  if(h>.22) c=vec3(.15,.25,.30);
+  if(h>.53) c=vec3(.21,.19,.25);
+  return mix(c,vec3(.89,.95,.73),ink(abs(h-.205),.024));
+}
+vec3 joinery(vec2 p) {
+  // Alternating plate fingers make the joint readable on the narrowest spine.
+  float split=mod(floor((p.y+.95)/.32),2.)<.5?-.15:.15;
+  float cell=fract((p.y+.95)/.32);
+  float edge=abs(p.x-split);
+  if(abs(p.x)<.15) edge=min(edge,min(cell,1.-cell)*.32);
+  vec3 c=p.x<split?vec3(.87,.85,.72):vec3(.65,.29,.16);
+  c=mix(c,vec3(.19,.15,.16),ink(edge,.022));
+  c=mix(c,vec3(1.,.69,.32),ink(abs(p.x-split-.045),.014)*step(.15,cell)*step(cell,.81));
+  return c;
+}
+vec3 salvage(vec2 p) {
+  vec3 c=vec3(.28,.15,.29);
+  float strap=abs(abs(p.x)-(.13+.35*(p.y+.56)));
+  c=mix(c,vec3(.96,.62,.15),ink(strap,.097));
+  c=mix(c,vec3(.34,.16,.18),ink(strap,.012));
+  // The squared clasp closes the two recovery straps toward the bow.
+  vec2 q=abs(p-vec2(0.,-.38));
+  float clasp=max(q.x/.24,q.y/.146);
+  c=mix(c,vec3(.15,.17,.21),ink(clasp,1.));
+  c=mix(c,vec3(.90,.88,.72),ink(abs(clasp-.85),.13));
+  return c;
+}
+vec3 waybill(vec2 p) {
+  vec3 c=mix(vec3(.67,.17,.12),vec3(.84,.28,.16),step(.39,abs(p.x)));
+  float label=ink(abs(p.y-.04),.33);
+  c=mix(c,vec3(.95,.87,.65),label);
+  float bars=max(ink(abs(p.x+.29),.041),ink(abs(p.x+.14),.019));
+  bars=max(bars,max(ink(abs(p.x+.025),.036),ink(abs(p.x-.13),.015)));
+  bars=max(bars,max(ink(abs(p.x-.24),.030),ink(abs(p.x-.37),.018)));
+  c=mix(c,vec3(.17,.13,.14),bars*ink(abs(p.y-.04),.22));
+  return c;
+}
+`;
+function skillMaterial(id) {
+  const material = new T.MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = shader => {
+    const varyings = 'varying vec4 vFinishCoord; varying vec3 vFinishNormal;\n';
+    shader.vertexShader =
+      'attribute vec4 liveryCoord;\n' +
+      varyings +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n vFinishCoord=liveryCoord; vFinishNormal=normal;',
+      );
+    shader.fragmentShader =
+      varyings +
+      SKILL_FINISH_GLSL +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\n if(vFinishCoord.w<.5) diffuseColor.rgb *= ' + SKILL_PATTERNS[id] + ';',
+      );
+  };
+  material.customProgramCacheKey = () => id;
+  return material;
+}
+function liveryMaterial(id, lo, layout) {
+  const key = id === 'flight-recorder' ? id + '|' + (lo.skin || lo.hull) : id;
+  if (LIVERY_MATERIALS.has(key)) return LIVERY_MATERIALS.get(key);
+  if (Object.hasOwn(SKILL_PATTERNS, id)) {
+    const material = skillMaterial(id);
+    LIVERY_MATERIALS.set(key, material);
+    return material;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const p = canvas.getContext('2d');
+  p.fillStyle = '#ffffff';
+  p.fillRect(0, 0, 512, 512);
+  p.scale(256 * LIVERY_WIDTH, 256);
+  p.translate(1, 1);
+  p.beginPath();
+  p.rect(-1, -1, 2, 2);
+  p.clip();
+  const rect = (color, x, z, w, h) => {
+    p.fillStyle = color;
+    p.fillRect(x, z, w, h);
+  };
+  const line = (color, width, points) => {
+    p.strokeStyle = color;
+    p.lineWidth = width;
+    p.beginPath();
+    points.forEach(([x, z], i) => (i ? p.lineTo(x, z) : p.moveTo(x, z)));
+    p.stroke();
+  };
+  const arc = (color, width, rx, rz, from, to) => {
+    p.strokeStyle = color;
+    p.lineWidth = width;
+    p.beginPath();
+    p.ellipse(0, 0.1, rx, rz, 0, from, to);
+    p.stroke();
+  };
+  switch (id) {
+    case 'flight-recorder': {
+      rect('#d6d2bb', -1, -1, 2, 2);
+      for (const side of [-1, 1]) {
+        rect('#2b383d', side * 0.29, -1, side * 0.71, 2);
+        rect('#fa611c', side * 0.9, -1, side * 0.1, 2);
+        rect('#fa611c', side * 0.31, 0.03, side * 0.69, 0.14);
+      }
+      rect('#fa611c', -1, -1, 2, 0.29);
+      rect('#fa611c', -1, 0.45, 2, 0.1);
+      const box = layout.box;
+      if (!lo.skin) {
+        const w = (2 * VOX) / (box.max.x - box.min.x),
+          h = (2 * VOX) / (box.max.z - box.min.z);
+        for (const [x, z] of RECORDER_CELLS[lo.hull] || [])
+          for (const mx of [x, 1 - x]) {
+            rect(
+              '#ffe9b0',
+              (((mx - 1) * VOX - box.min.x) * w) / VOX - 1,
+              (((z - 1) * VOX - box.min.z) * h) / VOX - 1,
+              w,
+              h,
+            );
+          }
+      } else
+        for (const side of [-1, 1])
+          for (let i = 0; i < 5; i++) rect('#ffe9b0', side * 0.23, -0.54 + i * 0.22, side * 0.15, 0.036);
+      break;
+    }
+    case 'sounding-line':
+      rect('#125b63', -1, -1, 2, 2);
+      rect('#39bfa8', -1, -1, 2, 0.22);
+      for (const side of [-1, 1]) {
+        rect('#c2fadc', side * 0.27, -0.75, side * 0.032, 1.52);
+        for (let i = 0; i < 8; i++)
+          rect('#c2fadc', side * 0.28, -0.71 + i * 0.2, side * (i === 3 ? 0.29 : 0.17), 0.028);
+      }
+      break;
+    case 'redshift':
+      rect('#701332', -1, -1, 2, 2);
+      for (const side of [-1, 1])
+        for (const [offset, width, color] of [
+          [-0.47, 0.16, '#ff4529'],
+          [-0.18, 0.07, '#ff5238'],
+          [-0.61, 0.023, '#ffba83'],
+        ]) {
+          const z = offset + side * 0.1;
+          line(color, width, [
+            [0, z],
+            [side * 1.1, z + 0.94],
+          ]);
+        }
+      break;
+    case 'night-survey':
+      rect('#302e63', -1, -1, 2, 2);
+      for (const side of [-1, 1]) {
+        const stars = [
+          [0.11, -0.64],
+          [0.23, -0.2],
+          [0.13, 0.05],
+          [0.55, 0.27],
+          [0.82, 0.52],
+          [0.28, 0.72],
+        ].map(([x, z]) => [x * side, z]);
+        line('#98adcf', 0.018, stars.slice(0, 5));
+        line('#98adcf', 0.018, [stars[3], stars[5]]);
+        p.fillStyle = '#f5edd4';
+        for (const [x, z] of stars) {
+          p.beginPath();
+          p.arc(x, z, 0.036, 0, Math.PI * 2);
+          p.fill();
+        }
+      }
+      break;
+    case 'event-horizon':
+      rect('#21182c', -1, -1, 2, 2);
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 - 0.19;
+        arc('#f9b347', 0.071, 0.76, 0.58, a + 0.09, a + 2.01);
+        arc('#e2a659', 0.016, 0.65, 0.5, a + 0.33, a + 1.18);
+      }
+      break;
+    default:
+      return null;
+  }
+  const texture = new T.CanvasTexture(canvas);
+  const mat =
+    id === 'event-horizon'
+      ? new T.MeshPhongMaterial({ map: texture, vertexColors: true, specular: 0x9a61ce, shininess: 24 })
+      : new T.MeshLambertMaterial({ map: texture, vertexColors: true });
+  LIVERY_MATERIALS.set(key, mat);
+  return mat;
+}
+function dressShip(root, lo, id) {
+  const sg = root.userData.visualShip,
+    layout = liveryLayout(lo, sg),
+    material = liveryMaterial(id, lo, layout);
+  if (!material) return;
+  root.children[0].geometry = liveryBody(sg, layout);
+  root.children[0].material = root.userData.visualMaterial = root.userData.liveryMaterial = material;
+}
+
+// Preview draws on demand into a separate canvas. The networked ship only changes on server confirmation.
+let liveryPreviewKey = '';
+function drawLiveryPreview(id) {
+  const canvas = $('#livery-preview'),
+    turn = G.liveryTurn || 0;
+  const previewKey = JSON.stringify([me.lo, id, turn]);
+  if (liveryPreviewKey === previewKey) return;
+  const renderer = hangarArtRenderer(),
+    model = buildShip(me.lo, ALLYC, 0, id);
+  const stage = new T.Scene();
+  stage.add(model, new T.HemisphereLight(0xffffff, 0x8894a8, 2.4));
+  const lamp = new T.DirectionalLight(0xffefdb, 2.3);
+  lamp.position.set(-3, 6, -4);
+  stage.add(lamp);
+  const geo = model.children[0].geometry;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const angle = (turn * Math.PI) / 4 - 0.66;
+  model.scale.setScalar(1);
+  const camera = frameArtCamera(
+    geo.boundingBox.min.toArray(),
+    geo.boundingBox.max.toArray(),
+    [Math.sin(angle), 1, -Math.cos(angle)],
+    canvas.width,
+    canvas.height,
+  );
+  renderer.outputColorSpace = T.LinearSRGBColorSpace;
+  renderer.setSize(canvas.width, canvas.height, false);
+  renderer.render(stage, camera);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(renderer.domElement, 0, 0);
+  model.userData.eng.material.dispose();
+  liveryPreviewKey = previewKey;
+}
+function renderCosmetics() {
+  const catalog = N.liveryCatalog || [],
+    equipped = me.equippedLivery ?? N.acct?.equippedLivery ?? '';
+  const selected = G.previewLivery ?? equipped,
+    choice = $('#livery-choice'),
+    apply = $('#livery-apply');
+  const items = [{ id: '', name: 'Saved hull finish' }, ...catalog];
+  const owns = id => !id || me.skillLiveries?.includes(id) || N.acct?.testerLiveries?.some(item => item.id === id);
+  const options = items.map(
+    item =>
+      new Option(item.name + ' · ' + (item.id === equipped ? 'Equipped' : owns(item.id) ? 'Owned' : 'Locked'), item.id),
+  );
+  choice.replaceChildren(...options);
+  choice.value = selected;
+  const item = catalog.find(item => item.id === selected);
+  $('#livery-detail').textContent = item?.skill
+    ? 'Reach ' + item.skill[0].toUpperCase() + item.skill.slice(1) + ' level 60.'
+    : item
+      ? (item.rarity ? item.rarity + ' · ' : '') +
+        'Playtest reward · ' +
+        item.hours +
+        ' hours and ' +
+        item.receipts +
+        ' feedback ' +
+        (item.receipts === 1 ? 'submission' : 'submissions')
+      : 'Use each hull’s saved paint and trim.';
+  $('#livery-hull').textContent = HULLS[me.lo.hull].name + ' · Preview';
+  $('#livery-preview').setAttribute(
+    'aria-label',
+    (item?.name || 'Saved hull finish') + ' on ' + HULLS[me.lo.hull].name,
+  );
+  apply.disabled = !N.ok || !dockedAtHub() || G.liveryPending || selected === equipped || !owns(selected);
+  apply.textContent = G.liveryPending
+    ? 'Saving…'
+    : selected === equipped
+      ? 'Equipped'
+      : !owns(selected)
+        ? 'Locked'
+        : selected
+          ? 'Equip across fleet'
+          : 'Restore saved finish';
+  drawLiveryPreview(selected);
+}
+$('#livery-choice').addEventListener('change', e => {
+  G.previewLivery = e.target.value;
+  $('#livery-status').textContent = '';
+  renderCosmetics();
+});
+$('#livery-rotate').addEventListener('click', () => {
+  G.liveryTurn = ((G.liveryTurn || 0) + 1) % 8;
+  renderCosmetics();
+});
+$('#livery-apply').addEventListener('click', () => {
+  if (!N.ok || !dockedAtHub() || G.liveryPending) return;
+  const id = $('#livery-choice').value;
+  G.liveryPending = true;
+  send({ t: 'equipLivery', id });
+  renderCosmetics();
+});
 function dockingGuidance() {
-  if (!P?.alive || G.sector !== 'hub') return null;
-  const cargo = S.VAULT_KEYS.some(k => (me.cargo || {})[k] > 0),
-    occupied = G.ships.filter(s => s !== P && s.alive && s.park).map(s => s.park - 1);
+  if (!P?.alive || G.sector !== 'hub' || P.park || G.confirmedDock) return null;
+  const cargo = S.VAULT_KEYS.some(k => (me.cargo || {})[k] > 0);
   const d = QUB3_GUIDANCE.docking(S, {
     pos: P.pos,
     velocity: P.vel,
-    lo: P.lo,
+    orientation: P.q,
     gear: G.gearDown,
     engineOff: G.engineOff,
     park: P.park,
     cargo,
     requested: G.gearDown,
-    padIndex: G.dockPad,
-    occupied,
   });
-  if (!d) {
-    G.dockPad = null;
-    return null;
-  }
-  if (!cargo && !G.gearDown && !P.park && firstOuting().destination === 'haven') return null;
-  G.dockPad = d.pad;
+  if (!d) return null;
   const key = a => (PAD.active ? padName(BP[a]) : keyName(BK[a]));
-  d.hint =
-    d.phase === 'brake'
-      ? `${key('brake')} brake · below 10 m/s`
-      : d.phase === 'gear'
-        ? `${key('gear')} lower gear`
-        : d.phase === 'shutdown'
-          ? `${key('engine')} engines off to settle`
-          : d.phase === 'restart'
-            ? `${key('engine')} restart · ${key('brake')} brake`
-            : d.phase === 'descend'
-              ? `${key('down')} descend · ${key('brake')} brake`
-              : d.phase === 'climb'
-                ? `${key('up')} climb above deck`
-                : d.phase === 'parked'
-                  ? `${key('engine')} restart to lift off`
-                  : d.action;
+  if (d.phase === 'gear') d.hint = key('gear') + ' lower gear';
+  else if (d.phase === 'brake' && !G.engineOff) d.hint = key('brake') + ' · ' + d.action;
+  else d.hint = d.action;
   return d;
-}
-function dockingVisual(d) {
-  const marker = havenGroup?.getObjectByName('docking-guide');
-  if (!marker) return;
-  marker.visible = !!d;
-  if (!d) return;
-  const b = S.HUB_PADS[d.pad];
-  marker.position.set(b.x, 2.6, b.z);
-  marker.material.color.set(d.phase === 'brake' || d.phase === 'restart' ? 0xffc077 : 0x9effdf);
 }
 // Camera-space cockpit. The five projections use live game state, not sampled DOM text.
 let cockpitClock = 0;
@@ -3940,6 +5164,7 @@ function cockpitReadouts() {
     used,
     cap: G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit),
     cargo: keys.slice(0, 3).map(k => nmItem(k) + ' ' + cargo[k]),
+    orderGoal: G.pinnedOrder ? orderGoalText(dockedAtHub()) : '',
     skill: (activeSkill === 'fishing' ? 'Fishing' : 'Mining') + ' ' + level + ' / ' + progress + '%',
     tool: G.tool ? (myRig() ? 'FISHING RIG' : 'MINING LASER') : 'WEAPONS',
     fish: G.fish,
@@ -4092,9 +5317,7 @@ function cockpitInstruments() {
       text(d.keys.engine + '  ENGINE ' + (d.engineOff ? 'OFF' : 'ON'), 32, 398, 28, d.engineOff ? amber : cyan);
       text(d.keys.gear + '  GEAR ' + (d.gearDown ? 'DOWN' : 'UP'), w - 310, 398, 28, d.gearDown ? amber : dim);
       wrap(
-        d.park
-          ? 'BERTH ' + d.park + ' / SECURED'
-          : d.landing || d.keys.brake + ' BRAKE  ·  ' + d.keys.view + ' CHANGE VIEW',
+        d.park ? 'HUB RING / DOCKED' : d.landing || d.keys.brake + ' BRAKE  ·  ' + d.keys.view + ' CHANGE VIEW',
         h - 44,
         23,
         dim,
@@ -4107,7 +5330,7 @@ function cockpitInstruments() {
       const gates = G.sector ? S.SECTORS[G.sector].gates : [];
       let y = 211;
       if (d.dock) {
-        text('BERTH ' + String(d.dock.number).padStart(2, '0') + ' / ' + d.dock.distance + ' m', 32, 211, 30, cyan);
+        text('HUB RING / ' + d.dock.distance + ' m', 32, 211, 30, cyan);
         wrap(d.dock.hint, 254, 27, white, w - 64, 2);
       } else if (d.route) {
         text('HAVEN ROUTE ' + d.route.step + '/3 / ' + d.route.distance + ' m', 32, 211, 30, cyan);
@@ -4123,7 +5346,8 @@ function cockpitInstruments() {
       text(d.used + ' / ' + d.cap, 32, 135, 62);
       text('HOLD', w - 188, 135, 30, dim);
       let y = 182;
-      for (const item of d.cargo.slice(0, 2)) {
+      if (d.orderGoal) y = wrap(d.orderGoal, y, 30, amber, w - 64, 1) + 3;
+      for (const item of d.cargo.slice(0, d.orderGoal ? 1 : 2)) {
         y = wrap(item, y, 30, cyan, w - 64, 1) + 3;
       }
       if (!d.cargo.length) text('CARGO HOLD EMPTY', 32, y, 30, dim);
@@ -4162,8 +5386,10 @@ let AC = null,
   NB = null,
   ENG = null;
 const lastS = {};
-// One repeating playlist, uninterrupted by menus, sectors, or matches.
-const MUSIC_TRACKS = S.MUSIC_TRACKS;
+// Docking temporarily interrupts the flight playlist without consuming its shuffle queue.
+const MUSIC_TRACKS = S.MUSIC_TRACKS.filter(track => !track.docked);
+const dockMusic = S.MUSIC_TRACKS.find(track => track.docked);
+let flightMusicPosition = 0;
 let shuffleQueue = null;
 function nextMusicIndex() {
   if (!me.set.shuffleMusic) return (musicIndex + 1) % MUSIC_TRACKS.length;
@@ -4186,17 +5412,19 @@ let menuMusic = null,
   musicBlocked = false;
 function updateMusicReadout() {
   const title = $('#music-track');
-  const name = MUSIC_TRACKS[musicIndex].title,
+  const name = (menuMusic?.loop ? dockMusic : MUSIC_TRACKS[musicIndex]).title,
     playing = menuMusic && !menuMusic.paused;
   if (title) {
     title.textContent = name;
+    $('#next-track').disabled = !!menuMusic?.loop;
     $('#music-state').textContent = playing ? 'Now playing' : 'Selected track';
   }
   $('#hud-song').textContent = name;
-  $('#hud-music-mode').textContent = me.set.shuffleMusic ? 'Shuffle' : 'Loop';
+  $('#hud-music-mode').textContent = !menuMusic?.loop && me.set.shuffleMusic ? 'Shuffle' : 'Loop';
   $('#hud-music').hidden = !playing;
 }
 function nextMusicTrack() {
+  if (menuMusic?.loop) return;
   musicIndex = nextMusicIndex();
   musicPending = null;
   if (menuMusic) menuMusic.src = MUSIC_TRACKS[musicIndex].src;
@@ -4205,6 +5433,16 @@ function nextMusicTrack() {
 }
 function syncMusic() {
   if (!menuMusic) return;
+  const docked = dockedAtHub();
+  if (docked !== menuMusic.loop) {
+    if (docked) flightMusicPosition = menuMusic.currentTime;
+    menuMusic.loop = docked;
+    menuMusic.src = (docked ? dockMusic : MUSIC_TRACKS[musicIndex]).src;
+    menuMusic.currentTime = docked ? 0 : flightMusicPosition;
+    musicPending = null;
+    musicBlocked = false;
+    updateMusicReadout();
+  }
 
   const muted = me.set.bgMute && (document.hidden || !document.hasFocus());
   menuMusic.volume = clamp(me.set.master * me.set.music, 0, 1);
@@ -4337,6 +5575,15 @@ function noise(dur, vol, ft, f0, f1, o = {}) {
   src.stop(t + dur + 0.05);
 }
 const SFX = {
+  whaleSong: v => {
+    voice('sine', 93, 141, 2.2, 0.11 * v, { rev: 0.7 });
+    voice('sine', 186, 226, 1.5, 0.027 * v, { at: 0.18, rev: 0.6 });
+    voice('sine', 135, 69, 2.6, 0.08 * v, { at: 1.4, rev: 0.7 });
+  },
+  whaleAlarm: v => {
+    voice('triangle', 110, 43, 1.4, 0.12 * v, { ff: 280, rev: 0.5 });
+    voice('sine', 77, 37, 1.8, 0.13 * v, { rev: 0.6 });
+  },
   mine: v => {
     noise(0.07, 0.16 * v, 'bandpass', 1400, 700, { q: 4 });
     voice('triangle', 520, 380, 0.07, 0.03 * v);
@@ -4450,11 +5697,11 @@ const SFX = {
     voice('sine', 1050, 1050, 0.12, 0.06, { at: 0.07 });
   },
 };
-function sfx(k, pos) {
+function sfx(k, pos, range = 700) {
   if (!AC || !SFX[k]) return;
   let v = 1;
   if (pos) {
-    v = clamp(1 - pos.distanceTo(cam.position) / 700, 0, 1);
+    v = clamp(1 - pos.distanceTo(cam.position) / range, 0, 1);
     if (v <= 0.02) return;
   }
   const now = AC.currentTime;
@@ -4615,16 +5862,188 @@ const fwdOf = S.fwdOf,
   _col = new T.Color();
 const TYPECOL = { Laser: '#9ff4ff', Kinetic: '#ffd27a', Explosive: '#ff8a3d', Mixed: '#c9a2ff' };
 const wsfx = w => (w.rocket ? 'rocket' : w === WEAPONS.mag ? 'mag' : w === WEAPONS.kinetic ? 'kinetic' : 'laser');
-function makeTrail(team) {
+function updateTrailColors(s) {
+  const colors = s.trail.l.geometry.attributes.color;
+  const recipe = S.TRAILS[s.lo.trail];
+  const core = new T.Color(recipe?.core ?? teamCol(s));
+  const edge = recipe ? new T.Color(recipe.edge) : core;
+  const sample = new T.Color();
+  for (let i = 0; i < colors.count; i++) {
+    const age = i / colors.count;
+    sample
+      .copy(core)
+      .lerp(edge, Math.min(1, age * 3))
+      .multiplyScalar((1 - age) ** 1.5 * 0.7);
+    colors.setXYZ(i, sample.r, sample.g, sample.b);
+  }
+  colors.needsUpdate = true;
+}
+// Local and observed ships share the same effect, anchored to the hull's exhaust socket.
+const plumeTransform = new T.Object3D(),
+  plumeColor = new T.Color();
+function buildAchievementPlume(def) {
+  const group = new T.Group(),
+    shape = def.shape;
+  const count = { cinder: 24, shoal: 21, bits: 39, rings: 8, stitch: 4, aurora: 16 }[shape];
+  const geometry =
+    shape === 'rings'
+      ? new T.TorusGeometry(1, 0.055, 4, 24)
+      : shape === 'shoal' || shape === 'aurora'
+        ? new T.OctahedronGeometry(1)
+        : new T.BoxGeometry(1, 1, 1);
+  const material = new T.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.88,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const particles = new T.InstancedMesh(geometry, material, count);
+  particles.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  particles.frustumCulled = false;
+  group.add(particles);
+  const core = new T.Color(def.core),
+    edge = new T.Color(def.edge);
+  const ribbons = [];
+  if (shape === 'stitch' || shape === 'aurora') {
+    const n = 32,
+      lanes = shape === 'stitch' ? 2 : 3;
+    for (let lane = 0; lane < lanes; lane++) {
+      const strip = new T.BufferGeometry(),
+        colors = [],
+        indices = [];
+      const positions = new T.BufferAttribute(new Float32Array(6 * (n + 1)), 3).setUsage(T.DynamicDrawUsage);
+      for (let i = 0; i <= n; i++) {
+        const u = i / n;
+        plumeColor
+          .copy(core)
+          .lerp(edge, shape === 'stitch' ? Math.min(1, u * 8) : (lane + u) / lanes)
+          .multiplyScalar(1 - u);
+        for (let side = 0; side < 2; side++) colors.push(plumeColor.r, plumeColor.g, plumeColor.b);
+        if (i < n) {
+          const a = 2 * i;
+          indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      strip.setAttribute('position', positions);
+      strip.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+      strip.setIndex(indices);
+      const mesh = new T.Mesh(
+        strip,
+        new T.MeshBasicMaterial({
+          vertexColors: true,
+          side: T.DoubleSide,
+          transparent: true,
+          opacity: shape === 'stitch' ? 0.87 : 0.56,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+          toneMapped: false,
+        }),
+      );
+      mesh.frustumCulled = false;
+      group.add(mesh);
+      ribbons.push(positions);
+    }
+  }
+  group.userData = { particles, ribbons, core, edge, shape };
+  return group;
+}
+function updateAchievementPlume(s, engine) {
+  const def = S.TRAILS[s.lo.trail];
+  if (!def?.shape) return;
+  let plume = s.mesh.userData.achievementPlume;
+  if (!plume) {
+    plume = s.mesh.userData.achievementPlume = buildAchievementPlume(def);
+    plume.position.copy(engine.position);
+    s.mesh.add(plume);
+  }
+  plume.visible = engine.visible && s.mesh.visible;
+  if (!plume.visible) return;
+  const { particles, ribbons, core, edge, shape } = plume.userData;
+  const t = G.t,
+    power = s.boosting ? 1.8 : 0.62 + 0.38 * Math.max(0, s.thr);
+  const length = 5.4 * power,
+    width = 0.73 * Math.sqrt(power),
+    transform = plumeTransform;
+  for (let lane = 0; lane < ribbons.length; lane++) {
+    const positions = ribbons[lane],
+      n = positions.count / 2 - 1;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n,
+        phase = u * 13 - t * 3;
+      const x =
+        shape === 'stitch'
+          ? (lane ? 1 : -1) * Math.sin(phase) * width * (0.25 + u)
+          : Math.sin(u * 10 - t * 2 + lane * 0.55) * width * (0.25 + u);
+      const y =
+        shape === 'stitch' ? (lane ? 1 : -1) * Math.cos(phase) * width * 0.11 : (lane - 1) * width * (0.12 + u * 0.4);
+      const w = width * (shape === 'stitch' ? 0.1 : 0.27) * (1 - 0.7 * u);
+      positions.setXYZ(i * 2, x, y - w, length * u);
+      positions.setXYZ(i * 2 + 1, x + 0.5 * w, y + w, length * u);
+    }
+    positions.needsUpdate = true;
+  }
+  for (let i = 0; i < particles.count; i++) {
+    let u = (t * 0.48 + i / particles.count) % 1,
+      x = 0,
+      y = 0,
+      z = 0,
+      size = 0.1;
+    transform.rotation.set(0, 0, 0);
+    if (shape === 'rings') {
+      size = width * (0.24 + 1.25 * u);
+      transform.scale.setScalar(size);
+    } else if (shape === 'cinder') {
+      u = (t * (0.42 + 0.08 * Math.sin(i)) + i * 0.618) % 1;
+      x = Math.cos(i * 2.4) * width * 2 * u;
+      y = Math.sin(i * 2.4) * width * 1.7 * u - u * u * 0.65;
+      transform.rotation.set(i + t, i * 2 + t * 1.9, i * 3);
+      transform.scale.setScalar((0.1 + 0.055 * (i % 3)) * (1 - u * 0.8));
+    } else if (shape === 'shoal') {
+      const school = Math.floor(i / 3),
+        member = (i % 3) - 1;
+      u = (t * 0.37 + school / 7) % 1;
+      x = Math.sin(u * 7 + school) * width * (0.16 + u) * 1.5 + member * width * 0.2;
+      y = Math.cos(u * 7 + school) * width * u * 0.6 + member * 0.1;
+      z = member * 0.16;
+      size = 0.105 * (1 - u * 0.75);
+      transform.scale.set(size * 1.2, size, size * 1.9);
+    } else if (shape === 'bits') {
+      const lane = (i % 3) - 1,
+        step = Math.floor(i / 3);
+      u = (t * 0.46 + (step + (lane + 1) * 0.32) / 13) % 1;
+      x = lane * width * (0.28 + 0.7 * u);
+      y = lane * width * 0.18;
+      transform.scale.set(0.1, 0.072, (step + i) % 5 === 0 ? 0.001 : length * 0.045);
+    } else if (shape === 'stitch') {
+      u = (((t * 3) % (Math.PI * 2)) + i * Math.PI * 2) / 13;
+      transform.rotation.z = 0.65;
+      size = u < 1 ? (1 - u) * 0.15 : 0;
+      transform.scale.set(size * 1.5, size, size);
+    } else {
+      u = (t * 0.27 + i * 0.618) % 1;
+      x = Math.sin(u * 10 - t * 2 + i * 0.7) * width * (0.25 + u) * 1.4;
+      y = Math.cos(i * 2.4) * width * (0.22 + u);
+      size = (1 - u) * 0.09;
+      transform.scale.set(size, size * 1.45, size);
+    }
+    transform.position.set(x, y, u * length + z);
+    transform.updateMatrix();
+    particles.setMatrixAt(i, transform.matrix);
+    plumeColor
+      .copy(core)
+      .lerp(edge, shape === 'stitch' || shape === 'aurora' ? 0 : i % 3 ? 0.86 : 0.18)
+      .multiplyScalar(Math.max(0, 1 - u));
+    particles.setColorAt(i, plumeColor);
+  }
+  particles.instanceMatrix.needsUpdate = true;
+  particles.instanceColor.needsUpdate = true;
+}
+function makeTrail() {
   const n = 28,
     pos = new Float32Array(n * 3),
     col = new Float32Array(n * 3),
-    g = new T.BufferGeometry(),
-    c = new T.Color(team ? ENEMYC : ALLYC);
-  for (let i = 0; i < n; i++) {
-    const k = (1 - i / n) ** 1.5 * 0.7;
-    col.set([c.r * k, c.g * k, c.b * k], i * 3);
-  }
+    g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
   g.setAttribute('color', new T.BufferAttribute(col, 3));
   const l = new T.Line(
@@ -4644,6 +6063,13 @@ function disposeMesh(m) {
   scene.remove(m);
   const e = m.userData && m.userData.eng;
   if (e) e.material.dispose();
+  const plume = m.userData?.achievementPlume;
+  if (plume)
+    for (const child of plume.children) {
+      if (child.isInstancedMesh) child.dispose();
+      child.geometry.dispose();
+      child.material.dispose();
+    }
 } // geometry is cached and shared
 function addShip(info) {
   const s = S.newShip({
@@ -4653,6 +6079,7 @@ function addShip(info) {
     lo: info.lo,
     up: info.up || {},
     human: info.human,
+    livery: info.livery || '',
     rating: info.rating,
     buf: [],
   });
@@ -4685,11 +6112,12 @@ function addShip(info) {
   s.stage = 0;
   s.prot = info.prot || 0;
   s.protLeft = s.protSpan = s.prot;
-  s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s));
+  s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s), 0, s.livery);
   updateHullMounts(s);
   s.mesh.visible = s.alive;
   scene.add(s.mesh);
-  s.trail = makeTrail(s.team === G.myTeam ? 0 : 1);
+  s.trail = makeTrail();
+  updateTrailColors(s);
   s.trail.l.visible = s.alive;
   resetTrail(s);
   s.shimmer = new T.Sprite(
@@ -4711,7 +6139,7 @@ function addShip(info) {
 function remesh(s, stage) {
   const old = s.mesh,
     prev = s.stage || 0;
-  s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s), stage);
+  s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s), stage, s.livery);
   s.mesh.position.copy(s.pos);
   s.mesh.quaternion.copy(s.q);
   updateHullMounts(s);
@@ -4988,10 +6416,13 @@ function obClear() {
   if (G.ghIds) G.ghIds.clear();
 }
 function cleanup() {
+  clearWhaleView();
   peachFieldClear();
   stopFreecam(false);
   const b = $('#forfeit');
-  G.dockPad = null;
+  setConfirmedDock(0);
+  G.postBook = null;
+  G.postRead = 0;
   G.leaveArm = 0;
   b.classList.remove('armed');
   delete b.dataset.label;
@@ -5155,13 +6586,31 @@ function onMsg(m) {
       }
       if (m.msg) notice(m.msg);
       break;
+    case 'orderBook':
+      if (!dockedAtHub() || (m.orderId || null) !== (exchangeView === 'pinned' ? G.pinnedOrder?.id : null)) break;
+      G.postBook = m;
+      if (m.orderId) saveOrderGoal(m.rows[0] || { ...G.pinnedOrder, left: 0 });
+      renderPostRows();
+      break;
     case 'cg':
+      for (const k of ['finishes', 'bait', 'tradeSeq', 'wreckTrip']) if (m[k] !== undefined) me[k] = m[k];
       if (m.project) {
         me.project = m.project;
         renderProjects();
       }
       me.vault = m.vault;
       me.cargo = m.cargo;
+      if (m.receipt) {
+        G.dockReceipt = m.receipt;
+        G.dockReceipt.canister = Object.keys(m.receipt.items).find(k => S.PAINT_CASES[k]);
+        $('#receipt-items').textContent =
+          'Moved to your vault · ' +
+          Object.entries(m.receipt.items)
+            .map(([k, n]) => n.toLocaleString() + ' × ' + postName(k))
+            .join(', ');
+        $('#receipt-xp').textContent = '+' + m.receipt.xp.toLocaleString() + ' Hauling XP';
+      }
+      renderDockReceipt();
       if (m.flog) me.flog = m.flog;
       if (typeof m.credits === 'number') me.credits = m.credits;
       applySkills(m.skills);
@@ -5188,6 +6637,10 @@ function onMsg(m) {
       if (P && m.st && G.sector) P.st = Object.assign({}, P.st, m.st);
       if ($('#station').classList.contains('on')) renderStation();
       if ($('#skills').classList.contains('on')) renderSkills();
+      if ($('#menu.on')) {
+        renderJourney();
+        renderManifest();
+      }
       break;
     case 'hk':
       openHack(m);
@@ -5212,8 +6665,7 @@ function onMsg(m) {
       break;
     case 'rimwarn': {
       const nm = k => S.NAMES2[k] || (S.CRAFT[k] && S.CRAFT[k].name) || k,
-        cg = Object.entries(m.cargo || {}).map(([k, n]) => `${n} ${nm(k)}`),
-        ft = (m.fit || []).map(nm);
+        cg = Object.entries(m.cargo || {}).map(([k, n]) => `${n} ${nm(k)}`);
       const was = G.rimWarn;
       G.rimWarn = {
         to: m.to,
@@ -5221,9 +6673,8 @@ function onMsg(m) {
         okAt: was && was.okAt,
         lines: [
           cg.length ? `Cargo: ${cg.join(', ')}` : 'Cargo: empty',
-          ft.length ? `Fitted: ${ft.join(', ')}` : 'Fitted: no crafted modules',
-          `If your ship is destroyed you lose all of it (about ${m.v || 0} cr). Your vault is safe.`,
-          'You respawn at the Hub station in a standard ship.',
+          `If destroyed, you drop the entire hold (about ${m.v || 0} cr).`,
+          'You return to the Hub with your fitted modules. Your vault is safe.',
         ],
       };
       break;
@@ -5241,7 +6692,30 @@ function onMsg(m) {
       G.inv = { code: m.code, from: m.from, until: performance.now() + 20000 };
       chatAdd('', `${m.from} invited you to their party. Press ${keyName(BK.accept)} within 20 s to join.`);
       break;
+    case 'testerLiveries': {
+      if (!N.acct) break;
+      N.acct.testerLiveries = m.owned;
+      if (G.htab === 'cosmetics' && $('#hangar').classList.contains('on')) renderCosmetics();
+      const msg = 'Tester livery earned: ' + m.added.join(', ');
+      if (G.state === 'match') centerMsg('', msg, 4);
+      else notice(msg);
+      break;
+    }
+    case 'liveryEquipped':
+      me.equippedLivery = m.id;
+      G.liveryPending = false;
+      $('#livery-status').textContent =
+        m.error || (m.id ? 'Livery equipped across your fleet.' : 'Saved hull finish restored.');
+      if (G.htab === 'cosmetics' && $('#hangar').classList.contains('on')) renderCosmetics();
+      if (G.state === 'menu') rebuildPreview();
+      break;
     case 'note':
+      if (m.loss) {
+        me.lastRimLoss = m.loss;
+        renderRimReceipt();
+        show('menu');
+        break;
+      }
       if (bigNote(m.msg)) break;
       if ($('#station').classList.contains('on')) {
         G.stationNote = m.msg;
@@ -5279,8 +6753,12 @@ function onMsg(m) {
       }
       N.tok = m.token;
       N.pid = m.pid;
+      G.pinnedOrder = store.get('qub3_order_goal_' + N.pid, null);
       N.online = m.online;
       N.acct = m.acct || null;
+      N.liveryCatalog = m.liveryCatalog || [];
+      G.previewLivery = null;
+      G.liveryPending = false;
       if (m.token || !m.acct) store.set('qub3_tok', m.token);
       applyProf(m.prof, true);
       netStatus();
@@ -5597,6 +7075,7 @@ function startMatch(m) {
   P.vqprev.copy(P.q);
   for (const s of G.ships) for (let st = 1; st < 4; st++) shipGeo(s.lo, teamCol(s), st); // damage stages built now, not mid-fight
   peachFieldStart(m);
+  syncWhaleView(m.whale);
   for (const a of m.lines || []) {
     const s = G.byId.get(a[0]);
     if (s) fishLine(s, new T.Vector3(a[1], a[2], a[3]), a[4], true);
@@ -5671,6 +7150,7 @@ function applyCmd(s, c, replay) {
     brake: !!(c[8] & 64),
     engineOff: !!(c[8] & 128),
     gearDown: !!(c[8] & 256),
+    throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
   });
   S.collide(
     s,
@@ -5713,6 +7193,11 @@ function reconcile(m) {
   P.engineOff = !!m.eo;
   P.gearDown = !!m.gd;
   P.park = m.park || 0;
+  if (G.confirmedDock !== P.park) {
+    setConfirmedDock(P.park);
+    refreshDockServices();
+    renderJourney();
+  }
   if (m.w) {
     const w = m.w;
     P.heat = w[0];
@@ -5872,6 +7357,7 @@ function onTur(tu) {
 }
 function onSnap(m) {
   const off = m.ts - Date.now();
+  syncWhaleView(m.whale);
   onTur(m.tu);
   onObj(m.ob);
   if (N.off === null || off > N.off) N.off = off;
@@ -6114,6 +7600,7 @@ function onEvent(e) {
       P.engineOff = false;
       P.gearDown = false;
       P.park = 0;
+      setConfirmedDock(0);
       G.engineOff = false;
       G.gearDown = false;
       P.boostE = 1;
@@ -6136,7 +7623,7 @@ function onEvent(e) {
     if (!v) return;
     if (v !== P) v.pos.set(e[3], e[4], e[5]);
     v.vel.set(e[6], e[7], e[8]);
-    killLocal(v, s || null, e[9] || 0);
+    killLocal(v, s || null, e[9] || 0, e[10] === 'whale');
   } else if (k === 'bm') {
     const p = new T.Vector3(e[1], e[2], e[3]),
       me = e[5] === G.myId || e[6] === G.myId,
@@ -6262,11 +7749,17 @@ function onEvent(e) {
         p: t.pos.clone().add(_v.set(rnd(-3, 3), t.r + 2, rnd(-3, 3))),
         col: weak ? '#93a1ad' : TYPECOL[w.type],
       });
+  } else if (k === 'livery') {
+    if (s && s.livery !== e[2]) {
+      s.livery = e[2];
+      remesh(s, s.stage);
+    }
   } else if (k === 'lo') {
     if (!s) return;
     s.up = e[3] || {};
     s.mount = G.sector && e[4] ? S.mountLayout(e[4]) : null;
     S.setLoadout(s, e[2]);
+    updateTrailColors(s);
     if (e[5]) Object.assign(s.st, e[5]);
     s.hp = s.st.hp;
     s.sh = s.st.sh;
@@ -6298,6 +7791,7 @@ function onEvent(e) {
     if (!s) return;
     feedText(s, ' left; an AI pilot took over');
     s.human = false;
+    S.setLoadout(s, s.lo);
     s.name = e[2];
   } else if (k === 'over') {
     const r = G.myTeam ? 1 - e[1] : e[1];
@@ -6305,7 +7799,7 @@ function onEvent(e) {
     G.over = r;
   }
 }
-function killLocal(v, killer, slot) {
+function killLocal(v, killer, slot, swallowed = false) {
   if (!v.alive) return;
   if (v === P && G.peach) {
     peachTrailClear();
@@ -6313,18 +7807,24 @@ function killLocal(v, killer, slot) {
     G.peach.pocket = null;
   }
   v.alive = false;
-  explode(v);
+  if (v === P && G.confirmedDock) {
+    setConfirmedDock(0);
+    refreshDockServices();
+  }
+  if (!swallowed) explode(v);
   v.mesh.visible = false;
   v.shimmer.visible = false;
   v.trail.l.visible = false;
   for (const o of G.ships) if (o.tgt === v) o.tgt = null;
-  addFeed(killer, v);
+  if (swallowed) feedText(v, ' was swallowed by the space whale');
+  else addFeed(killer, v);
   if (killer === P) {
     centerMsg('Kill', v.name, 1.2);
     sfx('kill');
     rumble(0.2, 0.5, 150);
   }
   if (v === P) {
+    if (swallowed) centerMsg('Swallowed', 'The space whale is slipping away', 3);
     rumble(1, 1, 500);
     G.deathPos = P.pos.clone();
     G.deathBy = killer;
@@ -6374,7 +7874,7 @@ function showResults(m) {
     `<p class="big" style="color:${res === 1 ? ALLYC : res === 0 ? ENEMYC : '#e9eff1'}">${title}${m.forfeit ? ' · Forfeit' : ''}</p>
  <div class="delta">${rate}<span class="cr" style="font-size:20px">+${m.cr} credits</span><span>${me.credits} total</span></div>
  <div class="teams">${tbl(myT)}${tbl(1 - myT)}</div>
- <div class="row" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="btn pri" id="again">${m.mode === 'duel' ? 'Return to Hub' : m.trial ? 'Try again' : m.practice && !m.skirmish ? 'Practice again' : 'Queue again'}</button><button class="btn" data-go="hangar">Hangar</button><button class="btn" data-go="menu">Menu</button></div>`;
+ <div class="row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="btn pri" id="again">${m.mode === 'duel' ? 'Return to Hub' : m.trial ? 'Try again' : m.practice && !m.skirmish ? 'Practice again' : 'Queue again'}</button><button class="btn" data-go="menu">Menu</button></div>`;
   G.againMode = m.mode;
   G.againTrial = m.trial || null;
   G.againPractice = m.practice && !m.skirmish ? m.mode : null;
@@ -6429,12 +7929,12 @@ function release() {
 }
 function toggleGear() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
-  if (P.park && G.gearDown) {
-    centerMsg('Landing gear supports the ship', 'Restart engines to lift off before retracting', 2.5);
-    return;
-  }
   G.gearDown = !G.gearDown;
   P.gearDown = G.gearDown;
+  if (!G.gearDown) {
+    setConfirmedDock(0);
+    refreshDockServices();
+  }
   centerMsg(
     G.gearDown ? 'Landing gear down' : 'Landing gear up',
     (PAD.active ? padName(BP.gear) : keyName(BK.gear)) + ' · landing gear',
@@ -6467,7 +7967,7 @@ function takeStick(captureMouse = true) {
   if (el.center.textContent.startsWith('Click')) el.center.textContent = '';
 }
 
-// ---------- pre-match loadout screen: see both wings, swap your own gear
+// ---------- pre-match loadout screen: inspect both wings
 function renderLoadout() {
   const o = $('#loadout');
   if (!P || G.cd <= COUNTDOWN) {
@@ -6489,15 +7989,11 @@ function renderLoadout() {
     if (s.team !== G.myTeam)
       for (const w of [WEAPONS[s.lo.wep], WEAPONS[s.lo.wep2]]) for (const d of DT) mix[d] += (w.mix[d] * w.dmg) / w.rof;
   const tot = mix.l + mix.k + mix.x || 1;
-  const chips = (g, cat, src) =>
-    me.owned[cat]
-      .map(k => `<button class="chip" data-ql="${g}:${k}" aria-pressed="${P.lo[g] === k}">${src[k].name}</button>`)
-      .join('');
   o.querySelector('#lopp').innerHTML =
     `<div class="bhead"><h2>${G.trial ? 'Ship trial · ' + HULLS[G.trial].name : (MODES[G.mode] || MODES.tdm).name}${G.practice && !G.trial && G.mode !== 'duel' ? ' · Practice' : ''}</h2><span class="num" id="lotm" style="font-size:22px"></span></div>
  <div class="lteams">${tb(G.myTeam)}${tb(1 - G.myTeam)}</div>
  <p class="note">Enemy firepower: ${DT.map(d => `<span style="color:${TYPECOL[DTNAME[d]]}">${DTNAME[d]} ${Math.round((mix[d] / tot) * 100)}%</span>`).join(' · ')}. Best counter: <b>${SHIELDS[S.bestShield(mix)].name}</b>${me.owned.shd.includes(S.bestShield(mix)) ? '' : ' (locked)'}.</p>
- <div class="qp"><div class="row4"><b>Ship</b>${chips('hull', 'hull', HULLS)}</div><div class="row4"><b>Primary</b>${chips('wep', 'wep', WEAPONS)}</div><div class="row4"><b>Secondary</b>${chips('wep2', 'wep', WEAPONS)}</div><div class="row4"><b>Shield</b>${chips('shd', 'shd', SHIELDS)}</div></div>`;
+ <p class="note">Dock at the Hub to change your hull or equipment.</p>`;
   o.classList.add('on');
 }
 
@@ -6617,6 +8113,45 @@ function tutUpdate() {
 function cursorR() {
   return Math.min(W, H) * 0.3;
 }
+const THROTTLE_STOP_HOLD_MS = 250;
+function setFlightThrottle(s, dt) {
+  const pressed = K.throttleUpPress || K.throttleDownPress;
+  const input = clamp(
+    Number(!!(act('thrUp') || K.throttleUpPress)) - Number(!!(act('thrDown') || K.throttleDownPress)) - PAD.ly,
+    -1,
+    1,
+  );
+  K.throttleUpPress = K.throttleDownPress = false;
+  const direction = Math.sign(input);
+  if (pressed || direction !== s.throttleStopDir) s.throttleStopDir = 0;
+  if (G.engineOff || act('brake')) {
+    s.thr = 0;
+    s.throttleStopDir = 0;
+    return false;
+  }
+  if (!direction) return false;
+  const now = performance.now();
+  const next = clamp(s.thr + input * dt * 1.3, S.THR_MIN, 1);
+  if (!s.throttleStopDir) {
+    const speed = s.vel.dot(fwdOf(s, _f));
+    const opposesThrottle = s.thr * direction < 0;
+    const crossesNeutral = opposesThrottle && next * direction >= 0;
+    const opposesMotion = speed * direction < -1e-8;
+    if (
+      crossesNeutral ||
+      (Math.abs(speed) < S.THROTTLE_STOP_SPEED && (opposesThrottle || (opposesMotion && (pressed || !s.thr))))
+    ) {
+      s.throttleStopDir = direction;
+      s.throttleStopUntil = now + THROTTLE_STOP_HOLD_MS;
+    }
+  }
+  if (s.throttleStopDir && now < s.throttleStopUntil) {
+    s.thr = 0;
+    return true;
+  }
+  s.thr = next;
+  return false;
+}
 function playerCtl(s, dt) {
   const c = {
       yaw: 0,
@@ -6646,10 +8181,7 @@ function playerCtl(s, dt) {
   c.roll = (act('rollL') ? 1 : 0) - (act('rollR') ? 1 : 0);
   c.strafe = clamp((act('strafeR') ? 1 : 0) - (act('strafeL') ? 1 : 0) + PAD.lx, -1, 1);
   c.lift = (act('up') ? 1 : 0) - (act('down') ? 1 : 0);
-  if (G.engineOff) s.thr = 0;
-  else if (act('thrUp')) s.thr = Math.min(1, s.thr + dt * 1.3);
-  if (act('thrDown')) s.thr = Math.max(S.THR_MIN, s.thr - dt * 1.3);
-  if (PAD.ly) s.thr = clamp(s.thr - PAD.ly * dt * 1.3, S.THR_MIN, 1);
+  c.throttleStop = setFlightThrottle(s, dt);
   c.boost = act('boost');
   c.brake = act('brake');
   if (c.brake) {
@@ -6724,6 +8256,11 @@ const SKB = [
 ];
 // skill presses are latched when they happen, so a tap shorter than a frame still counts
 function latchSkill(code, pad) {
+  if (P?.alive && !G.freecam && !G.hack && G.cd <= 0) {
+    if (pad ? code === 'thrUp' : code === BK.thrUp) K.throttleUpPress = true;
+    if (pad ? code === 'thrDown' : code === BK.thrDown) K.throttleDownPress = true;
+  }
+
   for (const [a, bit] of SKB) if (pad ? a === code : BK[a] === code) G.skLatch |= bit;
   if (pad ? code === 'mode' : BK.mode === code) toggleMode();
   if (pad ? code === 'pov' : BK.pov === code) togglePov();
@@ -6912,7 +8449,7 @@ const fmtRace = t => {
 const RACE_RISK = {
   haven: 'Haven is safe: nobody can shoot you here.',
   drift: "Pirates don't stop for racers, but a crash here only sends you back to the Hub.",
-  rim: 'Hunters and other pilots can still shoot you. Everything you carry drops.',
+  rim: 'Hunters and other pilots can still shoot you. Your cargo drops on death. Fitted modules are safe.',
 };
 function raceMsg(m) {
   const R = S.RACES[G.sector];
@@ -7081,6 +8618,7 @@ function interp(s, rt) {
 function update(dt) {
   G.t += dt;
   livingFrame(dt);
+  whaleFrame(dt);
   obFrame(dt);
   if (G.cd > COUNTDOWN) {
     const e = $('#lotm');
@@ -7110,7 +8648,8 @@ function update(dt) {
             (G.sector && G.tool && (c.fire || c.fire2) ? 32 : 0) |
             (c.brake ? 64 : 0) |
             (G.engineOff ? 128 : 0) |
-            (G.gearDown ? 256 : 0);
+            (G.gearDown ? 256 : 0) |
+            (c.throttleStop ? S.THROTTLE_STOP_FLAG : 0);
         if (fb) {
           const q4 = x => Math.round(x * 1e4) / 1e4,
             a = c.aim || fwdOf(P, _f),
@@ -7163,8 +8702,8 @@ function update(dt) {
       if (!G.released && G.tool && !rg && (act('fire1') || act('fire2'))) {
         fwdOf(P, _f);
         const st = _o3.copy(P.vpos).addScaledVector(_f, 4),
-          len = G.mineHit ? Math.max(1, G.mineHit.t - 4) : S.MINE_RANGE,
-          en = _e3.copy(P.vpos).addScaledVector(dir, len + 4);
+          range = G.mineHit ? Math.max(5, G.mineHit.t) : G.whale ? S.MINE_RANGE : S.MINE_RANGE + 4,
+          en = _e3.copy(P.vpos).addScaledVector(dir, whaleBeamDistance(P.vpos, dir, range));
         beam.position.addVectors(st, en).multiplyScalar(0.5);
         beam.scale.set(1, st.distanceTo(en), 1);
         beam.quaternion.setFromUnitVectors(UPV, _t.subVectors(en, st).normalize());
@@ -7257,6 +8796,7 @@ function update(dt) {
         (0.5 + Math.max(0, s.thr) * 0.5 + (s.boosting ? 0.9 : 0)) *
         (0.9 + Math.random() * 0.2),
     );
+    updateAchievementPlume(s, e);
     e.material.color.copy(s.boosting ? s.mesh.userData.ecBoost : s.mesh.userData.ecIdle);
     const tr = s.trail;
     tr.l.visible = !s.engineOff && me.set.quality !== 'low' && !s.hid && !(s.ckT > 0);
@@ -7424,9 +8964,12 @@ function nameTag(text) {
 }
 // the lobby line-up: your ship in the middle, party mates beside it (each with its own paint and weapons)
 function rebuildPreview() {
-  const crew = [{ lo: me.lo, mount: me.mounts?.[me.lo.hull], name: '' }];
+  const crew = [
+    { lo: me.lo, livery: me.equippedLivery ?? N.acct?.equippedLivery, mount: me.mounts?.[me.lo.hull], name: '' },
+  ];
   if (N.party)
-    for (const m of N.party.members) if (m.pid !== N.pid && m.lo) crew.push({ lo: S.cleanLo(m.lo), name: m.name });
+    for (const m of N.party.members)
+      if (m.pid !== N.pid && m.lo) crew.push({ lo: S.cleanLo(m.lo), livery: m.livery, name: m.name });
   const key = JSON.stringify(crew);
   if (key === prevKey && prevShips.length) return;
   prevKey = key;
@@ -7452,7 +8995,7 @@ function rebuildPreview() {
   }
   row.forEach((ci, k) => {
     const c = crew[ci],
-      m = buildShip(c.lo, ALLYC),
+      m = buildShip(c.lo, ALLYC, 0, c.livery),
       r = radius(c),
       x = (k - (n - 1) / 2) * gap,
       z = ci ? -3 : 0;
@@ -7992,15 +9535,9 @@ function drawHUD() {
       };
     peachFieldMarkers(mark, rg);
     const dock = dockingGuidance();
-    dockingVisual(dock);
     if (dock) {
       _v.fromArray(dock.p);
-      mark(
-        _v,
-        dock.phase === 'brake' ? '#ffd49a' : ALLYC,
-        `BERTH ${String(dock.number).padStart(2, '0')} · ${dock.distance} m · ${dock.action}`,
-        true,
-      );
+      mark(_v, dock.phase === 'brake' ? '#ffd49a' : ALLYC, `HUB RING · ${dock.distance} m · ${dock.action}`, true);
     }
     for (const capital of G.ships)
       if (capital.capital && capital.alive)
@@ -8024,7 +9561,7 @@ function drawHUD() {
       mark(
         _v,
         red ? '#ff5a4a' : '#9fd8ff',
-        `Gate to ${S.SECTORS[gt.to].name}${red ? ' · full loot' : ''} · ${Math.round(P.vpos.distanceTo(_v))} m`,
+        `Gate to ${S.SECTORS[gt.to].name}${red ? ' · cargo at risk' : ''} · ${Math.round(P.vpos.distanceTo(_v))} m`,
         true,
       );
     }
@@ -8050,7 +9587,7 @@ function drawHUD() {
         ctx.strokeRect(W / 2 - 300, H * 0.2 - 34, 600, rw.lines.length * 20 + 76);
         ctx.fillStyle = '#ff5a4a';
         ctx.font = '600 18px "Chakra Petch",sans-serif';
-        ctx.fillText('BLACK RIM · FULL LOOT · ANY PILOT CAN SHOOT YOU', W / 2, H * 0.2 - 8);
+        ctx.fillText('BLACK RIM · OPEN PVP · ANY PILOT CAN SHOOT YOU', W / 2, H * 0.2 - 8);
         ctx.font = '13px "Chakra Petch",sans-serif';
         ctx.fillStyle = '#ffd9d4';
         rw.lines.forEach((t, i) => ctx.fillText(t, W / 2, H * 0.2 + 18 + i * 20));
@@ -8140,6 +9677,7 @@ const el = {};
   'cargotxt',
   'cargobar',
   'cargoore',
+  'goal-progress',
   'minetxt',
 ].forEach(i => (el[i] = document.getElementById(i)));
 function hudDOM(dt) {
@@ -8173,6 +9711,7 @@ function hudDOM(dt) {
       cap = G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit, P.mount);
     setT(el.cargotxt, `Cargo ${used}/${cap}${used >= cap ? ' · full, head to the station' : ''}`);
     setW(el.cargobar, (used / cap) * 100);
+    setT(el['goal-progress'], G.pinnedOrder ? orderGoalText(dockedAtHub()) : '');
     setT(
       el.cargoore,
       S.VAULT_KEYS.filter(k => cg[k])
@@ -8367,7 +9906,48 @@ function inSector() {
 function overlayOn() {
   return inSector() && $$('.screen').some(s => s.classList.contains('on'));
 }
+function dockedAtHub() {
+  return !!(N.ok && inSector() && G.sector === 'hub' && P?.alive && G.confirmedDock && G.gearDown);
+}
+function setConfirmedDock(docked) {
+  G.confirmedDock = docked;
+  if (!docked) G.dockReceipt = null;
+}
+function renderDockReceipt() {
+  const receipt = G.dockReceipt;
+  $('#dock-receipt').hidden = !receipt || !dockedAtHub();
+  if (!receipt) return;
+  const item = receipt.canister;
+  $('#receipt-action').textContent = me.vault?.[item]
+    ? 'Identify ' + S.PAINT_CASES[item][0] + ' canister'
+    : 'View storage';
+}
+$('#receipt-action').onclick = () => {
+  if (!dockedAtHub() || !G.dockReceipt) return;
+  const item = G.dockReceipt.canister;
+  G.stab = 'vault';
+  show('station');
+  if (item && me.vault?.[item]) {
+    G.dockReceipt.canister = null;
+    workshopAction('workshopItem', { action: 'identify', item });
+  }
+};
+function refreshDockServices() {
+  renderOrderGoal();
+  renderDockReceipt();
+  const docked = dockedAtHub();
+  for (const button of $$('#menu [data-go="station"],#menu [data-go="hangar"]')) button.hidden = !docked;
+  $('#dock-services-hint').hidden = docked;
+  if (!docked) {
+    G.postBook = null;
+    G.postRead = 0;
+    if ($('#station.on') || $('#hangar.on')) show('menu');
+  }
+}
 function show(id) {
+  if ((id === 'station' || id === 'hangar') && !dockedAtHub()) return;
+  G.previewLivery = null;
+  $('#livery-status').textContent = '';
   if (id) stopFreecam(false);
   if (inSector() && id) {
     if (!G.released) release();
@@ -8376,7 +9956,7 @@ function show(id) {
       s.classList.toggle('ov', s.id === id);
     });
     $('#pause').classList.remove('on');
-    if (id === 'station') renderStation();
+    if (id === 'station') renderStation(true);
     if (id === 'menu') renderMenu();
     if (id === 'hangar') renderHangar();
     if (id === 'board') renderBoard();
@@ -8399,7 +9979,7 @@ function show(id) {
     dropHaven();
     buildRocks((Math.random() * 2 ** 31) | 0);
   }
-  if (id === 'station') renderStation();
+  if (id === 'station') renderStation(true);
   if (id === 'menu') renderMenu();
   if (id === 'hangar') renderHangar();
   if (id === 'board') renderBoard();
@@ -8723,8 +10303,8 @@ function engineHUD() {
   const h = $('#landinghint'),
     d = dockingGuidance();
   h.textContent = d
-    ? `BERTH ${String(d.number).padStart(2, '0')} · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads automatically below 80 m' : ''}`
-    : P?.alive && G.engineOff
+    ? `HUB RING · ${d.speed} m/s · ${d.hint}`
+    : P?.alive && G.engineOff && !P.park
       ? 'Untargetable · ' + (PAD.active ? padName(BP.engine) : keyName(BK.engine)) + ' to restart'
       : '';
 }
@@ -8762,28 +10342,25 @@ function stationArt(it, key) {
   const file = STATION_ART[it?.fam || key];
   return file ? '<img src="/assets/workshop/' + file + '" alt="" decoding="async" aria-hidden="true">' : '';
 }
-function renderStation() {
+function renderStation(opening = false) {
   const v = me.vault || {},
     sk = me.skills || {},
     fit = me.fit || {},
     L = k => S.levelOf(sk[k] || 0),
     nm = k => S.NAMES2[k] || (S.CRAFT[k] && S.CRAFT[k].name) || k,
     esc = t => String(t).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
-  if (G.sector !== 'hub')
-    $('#stnote').textContent = G.sector
-      ? `You're in ${S.SECTORS[G.sector].name}. Refining, crafting and fitting only work at the Hub station.`
-      : 'Refining, crafting and fitting only work at the Hub station.';
   $('#stskills').innerHTML =
     `<span><b>${Number(me.credits || 0).toLocaleString()}</b> credits</span><span>Engineering <b>${L('engineering')}</b></span><span class="vaultsource">Materials from your vault</span>`;
-  if (G.sector === 'hub') $('#stnote').textContent = G.stationNote || '';
+  $('#stnote').textContent = G.stationNote || '';
   $('#stationfly').hidden = G.state !== 'match';
   renderMountControls();
   renderFishMarket(v, esc);
+  renderPostInventory();
   $('#stvault').innerHTML =
     S.VAULT_KEYS.filter(k => v[k])
       .map(
         k =>
-          `<div${S.FLAVOR[k] ? ` title="${esc(S.FLAVOR[k].f + ' ' + S.FLAVOR[k].x)}"` : S.FISH[k] ? ` title="${esc(S.FISH[k].f)}"` : ''}><b>${v[k]}</b><span>${esc(nm(k))}</span></div>`,
+          `<div${S.FLAVOR[k] ? ` title="${esc(S.FLAVOR[k].f + ' ' + S.FLAVOR[k].x)}"` : S.FISH[k] ? ` title="${esc(S.FISH[k].f)}"` : ''}><b>${v[k]}</b><span>${S.FINISHES[k] || k === 'hunterGlow' ? itemCaption(k) : esc(nm(k))}</span></div>`,
       )
       .join('') ||
     '<span class="note">Empty. Mine in Haven or salvage pirate wrecks in the Drift, then bring it to the Hub station.</span>';
@@ -8807,7 +10384,7 @@ function renderStation() {
   const craftableOnly = $('#craftable-only').checked;
   const meetsRequirements = it =>
     L('engineering') >= it.eng && Object.entries(it.cost).every(([key, needed]) => (v[key] || 0) >= needed);
-  const showRecipe = it => !craftableOnly || (G.sector === 'hub' && meetsRequirements(it));
+  const showRecipe = it => !craftableOnly || (dockedAtHub() && meetsRequirements(it));
   const card = (k, it, tabs) => {
     const ok = meetsRequirements(it),
       fitted = Object.values(fit).includes(k),
@@ -8817,7 +10394,9 @@ function renderStation() {
       status = fitted
         ? 'Fitted to ship'
         : v[k]
-          ? 'Ready to equip'
+          ? it.part
+            ? 'In vault'
+            : 'Ready to equip'
           : ok
             ? 'Ready to craft'
             : L('engineering') < it.eng
@@ -8861,9 +10440,33 @@ function renderStation() {
       })
       .join('') +
     Object.entries(S.CRAFT)
-      .filter(([, it]) => it.part && cf === 'components' && showRecipe(it))
-      .map(([k, it]) => card(k, it, '<span class="tiers"><span class="note">Component</span></span>'))
+      .filter(([, it]) => it.part && cf === (it.category || 'components') && showRecipe(it))
+      .map(([k, it]) =>
+        card(
+          k,
+          it,
+          '<span class="tiers"><span class="note">' +
+            (it.yield ? 'Batch of ' + it.yield : it.category === 'finishes' ? 'Collectible finish' : 'Component') +
+            '</span></span>',
+        ),
+      )
       .join('');
+  if (cf === 'trails') {
+    $('#stcraft').innerHTML = Object.entries(S.TRAIL_RECIPES)
+      .filter(([id, it]) => !craftableOnly || (!me.owned?.trails?.includes(id) && showRecipe(it)))
+      .map(([id, it]) => {
+        const owned = me.owned?.trails?.includes(id);
+        const label = owned
+          ? 'Unlocked'
+          : L('engineering') < it.eng
+            ? `Needs Engineering ${it.eng}`
+            : meetsRequirements(it)
+              ? 'Craft'
+              : 'Missing materials';
+        return `<article class="opt craftcard"><h3>${it.name}</h3><p>Permanent thruster trail · Engineering ${it.eng}</p><div class="recipecost">${cost(it)}</div><button class="btn pri" data-craft="${id}"${owned || !meetsRequirements(it) ? ' disabled' : ''}>${label}</button></article>`;
+      })
+      .join('');
+  }
   $('#craft-empty').hidden = !craftableOnly || $('#stcraft').childElementCount > 0;
   $('#stfit').innerHTML = S.FIT_SLOTS.map(sl => {
     const own = Object.entries(S.CRAFT).filter(([k, it]) => S.fitsSlot(it, sl) && (v[k] || fit[sl] === k));
@@ -8876,8 +10479,8 @@ function renderStation() {
       category = sl === 'tool' ? 'tools' : sl.startsWith('gun') ? 'weapons' : 'modules';
     return `<div class="fitcard" data-kind="${sl.startsWith('gun') ? 'gun' : sl}"><div class="slotdrawing${stationArt(S.CRAFT[fit[sl]]) ? ' hasart' : ''}">${stationArt(S.CRAFT[fit[sl]]) || stationGlyph(sl === 'tool' && S.CRAFT[fit[sl]]?.fam === 'rig' ? 'rig' : sl.startsWith('gun') ? 'gun' : sl)}</div><label class="f"><span class="eyebrow">${{ tool: 'Tool', util: 'Utility', mod: 'Module', gun1: 'Primary gun', gun2: 'Secondary gun' }[sl]}</span><b>${esc(fit[sl] ? nm(fit[sl]) : base)}</b><select data-fit="${sl}" aria-label="${{ tool: 'Tool', util: 'Utility', mod: 'Module', gun1: 'Primary gun', gun2: 'Secondary gun' }[sl]}"><option value="">${base}${fit[sl] ? ' · Unequip' : ''}</option>${own.map(([k, it]) => `<option value="${k}"${fit[sl] === k ? ' selected' : ''}>${esc(it.name)}</option>`).join('')}</select></label><small>${fit[sl] ? 'Changing equipment returns the old item to your vault.' : sl === 'tool' ? 'Mine with the standard laser, or fit a fishing rig.' : 'Craft an upgrade to fit this slot.'}</small><button class="textbtn" data-browse-craft="${category}">Browse ${category} →</button></div>`;
   }).join('');
-  stationTab(G.stab || 'craft');
-  if (G.sector !== 'hub')
+  stationTab(G.stab || 'craft', opening);
+  if (!dockedAtHub())
     for (const b of $$(
       '#station [data-craft],#station [data-refine],#station [data-fit],#station [data-equip],#station [data-sell]',
     ))
@@ -8904,7 +10507,45 @@ function badge(r) {
   const t = tier(r);
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="${t[2]}" opacity=".18"/><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="none" stroke="${t[2]}" stroke-width="2.5"/><path d="M32 15 47 24v16l-15 9-15-9V24Z" fill="${t[2]}"/><text x="32" y="38" text-anchor="middle" font-family="Oxanium" font-weight="800" font-size="13" fill="#0a0e16">${t[1][0]}</text></svg>`;
 }
+function renderManifest() {
+  const panel = $('#ship-manifest');
+  panel.hidden = !inSector() || !P?.alive;
+  if (panel.hidden) return;
+  const lo = P.lo,
+    fit = me.fit || {},
+    cargo = me.cargo || {};
+  $('#manifest-hull').textContent = HULLS[lo.hull].name;
+  const equipment = [
+    S.CRAFT[fit.gun1]?.name || WEAPONS[lo.wep].name,
+    S.CRAFT[fit.gun2]?.name || WEAPONS[lo.wep2].name,
+    SHIELDS[lo.shd].name,
+    S.CRAFT[fit.tool]?.name || 'Standard mining laser',
+    S.CRAFT[fit.util]?.name,
+    S.CRAFT[fit.mod]?.name,
+    me.bait?.n ? nmItem(me.bait.item) + ' × ' + me.bait.n : '',
+  ];
+  $('#manifest-fit').textContent = equipment.filter(Boolean).join(' · ');
+  $('#manifest-cargo').textContent =
+    S.VAULT_KEYS.filter(k => cargo[k])
+      .map(k => nmItem(k) + ' × ' + cargo[k])
+      .join(' · ') || 'Empty';
+  $('#plot-wreck').hidden = !me.vault?.wreckLead || !!me.wreckTrip;
+}
+function renderRimReceipt() {
+  const loss = me.lastRimLoss;
+  $('#rim-loss').hidden = !loss || G.sector !== 'hub';
+  if (!loss) return;
+  const list = items =>
+    Object.entries(items)
+      .map(([key, n]) => `${n} × ${postName(key)}`)
+      .join(', ') || 'None';
+  $('#rim-dropped').textContent = list(loss.dropped);
+  $('#rim-kept').textContent = list(loss.kept);
+}
 function renderMenu() {
+  renderRimReceipt();
+  renderManifest();
+  refreshDockServices();
   const t = tier(me.rating),
     nx = TIERS.find(x => x[0] > me.rating);
   const pct = nx ? ((me.rating - t[0]) / (nx[0] - t[0])) * 100 : 100;
@@ -9063,13 +10704,13 @@ function renderStarter() {
     B = B0.filter(x => S.STARTERS.includes(x[0]));
   $('#starters').innerHTML = B.map(([k, tag, txt]) => {
     const h = HULLS[k],
+      speed = S.stats({ ...S.DEFLO, hull: k }, {}).spd,
       bar = (n, v, m, t) =>
         `<div class="st"><span>${n}</span><div class="bar"><i style="width:${clamp((v / m) * 100, 3, 100)}%"></i></div><span class="v">${t}</span></div>`;
-    return `<button class="starter" data-start="${k}"${h.lore ? ` title="${h.lore}"` : ''}><em>${tag}</em><b>${h.name}</b><p>${txt}</p><p class="skl">Skill · <b>${SKILLS[SHIPSKILL[k]].name}</b>: ${SKILLS[SHIPSKILL[k]].blurb}</p><div class="stats">${bar('Armor', h.hp + h.sh, 1900, h.hp + h.sh)}${bar('Speed', h.spd, 95, h.spd + ' m/s')}${bar('Agility', h.turn, 2.6, h.turn.toFixed(1))}</div></button>`;
+    return `<button class="starter" data-start="${k}"${h.lore ? ` title="${h.lore}"` : ''}><em>${tag}</em><b>${h.name}</b><p>${txt}</p><p class="skl">Skill · <b>${SKILLS[SHIPSKILL[k]].name}</b>: ${SKILLS[SHIPSKILL[k]].blurb}</p><div class="stats">${bar('Armor', h.hp + h.sh, 1900, h.hp + h.sh)}${bar('Speed', speed, 105, speed.toFixed(1) + ' m/s')}${bar('Agility', h.turn, 2.6, h.turn.toFixed(1))}</div></button>`;
   }).join('');
 }
 function renderHangar() {
-  renderGardenOptions();
   const l = me.lo,
     wx = o =>
       `${o.type} · ${Math.round(o.dmg / o.rof)} dps · ${Math.round(o.beam ? o.range : o.spd * o.life)} m${o.beam ? ' beam' : ''}`,
@@ -9077,17 +10718,35 @@ function renderHangar() {
   $('#hcr').textContent = `${me.credits} credits`;
   $$('[data-htab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.htab === tab)));
   $$('[data-hpane]').forEach(p => (p.hidden = p.dataset.hpane !== tab));
+  if (tab === 'cosmetics') {
+    renderGardenOptions();
+    renderCosmetics();
+  }
   $('#hsum').innerHTML =
     `<b>${HULLS[l.hull].name}</b>${WEAPONS[l.wep].name} + ${WEAPONS[l.wep2].name} · ${SHIELDS[l.shd].name} · ${SKILLS[SHIPSKILL[l.hull]].name}`;
-  const sw = (g, list, cur) =>
+  const sw = (g, list, cur, start = 0) =>
     list
-      .map(
-        ([n, c], i) =>
-          `<button class="sw" style="--c:${c}" data-g="${g}" data-k="${i}" aria-pressed="${cur === i}" aria-label="${n}" title="${n}"></button>`,
+      .map(([n, c, item], i) =>
+        item && !me.finishes?.includes(item)
+          ? ''
+          : `<button class="sw${item ? ' finishsw' : ''}" style="--c:${c};--rarity:${item ? S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3][2] : c}" data-g="${g}" data-k="${start + i}" aria-pressed="${cur === start + i}" aria-label="${n}"${item ? '' : ` title="${n}"`}>${item ? `<span role="tooltip">${n} · ${S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3].slice(0, 2).join(' · ')}</span>` : ''}</button>`,
       )
       .join('');
   $('#o-trim').innerHTML = sw('trim', PAINTS, l.trim);
+  $('#o-gear-paint').innerHTML =
+    sw('gearPaint', [['Factory steel', '#8299a6']], l.gearPaint, -1) + sw('gearPaint', PAINTS, l.gearPaint);
   $('#o-eng').innerHTML = sw('eng', S.ENGINES, l.eng);
+  $('#o-trail').innerHTML = [
+    ['', 'Default exhaust'],
+    ...Object.entries(S.TRAILS)
+      .filter(([id]) => me.owned?.trails?.includes(id))
+      .map(([id, it]) => [id, it.name]),
+  ]
+    .map(
+      ([id, name]) =>
+        `<button class="opt" data-g="trail" data-k="${id}" aria-pressed="${(l.trail || '') === id}">${name}</button>`,
+    )
+    .join('');
   $('#o-hull').innerHTML = Object.entries(HULLS)
     .map(([k, o]) => opt('hull', 'hull', k, o, 'Skill: ' + SKILLS[SHIPSKILL[k]].name + '.'))
     .join('');
@@ -9100,10 +10759,7 @@ function renderHangar() {
   $('#o-shd').innerHTML = Object.entries(SHIELDS)
     .map(([k, o]) => opt('shd', 'shd', k, o))
     .join('');
-  $('#o-paint').innerHTML = PAINTS.map(
-    ([n, c], i) =>
-      `<button class="sw" style="--c:${c}" data-g="paint" data-k="${i}" aria-pressed="${l.paint === i}" aria-label="${n}" title="${n}"></button>`,
-  ).join('');
+  $('#o-paint').innerHTML = sw('paint', PAINTS, l.paint);
   $('#o-up').innerHTML = Object.entries(UPGRADES)
     .map(([k, u]) => {
       const lv = me.up[k] || 0,
@@ -9396,9 +11052,12 @@ function fishHUD(rx, ry, h, rg) {
           ? 'Peachskip dust · Fishing ' + S.FISH.haven_peachskip.l + ' to hook'
           : 'Cast ahead of the sideways dust'
         : G.sector === 'hub'
-          ? 'Take a gate out of the Hub to cast'
+          ? ['cruise', 'chase', 'cloud'].includes(G.whale?.phase)
+            ? 'Fire to cast your line'
+            : 'Line stowed in the Hub · Take a gate out to cast'
           : 'Fire to cast anywhere · tow through gas clouds for bites';
       ctx.fillText(hint, rx, ry + 46, W - 32);
+      if (me.bait) ctx.fillText(S.BAITS[me.bait.item].name + ' · ' + me.bait.n + '/50', rx, ry + 64, W - 32);
     }
     ctx.restore();
     return;
@@ -9697,7 +11356,7 @@ function firstOuting() {
       text:
         me.project && !me.project.done
           ? 'Open Your first ship license below. Pin a project, try a flight style, and earn your choice of Interceptor or Frigate.'
-          : 'Haven is safe. The Drift has pirates but keeps your items on death. Black Rim is optional full-loot PvP.',
+          : 'Haven is safe. The Drift has pirates but keeps your items on death. Black Rim has open PvP. Your cargo drops on death and you keep your fitted modules.',
       done: true,
     };
   if (rig)
@@ -9712,7 +11371,7 @@ function firstOuting() {
   if (own)
     return {
       title: 'Fit your fishing rig',
-      text: 'At the Hub, open Workshop → Equip and select your Fishing Rig in the Tool slot.',
+      text: 'Dock at the Hub, open Workshop → Equip and select your Fishing Rig in the Tool slot.',
       tab: 'equip',
     };
   if ((v.plate || 0) >= 2)
@@ -9725,7 +11384,7 @@ function firstOuting() {
   if ((v.ferrite || 0) >= platesNeeded * 5)
     return {
       title: 'Refine your first plates',
-      text: `At the Hub, refine ${platesNeeded * 5} Ferrite into ${platesNeeded} plate${platesNeeded === 1 ? '' : 's'}, then craft a Fishing Rig.`,
+      text: `Once docked at the Hub, refine ${platesNeeded * 5} Ferrite into ${platesNeeded} plate${platesNeeded === 1 ? '' : 's'}, then craft a Fishing Rig.`,
       tab: 'refine',
     };
   if ((c.ferrite || 0) + (v.ferrite || 0) + (v.plate || 0) * 5 >= 10)
@@ -9733,7 +11392,7 @@ function firstOuting() {
       title: 'Bring your ore home',
       text:
         (G.sector === 'hub' ? '' : 'Take the gate to the Hub. ') +
-        'Follow the berth marker into the parking ring below 80 m. Cargo unloads automatically; landing is optional.',
+        'Approach anywhere above the Hub ring. Level your ship, lower the gear and slow below 12 m/s. Cargo unloads once secured.',
     };
   return {
     destination: 'haven',
@@ -9752,7 +11411,7 @@ function renderJourney() {
     ? 'Learn to steer, stop and shoot in five short steps. Or explore the safe Hub now.'
     : j.text;
   const b = $('#journeyaction');
-  b.hidden = first || !j.tab || G.sector !== 'hub';
+  b.hidden = first || !j.tab || !dockedAtHub();
   b.textContent = 'Workshop → ' + ({ equip: 'Equip', craft: 'Craft', refine: 'Refine' }[j.tab] || 'Storage');
 }
 function journeyHUD() {
@@ -9790,8 +11449,13 @@ function targetHUD() {
     e.innerHTML = `<b>${esc(s.name)} · ${s.npcKind === 'dreadnought' ? 'Capital ship' : s.npcKind === 'guardian' ? 'Hub patrol' : s.npcKind === 'civilian' ? 'Civilian' : s.human ? 'Pilot' : 'AI'}</b><span>${esc(S.SHIELDS[s.lo.shd].name)}</span><small>Damage through shield: ${th}% primary · ${th2}% secondary</small>`;
   }
 }
-function stationTab(id) {
-  const ids = ['craft', 'equip', 'refine', 'vault', 'sell'];
+function stationTab(id, opening = false) {
+  const ids = ['craft', 'equip', 'refine', 'vault', 'sell', 'post'];
+  if (id === 'post' && dockedAtHub()) {
+    const entering = opening || G.stab !== 'post';
+    if (entering) resetPostListings();
+    if (entering || Date.now() - (G.postRead || 0) > 15000) requestPostBook();
+  }
   G.stab = ids.includes(id) ? id : 'craft';
   for (const b of $$('[data-stab]')) {
     const on = b.dataset.stab === G.stab;
@@ -9874,7 +11538,7 @@ function renderMountControls() {
   const layout = S.mountLayout(me.mounts?.[hull]);
   const capacity = S.cargoCap(hull, me.skills?.hauling, me.fit, layout);
   const handling = S.mountHandling(hull, layout, capacity);
-  $('#ship-mounts').disabled = G.sector !== 'hub';
+  $('#ship-mounts').disabled = !dockedAtHub();
   $('#hold-mount').value = layout.hold;
   $('#winch-mount').value = layout.winch;
   $('#mount-readout').textContent =
@@ -9898,12 +11562,455 @@ function renderMountControls() {
 }
 
 $('#ship-mounts').addEventListener('change', () => {
-  if (G.sector !== 'hub' || !P) return;
+  if (!dockedAtHub() || !P) return;
   const hold = $('#hold-mount').value;
   const winch = $('#winch-mount').value;
   send({ t: 'mount', hull: P.lo.hull, hold, winch });
   // The active hull and controls reflect the server's accepted fitting.
   renderMountControls();
+});
+// Hub inventory, escrow orders and collectible finishes.
+const postName = k => S.NAMES2[k] || S.CRAFT[k]?.name || k;
+const postCatalog = [...S.VAULT_KEYS].sort((a, b) => postName(a).localeCompare(postName(b)));
+function itemCaption(key) {
+  const finish = S.FINISHES[key];
+  if (!finish && key !== 'hunterGlow') return postName(key);
+  const [mk, rarity, color] = S.PAINT_TIERS[finish?.tier ?? 3];
+  const swatch = finish ? PAINTS[finish.index][1] : '#ffa347';
+  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? finish.finishName + ' · Hull, trim and landing gear' : 'Engine glow'}</span></span>`;
+}
+function postOptions(selector, keys, all = '') {
+  const el = $(selector),
+    value = el.value;
+  const options =
+    (all ? '<option value="">' + all + '</option>' : '') +
+    keys.map(k => `<option value="${k}">${postName(k)}</option>`).join('');
+  if (el.dataset.options === options) return;
+  el.innerHTML = options;
+  el.dataset.options = options;
+  if ([...el.options].some(o => o.value === value)) el.value = value;
+}
+function workshopAction(t, fields) {
+  if (dockedAtHub() || (fields.action === 'plot' && inSector() && P?.alive))
+    send({ t, seq: (me.tradeSeq || 0) + 1, ...fields });
+}
+$('#plot-wreck').onclick = () => workshopAction('workshopItem', { action: 'plot', item: 'wreckLead' });
+function setPostEditor(open) {
+  $('#post-editor').hidden = !open;
+  $('#post-toggle').setAttribute('aria-expanded', String(open));
+}
+function saveOrderGoal(order) {
+  const next = order ? { id: order.id, item: order.item, left: order.left, until: order.until } : null;
+  G.pinnedOrder = next;
+  store.set('qub3_order_goal_' + N.pid, next);
+  renderOrderGoal();
+}
+function orderGoalText(vault) {
+  const goal = G.pinnedOrder;
+  if (!goal.left || Date.now() >= goal.until) return postName(goal.item) + ' · order closed';
+  const n = (vault ? me.vault : me.cargo)?.[goal.item] || 0;
+  return `${postName(goal.item)} ${vault ? 'in vault' : 'aboard'} · ${n}/${goal.left}`;
+}
+function renderOrderGoal() {
+  const goal = G.pinnedOrder;
+  $('#order-goal').hidden = !goal;
+  if (!goal) return;
+  const docked = dockedAtHub();
+  $('#order-goal-state').textContent = orderGoalText(docked);
+  $('#review-goal').hidden = !docked;
+}
+$('#clear-goal').onclick = () => saveOrderGoal(null);
+$('#review-goal').onclick = () => {
+  if (!G.pinnedOrder || !dockedAtHub()) return;
+  G.stab = 'post';
+  show('station');
+  setExchangeView('pinned');
+  G.postBook = null;
+  $('#book-rows').textContent = 'Checking availability…';
+  requestPostBook();
+};
+let exchangeView = 'browse';
+function setExchangeView(view) {
+  exchangeView = view;
+  $('#post-toggle').hidden = view === 'pinned';
+  $('.exchange-search').hidden = view === 'pinned';
+  for (const button of $$('[data-market-view]'))
+    button.setAttribute('aria-pressed', String(button.dataset.marketView === view));
+  setPostEditor(false);
+  $('#book-side').value = { browse: 'sell', sell: 'buy', mine: '', pinned: 'buy' }[view];
+  $('#book-title').textContent = {
+    browse: 'Items for sale',
+    sell: 'Buy orders',
+    mine: 'My open orders',
+    pinned: 'Pinned buy order',
+  }[view];
+  $('#post-toggle').textContent = {
+    browse: 'Place buy order',
+    sell: 'List from vault',
+    mine: 'Place an order',
+    pinned: '',
+  }[view];
+}
+function openExchangeOrder(side, item, price) {
+  $('#post-side').value = side;
+  renderPostInventory();
+  if (item) $('#post-item').value = item;
+  if (price) $('#post-price').value = price;
+  $('#post-n').value = 1;
+  postTotal();
+  setPostEditor(true);
+  $('#post-n').focus();
+}
+$('#post-toggle').onclick = () => {
+  if (!$('#post-editor').hidden) return setPostEditor(false);
+  openExchangeOrder(exchangeView === 'browse' ? 'buy' : 'sell');
+};
+for (const button of $$('[data-market-view]'))
+  button.onclick = () => {
+    setExchangeView(button.dataset.marketView);
+    requestPostBook();
+  };
+function resetPostListings() {
+  clearTimeout(bookSearchTimer);
+  setExchangeView('browse');
+  $('#book-category').value = '';
+  $('#book-search').value = '';
+  $('#book-item').value = '';
+  $('#book-sort').value = 'best';
+  $('#book-filters').open = false;
+  G.postBook = null;
+  $('#book-rows').textContent = 'Loading listings…';
+  $('#book-page').textContent = '';
+  $('#book-prev').disabled = $('#book-next').disabled = true;
+  $('#station .stationpanel').scrollTop = 0;
+}
+function requestPostBook(page = 0) {
+  if (!dockedAtHub()) return;
+  $('#book-tax').hidden = $('#book-side').value === 'sell';
+  G.postRead = Date.now();
+  send({
+    t: 'postBook',
+    orderId: exchangeView === 'pinned' ? G.pinnedOrder?.id : undefined,
+    side: $('#book-side').value,
+    item: $('#book-item').value,
+    search: $('#book-search').value,
+    sort: $('#book-sort').value,
+    mine: exchangeView === 'mine',
+    category: $('#book-category').value,
+    page,
+  });
+}
+function postTotal() {
+  const item = $('#post-item').value,
+    n = $('#post-n').valueAsNumber,
+    price = $('#post-price').valueAsNumber;
+  const sell = $('#post-side').value === 'sell';
+  const valid =
+    Number.isInteger(n) && n >= 1 && n <= 10000 && Number.isInteger(price) && price >= 1 && price <= 1000000;
+  const total = valid ? n * price : 0;
+  const tax = S.marketTax(total);
+  const debit = tax + (sell ? 0 : total);
+  $('#post-total').textContent = valid
+    ? `${sell ? n.toLocaleString() + ' units' : total.toLocaleString() + ' cr'} reserved · ${tax.toLocaleString()} cr listing tax · Pay ${debit.toLocaleString()} cr now · ${(me.credits || 0).toLocaleString()} cr available · ${(me.vault?.[item] || 0).toLocaleString()} in vault`
+    : 'Enter a valid quantity and unit price.';
+  $('#post-submit').disabled =
+    !dockedAtHub() || !item || !valid || (sell && n > (me.vault?.[item] || 0)) || debit > me.credits;
+}
+function baitControls() {
+  const type = $('#bait-item').value,
+    loaded = me.bait?.n || 0,
+    n = $('#bait-n').valueAsNumber,
+    available = me.vault?.[type] || 0;
+  const rig = S.CRAFT[me.fit?.tool]?.fam === 'rig';
+  $('#bait-state').textContent = rig
+    ? (loaded ? postName(me.bait.item) : 'Unbaited rig') + ' · ' + loaded + ' / ' + S.BAIT_CAP + ' pieces'
+    : 'Equip a fishing rig in the tool slot.';
+  $('#bait-effect').textContent = type
+    ? S.BAITS[type].effect + ' ' + available + ' in vault. One piece per landed catch.'
+    : 'Craft bait in the Workshop or buy it at the Exchange.';
+  $('#bait-load').disabled =
+    !dockedAtHub() ||
+    !rig ||
+    !Number.isInteger(n) ||
+    n < 1 ||
+    n > available ||
+    loaded + n > S.BAIT_CAP ||
+    (loaded > 0 && me.bait.item !== type);
+  $('#bait-unload').disabled = !dockedAtHub() || !loaded;
+}
+function renderPostInventory() {
+  const v = me.vault || {};
+  postOptions('#post-item', $('#post-side').value === 'sell' ? postCatalog.filter(k => v[k] > 0) : postCatalog);
+  postOptions('#book-item', postCatalog, 'All items');
+  postOptions(
+    '#bait-item',
+    Object.keys(S.BAITS).filter(k => v[k]),
+  );
+  postTotal();
+  baitControls();
+  const actions = postCatalog.filter(
+    k => v[k] && (S.PAINT_CASES[k] || S.FINISHES[k] || k === 'hunterGlow' || k === 'wreckLead'),
+  );
+  const inactive = dockedAtHub() ? '' : ' disabled';
+  $('#finish-inventory').innerHTML =
+    actions
+      .map(k => {
+        const sealed = S.PAINT_CASES[k],
+          collected = me.finishes?.includes(k),
+          lead = k === 'wreckLead';
+        const action = sealed ? 'identify' : lead ? 'plot' : 'unlock';
+        const label = sealed
+          ? 'Identify'
+          : lead
+            ? me.wreckTrip
+              ? 'Route plotted'
+              : 'Plot Drift wreck'
+            : collected
+              ? 'Already collected'
+              : 'Unlock';
+        return `<div class="postrow">${itemCaption(k)} <small>×${v[k]}${sealed ? ' · possible Mk I–V' : ''}</small>${S.FINISHES[k] ? `<button class="btn" data-preview-finish="${k}">Preview</button>` : ''}<button class="btn" data-use-item="${k}" data-use-action="${action}"${collected || (lead && me.wreckTrip) ? ' disabled' : inactive}>${label}</button><button class="textbtn" data-list-item="${k}"${inactive}>List for sale</button></div>`;
+      })
+      .join('') ||
+    '<p class="note">Unload an unidentified paint canister or rare salvage at the Hub to use it here.</p>';
+  const available = postCatalog.filter(k => S.FINISHES[k] && (v[k] || me.finishes?.includes(k)));
+  postOptions('#preview-paint', available);
+  if (G.previewFinish) {
+    if (!available.includes(G.previewFinish)) G.previewFinish = available[0];
+    if (G.previewFinish) drawFinish();
+    else $('#finish-preview').hidden = true;
+  }
+}
+function fillQuote(order, n) {
+  const gross = n * order.price;
+  if (order.side === 'sell') return 'Buy now · ' + gross.toLocaleString() + ' cr';
+  const tax = S.marketTax(gross, order.filledGross);
+  return 'Sell now · receive ' + (gross - tax).toLocaleString() + ' cr (' + tax.toLocaleString() + ' cr tax)';
+}
+function renderPostRows() {
+  const book = G.postBook;
+  if (!book) return;
+  const el = $('#book-rows');
+  const entryValues = new Map([...el.querySelectorAll('input')].map(e => [e.dataset.fillQty, e.value]));
+  el.innerHTML =
+    book.rows
+      .map(o => {
+        const n = Math.max(1, Math.min(o.left, Math.floor(Number(entryValues.get(o.id))) || 1));
+        const expiry = new Date(o.until).toLocaleString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+        const category = S.marketCategory(o.item);
+        const art =
+          stationArt(S.CRAFT[o.item], o.item) ||
+          stationGlyph(S.CRAFT[o.item]?.slot || (category === 'Materials' ? 'part' : 'util'));
+        const offerSide = o.side === 'sell' ? 'buy' : 'sell';
+        const canOffer = offerSide === 'buy' || me.vault?.[o.item] > 0;
+        const actions = o.mine
+          ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>`
+          : `<input type="number" aria-label="Trade quantity for ${postName(o.item)}" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}">
+             <button class="btn pri" data-fill="${o.id}">${fillQuote(o, n)}</button>
+             ${canOffer ? `<button class="textbtn ex-offer" data-offer="${o.id}">${offerSide === 'buy' ? 'Bid your price' : 'List your price'}</button>` : ''}`;
+        return `<div class="postrow" data-order="${o.id}">
+          <div class="ex-asset"><span class="ex-icon" aria-hidden="true">${art}</span><div>${itemCaption(o.item)}<small>${category} · Expires ${expiry}</small></div></div>
+          <div class="ex-price"><b>${o.price.toLocaleString()} cr each</b><small>${o.left.toLocaleString()} ${o.side === 'sell' ? 'available' : 'wanted'}</small></div>
+          <div class="ex-actions">${actions}${o.side === 'buy' && !o.mine ? `<button class="textbtn" data-pin="${o.id}" aria-pressed="${G.pinnedOrder?.id === o.id}">${G.pinnedOrder?.id === o.id ? 'Unpin flight goal' : 'Pin flight goal'}</button>` : ''}</div></div>`;
+      })
+      .join('') ||
+    (book.orderId ? '<p class="note">This buy order has closed.</p>' : '<p class="note">No open orders match.</p>');
+  $('#book-page').textContent = book.page + 1 + ' / ' + book.pages;
+  $('#book-prev').disabled = !book.page;
+  $('#book-next').disabled = book.page + 1 >= book.pages;
+}
+let finishPreviewTarget;
+let lastFinishPreview = '';
+function renderLitFinish(sg, canvas, enhanced) {
+  const studio = new T.Scene();
+  studio.background = new T.Color('#172632');
+  studio.add(new T.Mesh(visualFinish(sg), shipFinishMaterials(sg, enhanced)), new T.Mesh(sg.glow, MAT_GLOW));
+  studio.add(new T.HemisphereLight(0xf1f7ff, 0x647486, 1.4));
+  const key = new T.DirectionalLight(0xffeee0, 1.65);
+  key.position.set(-0.55, 1, -0.8);
+  studio.add(key);
+  if (enhanced) {
+    studio.environment = visualEnvironment('hub');
+    studio.environmentIntensity = 0.65;
+  }
+  const { width, height } = canvas;
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
+  const sphere = sg.body.boundingSphere,
+    center = sphere.center;
+  camera.position
+    .set(0.95, 0.75, -1.5)
+    .normalize()
+    .multiplyScalar(sphere.radius * 3)
+    .add(center);
+  camera.lookAt(center);
+  camera.updateMatrixWorld();
+  // Fit the projected hull, including long wings or a narrow nose.
+  const bounds = new T.Box3().setFromBufferAttribute(sg.body.attributes.position);
+  bounds.applyMatrix4(camera.matrixWorldInverse);
+  const hw = Math.max((bounds.max.x - bounds.min.x) / 2, ((bounds.max.y - bounds.min.y) * width) / (2 * height)) * 1.04;
+  const hh = (hw * height) / width,
+    x = (bounds.max.x + bounds.min.x) / 2,
+    y = (bounds.max.y + bounds.min.y) / 2;
+  Object.assign(camera, { left: x - hw, right: x + hw, top: y + hh, bottom: y - hh });
+  camera.updateProjectionMatrix();
+  finishPreviewTarget ||= new T.WebGLRenderTarget(width, height, { samples: 4, colorSpace: R.outputColorSpace });
+  const prev = R.getRenderTarget(),
+    pixels = new Uint8Array(width * height * 4);
+  try {
+    R.setRenderTarget(finishPreviewTarget);
+    R.render(studio, camera);
+    R.setRenderTarget(prev);
+    R.readRenderTargetPixels(finishPreviewTarget, 0, 0, width, height, pixels);
+  } finally {
+    R.setRenderTarget(prev);
+  }
+  const context = canvas.getContext('2d'),
+    frame = context.createImageData(width, height);
+  const stride = width * 4;
+  for (let row = 0; row < height; row++)
+    frame.data.set(pixels.subarray(row * stride, (row + 1) * stride), (height - 1 - row) * stride);
+  context.putImageData(frame, 0, 0);
+}
+function drawFinish() {
+  const key = G.previewFinish,
+    info = S.FINISHES[key];
+  if (!info) return;
+  const slot = $('#preview-slot').value;
+  const lo = { ...me.lo, skin: '', [slot]: info.index };
+  const sg = shipGeo(lo, 0x79c6cf, 0);
+  const canvas = $('#finish-preview canvas');
+  $('#preview-paint').value = key;
+  $('#finish-preview').hidden = false;
+  $('#preview-name').textContent = info.name + ' · ' + info.finishName + ' · ' + S.HULLS[lo.hull].name;
+  const enhanced = VIS.active && VIS.features.materials;
+  const cacheKey = JSON.stringify([lo, enhanced]);
+  if (cacheKey === lastFinishPreview) return;
+  if (R && !R.isWebGPURenderer) renderLitFinish(sg, canvas, enhanced);
+  else drawVoxelSwatch(sg.all, canvas);
+  lastFinishPreview = cacheKey;
+}
+function drawVoxelSwatch(vox, canvas) {
+  const context = canvas.getContext('2d');
+  const points = vox
+    .map(([x, y, z, r, g, b]) => ({
+      x: x - z * 0.58,
+      y: -y + (x * 0.25 + z * 0.43),
+      depth: y + z + x * 0.58,
+      c: new T.Color(r, g, b).getStyle(),
+    }))
+    .sort((a, b) => a.depth - b.depth);
+  const xs = points.map(p => p.x),
+    ys = points.map(p => p.y);
+  const x0 = Math.min(...xs),
+    y0 = Math.min(...ys),
+    width = Math.max(...xs) - x0 + 2,
+    height = Math.max(...ys) - y0 + 2;
+  const scale = Math.min(250 / width, 132 / height);
+  context.clearRect(0, 0, 280, 160);
+  for (const point of points) {
+    context.fillStyle = point.c;
+    context.fillRect(
+      (280 - width * scale) / 2 + (point.x - x0) * scale,
+      (160 - height * scale) / 2 + (point.y - y0) * scale,
+      scale * 1.28,
+      scale * 1.2,
+    );
+  }
+}
+$('#post-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if ($('#post-submit').disabled) return;
+  workshopAction('postOrder', {
+    action: 'post',
+    side: $('#post-side').value,
+    item: $('#post-item').value,
+    n: $('#post-n').valueAsNumber,
+    price: $('#post-price').valueAsNumber,
+  });
+});
+$('#stpane-post').addEventListener('input', e => {
+  if (e.target.dataset.fillQty) {
+    const order = G.postBook?.rows.find(o => o.id === e.target.dataset.fillQty);
+    if (!order) return;
+    const n = e.target.valueAsNumber,
+      button = e.target.parentElement.querySelector('[data-fill]');
+    button.disabled = !Number.isInteger(n) || n < 1 || n > order.left;
+    button.textContent = button.disabled ? 'Enter a valid quantity' : fillQuote(order, n);
+  } else postTotal();
+});
+$('#post-side').onchange = renderPostInventory;
+for (const key of ['item', 'category', 'sort']) $('#book-' + key).onchange = () => requestPostBook();
+$('#book-side').onchange = () => {
+  const side = $('#book-side').value;
+  if (exchangeView !== 'mine') {
+    setExchangeView(side === 'buy' ? 'sell' : 'browse');
+    $('#book-side').value = side;
+    if (!side) $('#book-title').textContent = 'All open orders';
+  }
+  requestPostBook();
+};
+let bookSearchTimer;
+$('#book-search').oninput = () => {
+  clearTimeout(bookSearchTimer);
+  bookSearchTimer = setTimeout(() => requestPostBook(), 160);
+};
+$('#book-refresh').onclick = () => requestPostBook(G.postBook?.page || 0);
+$('#book-prev').onclick = () => requestPostBook(G.postBook.page - 1);
+$('#book-next').onclick = () => requestPostBook(G.postBook.page + 1);
+$('#bait-item').onchange = baitControls;
+$('#bait-n').oninput = baitControls;
+$('#bait-load').onclick = () =>
+  workshopAction('workshopItem', { action: 'loadBait', item: $('#bait-item').value, n: $('#bait-n').valueAsNumber });
+$('#bait-unload').onclick = () => workshopAction('workshopItem', { action: 'unloadBait' });
+$('#preview-slot').onchange = drawFinish;
+$('#preview-paint').onchange = e => {
+  G.previewFinish = e.target.value;
+  drawFinish();
+};
+$('#station').addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset;
+  if (!d) return;
+  if (d.useItem) workshopAction('workshopItem', { action: d.useAction, item: d.useItem });
+  if (d.previewFinish) {
+    G.previewFinish = d.previewFinish;
+    drawFinish();
+    $('#finish-preview').scrollIntoView({ block: 'nearest' });
+  }
+  if (d.listItem) {
+    stationTab('post');
+    openExchangeOrder('sell', d.listItem);
+  }
+  if (d.pin) {
+    const order = G.postBook?.rows.find(o => o.id === d.pin && o.side === 'buy' && !o.mine);
+    if (!order || !dockedAtHub()) return;
+    const unpin = G.pinnedOrder?.id === order.id;
+    saveOrderGoal(unpin ? null : order);
+    if (unpin && exchangeView === 'pinned') {
+      setExchangeView('sell');
+      requestPostBook();
+    } else renderPostRows();
+  }
+  if (d.offer) {
+    const order = G.postBook?.rows.find(o => o.id === d.offer);
+    if (order) openExchangeOrder(order.side === 'sell' ? 'buy' : 'sell', order.item, order.price);
+  }
+  if (d.cancel) workshopAction('postOrder', { action: 'cancel', id: d.cancel });
+  if (d.fill) {
+    const order = G.postBook?.rows.find(o => o.id === d.fill);
+    if (!order) return;
+    const n = e.target.closest('.postrow').querySelector('input').valueAsNumber;
+    const gross = n * order.price;
+    workshopAction('postOrder', {
+      action: 'fill',
+      id: d.fill,
+      n,
+      minProceeds: order.side === 'buy' ? gross - S.marketTax(gross, order.filledGross) : undefined,
+    });
+  }
 });
 // Local camera only. The real ship remains in the server simulation.
 const FREECAM = { pos: new T.Vector3(), angles: new T.Euler(0, 0, 0, 'YXZ'), move: new T.Vector3(), sector: null };
@@ -10089,15 +12196,17 @@ function fishArtMesh(k, sil = false) {
   }
   return template.clone(true);
 }
-function fishArtRender(k, px = 80, sil = false, width = px, height = px) {
-  if (!S.FISH[k]) return '';
+function hangarArtRenderer() {
   if (!FISH_ART.renderer) {
     FISH_ART.renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
     FISH_ART.renderer.setPixelRatio(1);
     FISH_ART.renderer.setClearColor(0, 0);
-    FISH_ART.renderer.outputColorSpace = T.SRGBColorSpace;
   }
-  const ren = FISH_ART.renderer,
+  return FISH_ART.renderer;
+}
+function fishArtRender(k, px = 80, sil = false, width = px, height = px) {
+  if (!S.FISH[k]) return '';
+  const ren = hangarArtRenderer(),
     sc = new T.Scene(),
     f = S.FISH[k],
     m = fishArtMesh(k, sil),
@@ -10121,16 +12230,24 @@ function fishArtRender(k, px = 80, sil = false, width = px, height = px) {
     rim.position.set(0.8, 0.3, -1);
     sc.add(rim);
   }
+  const cam = frameArtCamera(d.min, d.max, d.dir, width, height);
+  ren.outputColorSpace = T.SRGBColorSpace;
+  ren.setSize(width, height, false);
+  ren.render(sc, cam);
+  sc.remove(m);
+  return ren.domElement.toDataURL('image/png');
+}
+function frameArtCamera(low, high, direction, width, height) {
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
-  cam.position.fromArray(d.dir).normalize().multiplyScalar(100);
+  cam.position.fromArray(direction).normalize().multiplyScalar(100);
   cam.lookAt(0, 0, 0);
   cam.updateMatrixWorld();
   const min = new T.Vector3(Infinity, Infinity, Infinity),
     max = new T.Vector3(-Infinity, -Infinity, -Infinity),
     v = new T.Vector3();
-  for (const x of [d.min[0], d.max[0]])
-    for (const y of [d.min[1], d.max[1]])
-      for (const z of [d.min[2], d.max[2]]) {
+  for (const x of [low[0], high[0]])
+    for (const y of [low[1], high[1]])
+      for (const z of [low[2], high[2]]) {
         v.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);
         min.min(v);
         max.max(v);
@@ -10144,10 +12261,7 @@ function fishArtRender(k, px = 80, sil = false, width = px, height = px) {
   cam.top = cy + hh;
   cam.bottom = cy - hh;
   cam.updateProjectionMatrix();
-  ren.setSize(width, height, false);
-  ren.render(sc, cam);
-  sc.remove(m);
-  return ren.domElement.toDataURL('image/png');
+  return cam;
 }
 function fishSprite(k, px, sil = false) {
   if (!S.FISH[k]) return '';
@@ -10402,6 +12516,56 @@ const VIS_MATS = [
   new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.92, roughness: 0.18, envMapIntensity: 1.65 }),
   new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.08, roughness: 0.88, envMapIntensity: 0.4 }),
 ];
+const paintMaterials = new Map();
+function paintMaterial(paint, enhanced) {
+  if (!paint) return enhanced ? VIS_MATS[0] : MAT_BODY;
+  const key = paint.finishName + (enhanced ? '/physical' : '/basic');
+  if (paintMaterials.has(key)) return paintMaterials.get(key);
+  const { roughness, metalness } = paint;
+  let material;
+  if (enhanced) {
+    material = new T.MeshPhysicalMaterial({
+      vertexColors: true,
+      roughness,
+      metalness,
+      clearcoat: paint.surface === 'metal' ? 0.1 + metalness * 0.22 : (1 - roughness) * 0.11,
+      clearcoatRoughness: roughness,
+      envMapIntensity: 0.82 + metalness * 0.64,
+    });
+    material.onBeforeCompile = VIS_MATS[0].onBeforeCompile;
+    material.customProgramCacheKey = VIS_MATS[0].customProgramCacheKey;
+  } else {
+    // A directional-light highlight still distinguishes the finish on the basic renderer.
+    const strength = (1 - roughness) * 0.25 + metalness * 0.55;
+    material = new T.MeshPhongMaterial({
+      vertexColors: true,
+      shininess: 3 + 95 * (1 - roughness) ** 2,
+      specular: new T.Color(strength, strength, strength),
+    });
+  }
+  paintMaterials.set(key, material);
+  return material;
+}
+function shipFinishMaterials(sg, enhanced) {
+  if (!sg.hullPaint && !sg.trimPaint) return enhanced ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : MAT_BODY;
+  const cache = enhanced ? 'physicalMaterials' : 'basicMaterials';
+  return (sg[cache] ||= [
+    paintMaterial(sg.hullPaint, enhanced),
+    enhanced ? VIS_MATS[1] : MAT_BODY,
+    enhanced ? VIS_MATS[2] : MAT_BODY,
+    paintMaterial(sg.trimPaint, enhanced),
+  ]);
+}
+function applyShipFinish(ship, enhanced) {
+  const sg = ship.userData.visualShip,
+    body = ship.children[0];
+  const custom = (sg.hullPaint || sg.trimPaint) && VIS.features.materials;
+  const livery = ship.userData.liveryMaterial;
+  const materials = livery || (enhanced || custom ? shipFinishMaterials(sg, enhanced) : MAT_BODY);
+  body.geometry = livery ? sg.liveryBody : enhanced || custom ? visualFinish(sg) : sg.body;
+  ship.userData.visualMaterial = materials;
+  if (body.material !== MAT_CLOAK) body.material = materials;
+}
 const VIS_DARK = new WeakMap();
 function visualSupported() {
   return !!R && !R.isWebGPURenderer && !(typeof XR !== 'undefined' && XR.on);
@@ -10494,13 +12658,7 @@ function visualSync() {
   visualExtrasSync();
   scene.traverse(o => {
     const sg = o.userData.visualShip;
-    if (sg) {
-      const body = o.children[0],
-        cloaked = body.material === MAT_CLOAK;
-      o.userData.visualMaterial = finishes ? (sg.finish ? VIS_MATS : VIS_MATS[0]) : null;
-      body.geometry = finishes ? visualFinish(sg) : sg.body;
-      if (!cloaked) body.material = o.userData.visualMaterial || MAT_BODY;
-    }
+    if (sg) applyShipFinish(o, finishes);
     shadowReceivers(o, shadows);
   });
   if (on) {
@@ -10648,19 +12806,12 @@ function visualShadow() {
     state.triangles += c.triangles;
   }
   R.shadowMap.needsUpdate = true;
-  // Retain the pad diagnostic for older local review tools; it no longer gates shadows.
-  let index = -1;
-  if (G.sector === 'hub') {
-    let distance = 180 * 180;
-    S.HUB_PADS.forEach((pad, i) => {
-      const d = (focus.x - pad.x) ** 2 + (focus.z - pad.z) ** 2 + (focus.y - pad.y) ** 2;
-      if (d < distance) {
-        distance = d;
-        index = i;
-      }
-    });
-  }
-  VIS.shadowPad = index;
+  // Legacy review probes use zero when the camera focus is near the landing deck.
+  const radius = Math.hypot(focus.x, focus.z);
+  VIS.shadowPad =
+    G.sector === 'hub' && Math.hypot(Math.max(S.HUB_DOCK.inner - radius, 0, radius - S.HUB_DOCK.outer), focus.y) < 180
+      ? 0
+      : -1;
 }
 const VIS_VERTEX = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 function visualPipeline() {
@@ -11923,16 +14074,12 @@ document.addEventListener('click', e => {
     send({ t: 'upgrade', k: up.dataset.upg });
     return;
   }
-  const ql = e.target.closest('[data-ql]');
-  if (ql) {
-    const [gk, k] = ql.dataset.ql.split(':');
-    me.lo[gk] = k;
-    saveMe();
-    send({ t: 'lo', lo: me.lo });
-    return;
-  }
   const ht = e.target.closest('[data-htab]');
   if (ht) {
+    if (G.htab !== ht.dataset.htab) {
+      G.previewLivery = null;
+      $('#livery-status').textContent = '';
+    }
     G.htab = ht.dataset.htab;
     renderHangar();
     return;
@@ -11940,12 +14087,8 @@ document.addEventListener('click', e => {
   const o = e.target.closest('[data-g]');
   if (o) {
     const k = o.dataset.g;
-    me.lo[k] = ['paint', 'trim', 'eng'].includes(k) ? +o.dataset.k : o.dataset.k;
-    me.lo = S.cleanLo(me.lo);
-    saveMe();
-    send({ t: 'lo', lo: me.lo });
-    rebuildPreview();
-    renderHangar();
+    const value = ['paint', 'trim', 'gearPaint', 'eng'].includes(k) ? +o.dataset.k : o.dataset.k;
+    send({ t: 'lo', lo: S.cleanLo({ ...me.lo, [k]: value }) });
     return;
   }
   const filter = e.target.closest('[data-cfilter]');

@@ -18,6 +18,23 @@ const {
 } = require('./common.cjs');
 const { inventory, apply, restore, rollback, configCheck, adapter, protectedHashes } = require('./install.cjs');
 const { transport } = require('./ship.cjs');
+const { probeLookup } = require('./install.cjs');
+
+test('the private probe route resolves only the configured HTTPS hostname', () => {
+  const calls = [];
+  const lookup = (...args) => calls.push(args);
+  const cb = () => {};
+  const opts = { all: true };
+  const resolve = probeLookup('https://space.example', '192.0.2.1', lookup);
+  resolve('space.example', opts, cb);
+  resolve('elsewhere.example', cb);
+  assert.deepEqual(calls, [
+    ['192.0.2.1', opts, cb],
+    ['elsewhere.example', cb],
+  ]);
+  assert.throws(() => probeLookup('http://space.example', '192.0.2.1', lookup), /HTTPS/);
+  assert.throws(() => probeLookup('https://space.example', 'invalid address', lookup), /route/);
+});
 
 test('Proxmox transport targets only the explicit container and cleans up host uploads', () => {
   const calls = [];

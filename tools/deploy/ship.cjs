@@ -3,6 +3,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { isIPv4 } = require('node:net');
 const { read, run } = require('./common.cjs');
 const { validateArchive } = require('./archive.cjs');
 const { requireGreenMain } = require('./github.cjs');
@@ -42,6 +43,8 @@ async function main() {
     throw Error('Usage: node ship.cjs stage|apply ARCHIVE TARGET_JSON [APPROVED_SHA]');
   const m = validateArchive(archive, true);
   const target = read(targetFile);
+  const address = target.publicProbeIPv4;
+  if (address !== undefined && !isIPv4(address)) throw Error('Invalid public probe IPv4 address');
   if (!/^[a-zA-Z0-9_-]+$/.test(target.sshAlias)) throw Error('Use a configured SSH alias');
   for (const key of ['config', 'state'])
     if (!/^\/[a-zA-Z0-9_./-]+$/.test(target[key]) || target[key].split('/').includes('..'))
@@ -61,8 +64,9 @@ async function main() {
       `cd ${remote} && echo '${m.archiveSha256}  bundle.tar.gz' | sha256sum -c - && tar -xzf bundle.tar.gz -C source && QUB3_DEPLOY_STAGE=${remote}/source node tools/install.cjs inventory ${target.config}`,
     );
   } else {
+    const probe = address ? 'QUB3_DEPLOY_PROBE_IPV4=' + address + ' ' : '';
     ssh(
-      `QUB3_DEPLOY_STAGE=${remote}/source node ${remote}/tools/install.cjs apply ${target.config} ${target.state}/baseline-${m.commit}.json ${approved}`,
+      `${probe}QUB3_DEPLOY_STAGE=${remote}/source node ${remote}/tools/install.cjs apply ${target.config} ${target.state}/baseline-${m.commit}.json ${approved}`,
     );
   }
 }

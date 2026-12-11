@@ -13,7 +13,7 @@ const base = n => ({
   tutDone: false,
   tutOffer: false,
   owned: { hull: ['fighter'] },
-  lo: { hull: 'fighter', wep: 'laser', wep2: 'laser', shd: 'refractor' },
+  lo: { hull: 'fighter', wep: 'laser', wep2: 'laser', shd: 'refractor', gearPaint: n === 'QuietPilot0' ? 3 : -1 },
   rating: 1000,
   w: 0,
   l: 0,
@@ -155,7 +155,11 @@ async function tp(page, p) {
   await tp(a, [0, 1400, 0]);
   await a.keyboard.press('n');
   await a.waitForFunction(() => __q3.P.gearDown && __q3.P.mesh.userData.gear.scale.y > 0.95);
-  await b.waitForFunction(id => __q3.G.byId.get(id)?.gearDown, aid);
+  await b.waitForFunction(id => {
+    const ship = __q3.G.byId.get(id);
+    return ship?.gearDown && ship.mesh.userData.gear.children[0].material.color.getHex() === 0xc4313b;
+  }, aid);
+  assert.equal(await b.evaluate(() => __q3.P.mesh.userData.gear.children[0].material.color.getHex()), 0x8299a6);
   assert.equal(await a.evaluate(() => __q3.P.engineOff), false);
   await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff);
@@ -169,6 +173,7 @@ async function tp(page, p) {
   await tp(a, [0, 24, 540]);
   await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff && !__q3.P.gearDown);
+  await a.waitForFunction(() => /lower gear/i.test(document.querySelector('#landinghint').textContent));
   const gearUpStep = await a.evaluate(() => __q3.N.seq);
   await a.waitForFunction(step => __q3.N.seq >= step + 30, gearUpStep);
   assert.equal(await a.evaluate(() => __q3.P.park), 0);
@@ -180,7 +185,7 @@ async function tp(page, p) {
   const landing = await a.waitForFunction(
     step => {
       const { P, N } = __q3,
-        height = 1 + QUB3.landingHeight(P.lo);
+        height = QUB3.landingHeight(P.lo);
       if (Math.abs(P.pos.y - height) < 0.01 || N.seq >= step + 150)
         return { y: P.pos.y, height, parked: P.park, steps: N.seq - step };
     },
@@ -188,8 +193,8 @@ async function tp(page, p) {
     { timeout: process.env.QUB3_SOFTWARE_WEBGL === '1' ? 90000 : 30000 },
   );
   const settled = await landing.jsonValue();
+  await a.waitForFunction(() => !document.querySelector('#landinghint').textContent);
   assert.ok(settled.parked > 0 && Math.abs(settled.y - settled.height) < 0.01, JSON.stringify(settled));
-  await a.keyboard.press('n');
   assert.equal(await a.evaluate(() => __q3.G.gearDown), true);
   await a.evaluate(() => {
     __q3.view = { p: [8, 5, 552], at: [0, 2.5, 540] };
@@ -197,11 +202,12 @@ async function tp(page, p) {
   await sleep(500);
   await a.screenshot({ path: path.join(out, 'short-landing-gear.png') });
   await a.keyboard.press('y');
-  await a.waitForFunction(() => !__q3.P.park && !__q3.P.engineOff);
+  await a.waitForFunction(() => !!__q3.P.park && !__q3.P.engineOff);
   assert.equal(await a.evaluate(() => __q3.P.gearDown), true);
   await a.keyboard.press('n');
   await a.waitForFunction(() => !__q3.P.gearDown);
-  console.log('PASS gear required to settle, grounded retraction guard, and independent takeoff/retraction');
+  await a.waitForFunction(() => !__q3.P.park);
+  console.log('PASS gear required to dock, engine restart while docked, and gear-up departure');
   const geometry = await a.evaluate(() => {
     const results = [];
     for (const hull of Object.keys(QUB3.HULLS))

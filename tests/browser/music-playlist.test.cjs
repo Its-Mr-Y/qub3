@@ -47,7 +47,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   for (let i = 0; i < 150 && !log.includes('QUB3 server on'); i++) await sleep(100);
   assert.ok(log.includes('QUB3 server on'), log);
-  for (const name of ['music/enigma.wav', 'music/stalled.wav', 'music/fling.mp3']) {
+  for (const name of [
+    'music/enigma.wav',
+    'music/stalled.wav',
+    'music/fling.mp3',
+    'music/adrift.mp3',
+    'music/docked.mp3',
+  ]) {
     const size = fs.statSync(path.join(__dirname, 'public', name)).size,
       head = await fetch(base + '/' + name, { method: 'HEAD' });
     assert.equal(head.status, 200);
@@ -173,6 +179,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.evaluate(() => {
     musicTest.audio.currentTime = musicTest.audio.duration - 0.2;
   });
+  await page.waitForFunction(() => musicTest.index === 3 && musicTest.audio.currentTime > 0);
+  assert.ok((await page.evaluate(() => musicTest.audio.currentSrc)).endsWith('/music/adrift.mp3'));
+  await page.evaluate(() => {
+    musicTest.audio.currentTime = musicTest.audio.duration - 0.2;
+  });
   await page.waitForFunction(() => musicTest.index === 0 && !musicTest.audio.paused && musicTest.audio.currentTime > 0);
   if (await page.locator('#pname').isVisible()) {
     await page.locator('#pnin').fill('Playlist Review');
@@ -214,7 +225,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     musicTest.applyAudio();
   });
   await next.click();
-  assert.equal(await track.textContent(), 'Enigma');
+  assert.equal(await track.textContent(), 'Adrift');
   assert.equal(await page.evaluate(() => musicTest.audio.paused), true);
   await page.evaluate(() => {
     delete document.hidden;
@@ -226,13 +237,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     musicTest.audio.currentTime = musicTest.audio.duration - 0.2;
   });
   await page.waitForFunction(
-    () => document.querySelector('#music-track').textContent === 'Stalled' && musicTest.audio.currentTime > 0,
+    () => document.querySelector('#music-track').textContent === 'Enigma' && musicTest.audio.currentTime > 0,
   );
   await page.getByLabel('Shuffle playlist').check();
-  let previous = 1;
+  let previous = 0;
   for (let cycle = 0; cycle < 3; cycle++) {
     const seen = new Set(cycle === 0 ? [previous] : []);
-    for (let i = cycle === 0 ? 1 : 0; i < 3; i++) {
+    for (let i = cycle === 0 ? 1 : 0; i < 4; i++) {
       await next.click();
       const index = await page.evaluate(() => musicTest.index);
       assert.notEqual(index, previous);
@@ -240,7 +251,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       seen.add(index);
       assert.equal(await page.locator('#hud-song').textContent(), await track.textContent());
     }
-    assert.equal(seen.size, 3);
+    assert.equal(seen.size, 4);
   }
   await page.waitForFunction(() => !document.querySelector('#hud-music').hidden);
   assert.equal(await page.locator('#hud-music-mode').textContent(), 'Shuffle');

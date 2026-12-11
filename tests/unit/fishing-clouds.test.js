@@ -74,6 +74,26 @@ test('the closest obstruction wins regardless of array order and corners remain 
   assert.ok(corner.toArray().every(Number.isFinite));
   assert.ok(corner.x < 0 || corner.y < 0);
 });
+test('Hub whale casts follow the spindle, ring, halo and gantries at their physical surfaces', () => {
+  const hub = S.hubBodies();
+  for (const [a, b] of [
+    [v(80, 910, 0), v(220, 910, 0)],
+    [v(260, -12, 0), v(320, -12, 0)],
+    [v(12, -38, 580), v(12, -38, 625)],
+  ]) {
+    assert.deepEqual(S.fishMove(a, b, hub), b);
+    assert.equal(S.fishLineBlocked(a, b, hub), false);
+  }
+  for (const [a, b] of [
+    [v(180, 910, 0), v(0, 910, 0)],
+    [v(550, 70, 0), v(550, -60, 0)],
+    [v(330, 575, 0), v(330, 525, 0)],
+    [v(0, -38, 580), v(0, -38, 625)],
+  ]) {
+    assert.ok(S.fishMove(a, b, hub).distanceTo(b) > 1);
+    assert.equal(S.fishLineBlocked(a, b, hub), true);
+  }
+});
 function world(sec = 'haven', full = false) {
   const messages = [],
     p = {
@@ -104,6 +124,7 @@ function world(sec = 'haven', full = false) {
     S,
     T,
     Math: Math0,
+    MILESTONES: require('./milestones.js'),
     DB: { players: { test: p } },
     send: (_, m) => messages.push(m),
     v3: v => v.toArray(),
@@ -195,6 +216,7 @@ test('tracked bait obeys fishing level, capture, keep/release accounting and dis
     assert.ok(tag > 0);
     assert.equal(p.cargo.haven_peachskip, full ? 0 : 1);
     assert.equal(p.flog.haven_peachskip, 1);
+    assert.equal(p.fieldCargo?.haven_peachskip?.['haven/fish'] || 0, full ? 0 : 1);
     m.peachMark(s, tag);
     assert.equal(m.peachMarks.size, 0);
     m.peachDecision(s, tag + 1, true);
@@ -202,6 +224,7 @@ test('tracked bait obeys fishing level, capture, keep/release accounting and dis
     m.peachDecision(s, tag, true);
     assert.equal(messages.at(-1).t, 'peachTrail');
     assert.equal(p.cargo.haven_peachskip, 0);
+    assert.equal(p.fieldCargo?.haven_peachskip, undefined);
     m.peachDecision(s, tag, true);
     assert.equal(messages.filter(x => x.t === 'peachTrail').length, 1);
     assert.equal(p.skills.fishing, startXP + S.fishXP('haven_peachskip'));

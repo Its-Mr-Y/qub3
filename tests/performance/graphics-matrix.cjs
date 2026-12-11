@@ -47,7 +47,7 @@ const server = spawn(process.execPath, ['server.js'], {
     ADMIN_PORT: '8201',
     QUB3_DATA: db,
     QUB3_LEDGER: path.join(out, 'ledger.jsonl'),
-    QUB3_TEST: '0',
+    QUB3_TEST: '1',
     QUB3_ACCOUNTS: 'off',
     STUB_OPEN: '1',
     PIRATES: '0',
@@ -159,6 +159,7 @@ async function sample(page, label) {
       assert.equal(await page.locator('[data-set="scale"]').inputValue(), String(config.scale));
       await page.screenshot({ path: path.join(out, config.name + '-settings.png') });
       await page.locator('#setclose').click();
+      await require('./dock-pilot.cjs').parkBrowser(page);
       await page.locator('[data-go="station"]').click();
       await page.waitForFunction(
         () =>

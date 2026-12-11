@@ -13,17 +13,50 @@ const db = path.join(out, 'players.json'),
 fs.writeFileSync(
   db,
   JSON.stringify({
+    marketOrders: [
+      ['review-plates', 'plate', 'sell', 2, 18],
+      ['review-laser', 'mlaser2', 'sell', 180, 1],
+      ['review-bait', 'softBait', 'sell', 5, 40],
+      ['review-finish', 'coronaGold', 'sell', 850, 2],
+      ['review-bid', 'plate', 'buy', 4, 3],
+    ].map(([id, item, side, price, left]) => ({
+      id,
+      item,
+      side,
+      price,
+      left,
+      owner: '9'.repeat(48),
+      until: Date.now() + 86400000,
+    })),
     players: {
+      ['9'.repeat(48)]: { callsign: 'MarketPilot', credits: 500, vault: { plate: 2 } },
       [token]: {
         callsign: 'WorkshopPilot',
+        credits: 10,
         named: true,
         picked: true,
         tutDone: true,
         tutOffer: false,
-        owned: { hull: ['fighter'], wep: ['laser'], shd: ['adaptive'] },
+        owned: { hull: ['fighter', 'frigate'], wep: ['laser'], shd: ['adaptive'] },
         lo: { hull: 'fighter', wep: 'laser', shd: 'adaptive' },
         fitMoved: 1,
-        vault: { ferrite: 15, plate: 1, mlaser2: 1, plaser1: 1 },
+        skills: { engineering: require('./shared')(require('three')).XP_AT[5] },
+        cargo: { scrap: 3, mineralCase: 1 },
+        haulAcc: 10,
+        lastRimLoss: { dropped: { armor1: 1, prismBait: 2 }, kept: { armor1: 1, prismBait: 3 } },
+        vault: {
+          ferrite: 15,
+          plate: 2,
+          mlaser2: 1,
+          plaser1: 1,
+          mineralCase: 2,
+          pearlCase5: 1,
+          eclipseCarbon: 1,
+          coronaGold: 1,
+          softBait: 50,
+          lumen: 6,
+          circuitry: 2,
+        },
       },
     },
   }),
@@ -40,7 +73,7 @@ const server = spawn(process.execPath, ['server.js'], {
     QUB3_LEDGER: path.join(out, 'ledger.jsonl'),
     QUB3_ACCOUNTS: 'off',
     STUB_OPEN: '1',
-    QUB3_TEST: '0',
+    QUB3_TEST: '1',
     QUB3_SMTP_USER: '',
     QUB3_SMTP_PASS: '',
     PIRATES: '0',
@@ -83,8 +116,147 @@ const check = (ok, message) => {
   );
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(e.message));
+  // Observe the game's audio element without substituting playback or docking state.
+  await page.addInitScript(() => {
+    window.Audio = class extends Audio {
+      constructor(...args) {
+        super(...args);
+        if (args[0]?.startsWith('/music/')) window.stationMusic = this;
+      }
+    };
+  });
   await page.goto(base + '/play');
   await page.locator('#hud.on').waitFor();
+  await page.keyboard.press('Escape');
+  check(
+    (await page.locator('[data-go="hangar"]').isHidden()) && (await page.locator('[data-go="station"]').isHidden()),
+    'Flying pilots see neither service tab',
+  );
+  await page.locator('#ship-manifest summary').click();
+  check(
+    /Standard mining laser/.test(await page.locator('#manifest-fit').innerText()),
+    'Airborne pilots can inspect fitted equipment',
+  );
+  check(/scrap × 3/i.test(await page.locator('#manifest-cargo').innerText()), 'Airborne pilots can inspect their hold');
+  await page.locator('#ship-manifest summary').click();
+  await page.locator('#rim-loss').waitFor();
+  const armorName = await page.evaluate(() => QUB3.CRAFT.armor1.name);
+  const baitName = await page.evaluate(() => QUB3.CRAFT.prismBait.name);
+  check(
+    (await page.locator('#rim-dropped').innerText()) === '1 × ' + armorName + ', 2 × ' + baitName &&
+      (await page.locator('#rim-kept').innerText()) === '1 × ' + armorName + ', 3 × ' + baitName,
+    'Returning pilot sees separate itemized lists for loose and fitted equipment',
+  );
+  await page.evaluate(() => {
+    __q3.me.set.music = 0.5;
+    __q3.me.set.bgMute = false;
+  });
+  await page.waitForFunction(() => stationMusic.currentTime > 0 && stationMusic.readyState >= 2);
+  await page.evaluate(() => {
+    __q3.me.set.music = 0;
+  });
+  await page.waitForFunction(() => stationMusic.paused);
+  await page.evaluate(() => {
+    stationMusic.currentTime = 12;
+  });
+  await page.waitForFunction(() => !stationMusic.seeking && stationMusic.currentTime === 12);
+  const receipt = page.locator('#dock-receipt');
+  check(await receipt.isHidden(), 'No receipt before docking');
+  await require('./dock-pilot.cjs').parkBrowser(page, Math.PI / 16);
+  await page.waitForFunction(() => stationMusic.loop && stationMusic.src.endsWith('/music/docked.mp3'));
+  check(await page.evaluate(() => stationMusic.paused && stationMusic.volume === 0), 'Docking respects music mute');
+  await page.evaluate(() => {
+    __q3.me.set.music = 0.5;
+    __q3.me.set.bgMute = false;
+  });
+  await page.waitForFunction(
+    () =>
+      stationMusic.readyState >= 2 &&
+      Number.isFinite(stationMusic.duration) &&
+      stationMusic.currentSrc.endsWith('/music/docked.mp3') &&
+      stationMusic.currentTime > 0 &&
+      !stationMusic.paused,
+  );
+  check(await page.evaluate(() => stationMusic.currentTime < 10), 'Docked starts at the beginning');
+  check((await page.locator('#hud-song').textContent()) === 'Docked', 'Confirmed berth plays Docked');
+  await page.evaluate(() => {
+    stationMusic.currentTime = stationMusic.duration - 0.25;
+  });
+  await page.waitForFunction(
+    () => stationMusic.currentTime > 0 && stationMusic.currentTime < 5 && !stationMusic.paused,
+  );
+  check(
+    await page.evaluate(() => stationMusic.currentSrc.endsWith('/music/docked.mp3')),
+    'Docked repeats while parked',
+  );
+  await receipt.waitFor();
+  await page.waitForFunction(
+    () =>
+      __q3.scene.getObjectByName('Welding arc')?.visible &&
+      __q3.scene.getObjectByName('Dock mechanic')?.visible &&
+      __q3.scene.getObjectByName('Dock mechanic').position.y > 0,
+  );
+  check(true, 'Mechanic reaches a full-health docked ship and welds');
+  const landedXp = await page.evaluate(() => __q3.me.skills.hauling);
+  check(
+    landedXp > 0 && (await receipt.locator('#receipt-xp').innerText()) === '+' + landedXp + ' Hauling XP',
+    'Receipt shows the XP credited for this haul',
+  );
+  const items = await receipt.locator('#receipt-items').innerText();
+  check(
+    /3 × scrap/i.test(items) && /1 × unidentified paint · mineral/i.test(items) && !/ferrite/i.test(items),
+    'Receipt itemizes only the cargo moved into the vault',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'docking-receipt.png') });
+  await receipt.getByRole('button', { name: 'Identify Mineral canister' }).click();
+  await page.waitForFunction(
+    () => __q3.me.vault.mineralCase === 2 && document.querySelector('#stnote').textContent.includes('Revealed'),
+  );
+  check(await page.locator('#stpane-vault').isVisible(), 'Receipt identifies one canister and opens its vault result');
+  await page.keyboard.press('Escape');
+  await receipt.getByRole('button', { name: 'View storage' }).click();
+  check(
+    await page.locator('#stpane-vault').isVisible(),
+    'View storage reopens the vault without identifying another canister',
+  );
+  await page.locator('[data-stab="craft"]').click();
+  await page.locator('[data-cfilter="trails"]').click();
+  check((await page.locator('#stcraft [data-craft]').count()) === 6, 'Workshop lists six permanent trail recipes');
+  await page.locator('[data-craft="ionBlue"]').click();
+  await page.waitForFunction(() => __q3.me.owned.trails.includes('ionBlue') && __q3.me.vault.plate === 1);
+  check(await page.locator('[data-craft="ionBlue"]').isDisabled(), 'Owned trail cannot be crafted again');
+  await page.locator('[data-cfilter="tools"]').click();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-go="hangar"]').click();
+  await page.locator('[data-g="hull"][data-k="frigate"]').click();
+  check(await page.evaluate(() => stationMusic.loop), 'Hangar keeps the dock soundtrack');
+  await page.waitForFunction(() => __q3.me.lo.hull === 'frigate' && __q3.P.lo.hull === 'frigate');
+  await page.locator('[data-htab="cosmetics"]').click();
+  await page.locator('[data-g="trail"][data-k="ionBlue"]').click();
+  await page.waitForFunction(
+    () => __q3.P.lo.trail === 'ionBlue' && __q3.P.mesh.userData.ecBoost.getHexString() === '74dfff',
+  );
+  await page.locator('[data-htab="paint"]').click();
+  await page.locator('#o-gear-paint [aria-label="Crimson"]').click();
+  await page.waitForFunction(() => __q3.P.mesh.userData.gear.children[0].material.color.getHexString() === 'c4313b');
+  check(
+    (await page.locator('#o-gear-paint [data-k="3"]').getAttribute('aria-pressed')) === 'true',
+    'Docked gear takes its own paint',
+  );
+  await page.locator('[data-htab="ship"]').click();
+  await page.locator('[data-g="hull"][data-k="fighter"]').click();
+  await page.waitForFunction(() => __q3.me.lo.hull === 'fighter' && __q3.P.lo.hull === 'fighter');
+  await page.waitForFunction(() => __q3.P.lo.gearPaint === -1);
+  check(await page.evaluate(() => __q3.P.lo.trail === 'ionBlue'), 'Equipped trail follows a hull switch');
+  await page.locator('[data-g="hull"][data-k="frigate"]').click();
+  await page.waitForFunction(() => __q3.P.lo.hull === 'frigate' && __q3.P.lo.gearPaint === 3);
+  await page.locator('[data-htab="paint"]').click();
+  await page.locator('#o-gear-paint [aria-label="Factory steel"]').click();
+  await page.waitForFunction(() => __q3.P.mesh.userData.gear.children[0].material.color.getHex() === 0x8299a6);
+  await page.locator('[data-htab="ship"]').click();
+  await page.locator('[data-g="hull"][data-k="fighter"]').click();
+  await page.waitForFunction(() => __q3.P.lo.hull === 'fighter');
+  check(true, 'Switching hulls restores gear paint, including factory steel');
   await page.keyboard.press('Escape');
   await page.locator('[data-go="station"]').click();
   check(await page.locator('#stpane-craft').isVisible(), 'Station opens on Craft');
@@ -139,7 +311,7 @@ const check = (ok, message) => {
   await page.locator('[data-stab="craft"]').click();
   await page.locator('[data-ctier="rig"]').selectOption('5');
   const availability = page.getByRole('checkbox', { name: 'Craftable now' });
-  await page.locator('[data-cfilter="components"]').focus();
+  await page.locator('[data-cfilter]').last().focus();
   await page.keyboard.press('Tab');
   check(
     await availability.evaluate(e => e === document.activeElement),
@@ -214,6 +386,139 @@ const check = (ok, message) => {
   );
   await page.locator('[data-fit="tool"]').selectOption('rig1');
   await page.waitForFunction(() => __q3.me.fit.tool === 'rig1');
+  await page.locator('#bait-item').selectOption('softBait');
+  await page.locator('#bait-n').fill('50');
+  await page.locator('#bait-load').click();
+  await page.waitForFunction(() => __q3.me.bait?.n === 50);
+  check(await page.locator('#bait-load').isDisabled(), 'Full rig cannot accept more bait');
+  await page.locator('#bait-unload').click();
+  await page.waitForFunction(() => !__q3.me.bait && __q3.me.vault.softBait === 50);
+  await page.locator('[data-stab="vault"]').click();
+  await page.locator('[data-use-item="mineralCase"]').click();
+  await page.waitForFunction(() => __q3.me.vault.mineralCase === 1);
+  await page.locator('[data-preview-finish="pearlCase5"]').click();
+  check(await page.locator('#finish-preview canvas').isVisible(), 'Legendary paint previews on the hull');
+  await page.locator('[data-preview-finish="eclipseCarbon"]').click();
+  const matteImage = await page.locator('#finish-preview canvas').evaluate(c => c.toDataURL());
+  await page.locator('[data-preview-finish="coronaGold"]').click();
+  const metallicImage = await page.locator('#finish-preview canvas').evaluate(c => c.toDataURL());
+  check(
+    matteImage !== metallicImage &&
+      (await page
+        .locator('#preview-name')
+        .innerText()
+        .then(x => x.includes('Mirror alloy'))),
+    'Lit Workshop preview distinguishes matte and mirror finishes',
+  );
+  const paintCheck = await page.evaluate(() => {
+    const q = __q3;
+    const swatches = q.me.lo;
+    const colors = q.buildShip({ ...swatches, skin: '', paint: 70, trim: 74 }, 0x79c6cf);
+    const body = colors.children[0],
+      mats = body.material;
+    // The first and fifth new Mk V entries occupy slots 70 and 74.
+    return (
+      Array.isArray(mats) &&
+      body.geometry.groups.some(g => g.materialIndex === 3) &&
+      (mats[0].isMeshPhongMaterial
+        ? mats[0].shininess < mats[3].shininess
+        : mats[0].roughness > mats[3].roughness && mats[0].metalness < mats[3].metalness)
+    );
+  });
+  check(paintCheck, 'Flight hull and trim receive independent tier-specific materials');
+  await page.locator('[data-use-item="pearlCase5"]').click();
+  await page.waitForFunction(() => __q3.me.finishes.includes('pearlCase5') && !__q3.me.vault.pearlCase5);
+  await page.locator('[data-list-item="mineralCase"]').click();
+  await page.locator('#post-price').fill('1000');
+  check(await page.locator('#post-submit').isDisabled(), 'Sell listing requires credits for the listing fee');
+  await page.locator('#post-price').fill('25');
+  check(
+    (await page.locator('#post-total').innerText()).includes('2 cr listing tax'),
+    'Posting previews the rounded fee',
+  );
+  await page.locator('#post-submit').click();
+  await page.locator('[data-cancel]').waitFor();
+  await page.locator('[data-market-view="sell"]').click();
+  await page.locator('[data-fill="review-bid"]').waitFor();
+  check((await page.locator('#book-title').innerText()) === 'Buy orders', 'Sell opens funded buy orders');
+  await page.locator('[data-pin="review-bid"]').click();
+  check(
+    (await page.locator('[data-pin="review-bid"]').getAttribute('aria-pressed')) === 'true',
+    'Pin one funded buy order',
+  );
+  await page.locator('[data-market-view="mine"]').click();
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('#book-rows [data-order]').length === 1 &&
+      document.querySelector('#book-rows [data-cancel]'),
+  );
+  check(
+    (await page.locator('#book-title').innerText()) === 'My open orders',
+    'My orders isolates the pilot’s active listing',
+  );
+  await page.locator('[data-stab="vault"]').click();
+  await page.locator('[data-stab="post"]').click();
+  await page.locator('[data-cancel]').waitFor();
+  check(
+    (await page.locator('#book-side').inputValue()) === 'sell' && (await page.locator('#post-form').isHidden()),
+    'Exchange reopens on sale listings with order entry collapsed',
+  );
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'exchange.png') });
+  await page.locator('#book-category').selectOption('Equipment');
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('#book-rows [data-order]').length === 1 &&
+      document.querySelector('[data-offer="review-laser"]'),
+  );
+  await page.locator('[data-offer="review-laser"]').click();
+  check(
+    (await page.locator('#post-item').inputValue()) === 'mlaser2' &&
+      (await page.locator('#post-side').inputValue()) === 'buy' &&
+      (await page.locator('#post-price').inputValue()) === '180',
+    'An item bid opens at the displayed price for the selected equipment',
+  );
+  await page.locator('#post-toggle').click();
+  await page.locator('#book-category').selectOption('');
+  await page.locator('[data-fill="review-plates"]').waitFor();
+  const before = await page.evaluate(() => __q3.me.vault.plate);
+  await page.locator('[data-fill="review-plates"]').click();
+  await page.waitForFunction(n => __q3.me.vault.plate === n + 1, before);
+  check(true, 'Buy now delivers a unit from the selected sell listing to the vault');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fits = await page.locator('.exchange-shell').evaluate(el => el.scrollWidth <= el.clientWidth + 1);
+  check(fits, 'Exchange listings fit a phone viewport');
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'exchange-mobile.png') });
+  await page.locator('[data-market-view="sell"]').click();
+  await page.locator('[data-fill="review-bid"]').click();
+  await page.waitForFunction(n => __q3.me.vault.plate === n, before);
+  check(true, 'Sell now fills a funded buy order from the vault');
+  await page.locator('[data-market-view="browse"]').click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator('#post-toggle').click();
+  await page.locator('#post-side').selectOption('buy');
+  check(await page.locator('#post-submit').isVisible(), 'Place an order opens the funded buy order form');
+  await page.locator('#post-toggle').click();
+  await page.locator('#book-filters summary').click();
+  await page.locator('#book-sort').selectOption('low');
+  await page.locator('#book-search').fill('no matching listing');
+  await page.getByText('No open orders match.', { exact: false }).waitFor();
+  await page.locator('#book-search').fill('pAiNt');
+  await page.locator('[data-cancel]').waitFor();
+  check((await page.locator('#book-rows').innerText()).includes('Expires'), 'Search finds a listing with its expiry');
+  check(
+    await page
+      .locator('#book-rows')
+      .innerText()
+      .then(t => t.includes('25 cr each')),
+    'Listed sealed canister appears at the entered price',
+  );
+  await page.locator('[data-cancel]').click();
+  await page.waitForFunction(() => __q3.me.vault.mineralCase === 1);
+  await page.locator('[data-stab="craft"]').click();
+  await page.locator('[data-cfilter="bait"]').click();
+  await page.locator('[data-craft="prismBait"]').click();
+  await page.waitForFunction(() => __q3.me.vault.prismBait === 10);
+  await page.locator('[data-stab="equip"]').click();
   await page.screenshot({ animations: 'disabled', path: path.join(out, 'equipment-desktop.png') });
   check((await page.locator('#hold-mount').inputValue()) === 'center', 'Existing pilot starts with a center hold');
   await page.locator('#hold-mount').selectOption('racks');
@@ -332,7 +637,7 @@ const check = (ok, message) => {
       await page.screenshot({ animations: 'disabled', path: path.join(out, 'art-' + category + '-' + width + '.png') });
     }
     await page.locator('[data-cfilter="tools"]').click();
-    for (const tab of ['craft', 'equip', 'refine', 'vault', 'sell']) {
+    for (const tab of ['craft', 'equip', 'refine', 'vault', 'sell', 'post']) {
       await page.locator('[data-stab="' + tab + '"]').click();
       const geometry = await page
         .locator('.stationpanel')
@@ -354,35 +659,71 @@ const check = (ok, message) => {
     check(top.y >= 0 && top.y + top.height < 844, 'Flight action stays visible while scrolling at ' + width + 'px');
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.evaluate(() => {
-    __q3.G.sector = 'haven';
-    __q3.renderStation();
-  });
-  check(
-    (await page
-      .locator(
-        '#station [data-craft]:enabled,#station [data-equip]:enabled,#station [data-refine]:enabled,#station [data-fit]:enabled,#station [data-sell]:enabled',
-      )
-      .count()) === 0,
-    'Station actions are disabled outside the Hub',
+  await page.evaluate(() => __q3.send({ t: 'tp', p: [0, 180, 850] }));
+  await page.locator('#menu.on').waitFor();
+  await page.waitForFunction(
+    () =>
+      !stationMusic.loop &&
+      stationMusic.currentSrc.endsWith('/music/enigma.wav') &&
+      !stationMusic.paused &&
+      stationMusic.currentTime >= 12 &&
+      stationMusic.currentTime < 17,
   );
-  await availability.check();
   check(
-    (await page.locator('#craft-empty').isVisible()) && (await page.locator('#stcraft [data-craft]').count()) === 0,
-    'Craftable now stays empty away from the Hub even with vault materials',
+    (await page.locator('#hud-song').textContent()) === 'Enigma',
+    'Loss of berth resumes flight music at its saved position',
   );
-  await page.evaluate(() => {
-    __q3.G.sector = 'hub';
-    __q3.renderStation();
-  });
   check(
-    await page.locator('[data-craft="rig1"]').isEnabled(),
-    'Returning to the Hub refreshes Craftable now using current inventory',
+    (await page.locator('#station').isHidden()) && !(await page.evaluate(() => __q3.G.postBook)),
+    'Leaving the ring closes the Workshop and clears market data',
   );
-  await availability.uncheck();
+  check(await receipt.isHidden(), 'Departing clears the docking receipt');
+  await page.waitForFunction(() =>
+    /Ferrite plate aboard · 0\/3/.test(document.querySelector('#goal-progress').textContent),
+  );
+  check(
+    await page.locator('#review-goal').isHidden(),
+    'Pinned target travels with the pilot while Exchange stays dock-only',
+  );
+  await require('./dock-pilot.cjs').parkBrowser(page, Math.PI / 16);
+  check(
+    (await receipt.isHidden()) && (await page.evaluate(() => __q3.me.skills.hauling)) === landedXp,
+    'Docking again with an empty hold produces no receipt or extra hauling XP',
+  );
+  await page.locator('#review-goal').click();
+  await page.locator('[data-fill="review-bid"]').waitFor();
+  check(
+    (await page.locator('#book-title').innerText()) === 'Pinned buy order' &&
+      (await page.locator('[data-order]').count()) === 1 &&
+      (await page.locator('[data-order="review-bid"]').innerText()).includes('2 wanted'),
+    'Dockside review rechecks the exact order after a partial fill',
+  );
+  await page.locator('[data-pin="review-bid"]').click();
+  check(await page.locator('#order-goal').isHidden(), 'Unpin clears the flight goal');
   await page.locator('#stationfly').click();
   await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
   check(true, 'Return to flight closes the station');
+  await page.waitForFunction(() => __q3.scene.getObjectByName('Welding arc').visible);
+  await page.evaluate(() => {
+    const bot = __q3.scene.getObjectByName('Dock mechanic');
+    __q3.view = {
+      p: bot.localToWorld(new THREE.Vector3(4.5, 2.3, 2.9)).toArray(),
+      at: bot.localToWorld(new THREE.Vector3(0, 1, 0.6)).toArray(),
+    };
+  });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: path.join(out, 'dock-mechanic.png'), style: '#hud, #center { visibility: hidden }' });
+  check(
+    await page.evaluate(() => __q3.scene.getObjectByName('Welding arc').visible),
+    'Welding continues with an empty hold until departure',
+  );
+  await page.evaluate(() => delete __q3.view);
+  await page.keyboard.press('n');
+  await page.waitForFunction(() => !__q3.G.confirmedDock && !__q3.P.engineOff);
+  await page.waitForFunction(() => !__q3.scene.getObjectByName('Dock mechanic').visible);
+  check(true, 'Mechanic retracts on gear release');
+  await page.evaluate(() => __q3.show('hangar'));
+  check(await page.locator('#hangar').isHidden(), 'Hull changes lock again on departure');
   await page.keyboard.press('Escape');
   await page.locator('#menu.on').waitFor();
   await page.locator('#menu [data-go="skills"]').click();
