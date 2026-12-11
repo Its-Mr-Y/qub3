@@ -65,11 +65,17 @@ test('five paint tiers in each family and legacy palette ownership', () => {
         index = S.FINISHES[item].index;
       assert.equal(S.FINISHES[item].tier, i);
       assert.equal(S.PAINTS[index][2], item);
-      const lo = { ...S.DEFLO, paint: index, trim: index };
+      const lo = { ...S.DEFLO, paint: index, trim: index, gearPaint: index };
+      assert.equal(S.ownedLo(lo, owned).gearPaint, -1);
+      assert.equal(S.ownedLo(lo, owned, [], [item]).gearPaint, index);
       assert.equal(S.ownedLo(lo, owned).paint, S.DEFLO.paint);
       assert.equal(S.ownedLo(lo, owned, [], [item]).trim, index);
     });
   }
+  for (const gearPaint of [undefined, null, -1, 2.5, S.PAINTS.length]) {
+    assert.equal(S.cleanLo({ gearPaint }).gearPaint, -1);
+  }
+  assert.equal(S.ownedLo({ gearPaint: 0 }, owned).gearPaint, 0);
   assert.equal(S.ownedLo({ ...S.DEFLO, paint: 21 }, owned).paint, 21);
 });
 test('all 40 extra paints are reachable in their family and keep saved palette positions stable', () => {

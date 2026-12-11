@@ -49,11 +49,29 @@ function renderGardenOptions() {
 }
 const GEAR_MAT = new T.MeshStandardMaterial({ color: 0x8299a6, metalness: 0.65, roughness: 0.4 }),
   GEAR_FOOT = new T.MeshStandardMaterial({ color: 0x263844, metalness: 0.3, roughness: 0.8 }),
-  GEAR_BOX = new T.BoxGeometry(1, 1, 1);
+  GEAR_BOX = new T.BoxGeometry(1, 1, 1),
+  gearPaintMaterials = new Map();
+function landingGearMaterials(index) {
+  const paint = PAINTS[index];
+  if (!paint) return [GEAR_MAT, GEAR_FOOT];
+  if (!gearPaintMaterials.has(index)) {
+    const finish = S.FINISHES[paint[2]];
+    const leg = new T.MeshStandardMaterial({
+      color: paint[1],
+      metalness: finish?.metalness ?? GEAR_MAT.metalness,
+      roughness: finish?.roughness ?? GEAR_MAT.roughness,
+    });
+    const foot = leg.clone();
+    foot.color.multiplyScalar(0.55);
+    gearPaintMaterials.set(index, [leg, foot]);
+  }
+  return gearPaintMaterials.get(index);
+}
 function addLandingGear(g, lo) {
   const r = HULLS[lo.hull].r,
     geo = g.children[0].geometry;
   geo.computeBoundingBox();
+  const [legMaterial, footMaterial] = landingGearMaterials(lo.gearPaint);
   const bb = geo.boundingBox,
     top = clamp(bb.min.y * 0.7, -r * 0.75, r * 0.2),
     bottom = -S.landingHeight(lo) / HULLS[lo.hull].size + r * 0.09,
@@ -66,11 +84,11 @@ function addLandingGear(g, lo) {
     [ax, az],
     [0, -az],
   ]) {
-    const leg = new T.Mesh(GEAR_BOX, GEAR_MAT);
+    const leg = new T.Mesh(GEAR_BOX, legMaterial);
     leg.position.set(x, (top + bottom) / 2, z);
     leg.scale.set(0.08 * r, span, 0.08 * r);
     gear.add(leg);
-    const foot = new T.Mesh(GEAR_BOX, GEAR_FOOT);
+    const foot = new T.Mesh(GEAR_BOX, footMaterial);
     foot.position.set(x, bottom - r * 0.045, z);
     foot.scale.set(0.26 * r, 0.09 * r, 0.34 * r);
     gear.add(foot);

@@ -13,7 +13,7 @@ const base = n => ({
   tutDone: false,
   tutOffer: false,
   owned: { hull: ['fighter'] },
-  lo: { hull: 'fighter', wep: 'laser', wep2: 'laser', shd: 'refractor' },
+  lo: { hull: 'fighter', wep: 'laser', wep2: 'laser', shd: 'refractor', gearPaint: n === 'QuietPilot0' ? 3 : -1 },
   rating: 1000,
   w: 0,
   l: 0,
@@ -155,7 +155,11 @@ async function tp(page, p) {
   await tp(a, [0, 1400, 0]);
   await a.keyboard.press('n');
   await a.waitForFunction(() => __q3.P.gearDown && __q3.P.mesh.userData.gear.scale.y > 0.95);
-  await b.waitForFunction(id => __q3.G.byId.get(id)?.gearDown, aid);
+  await b.waitForFunction(id => {
+    const ship = __q3.G.byId.get(id);
+    return ship?.gearDown && ship.mesh.userData.gear.children[0].material.color.getHex() === 0xc4313b;
+  }, aid);
+  assert.equal(await b.evaluate(() => __q3.P.mesh.userData.gear.children[0].material.color.getHex()), 0x8299a6);
   assert.equal(await a.evaluate(() => __q3.P.engineOff), false);
   await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff);

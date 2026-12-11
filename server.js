@@ -188,7 +188,15 @@ function migrate(p) {
         const c = S.cleanLo(
           Object.assign({ paint: p.lo.paint, trim: p.lo.trim, eng: p.lo.eng }, p.los[h], { hull: h }),
         );
-        los[h] = { wep: c.wep, wep2: c.wep2, shd: c.shd, paint: c.paint, trim: c.trim, eng: c.eng };
+        los[h] = {
+          wep: c.wep,
+          wep2: c.wep2,
+          shd: c.shd,
+          paint: c.paint,
+          trim: c.trim,
+          gearPaint: c.gearPaint,
+          eng: c.eng,
+        };
       }
   p.los = los;
   const st = (o, keys) => {
@@ -4539,7 +4547,7 @@ function handle(c, m) {
   if (m.t === 'lo') {
     if (p.owned.hull.length) {
       let lo = S.cleanLo(m.lo);
-      if (lo.hull !== p.lo.hull && p.los[lo.hull]) lo = Object.assign(lo, p.los[lo.hull]); // switching ships brings back that ship's last loadout
+      if (lo.hull !== p.lo.hull) Object.assign(lo, { gearPaint: S.DEFLO.gearPaint }, p.los[lo.hull]);
       const next = S.ownedLo(lo, p.owned, p.cosmetics, p.finishes);
       if (
         next.hull !== p.lo.hull &&
@@ -4555,6 +4563,7 @@ function handle(c, m) {
         shd: p.lo.shd,
         paint: p.lo.paint,
         trim: p.lo.trim,
+        gearPaint: p.lo.gearPaint,
         eng: p.lo.eng,
       };
     }

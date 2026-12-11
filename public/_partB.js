@@ -4994,15 +4994,17 @@ function renderHangar() {
   $$('[data-hpane]').forEach(p => (p.hidden = p.dataset.hpane !== tab));
   $('#hsum').innerHTML =
     `<b>${HULLS[l.hull].name}</b>${WEAPONS[l.wep].name} + ${WEAPONS[l.wep2].name} · ${SHIELDS[l.shd].name} · ${SKILLS[SHIPSKILL[l.hull]].name}`;
-  const sw = (g, list, cur) =>
+  const sw = (g, list, cur, start = 0) =>
     list
       .map(([n, c, item], i) =>
         item && !me.finishes?.includes(item)
           ? ''
-          : `<button class="sw${item ? ' finishsw' : ''}" style="--c:${c};--rarity:${item ? S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3][2] : c}" data-g="${g}" data-k="${i}" aria-pressed="${cur === i}" aria-label="${n}"${item ? '' : ` title="${n}"`}>${item ? `<span role="tooltip">${n} · ${S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3].slice(0, 2).join(' · ')}</span>` : ''}</button>`,
+          : `<button class="sw${item ? ' finishsw' : ''}" style="--c:${c};--rarity:${item ? S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3][2] : c}" data-g="${g}" data-k="${start + i}" aria-pressed="${cur === start + i}" aria-label="${n}"${item ? '' : ` title="${n}"`}>${item ? `<span role="tooltip">${n} · ${S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3].slice(0, 2).join(' · ')}</span>` : ''}</button>`,
       )
       .join('');
   $('#o-trim').innerHTML = sw('trim', PAINTS, l.trim);
+  $('#o-gear-paint').innerHTML =
+    sw('gearPaint', [['Factory steel', '#8299a6']], l.gearPaint, -1) + sw('gearPaint', PAINTS, l.gearPaint);
   $('#o-eng').innerHTML = sw('eng', S.ENGINES, l.eng);
   $('#o-hull').innerHTML = Object.entries(HULLS)
     .map(([k, o]) => opt('hull', 'hull', k, o, 'Skill: ' + SKILLS[SHIPSKILL[k]].name + '.'))

@@ -114,9 +114,26 @@ const check = (ok, message) => {
   await page.locator('[data-go="hangar"]').click();
   await page.locator('[data-g="hull"][data-k="frigate"]').click();
   await page.waitForFunction(() => __q3.me.lo.hull === 'frigate' && __q3.P.lo.hull === 'frigate');
+  await page.locator('[data-htab="paint"]').click();
+  await page.locator('#o-gear-paint [aria-label="Crimson"]').click();
+  await page.waitForFunction(() => __q3.P.mesh.userData.gear.children[0].material.color.getHexString() === 'c4313b');
+  check(
+    (await page.locator('#o-gear-paint [data-k="3"]').getAttribute('aria-pressed')) === 'true',
+    'Docked gear takes its own paint',
+  );
+  await page.locator('[data-htab="ship"]').click();
   await page.locator('[data-g="hull"][data-k="fighter"]').click();
   await page.waitForFunction(() => __q3.me.lo.hull === 'fighter' && __q3.P.lo.hull === 'fighter');
-  check(true, 'Docked hull changes update both pilot and ship');
+  await page.waitForFunction(() => __q3.P.lo.gearPaint === -1);
+  await page.locator('[data-g="hull"][data-k="frigate"]').click();
+  await page.waitForFunction(() => __q3.P.lo.hull === 'frigate' && __q3.P.lo.gearPaint === 3);
+  await page.locator('[data-htab="paint"]').click();
+  await page.locator('#o-gear-paint [aria-label="Factory steel"]').click();
+  await page.waitForFunction(() => __q3.P.mesh.userData.gear.children[0].material.color.getHex() === 0x8299a6);
+  await page.locator('[data-htab="ship"]').click();
+  await page.locator('[data-g="hull"][data-k="fighter"]').click();
+  await page.waitForFunction(() => __q3.P.lo.hull === 'fighter');
+  check(true, 'Switching hulls restores gear paint, including factory steel');
   await page.keyboard.press('Escape');
   await page.locator('[data-go="station"]').click();
   check(await page.locator('#stpane-craft').isVisible(), 'Station opens on Craft');

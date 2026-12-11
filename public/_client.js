@@ -3375,11 +3375,29 @@ function renderGardenOptions() {
 }
 const GEAR_MAT = new T.MeshStandardMaterial({ color: 0x8299a6, metalness: 0.65, roughness: 0.4 }),
   GEAR_FOOT = new T.MeshStandardMaterial({ color: 0x263844, metalness: 0.3, roughness: 0.8 }),
-  GEAR_BOX = new T.BoxGeometry(1, 1, 1);
+  GEAR_BOX = new T.BoxGeometry(1, 1, 1),
+  gearPaintMaterials = new Map();
+function landingGearMaterials(index) {
+  const paint = PAINTS[index];
+  if (!paint) return [GEAR_MAT, GEAR_FOOT];
+  if (!gearPaintMaterials.has(index)) {
+    const finish = S.FINISHES[paint[2]];
+    const leg = new T.MeshStandardMaterial({
+      color: paint[1],
+      metalness: finish?.metalness ?? GEAR_MAT.metalness,
+      roughness: finish?.roughness ?? GEAR_MAT.roughness,
+    });
+    const foot = leg.clone();
+    foot.color.multiplyScalar(0.55);
+    gearPaintMaterials.set(index, [leg, foot]);
+  }
+  return gearPaintMaterials.get(index);
+}
 function addLandingGear(g, lo) {
   const r = HULLS[lo.hull].r,
     geo = g.children[0].geometry;
   geo.computeBoundingBox();
+  const [legMaterial, footMaterial] = landingGearMaterials(lo.gearPaint);
   const bb = geo.boundingBox,
     top = clamp(bb.min.y * 0.7, -r * 0.75, r * 0.2),
     bottom = -S.landingHeight(lo) / HULLS[lo.hull].size + r * 0.09,
@@ -3392,11 +3410,11 @@ function addLandingGear(g, lo) {
     [ax, az],
     [0, -az],
   ]) {
-    const leg = new T.Mesh(GEAR_BOX, GEAR_MAT);
+    const leg = new T.Mesh(GEAR_BOX, legMaterial);
     leg.position.set(x, (top + bottom) / 2, z);
     leg.scale.set(0.08 * r, span, 0.08 * r);
     gear.add(leg);
-    const foot = new T.Mesh(GEAR_BOX, GEAR_FOOT);
+    const foot = new T.Mesh(GEAR_BOX, footMaterial);
     foot.position.set(x, bottom - r * 0.045, z);
     foot.scale.set(0.26 * r, 0.09 * r, 0.34 * r);
     gear.add(foot);
@@ -9183,15 +9201,17 @@ function renderHangar() {
   $$('[data-hpane]').forEach(p => (p.hidden = p.dataset.hpane !== tab));
   $('#hsum').innerHTML =
     `<b>${HULLS[l.hull].name}</b>${WEAPONS[l.wep].name} + ${WEAPONS[l.wep2].name} · ${SHIELDS[l.shd].name} · ${SKILLS[SHIPSKILL[l.hull]].name}`;
-  const sw = (g, list, cur) =>
+  const sw = (g, list, cur, start = 0) =>
     list
       .map(([n, c, item], i) =>
         item && !me.finishes?.includes(item)
           ? ''
-          : `<button class="sw${item ? ' finishsw' : ''}" style="--c:${c};--rarity:${item ? S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3][2] : c}" data-g="${g}" data-k="${i}" aria-pressed="${cur === i}" aria-label="${n}"${item ? '' : ` title="${n}"`}>${item ? `<span role="tooltip">${n} · ${S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3].slice(0, 2).join(' · ')}</span>` : ''}</button>`,
+          : `<button class="sw${item ? ' finishsw' : ''}" style="--c:${c};--rarity:${item ? S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3][2] : c}" data-g="${g}" data-k="${start + i}" aria-pressed="${cur === start + i}" aria-label="${n}"${item ? '' : ` title="${n}"`}>${item ? `<span role="tooltip">${n} · ${S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3].slice(0, 2).join(' · ')}</span>` : ''}</button>`,
       )
       .join('');
   $('#o-trim').innerHTML = sw('trim', PAINTS, l.trim);
+  $('#o-gear-paint').innerHTML =
+    sw('gearPaint', [['Factory steel', '#8299a6']], l.gearPaint, -1) + sw('gearPaint', PAINTS, l.gearPaint);
   $('#o-eng').innerHTML = sw('eng', S.ENGINES, l.eng);
   $('#o-hull').innerHTML = Object.entries(HULLS)
     .map(([k, o]) => opt('hull', 'hull', k, o, 'Skill: ' + SKILLS[SHIPSKILL[k]].name + '.'))
@@ -10018,7 +10038,7 @@ function itemCaption(key) {
   if (!finish && key !== 'hunterGlow') return postName(key);
   const [mk, rarity, color] = S.PAINT_TIERS[finish?.tier ?? 3];
   const swatch = finish ? PAINTS[finish.index][1] : '#ffa347';
-  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? finish.finishName + ' · Hull and trim' : 'Engine glow'}</span></span>`;
+  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? finish.finishName + ' · Hull, trim and landing gear' : 'Engine glow'}</span></span>`;
 }
 function postOptions(selector, keys, all = '') {
   const el = $(selector),
@@ -12377,7 +12397,7 @@ document.addEventListener('click', e => {
   const o = e.target.closest('[data-g]');
   if (o) {
     const k = o.dataset.g;
-    const value = ['paint', 'trim', 'eng'].includes(k) ? +o.dataset.k : o.dataset.k;
+    const value = ['paint', 'trim', 'gearPaint', 'eng'].includes(k) ? +o.dataset.k : o.dataset.k;
     send({ t: 'lo', lo: S.cleanLo({ ...me.lo, [k]: value }) });
     return;
   }

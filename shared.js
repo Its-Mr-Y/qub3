@@ -585,7 +585,16 @@
     'Krill-40',
     'Yard-9',
   ];
-  const DEFLO = { hull: 'fighter', wep: 'laser', wep2: 'laser', shd: 'adaptive', paint: 2, trim: 6, eng: 0 };
+  const DEFLO = {
+    hull: 'fighter',
+    wep: 'laser',
+    wep2: 'laser',
+    shd: 'adaptive',
+    paint: 2,
+    trim: 6,
+    gearPaint: -1,
+    eng: 0,
+  };
   // gun mounts in voxel units: primary (wings), secondary (belly/nose); mirrored left/right
   const GUNS = {
       interceptor: [8, -2, -8],
@@ -750,6 +759,7 @@
     out.skin = SKINS.includes(lo.skin) ? lo.skin : '';
     out.paint = ix(lo.paint, PAINTS.length, 0);
     out.trim = ix(lo.trim, PAINTS.length, DEFLO.trim);
+    out.gearPaint = Number.isInteger(lo.gearPaint) ? ix(lo.gearPaint, PAINTS.length, DEFLO.gearPaint) : DEFLO.gearPaint;
     out.eng = ix(lo.eng, ENGINES.length, 0);
     return out;
   }
@@ -777,8 +787,8 @@
   function ownedLo(lo, owned, cosmetics = [], finishes = []) {
     lo = cleanLo(lo);
     if (!cosmetics.includes(lo.skin)) lo.skin = '';
-    for (const field of ['paint', 'trim', 'eng']) {
-      const item = (field === 'eng' ? ENGINES : PAINTS)[lo[field]][2];
+    for (const field of ['paint', 'trim', 'gearPaint', 'eng']) {
+      const item = (field === 'eng' ? ENGINES : PAINTS)[lo[field]]?.[2];
       if (item && !finishes.includes(item)) lo[field] = DEFLO[field];
     }
     for (const [k, cat] of [

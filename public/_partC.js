@@ -782,7 +782,7 @@ document.addEventListener('click', e => {
   const o = e.target.closest('[data-g]');
   if (o) {
     const k = o.dataset.g;
-    const value = ['paint', 'trim', 'eng'].includes(k) ? +o.dataset.k : o.dataset.k;
+    const value = ['paint', 'trim', 'gearPaint', 'eng'].includes(k) ? +o.dataset.k : o.dataset.k;
     send({ t: 'lo', lo: S.cleanLo({ ...me.lo, [k]: value }) });
     return;
   }

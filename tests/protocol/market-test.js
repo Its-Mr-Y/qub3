@@ -138,7 +138,10 @@ async function connect(token) {
   state = await again.request({ t: 'craft', item: 'pearlCase3' }, x => x.t === 'cg' && x.vault.pearlPigment === 0);
   assert.ok(state.vault.pearlCase3 >= 1);
   const index = S.FINISHES[paint].index;
-  const fitted = await again.request({ t: 'lo', lo: { ...S.DEFLO, paint: index, trim: index } }, x => x.t === 'prof');
+  const fitted = await again.request(
+    { t: 'lo', lo: { ...S.DEFLO, paint: index, trim: index, gearPaint: index } },
+    x => x.t === 'prof',
+  );
   assert.equal(fitted.prof.lo.trim, index);
   assert.equal(fitted.prof.lo.paint, index);
   const undock = await seller.request({ t: 'postBook' }, m => m.t === 'm' && m.park);
@@ -162,6 +165,9 @@ async function connect(token) {
   assert.match(denied.msg, /Hub/);
   await seller.close();
   await again.close();
+  const reconnected = await connect(b);
+  assert.equal(reconnected.profile.lo.gearPaint, index);
+  await reconnected.close();
   console.log(
     'PASS funded and item escrow, offline settlement, partial fill, replay, learned paint and physical rig capacity',
   );

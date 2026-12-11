@@ -6,7 +6,7 @@ function itemCaption(key) {
   if (!finish && key !== 'hunterGlow') return postName(key);
   const [mk, rarity, color] = S.PAINT_TIERS[finish?.tier ?? 3];
   const swatch = finish ? PAINTS[finish.index][1] : '#ffa347';
-  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? finish.finishName + ' · Hull and trim' : 'Engine glow'}</span></span>`;
+  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? finish.finishName + ' · Hull, trim and landing gear' : 'Engine glow'}</span></span>`;
 }
 function postOptions(selector, keys, all = '') {
   const el = $(selector),
