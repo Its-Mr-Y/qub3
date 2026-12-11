@@ -1080,8 +1080,7 @@ function onMsg(m) {
       break;
     case 'rimwarn': {
       const nm = k => S.NAMES2[k] || (S.CRAFT[k] && S.CRAFT[k].name) || k,
-        cg = Object.entries(m.cargo || {}).map(([k, n]) => `${n} ${nm(k)}`),
-        ft = (m.fit || []).map(nm);
+        cg = Object.entries(m.cargo || {}).map(([k, n]) => `${n} ${nm(k)}`);
       const was = G.rimWarn;
       G.rimWarn = {
         to: m.to,
@@ -1089,9 +1088,8 @@ function onMsg(m) {
         okAt: was && was.okAt,
         lines: [
           cg.length ? `Cargo: ${cg.join(', ')}` : 'Cargo: empty',
-          ft.length ? `Fitted: ${ft.join(', ')}` : 'Fitted: no crafted modules',
-          `If your ship is destroyed you lose all of it (about ${m.v || 0} cr). Your vault is safe.`,
-          'You respawn at the Hub station in a standard ship.',
+          `If destroyed, you drop the entire hold (about ${m.v || 0} cr).`,
+          'You return to the Hub with your fitted modules. Your vault is safe.',
         ],
       };
       break;
@@ -2786,7 +2784,7 @@ const fmtRace = t => {
 const RACE_RISK = {
   haven: 'Haven is safe: nobody can shoot you here.',
   drift: "Pirates don't stop for racers, but a crash here only sends you back to the Hub.",
-  rim: 'Hunters and other pilots can still shoot you. Everything you carry drops.',
+  rim: 'Hunters and other pilots can still shoot you. Your cargo drops on death. Fitted modules are safe.',
 };
 function raceMsg(m) {
   const R = S.RACES[G.sector];
@@ -3892,7 +3890,7 @@ function drawHUD() {
       mark(
         _v,
         red ? '#ff5a4a' : '#9fd8ff',
-        `Gate to ${S.SECTORS[gt.to].name}${red ? ' · full loot' : ''} · ${Math.round(P.vpos.distanceTo(_v))} m`,
+        `Gate to ${S.SECTORS[gt.to].name}${red ? ' · cargo at risk' : ''} · ${Math.round(P.vpos.distanceTo(_v))} m`,
         true,
       );
     }
@@ -3918,7 +3916,7 @@ function drawHUD() {
         ctx.strokeRect(W / 2 - 300, H * 0.2 - 34, 600, rw.lines.length * 20 + 76);
         ctx.fillStyle = '#ff5a4a';
         ctx.font = '600 18px "Chakra Petch",sans-serif';
-        ctx.fillText('BLACK RIM · FULL LOOT · ANY PILOT CAN SHOOT YOU', W / 2, H * 0.2 - 8);
+        ctx.fillText('BLACK RIM · OPEN PVP · ANY PILOT CAN SHOOT YOU', W / 2, H * 0.2 - 8);
         ctx.font = '13px "Chakra Petch",sans-serif';
         ctx.fillStyle = '#ffd9d4';
         rw.lines.forEach((t, i) => ctx.fillText(t, W / 2, H * 0.2 + 18 + i * 20));
@@ -5637,7 +5635,7 @@ function firstOuting() {
       text:
         me.project && !me.project.done
           ? 'Open Your first ship license below. Pin a project, try a flight style, and earn your choice of Interceptor or Frigate.'
-          : 'Haven is safe. The Drift has pirates but keeps your items on death. Black Rim is optional full-loot PvP.',
+          : 'Haven is safe. The Drift has pirates but keeps your items on death. Black Rim has open PvP. Your cargo drops on death and you keep your fitted modules.',
       done: true,
     };
   if (rig)

@@ -199,6 +199,9 @@ async function tp(page, p) {
   });
   await tp(a, [-2122, 160, 1225]);
   await a.waitForFunction(() => __q3.G.rimWarn);
+  const warning = await a.evaluate(() => __q3.G.rimWarn.lines.join(' '));
+  assert.match(warning, /drop the entire hold/);
+  assert.match(warning, /Hub with your fitted modules/);
   await a.evaluate(() => __q3.send({ t: 'rimok' }));
   await a.waitForFunction(() => __q3.G.sector === 'rim');
   await a.waitForFunction(() => __q3.G.ships.some(s => s.npcKind === 'dreadnought'));
