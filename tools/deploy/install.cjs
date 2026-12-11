@@ -2,10 +2,20 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const dns = require('node:dns');
+const { isIPv4 } = require('node:net');
 const { createRequire } = require('node:module');
 const { read, write, run, safe, fileHash, manifest, tree, same, PROTECTED, MONITOR_FILTER } = require('./common.cjs');
 const { smoke } = require('./smoke.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The installer is a separate process. In a split-DNS deployment it may reach
+// the real TLS proxy on a private interface. Keep the public URL and SNI for
+// both HTTP and WebSockets, and resolve all other hostnames normally.
+function probeLookup(publicUrl, address, lookup) {
+  const url = new URL(publicUrl);
+  if (url.protocol !== 'https:' || !isIPv4(address)) throw Error('Invalid HTTPS probe route');
+  return (host, ...args) => lookup(host === url.hostname ? address : host, ...args);
+}
 function configCheck(c) {
   for (const key of ['root', 'data', 'config', 'state', 'stage']) {
     if (!path.isAbsolute(c[key])) throw Error('Absolute path required: ' + key);
@@ -115,7 +125,8 @@ function assertPlayers(before, after) {
 function adapter(c, command = run) {
   const local = `http://127.0.0.1:${c.port}`;
   const get = async url => {
-    const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    // Hashing and backup can outlast the service's HTTP keep-alive timeout.
+    const r = await fetch(url, { headers: { Connection: 'close' }, signal: AbortSignal.timeout(5000) });
     if (!r.ok) throw Error('HTTP ' + r.status);
     return r;
   };
@@ -424,6 +435,9 @@ async function main() {
   const c = read(configFile);
   if (process.env.QUB3_DEPLOY_STAGE) c.stage = process.env.QUB3_DEPLOY_STAGE;
   configCheck(c);
+  if (process.env.QUB3_DEPLOY_PROBE_IPV4) {
+    dns.lookup = probeLookup(c.publicUrl, process.env.QUB3_DEPLOY_PROBE_IPV4, dns.lookup);
+  }
   fs.mkdirSync(c.state, { recursive: true, mode: 0o700 });
   const lock = path.join(c.state, 'deployment.lock');
   const fd = fs.openSync(lock, 'wx', 0o600);
@@ -449,6 +463,7 @@ if (require.main === module)
     process.exitCode = 1;
   });
 module.exports = {
+  probeLookup,
   configCheck,
   inventory,
   apply,
