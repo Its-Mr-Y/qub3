@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict'),
   { spawn } = require('node:child_process');
-const { launchBrowser, browserExecutable } = require('./test-support/browser.cjs');
+const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
 const out = path.resolve(__dirname, '../test-results/music-playlist'),
   base = 'http://127.0.0.1:8126';
 fs.mkdirSync(out, { recursive: true });
@@ -244,14 +244,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
   await page.waitForFunction(() => !document.querySelector('#hud-music').hidden);
   assert.equal(await page.locator('#hud-music-mode').textContent(), 'Shuffle');
-  const flight = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.context().close();
+  const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
+  const flight = await browser.newPage({
+    viewport: software ? { width: 640, height: 480 } : { width: 1280, height: 800 },
+  });
   flight.on('pageerror', e => errors.push(e.message));
-  await flight.addInitScript(token => {
-    localStorage.setItem('qub3_tok', JSON.stringify(token));
-    localStorage.setItem('qub3_me', JSON.stringify({ set: { bgMute: false, quality: 'low', cockpit: false } }));
-  }, hudToken);
+  await flight.addInitScript(
+    ({ token, settings }) => {
+      localStorage.setItem('qub3_tok', JSON.stringify(token));
+      localStorage.setItem('qub3_me', JSON.stringify({ set: settings }));
+    },
+    { token: hudToken, settings: fixtureGraphics({ bgMute: false, quality: 'low', cockpit: false, visuals: false }) },
+  );
   await flight.goto(base + '/play');
-  await flight.locator('#hud.on').waitFor();
+  await flight.locator('#hud.on').waitFor({ timeout: software ? 90000 : 30000 });
   await flight.locator('#gl').click({ position: { x: 180, y: 160 } });
   await flight.locator('#hud:not(.cockpit) #hud-music:visible').waitFor();
   assert.equal(await flight.locator('#hud-song').innerText(), 'Enigma');
