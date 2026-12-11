@@ -74,7 +74,7 @@
       altitude: Math.round(altitude),
       distance: Math.round(Math.hypot(pos.x - p[0], pos.y - p[1], pos.z - p[2])),
       cargo,
-      unloadZone: S.inHubDock(pos),
+      unloadZone: !!park,
     };
   }
   return { docking };

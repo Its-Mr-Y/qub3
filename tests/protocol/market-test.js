@@ -46,6 +46,24 @@ async function connect(token) {
   }
   const welcome = await request({ t: 'hello', token }, x => x.t === 'welcome');
   await request({ t: 'sector' }, x => x.t === 'match' && x.mode === 'hub');
+  const flightRequests = [
+    { t: 'lo', lo: { hull: 'frigate' } },
+    { t: 'buy' },
+    { t: 'upgrade' },
+    { t: 'refine' },
+    { t: 'craft' },
+    { t: 'fit' },
+    { t: 'mount' },
+    { t: 'sell' },
+    { t: 'postBook' },
+    { t: 'postOrder' },
+    { t: 'workshopItem', action: 'identify' },
+  ];
+  for (const packet of flightRequests) {
+    const denial = await request(packet, m => m.t === 'note');
+    assert.match(denial.msg, /Dock at a Hub berth/);
+  }
+  await require('./dock-pilot.cjs').parkProtocol(request, token === a ? 0 : 1);
   let seq = welcome.prof.tradeSeq;
   return {
     ws,
@@ -123,6 +141,13 @@ async function connect(token) {
   const fitted = await again.request({ t: 'lo', lo: { ...S.DEFLO, paint: index, trim: index } }, x => x.t === 'prof');
   assert.equal(fitted.prof.lo.trim, index);
   assert.equal(fitted.prof.lo.paint, index);
+  const undock = await seller.request({ t: 'postBook' }, m => m.t === 'm' && m.park);
+  await seller.request(
+    { t: 'in', sp: undock.sp, c: [[undock.ack + 1, 0, 0, 0, 0, 0, 0, false, 256]] },
+    m => m.t === 'm' && !m.park,
+  );
+  const locked = await seller.request({ t: 'postBook' }, m => m.t === 'note');
+  assert.match(locked.msg, /Dock/);
   state = await seller.act('workshopItem', { action: 'plot', item: 'wreckLead' });
   assert.equal(state.wreckTrip, true);
   assert.equal(state.vault.wreckLead, 1);

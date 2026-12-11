@@ -122,6 +122,7 @@ function pilot(name, tok) {
         if (m.t === 'peachMark') P.mark = m;
         if (m.t === 'm') {
           P.ack = m.ack;
+          P.park = m.park;
           P.pos = new T.Vector3(...m.p);
           P.q = new T.Quaternion(...m.q);
           P.sp = m.sp;
@@ -151,7 +152,8 @@ function pilot(name, tok) {
     // Keep hook/reel edges close to server time even if timer scheduling drifts.
     if (P.seq - P.ack >= 6) return;
     const c = [++P.seq, 0, 0, 0, 0, 0, S.THR_MIN, false];
-    if (P.aim) {
+    if (P.docking) c.push(384);
+    else if (P.aim) {
       const d = P.aim.clone().sub(P.pos).normalize(),
         loc = d.clone().applyQuaternion(P.q.clone().invert());
       c[1] = S.clamp(-loc.x * 4, -1, 1);
@@ -199,6 +201,9 @@ const facing = P => {
   await A.connect();
   await until(() => A.mode && A.cg, 4000);
   ok(A.mode === 'hub', 'A is at the Hub');
+  A.docking = true;
+  A.ws.send(JSON.stringify({ t: 'tp', p: [0, 20, 540] }));
+  ok(await until(() => A.park, 3000), 'A is docked before using the Workshop');
   A.ws.send(JSON.stringify({ t: 'craft', item: 'rig1' }));
   ok(await until(() => A.cg && A.cg.vault.rig1 === 1, 3000), 'A crafts a Fishing Rig Mk I at the current recipe cost');
   A.ws.send(JSON.stringify({ t: 'fit', slot: 'tool', item: 'rig1' }));

@@ -39,7 +39,7 @@ const server = spawn(process.execPath, ['server.js'], {
     QUB3_DATA: db,
     QUB3_LEDGER: path.join(out, 'ledger.jsonl'),
     QUB3_ACCOUNTS: 'off',
-    QUB3_TEST: '0',
+    QUB3_TEST: '1',
     STUB_OPEN: '1',
     PIRATES: '0',
     RIM_HUNTERS: '0',
@@ -215,6 +215,7 @@ async function sample(page) {
       await page.keyboard.press('KeyY');
       await page.keyboard.press('KeyN');
       await page.keyboard.press('Escape');
+      await require('./dock-pilot.cjs').parkBrowser(page);
       await page.locator('#menu [data-go="station"]').click();
       await page.locator('[data-stab="refine"]').click();
       const before = await page.evaluate(() => __q3.me.vault.plate || 0);

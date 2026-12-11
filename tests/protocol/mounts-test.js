@@ -57,6 +57,7 @@ async function main() {
   assert.deepEqual(a.profile.mounts, {});
   const hub = await a.request({ t: 'sector' }, m => m.t === 'match' && m.mode === 'hub');
   assert.deepEqual(hub.ships.find(s => s.id === hub.you).mount, S.DEFAULT_MOUNT);
+  await require('./dock-pilot.cjs').parkProtocol(a.request);
   const invalid = await a.request({ t: 'mount', hold: 'unknown', winch: 'port' }, m => m.t === 'note');
   assert.match(invalid.msg, /valid hold/);
   const cg = await a.request({ t: 'mount', ...racks }, m => m.t === 'cg');
@@ -74,18 +75,21 @@ async function main() {
     m => m.t === 'match' && m.mode === 'haven',
   );
   assert.deepEqual(haven.ships.find(s => s.id === haven.you).mount, racks);
-  const denied = await a.request(
-    { t: 'mount', ...S.DEFAULT_MOUNT },
-    m => m.t === 'note' && m.msg.includes('mounting points'),
-  );
+  const denied = await a.request({ t: 'mount', ...S.DEFAULT_MOUNT }, m => m.t === 'note' && m.msg.includes('Dock'));
   assert.match(denied.msg, /Hub/);
   const b = await peer(loadedToken);
   await b.request({ t: 'sector' }, m => m.t === 'match' && m.mode === 'hub');
   const small = await b.request({ t: 'mount', ...S.DEFAULT_MOUNT }, m => m.t === 'note');
-  assert.match(small.msg, /Unload/);
+  assert.match(small.msg, /Dock/);
+  const overPad = await b.request(
+    { t: 'tp', p: [0, 20, 540] },
+    m => m.t === 'm' && !m.park && Math.abs(m.p[2] - 540) < 1,
+  );
+  assert.equal(overPad.cargoUnits, 115, 'Flying through the unloading ring keeps the cargo aboard');
+  await require('./dock-pilot.cjs').parkProtocol(b.request);
   const after = await b.request({ t: 'mount', ...racks }, m => m.t === 'cg');
-  assert.equal(after.used, 115);
-  assert.equal(after.cargo.ferrite, 115);
+  assert.equal(after.used, 0);
+  assert.equal(after.vault.ferrite, 115);
   await a.request({ t: 'leave' }, m => m.t === 'left');
   const arena = await a.request({ t: 'practice', mode: 'tdm' }, m => m.t === 'match' && m.mode === 'tdm');
   assert.equal(arena.ships.find(s => s.id === arena.you).mount, undefined);

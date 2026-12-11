@@ -141,6 +141,8 @@ async function tp(page, p) {
     await a.evaluate(p => __q3.G.ships.find(s => s.capital).pos.distanceTo(new THREE.Vector3(...p)) > 5, before),
   );
   console.log('PASS shared guardian and six moving civilian ships');
+  await require('./dock-pilot.cjs').parkBrowser(a);
+  await require('./dock-pilot.cjs').parkBrowser(b, 1);
   await b.evaluate(() => __q3.send({ t: 'lo', lo: { ...__q3.me.lo, skin: 'frog' } }));
   await sleep(300);
   assert.equal(await b.evaluate(() => __q3.me.lo.skin), '');
@@ -159,9 +161,6 @@ async function tp(page, p) {
   for (const skin of ['frog', 'bee', 'strawberry', 'carrot', 'eggplant', 'pea-pod']) {
     await a.evaluate(skin => __q3.send({ t: 'lo', lo: { ...__q3.me.lo, skin } }), skin);
     await a.waitForFunction(skin => __q3.P.lo.skin === skin, skin);
-    await tp(a, [0, 24, 540]);
-    await a.keyboard.press('n');
-    await a.evaluate(() => __q3.toggleEngine());
     await a.waitForFunction(() => __q3.P.park > 0 && __q3.P.mesh.userData.gear.visible);
     await a.waitForFunction(() => Math.abs(__q3.P.pos.y - (QUB3.landingHeight(__q3.P.lo) + 1)) < 0.04);
     await a.evaluate(() => {

@@ -20,10 +20,12 @@ function postOptions(selector, keys, all = '') {
   if ([...el.options].some(o => o.value === value)) el.value = value;
 }
 function workshopAction(t, fields) {
-  if (G.sector === 'hub') send({ t, seq: (me.tradeSeq || 0) + 1, ...fields });
+  if (dockedAtHub() || (fields.action === 'plot' && inSector() && P?.alive))
+    send({ t, seq: (me.tradeSeq || 0) + 1, ...fields });
 }
+$('#plot-wreck').onclick = () => workshopAction('workshopItem', { action: 'plot', item: 'wreckLead' });
 function requestPostBook(page = 0) {
-  if (G.sector !== 'hub') return;
+  if (!dockedAtHub()) return;
   G.postRead = Date.now();
   send({
     t: 'postBook',
@@ -42,7 +44,7 @@ function postTotal() {
   $('#post-total').textContent =
     `${Number.isFinite(total) ? total.toLocaleString() : 0} credits total · ${(me.vault?.[item] || 0).toLocaleString()} in vault · ${(me.credits || 0).toLocaleString()} credits available`;
   $('#post-submit').disabled =
-    G.sector !== 'hub' ||
+    !dockedAtHub() ||
     !item ||
     !Number.isInteger(n) ||
     !Number.isInteger(price) ||
@@ -63,14 +65,14 @@ function baitControls() {
     ? S.BAITS[type].effect + ' ' + available + ' in vault. One piece per landed catch.'
     : 'Craft bait in the Workshop or buy it at the Trading Post.';
   $('#bait-load').disabled =
-    G.sector !== 'hub' ||
+    !dockedAtHub() ||
     !rig ||
     !Number.isInteger(n) ||
     n < 1 ||
     n > available ||
     loaded + n > S.BAIT_CAP ||
     (loaded > 0 && me.bait.item !== type);
-  $('#bait-unload').disabled = G.sector !== 'hub' || !loaded;
+  $('#bait-unload').disabled = !dockedAtHub() || !loaded;
 }
 function renderPostInventory() {
   const v = me.vault || {};
@@ -85,7 +87,7 @@ function renderPostInventory() {
   const actions = postCatalog.filter(
     k => v[k] && (S.PAINT_CASES[k] || S.FINISHES[k] || k === 'hunterGlow' || k === 'wreckLead'),
   );
-  const inactive = G.sector === 'hub' ? '' : ' disabled';
+  const inactive = dockedAtHub() ? '' : ' disabled';
   $('#finish-inventory').innerHTML =
     actions
       .map(k => {

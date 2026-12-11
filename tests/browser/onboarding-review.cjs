@@ -47,7 +47,7 @@ const server = spawn(process.execPath, ['server.js'], {
     QUB3_LEDGER: path.join(out, 'ledger.jsonl'),
     QUB3_ACCOUNTS: 'off',
     STUB_OPEN: '1',
-    QUB3_TEST: '0',
+    QUB3_TEST: '1',
     QUB3_SMTP_USER: '',
     QUB3_SMTP_PASS: '',
     PIRATES: '0',
@@ -109,6 +109,7 @@ function check(ok, message) {
   await page.screenshot({ path: path.join(out, 'fresh-hub.png') });
   await page.keyboard.press('Escape');
   await page.locator('#menu.on').waitFor();
+  await require('./dock-pilot.cjs').parkBrowser(page);
   await page.locator('[data-go="station"]').click();
   await page.locator('[data-stab="craft"]').click();
   assert.equal(await page.locator('[data-craft="rig1"]').isDisabled(), true);
@@ -121,6 +122,7 @@ function check(ok, message) {
   ({ page, context } = await pageFor(tok(1)));
   await waitForFlight(page, 'hub');
   await page.keyboard.press('Escape');
+  await require('./dock-pilot.cjs').parkBrowser(page);
   await page.locator('#journeyaction').waitFor();
   const refineText = await page.locator('#journeytext').innerText();
   findings.push({ checkpoint: 'partial-refine', text: refineText });

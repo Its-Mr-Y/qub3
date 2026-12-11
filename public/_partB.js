@@ -837,6 +837,9 @@ function cleanup() {
   stopFreecam(false);
   const b = $('#forfeit');
   G.dockPad = null;
+  G.confirmedBerth = 0;
+  G.postBook = null;
+  G.postRead = 0;
   G.leaveArm = 0;
   b.classList.remove('armed');
   delete b.dataset.label;
@@ -1001,6 +1004,7 @@ function onMsg(m) {
       if (m.msg) notice(m.msg);
       break;
     case 'orderBook':
+      if (!dockedAtHub()) break;
       G.postBook = m;
       renderPostRows();
       break;
@@ -1038,6 +1042,7 @@ function onMsg(m) {
       if (P && m.st && G.sector) P.st = Object.assign({}, P.st, m.st);
       if ($('#station').classList.contains('on')) renderStation();
       if ($('#skills').classList.contains('on')) renderSkills();
+      if ($('#menu.on')) renderJourney();
       break;
     case 'hk':
       openHack(m);
@@ -1563,6 +1568,11 @@ function reconcile(m) {
   P.engineOff = !!m.eo;
   P.gearDown = !!m.gd;
   P.park = m.park || 0;
+  if (G.confirmedBerth !== P.park) {
+    G.confirmedBerth = P.park;
+    refreshDockServices();
+    renderJourney();
+  }
   if (m.w) {
     const w = m.w;
     P.heat = w[0];
@@ -1964,6 +1974,7 @@ function onEvent(e) {
       P.engineOff = false;
       P.gearDown = false;
       P.park = 0;
+      G.confirmedBerth = 0;
       G.engineOff = false;
       G.gearDown = false;
       P.boostE = 1;
@@ -2163,6 +2174,10 @@ function killLocal(v, killer, slot) {
     G.peach.pocket = null;
   }
   v.alive = false;
+  if (v === P && G.confirmedBerth) {
+    G.confirmedBerth = 0;
+    refreshDockServices();
+  }
   explode(v);
   v.mesh.visible = false;
   v.shimmer.visible = false;
@@ -2224,7 +2239,7 @@ function showResults(m) {
     `<p class="big" style="color:${res === 1 ? ALLYC : res === 0 ? ENEMYC : '#e9eff1'}">${title}${m.forfeit ? ' · Forfeit' : ''}</p>
  <div class="delta">${rate}<span class="cr" style="font-size:20px">+${m.cr} credits</span><span>${me.credits} total</span></div>
  <div class="teams">${tbl(myT)}${tbl(1 - myT)}</div>
- <div class="row" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="btn pri" id="again">${m.mode === 'duel' ? 'Return to Hub' : m.trial ? 'Try again' : m.practice && !m.skirmish ? 'Practice again' : 'Queue again'}</button><button class="btn" data-go="hangar">Hangar</button><button class="btn" data-go="menu">Menu</button></div>`;
+ <div class="row" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="btn pri" id="again">${m.mode === 'duel' ? 'Return to Hub' : m.trial ? 'Try again' : m.practice && !m.skirmish ? 'Practice again' : 'Queue again'}</button><button class="btn" data-go="menu">Menu</button></div>`;
   G.againMode = m.mode;
   G.againTrial = m.trial || null;
   G.againPractice = m.practice && !m.skirmish ? m.mode : null;
@@ -2295,6 +2310,10 @@ function toggleEngine() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
   G.engineOff = !G.engineOff;
   P.engineOff = G.engineOff;
+  if (!G.engineOff) {
+    G.confirmedBerth = 0;
+    refreshDockServices();
+  }
   P.thr = 0;
   audioOn();
   centerMsg(
@@ -2339,15 +2358,11 @@ function renderLoadout() {
     if (s.team !== G.myTeam)
       for (const w of [WEAPONS[s.lo.wep], WEAPONS[s.lo.wep2]]) for (const d of DT) mix[d] += (w.mix[d] * w.dmg) / w.rof;
   const tot = mix.l + mix.k + mix.x || 1;
-  const chips = (g, cat, src) =>
-    me.owned[cat]
-      .map(k => `<button class="chip" data-ql="${g}:${k}" aria-pressed="${P.lo[g] === k}">${src[k].name}</button>`)
-      .join('');
   o.querySelector('#lopp').innerHTML =
     `<div class="bhead"><h2>${G.trial ? 'Ship trial · ' + HULLS[G.trial].name : (MODES[G.mode] || MODES.tdm).name}${G.practice && !G.trial && G.mode !== 'duel' ? ' · Practice' : ''}</h2><span class="num" id="lotm" style="font-size:22px"></span></div>
  <div class="lteams">${tb(G.myTeam)}${tb(1 - G.myTeam)}</div>
  <p class="note">Enemy firepower: ${DT.map(d => `<span style="color:${TYPECOL[DTNAME[d]]}">${DTNAME[d]} ${Math.round((mix[d] / tot) * 100)}%</span>`).join(' · ')}. Best counter: <b>${SHIELDS[S.bestShield(mix)].name}</b>${me.owned.shd.includes(S.bestShield(mix)) ? '' : ' (locked)'}.</p>
- <div class="qp"><div class="row4"><b>Ship</b>${chips('hull', 'hull', HULLS)}</div><div class="row4"><b>Primary</b>${chips('wep', 'wep', WEAPONS)}</div><div class="row4"><b>Secondary</b>${chips('wep2', 'wep', WEAPONS)}</div><div class="row4"><b>Shield</b>${chips('shd', 'shd', SHIELDS)}</div></div>`;
+ <p class="note">Dock at the Hub to change your hull or equipment.</p>`;
   o.classList.add('on');
 }
 
@@ -4217,7 +4232,21 @@ function inSector() {
 function overlayOn() {
   return inSector() && $$('.screen').some(s => s.classList.contains('on'));
 }
+function dockedAtHub() {
+  return !!(N.ok && inSector() && G.sector === 'hub' && P?.alive && G.confirmedBerth && G.engineOff && G.gearDown);
+}
+function refreshDockServices() {
+  const docked = dockedAtHub();
+  for (const button of $$('#menu [data-go="station"],#menu [data-go="hangar"]')) button.hidden = !docked;
+  $('#dock-services-hint').hidden = docked;
+  if (!docked) {
+    G.postBook = null;
+    G.postRead = 0;
+    if ($('#station.on') || $('#hangar.on')) show('menu');
+  }
+}
 function show(id) {
+  if ((id === 'station' || id === 'hangar') && !dockedAtHub()) return;
   if (id) stopFreecam(false);
   if (inSector() && id) {
     if (!G.released) release();
@@ -4573,7 +4602,7 @@ function engineHUD() {
   const h = $('#landinghint'),
     d = dockingGuidance();
   h.textContent = d
-    ? `BERTH ${String(d.number).padStart(2, '0')} · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads automatically below 80 m' : ''}`
+    ? `BERTH ${String(d.number).padStart(2, '0')} · ${d.speed} m/s · ${d.hint}${d.cargo ? ' · cargo unloads when docked' : ''}`
     : P?.alive && G.engineOff
       ? 'Untargetable · ' + (PAD.active ? padName(BP.engine) : keyName(BK.engine)) + ' to restart'
       : '';
@@ -4619,13 +4648,9 @@ function renderStation() {
     L = k => S.levelOf(sk[k] || 0),
     nm = k => S.NAMES2[k] || (S.CRAFT[k] && S.CRAFT[k].name) || k,
     esc = t => String(t).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
-  if (G.sector !== 'hub')
-    $('#stnote').textContent = G.sector
-      ? `You're in ${S.SECTORS[G.sector].name}. Refining, crafting and fitting only work at the Hub station.`
-      : 'Refining, crafting and fitting only work at the Hub station.';
   $('#stskills').innerHTML =
     `<span><b>${Number(me.credits || 0).toLocaleString()}</b> credits</span><span>Engineering <b>${L('engineering')}</b></span><span class="vaultsource">Materials from your vault</span>`;
-  if (G.sector === 'hub') $('#stnote').textContent = G.stationNote || '';
+  $('#stnote').textContent = G.stationNote || '';
   $('#stationfly').hidden = G.state !== 'match';
   renderMountControls();
   renderFishMarket(v, esc);
@@ -4658,7 +4683,7 @@ function renderStation() {
   const craftableOnly = $('#craftable-only').checked;
   const meetsRequirements = it =>
     L('engineering') >= it.eng && Object.entries(it.cost).every(([key, needed]) => (v[key] || 0) >= needed);
-  const showRecipe = it => !craftableOnly || (G.sector === 'hub' && meetsRequirements(it));
+  const showRecipe = it => !craftableOnly || (dockedAtHub() && meetsRequirements(it));
   const card = (k, it, tabs) => {
     const ok = meetsRequirements(it),
       fitted = Object.values(fit).includes(k),
@@ -4738,7 +4763,7 @@ function renderStation() {
     return `<div class="fitcard" data-kind="${sl.startsWith('gun') ? 'gun' : sl}"><div class="slotdrawing${stationArt(S.CRAFT[fit[sl]]) ? ' hasart' : ''}">${stationArt(S.CRAFT[fit[sl]]) || stationGlyph(sl === 'tool' && S.CRAFT[fit[sl]]?.fam === 'rig' ? 'rig' : sl.startsWith('gun') ? 'gun' : sl)}</div><label class="f"><span class="eyebrow">${{ tool: 'Tool', util: 'Utility', mod: 'Module', gun1: 'Primary gun', gun2: 'Secondary gun' }[sl]}</span><b>${esc(fit[sl] ? nm(fit[sl]) : base)}</b><select data-fit="${sl}" aria-label="${{ tool: 'Tool', util: 'Utility', mod: 'Module', gun1: 'Primary gun', gun2: 'Secondary gun' }[sl]}"><option value="">${base}${fit[sl] ? ' · Unequip' : ''}</option>${own.map(([k, it]) => `<option value="${k}"${fit[sl] === k ? ' selected' : ''}>${esc(it.name)}</option>`).join('')}</select></label><small>${fit[sl] ? 'Changing equipment returns the old item to your vault.' : sl === 'tool' ? 'Mine with the standard laser, or fit a fishing rig.' : 'Craft an upgrade to fit this slot.'}</small><button class="textbtn" data-browse-craft="${category}">Browse ${category} →</button></div>`;
   }).join('');
   stationTab(G.stab || 'craft');
-  if (G.sector !== 'hub')
+  if (!dockedAtHub())
     for (const b of $$(
       '#station [data-craft],#station [data-refine],#station [data-fit],#station [data-equip],#station [data-sell]',
     ))
@@ -4766,6 +4791,7 @@ function badge(r) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="${t[2]}" opacity=".18"/><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="none" stroke="${t[2]}" stroke-width="2.5"/><path d="M32 15 47 24v16l-15 9-15-9V24Z" fill="${t[2]}"/><text x="32" y="38" text-anchor="middle" font-family="Oxanium" font-weight="800" font-size="13" fill="#0a0e16">${t[1][0]}</text></svg>`;
 }
 function renderMenu() {
+  refreshDockServices();
   const t = tier(me.rating),
     nx = TIERS.find(x => x[0] > me.rating);
   const pct = nx ? ((me.rating - t[0]) / (nx[0] - t[0])) * 100 : 100;
@@ -5572,7 +5598,7 @@ function firstOuting() {
   if (own)
     return {
       title: 'Fit your fishing rig',
-      text: 'At the Hub, open Workshop → Equip and select your Fishing Rig in the Tool slot.',
+      text: 'Dock at the Hub, open Workshop → Equip and select your Fishing Rig in the Tool slot.',
       tab: 'equip',
     };
   if ((v.plate || 0) >= 2)
@@ -5585,7 +5611,7 @@ function firstOuting() {
   if ((v.ferrite || 0) >= platesNeeded * 5)
     return {
       title: 'Refine your first plates',
-      text: `At the Hub, refine ${platesNeeded * 5} Ferrite into ${platesNeeded} plate${platesNeeded === 1 ? '' : 's'}, then craft a Fishing Rig.`,
+      text: `Once docked at the Hub, refine ${platesNeeded * 5} Ferrite into ${platesNeeded} plate${platesNeeded === 1 ? '' : 's'}, then craft a Fishing Rig.`,
       tab: 'refine',
     };
   if ((c.ferrite || 0) + (v.ferrite || 0) + (v.plate || 0) * 5 >= 10)
@@ -5593,7 +5619,7 @@ function firstOuting() {
       title: 'Bring your ore home',
       text:
         (G.sector === 'hub' ? '' : 'Take the gate to the Hub. ') +
-        'Follow the berth marker into the parking ring below 80 m. Cargo unloads automatically; landing is optional.',
+        'Follow the berth marker, slow down, lower your gear and shut down your engines over the pad. Cargo unloads once secured.',
     };
   return {
     destination: 'haven',
@@ -5607,12 +5633,13 @@ function firstOuting() {
 function renderJourney() {
   const j = firstOuting(),
     first = !me.tutDone && !inSector();
+  $('#plot-wreck').hidden = !inSector() || !P?.alive || !me.vault?.wreckLead || !!me.wreckTrip;
   $('#journeytitle').textContent = first ? 'Take your first flight' : j.title;
   $('#journeytext').textContent = first
     ? 'Learn to steer, stop and shoot in five short steps. Or explore the safe Hub now.'
     : j.text;
   const b = $('#journeyaction');
-  b.hidden = first || !j.tab || G.sector !== 'hub';
+  b.hidden = first || !j.tab || !dockedAtHub();
   b.textContent = 'Workshop → ' + ({ equip: 'Equip', craft: 'Craft', refine: 'Refine' }[j.tab] || 'Storage');
 }
 function journeyHUD() {
@@ -5652,7 +5679,7 @@ function targetHUD() {
 }
 function stationTab(id) {
   const ids = ['craft', 'equip', 'refine', 'vault', 'sell', 'post'];
-  if (id === 'post' && G.sector === 'hub' && (G.stab !== 'post' || Date.now() - (G.postRead || 0) > 15000))
+  if (id === 'post' && dockedAtHub() && (G.stab !== 'post' || Date.now() - (G.postRead || 0) > 15000))
     requestPostBook();
   G.stab = ids.includes(id) ? id : 'craft';
   for (const b of $$('[data-stab]')) {

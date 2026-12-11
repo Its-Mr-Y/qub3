@@ -37,7 +37,7 @@ const server = spawn(process.execPath, ['server.js'], {
     QUB3_LEDGER: path.join(out, 'ledger.jsonl'),
     QUB3_ACCOUNTS: 'off',
     STUB_OPEN: '1',
-    QUB3_TEST: '0',
+    QUB3_TEST: '1',
     PIRATES: '0',
     RIM_HUNTERS: '0',
   },
@@ -127,6 +127,7 @@ const check = (v, n) => {
     'Uncaught models are dark silhouettes on transparent backgrounds',
   );
   await page.keyboard.press('Escape');
+  await require('./dock-pilot.cjs').parkBrowser(page);
   await page.locator('#menu [data-go="station"]').click();
   check((await page.locator('[data-stab="skills"]').count()) === 0, 'Workshop duplicate Skills tab removed');
   await page.locator('[data-stab="sell"]').click();

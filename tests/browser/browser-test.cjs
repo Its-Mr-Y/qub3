@@ -196,6 +196,7 @@ async function peachskipTracking(angler) {
     args: ['--enable-webgl', '--ignore-gpu-blocklist'],
   });
   const a = await pageFor('f'.repeat(47) + '1');
+  await require('./dock-pilot.cjs').parkBrowser(a);
   await a.evaluate(() => __q3.show('station'));
   await a.screenshot({ path: path.join(out, 'station.png') });
   assert.ok(await a.locator('#stcraft').getByText('Fishing Rig Mk I', { exact: true }).count());

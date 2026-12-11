@@ -35,8 +35,9 @@ test('guidance follows real landing requirements and warns against switching off
   s.park = 1;
   assert.equal(docking(S, s).phase, 'parked');
 });
-test('cargo unloading is separate from landing; occupied berths are avoided', () => {
-  assert.equal(docking(S, state()).unloadZone, true);
+test('cargo unloads only when secured; occupied berths are avoided', () => {
+  assert.equal(docking(S, state()).unloadZone, false);
+  assert.equal(docking(S, { ...state(), park: 1 }).unloadZone, true);
   assert.notEqual(docking(S, { ...state(), occupied: [0] }).pad, 0);
   assert.equal(docking(S, { ...state(0, 600, 2100), cargo: false }), null);
   assert.equal(docking(S, state(0, 200, 540)).phase, 'gear');

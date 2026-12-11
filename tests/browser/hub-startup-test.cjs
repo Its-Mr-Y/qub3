@@ -129,14 +129,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     await page.keyboard.press('Escape');
     await page.waitForSelector('#menu.on.ov');
-    await page.locator('[data-go="station"]').click();
-    await page.waitForSelector('#station.on');
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('#menu.on');
+    assert.equal(await page.locator('[data-go="station"]').isVisible(), false);
+    assert.equal(await page.locator('#dock-services-hint').isVisible(), true);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.screen.on'));
     assert.deepEqual(errors, []);
-    console.log('PASS ' + c.name + ': automatic Hub entry, Esc menu, station, resume');
+    console.log('PASS ' + c.name + ': automatic Hub entry, Esc menu, dock guidance, resume');
     await context.close();
   }
   assert.ok(!log.includes('match step error'));

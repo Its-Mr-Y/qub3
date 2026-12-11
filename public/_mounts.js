@@ -57,7 +57,7 @@ function renderMountControls() {
   const layout = S.mountLayout(me.mounts?.[hull]);
   const capacity = S.cargoCap(hull, me.skills?.hauling, me.fit, layout);
   const handling = S.mountHandling(hull, layout, capacity);
-  $('#ship-mounts').disabled = G.sector !== 'hub';
+  $('#ship-mounts').disabled = !dockedAtHub();
   $('#hold-mount').value = layout.hold;
   $('#winch-mount').value = layout.winch;
   $('#mount-readout').textContent =
@@ -81,7 +81,7 @@ function renderMountControls() {
 }
 
 $('#ship-mounts').addEventListener('change', () => {
-  if (G.sector !== 'hub' || !P) return;
+  if (!dockedAtHub() || !P) return;
   const hold = $('#hold-mount').value;
   const winch = $('#winch-mount').value;
   send({ t: 'mount', hull: P.lo.hull, hold, winch });

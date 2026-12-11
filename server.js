@@ -1443,7 +1443,7 @@ class Match {
       return this.note(
         s,
         this.cfg.station
-          ? 'Cargo hold full: fly into the station ring to unload'
+          ? 'Cargo hold full: dock at a Hub berth to unload'
           : 'Cargo hold full: take the gate back to the Hub and unload at the station',
       );
     s.mineT = s.fb ? s.fb.mine : S.MINE_T;
@@ -2473,7 +2473,7 @@ class Match {
       return;
     }
     for (const s of this.ships) {
-      if (!s.human || !s.alive || !S.inHubDock(s.pos)) continue;
+      if (!s.human || !dockedAtHub(s.human)) continue;
       const p = DB.players[s.tok];
       if (!p) continue;
       // everything in the hold unloads: ore and salvage
@@ -2513,7 +2513,7 @@ class Match {
       );
       if (after > before) this.ev.push(['lvl', s.id, 'hauling', after]);
       this.cargo(s);
-      save();
+      save(s.tok);
     }
     this.regrow(dt);
   }
@@ -4038,12 +4038,28 @@ function startLobby() {
 // ---------- sockets
 const conns = new Set();
 const market = require('./trading').tradingPost(S, DB, save, ledger);
+const dockServices = new Set([
+  'starter',
+  'buy',
+  'upgrade',
+  'lo',
+  'mount',
+  'craft',
+  'fit',
+  'sell',
+  'refine',
+  'postBook',
+  'postOrder',
+  'workshopItem',
+]);
+function dockedAtHub(c) {
+  return c.match?.sector === 'hub' && c.ship?.alive && c.ship.park > 0;
+}
 function flushMarketChanges() {
   if (!market.changed.size) return;
   for (const conn of conns) {
     if (market.changed.has(conn.tok)) send(conn, cgMsg(conn.prof));
-    if (conn.bookQuery && conn.match?.sector === 'hub')
-      send(conn, { t: 'orderBook', ...market.book(conn.tok, conn.bookQuery) });
+    if (conn.bookQuery && dockedAtHub(conn)) send(conn, { t: 'orderBook', ...market.book(conn.tok, conn.bookQuery) });
   }
   market.changed.clear();
 }
@@ -4483,6 +4499,10 @@ function handle(c, m) {
     }
     return prof();
   }
+  const plottingRoute =
+    m.t === 'workshopItem' && m.action === 'plot' && m.item === 'wreckLead' && c.match?.sector && c.ship?.alive;
+  if (dockServices.has(m.t) && !plottingRoute && !dockedAtHub(c))
+    return send(c, { t: 'note', msg: 'Dock at a Hub berth to use station services.' });
   if (m.t === 'starter') {
     if (!p.picked && S.STARTERS.includes(m.hull)) {
       p.owned.hull = [m.hull];
@@ -4540,15 +4560,8 @@ function handle(c, m) {
     }
     partyPing(c);
     save(); // partyPing: party mates see the new ship in their lobby
-    {
-      const M = c.match,
-        s = c.ship;
-      if (M && s && M.sector && M.sector !== 'hub')
-        send(c, { t: 'note', msg: 'Ship changes apply when you are back at the Hub.' });
-      if (M && s && M.sector === 'hub') M.reship(s);
-      else if (M && s && !M.sector && !M.trial && M.inLoadout()) M.setLo(s, p.lo);
-      return prof();
-    }
+    c.match.reship(c.ship);
+    return prof();
   }
   if (m.t === 'pcreate') {
     if (!c.party) {
@@ -4677,8 +4690,6 @@ function handle(c, m) {
   }
   // the station (from the menu): refine ore, craft modules, fit them for sectors
   if (m.t === 'postBook' || m.t === 'workshopItem' || m.t === 'postOrder') {
-    if (c.match?.sector !== 'hub' || !c.ship?.alive)
-      return send(c, { t: 'note', msg: 'Visit the Hub to use the Trading Post and rig supplies.' });
     market.expire();
     if (m.t === 'postBook') {
       c.bookQuery = {
@@ -4704,8 +4715,6 @@ function handle(c, m) {
     return;
   }
   if (m.t === 'mount') {
-    if (c.match?.sector !== 'hub' || !c.ship?.alive)
-      return send(c, { t: 'note', msg: 'Change mounting points at the Hub.' });
     if (
       (m.hull !== undefined && m.hull !== p.lo.hull) ||
       !['center', 'racks'].includes(m.hold) ||
@@ -4724,14 +4733,6 @@ function handle(c, m) {
     return;
   }
   if (m.t === 'refine' || m.t === 'craft' || m.t === 'fit' || m.t === 'sell') {
-    if (!c.match || c.match.sector !== 'hub')
-      return send(c, {
-        t: 'note',
-        msg:
-          c.match && c.match.sector
-            ? 'The station is at the Hub: take the gate back first.'
-            : 'The station opens after the match.',
-      });
     const note = msg => send(c, { t: 'note', msg });
     if (m.t === 'refine') {
       const r = own(S.REFINE, m.r);

@@ -35,7 +35,7 @@ function dockingGuidance() {
               : d.phase === 'climb'
                 ? `${key('up')} climb above deck`
                 : d.phase === 'parked'
-                  ? `${key('engine')} restart to lift off`
+                  ? `${key('engine')} restart to lift off · Esc for station services`
                   : d.action;
   return d;
 }

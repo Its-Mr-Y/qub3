@@ -20,7 +20,7 @@ fs.writeFileSync(
         picked: true,
         tutDone: true,
         tutOffer: false,
-        owned: { hull: ['fighter'], wep: ['laser'], shd: ['adaptive'] },
+        owned: { hull: ['fighter', 'frigate'], wep: ['laser'], shd: ['adaptive'] },
         lo: { hull: 'fighter', wep: 'laser', shd: 'adaptive' },
         fitMoved: 1,
         vault: {
@@ -52,7 +52,7 @@ const server = spawn(process.execPath, ['server.js'], {
     QUB3_LEDGER: path.join(out, 'ledger.jsonl'),
     QUB3_ACCOUNTS: 'off',
     STUB_OPEN: '1',
-    QUB3_TEST: '0',
+    QUB3_TEST: '1',
     QUB3_SMTP_USER: '',
     QUB3_SMTP_PASS: '',
     PIRATES: '0',
@@ -97,6 +97,18 @@ const check = (ok, message) => {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(base + '/play');
   await page.locator('#hud.on').waitFor();
+  await page.keyboard.press('Escape');
+  check(
+    (await page.locator('[data-go="hangar"]').isHidden()) && (await page.locator('[data-go="station"]').isHidden()),
+    'Flying pilots see neither service tab',
+  );
+  await require('./dock-pilot.cjs').parkBrowser(page);
+  await page.locator('[data-go="hangar"]').click();
+  await page.locator('[data-g="hull"][data-k="frigate"]').click();
+  await page.waitForFunction(() => __q3.me.lo.hull === 'frigate' && __q3.P.lo.hull === 'frigate');
+  await page.locator('[data-g="hull"][data-k="fighter"]').click();
+  await page.waitForFunction(() => __q3.me.lo.hull === 'fighter' && __q3.P.lo.hull === 'fighter');
+  check(true, 'Docked hull changes update both pilot and ship');
   await page.keyboard.press('Escape');
   await page.locator('[data-go="station"]').click();
   check(await page.locator('#stpane-craft').isVisible(), 'Station opens on Craft');
@@ -426,35 +438,13 @@ const check = (ok, message) => {
     check(top.y >= 0 && top.y + top.height < 844, 'Flight action stays visible while scrolling at ' + width + 'px');
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.evaluate(() => {
-    __q3.G.sector = 'haven';
-    __q3.renderStation();
-  });
-  check(
-    (await page
-      .locator(
-        '#station [data-craft]:enabled,#station [data-equip]:enabled,#station [data-refine]:enabled,#station [data-fit]:enabled,#station [data-sell]:enabled',
-      )
-      .count()) === 0,
-    'Station actions are disabled outside the Hub',
-  );
-  await availability.check();
-  check(
-    (await page.locator('#craft-empty').isVisible()) && (await page.locator('#stcraft [data-craft]').count()) === 0,
-    'Craftable now stays empty away from the Hub even with vault materials',
-  );
-  await page.evaluate(() => {
-    __q3.G.sector = 'hub';
-    __q3.renderStation();
-  });
-  check(
-    await page.locator('[data-craft="rig1"]').isEnabled(),
-    'Returning to the Hub refreshes Craftable now using current inventory',
-  );
-  await availability.uncheck();
   await page.locator('#stationfly').click();
   await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
   check(true, 'Return to flight closes the station');
+  await page.keyboard.press('y');
+  await page.waitForFunction(() => !__q3.G.confirmedBerth && !__q3.P.engineOff);
+  await page.evaluate(() => __q3.show('hangar'));
+  check(await page.locator('#hangar').isHidden(), 'Hull changes lock again on departure');
   await page.keyboard.press('Escape');
   await page.locator('#menu.on').waitFor();
   await page.locator('#menu [data-go="skills"]').click();
