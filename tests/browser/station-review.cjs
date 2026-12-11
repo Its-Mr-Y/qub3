@@ -23,7 +23,17 @@ fs.writeFileSync(
         owned: { hull: ['fighter'], wep: ['laser'], shd: ['adaptive'] },
         lo: { hull: 'fighter', wep: 'laser', shd: 'adaptive' },
         fitMoved: 1,
-        vault: { ferrite: 15, plate: 1, mlaser2: 1, plaser1: 1 },
+        vault: {
+          ferrite: 15,
+          plate: 1,
+          mlaser2: 1,
+          plaser1: 1,
+          mineralCase: 2,
+          pearlCase5: 1,
+          softBait: 50,
+          lumen: 6,
+          circuitry: 2,
+        },
       },
     },
   }),
@@ -139,7 +149,7 @@ const check = (ok, message) => {
   await page.locator('[data-stab="craft"]').click();
   await page.locator('[data-ctier="rig"]').selectOption('5');
   const availability = page.getByRole('checkbox', { name: 'Craftable now' });
-  await page.locator('[data-cfilter="components"]').focus();
+  await page.locator('[data-cfilter="finishes"]').focus();
   await page.keyboard.press('Tab');
   check(
     await availability.evaluate(e => e === document.activeElement),
@@ -214,6 +224,38 @@ const check = (ok, message) => {
   );
   await page.locator('[data-fit="tool"]').selectOption('rig1');
   await page.waitForFunction(() => __q3.me.fit.tool === 'rig1');
+  await page.locator('#bait-item').selectOption('softBait');
+  await page.locator('#bait-n').fill('50');
+  await page.locator('#bait-load').click();
+  await page.waitForFunction(() => __q3.me.bait?.n === 50);
+  check(await page.locator('#bait-load').isDisabled(), 'Full rig cannot accept more bait');
+  await page.locator('#bait-unload').click();
+  await page.waitForFunction(() => !__q3.me.bait && __q3.me.vault.softBait === 50);
+  await page.locator('[data-stab="vault"]').click();
+  await page.locator('[data-use-item="mineralCase"]').click();
+  await page.waitForFunction(() => __q3.me.vault.mineralCase === 1);
+  await page.locator('[data-preview-finish="pearlCase5"]').click();
+  check(await page.locator('#finish-preview canvas').isVisible(), 'Legendary paint previews on the hull');
+  await page.locator('[data-use-item="pearlCase5"]').click();
+  await page.waitForFunction(() => __q3.me.finishes.includes('pearlCase5') && !__q3.me.vault.pearlCase5);
+  await page.locator('[data-list-item="mineralCase"]').click();
+  await page.locator('#post-price').fill('25');
+  await page.locator('#post-submit').click();
+  await page.locator('[data-cancel]').waitFor();
+  check(
+    await page
+      .locator('#book-rows')
+      .innerText()
+      .then(t => t.includes('25 cr each')),
+    'Listed sealed canister appears at the entered price',
+  );
+  await page.locator('[data-cancel]').click();
+  await page.waitForFunction(() => __q3.me.vault.mineralCase === 1);
+  await page.locator('[data-stab="craft"]').click();
+  await page.locator('[data-cfilter="bait"]').click();
+  await page.locator('[data-craft="prismBait"]').click();
+  await page.waitForFunction(() => __q3.me.vault.prismBait === 10);
+  await page.locator('[data-stab="equip"]').click();
   await page.screenshot({ animations: 'disabled', path: path.join(out, 'equipment-desktop.png') });
   check((await page.locator('#hold-mount').inputValue()) === 'center', 'Existing pilot starts with a center hold');
   await page.locator('#hold-mount').selectOption('racks');
@@ -332,7 +374,7 @@ const check = (ok, message) => {
       await page.screenshot({ animations: 'disabled', path: path.join(out, 'art-' + category + '-' + width + '.png') });
     }
     await page.locator('[data-cfilter="tools"]').click();
-    for (const tab of ['craft', 'equip', 'refine', 'vault', 'sell']) {
+    for (const tab of ['craft', 'equip', 'refine', 'vault', 'sell', 'post']) {
       await page.locator('[data-stab="' + tab + '"]').click();
       const geometry = await page
         .locator('.stationpanel')

@@ -1000,7 +1000,12 @@ function onMsg(m) {
       }
       if (m.msg) notice(m.msg);
       break;
+    case 'orderBook':
+      G.postBook = m;
+      renderPostRows();
+      break;
     case 'cg':
+      for (const k of ['finishes', 'bait', 'tradeSeq', 'wreckTrip']) if (m[k] !== undefined) me[k] = m[k];
       if (m.project) {
         me.project = m.project;
         renderProjects();
@@ -4624,11 +4629,12 @@ function renderStation() {
   $('#stationfly').hidden = G.state !== 'match';
   renderMountControls();
   renderFishMarket(v, esc);
+  renderPostInventory();
   $('#stvault').innerHTML =
     S.VAULT_KEYS.filter(k => v[k])
       .map(
         k =>
-          `<div${S.FLAVOR[k] ? ` title="${esc(S.FLAVOR[k].f + ' ' + S.FLAVOR[k].x)}"` : S.FISH[k] ? ` title="${esc(S.FISH[k].f)}"` : ''}><b>${v[k]}</b><span>${esc(nm(k))}</span></div>`,
+          `<div${S.FLAVOR[k] ? ` title="${esc(S.FLAVOR[k].f + ' ' + S.FLAVOR[k].x)}"` : S.FISH[k] ? ` title="${esc(S.FISH[k].f)}"` : ''}><b>${v[k]}</b><span>${S.FINISHES[k] || k === 'hunterGlow' ? itemCaption(k) : esc(nm(k))}</span></div>`,
       )
       .join('') ||
     '<span class="note">Empty. Mine in Haven or salvage pirate wrecks in the Drift, then bring it to the Hub station.</span>';
@@ -4662,7 +4668,9 @@ function renderStation() {
       status = fitted
         ? 'Fitted to ship'
         : v[k]
-          ? 'Ready to equip'
+          ? it.part
+            ? 'In vault'
+            : 'Ready to equip'
           : ok
             ? 'Ready to craft'
             : L('engineering') < it.eng
@@ -4706,8 +4714,16 @@ function renderStation() {
       })
       .join('') +
     Object.entries(S.CRAFT)
-      .filter(([, it]) => it.part && cf === 'components' && showRecipe(it))
-      .map(([k, it]) => card(k, it, '<span class="tiers"><span class="note">Component</span></span>'))
+      .filter(([, it]) => it.part && cf === (it.category || 'components') && showRecipe(it))
+      .map(([k, it]) =>
+        card(
+          k,
+          it,
+          '<span class="tiers"><span class="note">' +
+            (it.yield ? 'Batch of ' + it.yield : it.category === 'finishes' ? 'Collectible finish' : 'Component') +
+            '</span></span>',
+        ),
+      )
       .join('');
   $('#craft-empty').hidden = !craftableOnly || $('#stcraft').childElementCount > 0;
   $('#stfit').innerHTML = S.FIT_SLOTS.map(sl => {
@@ -4926,9 +4942,10 @@ function renderHangar() {
     `<b>${HULLS[l.hull].name}</b>${WEAPONS[l.wep].name} + ${WEAPONS[l.wep2].name} · ${SHIELDS[l.shd].name} · ${SKILLS[SHIPSKILL[l.hull]].name}`;
   const sw = (g, list, cur) =>
     list
-      .map(
-        ([n, c], i) =>
-          `<button class="sw" style="--c:${c}" data-g="${g}" data-k="${i}" aria-pressed="${cur === i}" aria-label="${n}" title="${n}"></button>`,
+      .map(([n, c, item], i) =>
+        item && !me.finishes?.includes(item)
+          ? ''
+          : `<button class="sw${item ? ' finishsw' : ''}" style="--c:${c};--rarity:${item ? S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3][2] : c}" data-g="${g}" data-k="${i}" aria-pressed="${cur === i}" aria-label="${n}"${item ? '' : ` title="${n}"`}>${item ? `<span role="tooltip">${n} · ${S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3].slice(0, 2).join(' · ')}</span>` : ''}</button>`,
       )
       .join('');
   $('#o-trim').innerHTML = sw('trim', PAINTS, l.trim);
@@ -4945,10 +4962,7 @@ function renderHangar() {
   $('#o-shd').innerHTML = Object.entries(SHIELDS)
     .map(([k, o]) => opt('shd', 'shd', k, o))
     .join('');
-  $('#o-paint').innerHTML = PAINTS.map(
-    ([n, c], i) =>
-      `<button class="sw" style="--c:${c}" data-g="paint" data-k="${i}" aria-pressed="${l.paint === i}" aria-label="${n}" title="${n}"></button>`,
-  ).join('');
+  $('#o-paint').innerHTML = sw('paint', PAINTS, l.paint);
   $('#o-up').innerHTML = Object.entries(UPGRADES)
     .map(([k, u]) => {
       const lv = me.up[k] || 0,
@@ -5244,6 +5258,7 @@ function fishHUD(rx, ry, h, rg) {
           ? 'Take a gate out of the Hub to cast'
           : 'Fire to cast anywhere · tow through gas clouds for bites';
       ctx.fillText(hint, rx, ry + 46, W - 32);
+      if (me.bait) ctx.fillText(S.BAITS[me.bait.item].name + ' · ' + me.bait.n + '/50', rx, ry + 64, W - 32);
     }
     ctx.restore();
     return;
@@ -5636,7 +5651,9 @@ function targetHUD() {
   }
 }
 function stationTab(id) {
-  const ids = ['craft', 'equip', 'refine', 'vault', 'sell'];
+  const ids = ['craft', 'equip', 'refine', 'vault', 'sell', 'post'];
+  if (id === 'post' && G.sector === 'hub' && (G.stab !== 'post' || Date.now() - (G.postRead || 0) > 15000))
+    requestPostBook();
   G.stab = ids.includes(id) ? id : 'craft';
   for (const b of $$('[data-stab]')) {
     const on = b.dataset.stab === G.stab;

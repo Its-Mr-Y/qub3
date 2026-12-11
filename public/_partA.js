@@ -136,6 +136,10 @@ function applyProf(p, quiet) {
     'projectRewards',
     'solo',
     'cosmetics',
+    'finishes',
+    'bait',
+    'tradeSeq',
+    'wreckTrip',
   ])
     if (p[k] !== undefined) me[k] = p[k];
   if (p.lo) me.lo = S.cleanLo(p.lo);
@@ -2069,8 +2073,29 @@ function shipGeo(lo, teamHex, stage) {
     finish = [[], [], []];
   let ez = 0;
   for (const [x, y, z, kk] of list) {
-    const c = C[kk],
-      j = 1 + ((hsh(x, y, z) % 7) - 3) * 0.015,
+    const painted = kk === 'p' || kk === 'l' ? PAINTS[lo.paint] : kk === 'd' || kk === 'm' ? PAINTS[lo.trim] : null;
+    const finishInfo = painted && S.FINISHES[painted[2]];
+    let c = C[kk];
+    if (finishInfo && finishInfo.tier >= 2) {
+      const vein = Math.sin(z * 0.7 + Math.abs(x) * 0.85 + y * 0.28);
+      const stencil = painted[2] === 'squadStencil';
+      const accent = stencil
+        ? '#ffc278'
+        : finishInfo.family === 'pearlCase'
+          ? '#b8ffed'
+          : finishInfo.tier === 4
+            ? '#ffb24e'
+            : '#a5d6ff';
+      const blend = stencil
+        ? vein > 0.55
+          ? 0.85
+          : 0
+        : finishInfo.tier === 4
+          ? Math.max(0, vein - 0.62) * 2.3
+          : (1 + vein) * 0.09 * (finishInfo.tier - 1);
+      c = c.clone().lerp(new T.Color(accent), blend);
+    }
+    const j = 1 + ((hsh(x, y, z) % 7) - 3) * 0.015,
       v = [x, y, z, c.r * j, c.g * j, c.b * j];
     all.push(v);
     ('ges'.includes(kk) ? glow : body).push(v);

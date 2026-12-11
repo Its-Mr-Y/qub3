@@ -318,6 +318,43 @@
     ['Violet', '#b48cff'],
     ['Gold', '#ffd23d'],
   ];
+  const PAINT_TIERS = [
+    ['Mk I', 'Common', '#A3A3A3', 55],
+    ['Mk II', 'Uncommon', '#4CCB65', 28],
+    ['Mk III', 'Rare', '#549DFF', 12],
+    ['Mk IV', 'Epic', '#B781FF', 4],
+    ['Mk V', 'Legendary', '#FFAE42', 1],
+  ];
+  const PAINT_CASES = {
+    mineralCase: ['Mineral', 'Dock Primer', 'Copper Oxide', 'Pyrene Glass', 'Black Rim Opal', 'Solar Flare'],
+    pearlCase: ['Pearl', 'Shell Chalk', 'Reed Enamel', 'Haven Pearl', 'Moon Abalone', 'Leviathan Pearl'],
+    salvageCase: ['Salvage', 'Hull Undercoat', 'Salvager Olive', 'Cobalt Squadron', 'Hunter Dazzle', 'Crownfire'],
+  };
+  const caseColors = {
+    mineralCase: ['#79838a', '#ac6747', '#db644a', '#7348ad', '#422632'],
+    pearlCase: ['#c8c5b5', '#729575', '#45aaa1', '#9976bc', '#47788d'],
+    salvageCase: ['#71808c', '#6a723f', '#4475b8', '#7d628c', '#302f44'],
+  };
+  const FINISHES = {};
+  for (const [family, names] of Object.entries(PAINT_CASES)) {
+    names.slice(1).forEach((name, tier) => {
+      const key = family + (tier + 1);
+      FINISHES[key] = { name, tier, family, index: PAINTS.length };
+      PAINTS.push([name, caseColors[family][tier], key]);
+    });
+  }
+  FINISHES.squadStencil = { name: 'Hunter chevron stencil', tier: 3, index: PAINTS.length };
+  PAINTS.push(['Hunter Chevron', '#424f68', 'squadStencil']);
+  ENGINES.push(['Hunter Amber', '#ffa347', 'hunterGlow']);
+  function rollPaint(family, random = Math.random) {
+    if (!Object.hasOwn(PAINT_CASES, family)) return null;
+    let roll = random() * 100;
+    for (const [tier, entry] of PAINT_TIERS.entries()) {
+      roll -= entry[3];
+      if (roll < 0) return family + (tier + 1);
+    }
+    return family + 5;
+  }
   const TIERS = [
     [0, 'Bronze', '#c08a55'],
     [1100, 'Silver', '#b9c4ce'],
@@ -641,9 +678,13 @@
     };
   }
   // keep a loadout inside what the pilot owns
-  function ownedLo(lo, owned, cosmetics = []) {
+  function ownedLo(lo, owned, cosmetics = [], finishes = []) {
     lo = cleanLo(lo);
     if (!cosmetics.includes(lo.skin)) lo.skin = '';
+    for (const field of ['paint', 'trim', 'eng']) {
+      const item = (field === 'eng' ? ENGINES : PAINTS)[lo[field]][2];
+      if (item && !finishes.includes(item)) lo[field] = DEFLO[field];
+    }
     for (const [k, cat] of [
       ['hull', 'hull'],
       ['wep', 'wep'],
@@ -3656,9 +3697,81 @@
     F.drag = dt > 0 && old.distanceTo(F.b) >= FISH_TOW_SPEED * dt;
     return F.gas && F.drag ? dt : 0;
   }
+  const BAIT_CAP = 50;
+  const BAITS = {
+    prismBait: {
+      name: 'Prism lure',
+      cost: { lumen: 3, circuitry: 1 },
+      effect: 'Favors rarer catches within your Fishing level.',
+    },
+    softBait: {
+      name: 'Soft-grip bait',
+      cost: { ferrite: 3, scrap: 1 },
+      effect: 'Widens the hook window by 0.4 s and cuts reeling strain by 30%.',
+    },
+    peachBait: {
+      name: 'Peachskip lure',
+      cost: { pearlPigment: 1, lumen: 3 },
+      effect: 'In Haven, one in four hooks attracts a Peachskip once you meet its Fishing level.',
+    },
+    flashBait: {
+      name: 'Flash bait',
+      cost: { pyrene: 2, ferrite: 2 },
+      effect: 'Cuts the wait for a bite by 60% while towing in gas.',
+    },
+  };
+  for (const [key, bait] of Object.entries(BAITS)) {
+    CRAFT[key] = {
+      name: bait.name,
+      cost: bait.cost,
+      eng: 1,
+      xp: 5,
+      part: true,
+      category: 'bait',
+      yield: 10,
+      blurb: 'Makes 10 pieces. ' + bait.effect,
+    };
+  }
+  function baitedRig(rig, type) {
+    if (!rig || !Object.hasOwn(BAITS, type)) return rig;
+    if (type === 'prismBait') return { ...rig, luck: rig.luck + 0.16 };
+    if (type === 'softBait') return { ...rig, hook: rig.hook + 0.4, tens: rig.tens * 0.7 };
+    if (type === 'flashBait') return { ...rig, waitScale: 0.4 };
+    return rig;
+  }
+  function baitedCatch(sector, level, luck, bait, random = Math.random) {
+    const target = FISH.haven_peachskip;
+    if (bait === 'peachBait' && sector === target.s && level >= target.l && random() < 0.25) return 'haven_peachskip';
+    return fishRoll(sector, level, luck, random);
+  }
+  Object.assign(NAMES2, {
+    mineralPigment: 'Mineral pigment',
+    pearlPigment: 'Pearl concentrate',
+    hunterGlow: 'Hunter Amber engine kit',
+    wreckLead: 'Drift wreck coordinates',
+  });
+  for (const [key, item] of Object.entries(FINISHES)) NAMES2[key] = item.name;
+  for (const [key, names] of Object.entries(PAINT_CASES)) NAMES2[key] = 'Unidentified paint · ' + names[0];
+  CRAFT.pearlCase3 = {
+    name: 'Haven Pearl',
+    part: true,
+    category: 'finishes',
+    eng: 1,
+    xp: 20,
+    cost: { mineralPigment: 2, pearlPigment: 2, lens: 1 },
+    blurb: 'Blend mineral pigment and pearl concentrate into a tradable Rare hull and trim finish.',
+  };
+  const TRADE_EXTRAS = [
+    ...Object.keys(PAINT_CASES),
+    ...Object.keys(FINISHES),
+    'mineralPigment',
+    'pearlPigment',
+    'hunterGlow',
+    'wreckLead',
+  ];
   const FIT_SLOTS = ['tool', 'util', 'mod', 'gun1', 'gun2'],
     fitsSlot = (it, sl) => !!it && (it.slot === sl || (it.slot === 'gun' && (sl === 'gun1' || sl === 'gun2'))),
-    VAULT_KEYS = RAW.concat(LEGEND, Object.keys(REFINE), Object.keys(CRAFT), FISH_KEYS);
+    VAULT_KEYS = [...new Set(RAW.concat(LEGEND, Object.keys(REFINE), Object.keys(CRAFT), FISH_KEYS, TRADE_EXTRAS))];
   function fitBonus(fit, mount) {
     const f = fit || {},
       b = { mine: MINE_T, cargo: 1, hp: 1, dmg: 1, sh: 1, g1: 1, g2: 1 };
@@ -5744,6 +5857,14 @@
     CRAFT,
     FIT_SLOTS,
     VAULT_KEYS,
+    BAITS,
+    BAIT_CAP,
+    baitedRig,
+    baitedCatch,
+    FINISHES,
+    PAINT_CASES,
+    PAINT_TIERS,
+    rollPaint,
     fitBonus,
     carryValue,
     SECTORS,

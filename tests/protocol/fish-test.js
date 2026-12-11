@@ -52,6 +52,7 @@ if (process.argv[2] === '--seed') {
         }),
         [TB]: base({
           callsign: 'FishB',
+          bait: { item: 'flashBait', n: 3 },
           fit: { tool: 'rig1' },
           skills: { fishing: S.XP_AT[26] },
           loc: { s: 'haven', p: SPOT.toArray() },
@@ -252,6 +253,7 @@ const facing = P => {
   // land fish
   let landed = 0,
     snaps = 0;
+  ok(B.cg.bait?.n === 3, 'Missed bites and empty retrieves leave all bait attached');
   const xp0 = B.cg.skills.fishing,
     t0 = Date.now();
   while (landed < 3 && Date.now() - t0 < 150000) {
@@ -304,6 +306,7 @@ const facing = P => {
   }
   if (landed < 3) console.log('Catch timeout state:', JSON.stringify({ fish: B.fs, position: B.pos, throttle: B.thr }));
   ok(landed >= 3, `landed 3 catches in ${((Date.now() - t0) / 1000).toFixed(0)} s (snaps: ${snaps})`);
+  ok((B.cg.bait?.n || 0) === Math.max(0, 3 - B.catches.length), 'Exactly one piece is spent per landed catch');
   const kept = B.catches.filter(c => c.kept),
     cargoFish = S.FISH_KEYS.reduce((n, k) => n + (B.cg.cargo[k] || 0), 0);
   ok(cargoFish === kept.length, `kept catches are in the hold (${cargoFish} of ${kept.length})`);

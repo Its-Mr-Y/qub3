@@ -154,6 +154,10 @@ function migrate(p) {
   if (typeof p.tutOffer !== 'boolean') p.tutOffer = false;
   if (typeof p.named !== 'boolean') p.named = !!(veteran && p.callsign && !/^Pilot(?:-\d{3})?$/i.test(p.callsign));
   if (!Number.isFinite(p.haulAcc) || p.haulAcc < 0) p.haulAcc = 0;
+  p.finishes = Array.isArray(p.finishes)
+    ? [...new Set(p.finishes.filter(k => Object.hasOwn(S.FINISHES, k) || k === 'hunterGlow'))]
+    : [];
+  p.tradeSeq = Number.isSafeInteger(p.tradeSeq) && p.tradeSeq >= 0 ? p.tradeSeq : 0;
   p.cosmetics = Array.isArray(p.cosmetics) ? p.cosmetics.filter(k => S.SKINS.includes(k)) : [];
   p.lo = S.cleanLo(p.lo);
   if (typeof p.credits !== 'number') p.credits = 0;
@@ -175,7 +179,7 @@ function migrate(p) {
   }
   p.picked = true; // no starter choice any more: everyone has the Fighter
   p.up = S.cleanUp(p.up);
-  if (p.owned.hull.length) p.lo = S.ownedLo(p.lo, p.owned, p.cosmetics);
+  if (p.owned.hull.length) p.lo = S.ownedLo(p.lo, p.owned, p.cosmetics, p.finishes);
   // each hull remembers its own weapons and shield
   const los = {};
   if (p.los && typeof p.los === 'object')
@@ -211,6 +215,11 @@ function migrate(p) {
       }
     }
     p.fitMoved = 1;
+  }
+  if (!p.bait || !Object.hasOwn(S.BAITS, p.bait.item) || !Number.isInteger(p.bait.n) || p.bait.n <= 0) p.bait = null;
+  if (p.bait) {
+    p.bait.n = Math.min(p.bait.n, S.BAIT_CAP);
+    if (S.CRAFT[p.fit.tool]?.fam !== 'rig') unloadBait(p);
   }
   const sk = p.skills || {};
   p.skills = {};
@@ -292,6 +301,10 @@ function pubProf(p) {
     up: p.up,
     picked: !!p.picked,
     vault: p.vault,
+    bait: p.bait,
+    finishes: p.finishes,
+    tradeSeq: p.tradeSeq,
+    wreckTrip: !!p.wreckTrip,
     cargo: p.cargo,
     skills: p.skills,
     fit: p.fit,
@@ -1380,6 +1393,13 @@ class Match {
     this.spawn(s, true);
     this.ev.push(['add', this.info(s)]);
     this.sendStart(c);
+    if (this.sector === 'drift' && c.prof.wreckTrip) {
+      delete c.prof.wreckTrip;
+      const pos = s.pos.clone().addScaledVector(S.fwdOf(s, _x1), 180);
+      this.wreck(pos, { ...contRoll(), mineralCase: 1 }, null, null);
+      this.note(s, 'Coordinates resolved · a salvage wreck lies 180 m ahead. Approach and hack its cargo.');
+      save(c.tok);
+    }
     this.cargo(s);
     log(`${this.sector}: ${s.name} entered (${this.humans().length} here)`);
   }
@@ -1444,6 +1464,15 @@ class Match {
       s.minedAcc.prism = (s.minedAcc.prism || 0) + 1;
       this.note(s, 'Prismatic Qubite! A legendary find, now in your hold.');
       log(`${this.sector}: ${s.name} found Prismatic Qubite`);
+    }
+    if (cargoUsed(p) < cap) {
+      const roll = Math.random();
+      const bonus = roll < 0.012 ? 'mineralCase' : roll < 0.042 ? 'mineralPigment' : null;
+      if (bonus) {
+        p.cargo[bonus]++;
+        s.minedAcc[bonus] = (s.minedAcc[bonus] || 0) + 1;
+        this.note(s, S.NAMES2[bonus] + ' recovered.');
+      }
     }
     const before = S.levelOf(p.skills.mining);
     p.skills.mining += S.ORE_XP[h.ore];
@@ -1511,13 +1540,18 @@ class Match {
     });
   }
   fishWait(rig) {
-    return (S.FISH_WAIT[0] + Math.random() * (S.FISH_WAIT[1] - S.FISH_WAIT[0])) * (1 - 0.04 * (rig.t - 1));
+    return (
+      (rig.waitScale || 1) *
+      (S.FISH_WAIT[0] + Math.random() * (S.FISH_WAIT[1] - S.FISH_WAIT[0])) *
+      (1 - 0.04 * (rig.t - 1))
+    );
   }
   fishCast(s, dir, rig) {
     const p = DB.players[s.tok];
     if (!p) return;
     if (this.sector === 'hub') return this.note(s, 'Fishing lines stay stowed in the Hub. Take a gate out to cast.');
     s.peachOffer = null;
+    rig = S.baitedRig(rig, p.bait?.item);
     const anchor = S.fishAnchor(s),
       reach = rig.range * 0.6,
       lvl = S.levelOf(p.skills.fishing),
@@ -1532,7 +1566,9 @@ class Match {
       b,
       site: tracked ? target.site : null,
       t0: this.t,
-      wait: tracked ? 1 : this.fishWait(rig),
+      bait: p.bait?.item,
+      rig,
+      wait: tracked ? rig.waitScale || 1 : this.fishWait(rig),
       gas: !!S.gasAt(this.clouds, b),
       drag: false,
       n: 0,
@@ -1560,7 +1596,7 @@ class Match {
     const p = DB.players[s.tok];
     if (!p) return this.fishEnd(s, null);
     const lvl = S.levelOf(p.skills.fishing),
-      id = F.site ? 'haven_peachskip' : S.fishRoll(this.sector, lvl, rig.luck, Math.random);
+      id = F.site ? 'haven_peachskip' : S.baitedCatch(this.sector, lvl, (F.rig || rig).luck, F.bait, Math.random);
     if (!id) return this.fishEnd(s, null);
     Object.assign(F, {
       ph: 'reel',
@@ -1597,6 +1633,19 @@ class Match {
       p.cargo[F.id]++;
       kept = true;
       ledger(s.tok, 'fish', { cargo: { [F.id]: 1 } });
+    }
+    if (F.bait && p.bait?.item === F.bait) {
+      if (--p.bait.n === 0) p.bait = null;
+      ledger(s.tok, 'bait-used', { item: F.bait, n: 1 });
+    }
+    if (!junk && kept && cargoUsed(p) < S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount)) {
+      const roll = Math.random();
+      const bonus = roll < 0.08 ? 'pearlCase' : roll < 0.22 ? 'pearlPigment' : null;
+      if (bonus) {
+        p.cargo[bonus]++;
+        ledger(s.tok, 'fishing-bonus', { cargo: { [bonus]: 1 } });
+        this.note(s, S.NAMES2[bonus] + ' recovered with the catch.');
+      }
     }
     const first = !p.flog[F.id];
     p.flog[F.id] = (p.flog[F.id] || 0) + 1;
@@ -1635,7 +1684,7 @@ class Match {
     for (const s of this.ships) {
       const F = s.fish;
       if (!F) continue;
-      const rig = s.fb && s.fb.fish;
+      const rig = s.fb?.fish && (F.rig || s.fb.fish);
       if (!s.alive || !rig || this.sector === 'hub') {
         this.fishEnd(s, null);
         continue;
@@ -1680,7 +1729,7 @@ class Match {
       } else if (F.ph === 'bite' && this.t >= F.at) {
         F.ph = 'wait';
         F.t0 = this.t - S.FISH_CAST_TIME;
-        F.wait = F.site ? 1.5 : this.fishWait(rig) * 0.6;
+        F.wait = F.site ? 1.5 * (rig.waitScale || 1) : this.fishWait(rig) * 0.6;
         this.fishSend(s);
         if (s.human)
           send(s.human, { t: 'fs', ph: 'wait', tracked: !!F.site, b: v3(F.b), gas: F.gas, drag: F.drag, why: 'miss' });
@@ -2106,6 +2155,10 @@ class Match {
     }
     s.dropped = Object.keys(it).length > 0;
     if (all) {
+      if (p.bait) {
+        it[p.bait.item] = (it[p.bait.item] || 0) + p.bait.n;
+        p.bait = null;
+      }
       p.haulAcc = 0;
       for (const sl of S.FIT_SLOTS) {
         const m = p.fit[sl];
@@ -3155,6 +3208,11 @@ class Match {
             : s.hunter
               ? this.hunterRoll()
               : this.salvageRoll(s);
+        if (s.hunter || s.pirate || s.npcKind === 'dreadnought') {
+          if (Math.random() < (s.hunter ? 0.18 : 0.07)) it.salvageCase = 1;
+          if (Math.random() < 0.04) it.wreckLead = 1;
+          if (s.hunter && Math.random() < 0.05) it[Math.random() < 0.5 ? 'squadStencil' : 'hunterGlow'] = 1;
+        }
         for (const key in s.carry || {}) it[key] = (it[key] || 0) + s.carry[key];
         s.carry = {};
         s.bTier = 0;
@@ -3776,6 +3834,10 @@ function cgMsg(p, hull = p.lo.hull, used = cargoUsed(p)) {
     project: PROG.status(p),
     cargo: p.cargo,
     vault: p.vault,
+    bait: p.bait,
+    finishes: p.finishes,
+    tradeSeq: p.tradeSeq,
+    wreckTrip: !!p.wreckTrip,
     skills: p.skills,
     fit: p.fit,
     flog: p.flog,
@@ -3916,7 +3978,7 @@ function ready(c) {
     c.prof.owned.hull = ['fighter'];
     c.prof.picked = true;
   }
-  c.prof.lo = S.ownedLo(c.prof.lo, c.prof.owned, c.prof.cosmetics);
+  c.prof.lo = S.ownedLo(c.prof.lo, c.prof.owned, c.prof.cosmetics, c.prof.finishes);
 }
 // a pilot flying in a sector is free to queue: the sector lets go of them when the match starts
 function outOfSector(c, why) {
@@ -3975,6 +4037,66 @@ function startLobby() {
 
 // ---------- sockets
 const conns = new Set();
+const market = require('./trading').tradingPost(S, DB, save, ledger);
+function flushMarketChanges() {
+  if (!market.changed.size) return;
+  for (const conn of conns) {
+    if (market.changed.has(conn.tok)) send(conn, cgMsg(conn.prof));
+    if (conn.bookQuery && conn.match?.sector === 'hub')
+      send(conn, { t: 'orderBook', ...market.book(conn.tok, conn.bookQuery) });
+  }
+  market.changed.clear();
+}
+setInterval(() => {
+  market.expire();
+  flushMarketChanges();
+}, 60000).unref();
+function unloadBait(p) {
+  p.vault[p.bait.item] += p.bait.n;
+  p.bait = null;
+}
+function workshopItem(tok, p, m) {
+  const { item, action, n } = m;
+  if (action === 'unloadBait' && p.bait) {
+    ledger(tok, 'bait-unload', { vault: { [p.bait.item]: p.bait.n } });
+    unloadBait(p);
+    return 'Unused bait returned to your vault.';
+  }
+  if (action === 'loadBait') {
+    if (S.CRAFT[p.fit.tool]?.fam !== 'rig') return 'Equip a fishing rig first.';
+    if (!own(S.BAITS, item) || !Number.isInteger(n) || n < 1 || n > S.BAIT_CAP || n > p.vault[item])
+      return 'Choose an available quantity of bait.';
+    if (p.bait && p.bait.item !== item) return 'Unload the current bait before switching types.';
+    if ((p.bait?.n || 0) + n > S.BAIT_CAP) return 'The rig holds 50 pieces in total.';
+    p.vault[item] -= n;
+    p.bait = { item, n: n + (p.bait?.n || 0) };
+    ledger(tok, 'bait-load', { vault: { [item]: -n } });
+    return 'Loaded ' + n + ' × ' + itemName(item) + '.';
+  }
+  if (!S.VAULT_KEYS.includes(item) || !p.vault[item]) return 'That item is unavailable in your vault.';
+  if (action === 'identify' && own(S.PAINT_CASES, item)) {
+    const key = S.rollPaint(item);
+    p.vault[item]--;
+    p.vault[key]++;
+    ledger(tok, 'identify', { vault: { [item]: -1, [key]: 1 } });
+    return 'Revealed ' + itemName(key) + ' · ' + S.PAINT_TIERS[S.FINISHES[key].tier].slice(0, 2).join(' ') + '.';
+  }
+  if (action === 'unlock' && (own(S.FINISHES, item) || item === 'hunterGlow')) {
+    if (p.finishes.includes(item)) return 'Already collected. You can sell the spare.';
+    p.vault[item]--;
+    p.finishes.push(item);
+    ledger(tok, 'finish-unlock', { vault: { [item]: -1 } });
+    return 'Unlocked ' + itemName(item) + ' in your Hangar.';
+  }
+  if (action === 'plot' && item === 'wreckLead') {
+    if (p.wreckTrip) return 'A wreck is already plotted for your next visit to the Drift.';
+    p.vault[item]--;
+    p.wreckTrip = true;
+    ledger(tok, 'plot-wreck', { vault: { wreckLead: -1 } });
+    return 'Route plotted. Enter the Drift to reach the wreck.';
+  }
+  return 'Choose an available Workshop action.';
+}
 function wsSend(ws, m) {
   if (LAG_MS)
     setTimeout(() => {
@@ -4398,7 +4520,7 @@ function handle(c, m) {
     if (p.owned.hull.length) {
       let lo = S.cleanLo(m.lo);
       if (lo.hull !== p.lo.hull && p.los[lo.hull]) lo = Object.assign(lo, p.los[lo.hull]); // switching ships brings back that ship's last loadout
-      const next = S.ownedLo(lo, p.owned, p.cosmetics);
+      const next = S.ownedLo(lo, p.owned, p.cosmetics, p.finishes);
       if (
         next.hull !== p.lo.hull &&
         cargoUsed(p) > S.cargoCap(next.hull, p.skills.hauling, p.fit, p.mounts[next.hull])
@@ -4554,6 +4676,33 @@ function handle(c, m) {
     return L ? sector(L.s).enter(c, 'resume', L.p) : sector('hub').enter(c, 'menu');
   }
   // the station (from the menu): refine ore, craft modules, fit them for sectors
+  if (m.t === 'postBook' || m.t === 'workshopItem' || m.t === 'postOrder') {
+    if (c.match?.sector !== 'hub' || !c.ship?.alive)
+      return send(c, { t: 'note', msg: 'Visit the Hub to use the Trading Post and rig supplies.' });
+    market.expire();
+    if (m.t === 'postBook') {
+      c.bookQuery = {
+        item: S.VAULT_KEYS.includes(m.item) ? m.item : '',
+        side: ['buy', 'sell'].includes(m.side) ? m.side : '',
+        mine: m.mine === true,
+        page: Number.isSafeInteger(m.page) ? m.page : 0,
+      };
+      send(c, { t: 'orderBook', ...market.book(c.tok, c.bookQuery) });
+      flushMarketChanges();
+      return;
+    }
+    if (m.seq !== p.tradeSeq + 1) {
+      flushMarketChanges();
+      return send(c, cgMsg(p));
+    }
+    p.tradeSeq++;
+    const message = m.t === 'postOrder' ? market.act(c.tok, m) : workshopItem(c.tok, p, m);
+    save(c.tok);
+    send(c, { t: 'note', msg: message });
+    if (!market.changed.has(c.tok)) send(c, cgMsg(p));
+    flushMarketChanges();
+    return;
+  }
   if (m.t === 'mount') {
     if (c.match?.sector !== 'hub' || !c.ship?.alive)
       return send(c, { t: 'note', msg: 'Change mounting points at the Hub.' });
@@ -4613,13 +4762,15 @@ function handle(c, m) {
               .join(', ')}.`,
           );
       for (const [k, n] of Object.entries(it.cost)) p.vault[k] -= n;
-      p.vault[m.item]++;
+      p.vault[m.item] += it.yield || 1;
       if (it.slot === 'tool') PROG.event(p, 'crafted');
-      ledger(c.tok, 'craft', { vault: Object.assign(neg(it.cost), { [m.item]: 1 }) });
+      ledger(c.tok, 'craft', { vault: Object.assign(neg(it.cost), { [m.item]: it.yield || 1 }) });
       const before = lv;
       p.skills.engineering += it.xp;
       const after = S.levelOf(p.skills.engineering);
-      note(`Crafted ${it.name} (+${it.xp} Engineering XP)${after > before ? ` · Engineering level ${after}!` : ''}`);
+      note(
+        `Crafted ${it.yield ? it.yield + ' × ' : ''}${it.name} (+${it.xp} Engineering XP)${after > before ? ` · Engineering level ${after}!` : ''}`,
+      );
     }
     if (m.t === 'fit') {
       if (!S.FIT_SLOTS.includes(m.slot)) return;
@@ -4634,6 +4785,7 @@ function handle(c, m) {
         if (cargoUsed(p) > S.cargoCap(p.lo.hull, p.skills.hauling, f2, p.mounts[p.lo.hull]))
           return note('Unload first: that fit leaves less room than the cargo you are carrying.');
       }
+      if (m.slot === 'tool' && p.bait) unloadBait(p);
       if (old) p.vault[old]++;
       if (want) p.vault[want]--;
       p.fit[m.slot] = want;

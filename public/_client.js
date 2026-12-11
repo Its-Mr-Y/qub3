@@ -1096,6 +1096,10 @@ function applyProf(p, quiet) {
     'projectRewards',
     'solo',
     'cosmetics',
+    'finishes',
+    'bait',
+    'tradeSeq',
+    'wreckTrip',
   ])
     if (p[k] !== undefined) me[k] = p[k];
   if (p.lo) me.lo = S.cleanLo(p.lo);
@@ -3029,8 +3033,29 @@ function shipGeo(lo, teamHex, stage) {
     finish = [[], [], []];
   let ez = 0;
   for (const [x, y, z, kk] of list) {
-    const c = C[kk],
-      j = 1 + ((hsh(x, y, z) % 7) - 3) * 0.015,
+    const painted = kk === 'p' || kk === 'l' ? PAINTS[lo.paint] : kk === 'd' || kk === 'm' ? PAINTS[lo.trim] : null;
+    const finishInfo = painted && S.FINISHES[painted[2]];
+    let c = C[kk];
+    if (finishInfo && finishInfo.tier >= 2) {
+      const vein = Math.sin(z * 0.7 + Math.abs(x) * 0.85 + y * 0.28);
+      const stencil = painted[2] === 'squadStencil';
+      const accent = stencil
+        ? '#ffc278'
+        : finishInfo.family === 'pearlCase'
+          ? '#b8ffed'
+          : finishInfo.tier === 4
+            ? '#ffb24e'
+            : '#a5d6ff';
+      const blend = stencil
+        ? vein > 0.55
+          ? 0.85
+          : 0
+        : finishInfo.tier === 4
+          ? Math.max(0, vein - 0.62) * 2.3
+          : (1 + vein) * 0.09 * (finishInfo.tier - 1);
+      c = c.clone().lerp(new T.Color(accent), blend);
+    }
+    const j = 1 + ((hsh(x, y, z) % 7) - 3) * 0.015,
       v = [x, y, z, c.r * j, c.g * j, c.b * j];
     all.push(v);
     ('ges'.includes(kk) ? glow : body).push(v);
@@ -5155,7 +5180,12 @@ function onMsg(m) {
       }
       if (m.msg) notice(m.msg);
       break;
+    case 'orderBook':
+      G.postBook = m;
+      renderPostRows();
+      break;
     case 'cg':
+      for (const k of ['finishes', 'bait', 'tradeSeq', 'wreckTrip']) if (m[k] !== undefined) me[k] = m[k];
       if (m.project) {
         me.project = m.project;
         renderProjects();
@@ -8779,11 +8809,12 @@ function renderStation() {
   $('#stationfly').hidden = G.state !== 'match';
   renderMountControls();
   renderFishMarket(v, esc);
+  renderPostInventory();
   $('#stvault').innerHTML =
     S.VAULT_KEYS.filter(k => v[k])
       .map(
         k =>
-          `<div${S.FLAVOR[k] ? ` title="${esc(S.FLAVOR[k].f + ' ' + S.FLAVOR[k].x)}"` : S.FISH[k] ? ` title="${esc(S.FISH[k].f)}"` : ''}><b>${v[k]}</b><span>${esc(nm(k))}</span></div>`,
+          `<div${S.FLAVOR[k] ? ` title="${esc(S.FLAVOR[k].f + ' ' + S.FLAVOR[k].x)}"` : S.FISH[k] ? ` title="${esc(S.FISH[k].f)}"` : ''}><b>${v[k]}</b><span>${S.FINISHES[k] || k === 'hunterGlow' ? itemCaption(k) : esc(nm(k))}</span></div>`,
       )
       .join('') ||
     '<span class="note">Empty. Mine in Haven or salvage pirate wrecks in the Drift, then bring it to the Hub station.</span>';
@@ -8817,7 +8848,9 @@ function renderStation() {
       status = fitted
         ? 'Fitted to ship'
         : v[k]
-          ? 'Ready to equip'
+          ? it.part
+            ? 'In vault'
+            : 'Ready to equip'
           : ok
             ? 'Ready to craft'
             : L('engineering') < it.eng
@@ -8861,8 +8894,16 @@ function renderStation() {
       })
       .join('') +
     Object.entries(S.CRAFT)
-      .filter(([, it]) => it.part && cf === 'components' && showRecipe(it))
-      .map(([k, it]) => card(k, it, '<span class="tiers"><span class="note">Component</span></span>'))
+      .filter(([, it]) => it.part && cf === (it.category || 'components') && showRecipe(it))
+      .map(([k, it]) =>
+        card(
+          k,
+          it,
+          '<span class="tiers"><span class="note">' +
+            (it.yield ? 'Batch of ' + it.yield : it.category === 'finishes' ? 'Collectible finish' : 'Component') +
+            '</span></span>',
+        ),
+      )
       .join('');
   $('#craft-empty').hidden = !craftableOnly || $('#stcraft').childElementCount > 0;
   $('#stfit').innerHTML = S.FIT_SLOTS.map(sl => {
@@ -9081,9 +9122,10 @@ function renderHangar() {
     `<b>${HULLS[l.hull].name}</b>${WEAPONS[l.wep].name} + ${WEAPONS[l.wep2].name} · ${SHIELDS[l.shd].name} · ${SKILLS[SHIPSKILL[l.hull]].name}`;
   const sw = (g, list, cur) =>
     list
-      .map(
-        ([n, c], i) =>
-          `<button class="sw" style="--c:${c}" data-g="${g}" data-k="${i}" aria-pressed="${cur === i}" aria-label="${n}" title="${n}"></button>`,
+      .map(([n, c, item], i) =>
+        item && !me.finishes?.includes(item)
+          ? ''
+          : `<button class="sw${item ? ' finishsw' : ''}" style="--c:${c};--rarity:${item ? S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3][2] : c}" data-g="${g}" data-k="${i}" aria-pressed="${cur === i}" aria-label="${n}"${item ? '' : ` title="${n}"`}>${item ? `<span role="tooltip">${n} · ${S.PAINT_TIERS[S.FINISHES[item]?.tier ?? 3].slice(0, 2).join(' · ')}</span>` : ''}</button>`,
       )
       .join('');
   $('#o-trim').innerHTML = sw('trim', PAINTS, l.trim);
@@ -9100,10 +9142,7 @@ function renderHangar() {
   $('#o-shd').innerHTML = Object.entries(SHIELDS)
     .map(([k, o]) => opt('shd', 'shd', k, o))
     .join('');
-  $('#o-paint').innerHTML = PAINTS.map(
-    ([n, c], i) =>
-      `<button class="sw" style="--c:${c}" data-g="paint" data-k="${i}" aria-pressed="${l.paint === i}" aria-label="${n}" title="${n}"></button>`,
-  ).join('');
+  $('#o-paint').innerHTML = sw('paint', PAINTS, l.paint);
   $('#o-up').innerHTML = Object.entries(UPGRADES)
     .map(([k, u]) => {
       const lv = me.up[k] || 0,
@@ -9399,6 +9438,7 @@ function fishHUD(rx, ry, h, rg) {
           ? 'Take a gate out of the Hub to cast'
           : 'Fire to cast anywhere · tow through gas clouds for bites';
       ctx.fillText(hint, rx, ry + 46, W - 32);
+      if (me.bait) ctx.fillText(S.BAITS[me.bait.item].name + ' · ' + me.bait.n + '/50', rx, ry + 64, W - 32);
     }
     ctx.restore();
     return;
@@ -9791,7 +9831,9 @@ function targetHUD() {
   }
 }
 function stationTab(id) {
-  const ids = ['craft', 'equip', 'refine', 'vault', 'sell'];
+  const ids = ['craft', 'equip', 'refine', 'vault', 'sell', 'post'];
+  if (id === 'post' && G.sector === 'hub' && (G.stab !== 'post' || Date.now() - (G.postRead || 0) > 15000))
+    requestPostBook();
   G.stab = ids.includes(id) ? id : 'craft';
   for (const b of $$('[data-stab]')) {
     const on = b.dataset.stab === G.stab;
@@ -9904,6 +9946,229 @@ $('#ship-mounts').addEventListener('change', () => {
   send({ t: 'mount', hull: P.lo.hull, hold, winch });
   // The active hull and controls reflect the server's accepted fitting.
   renderMountControls();
+});
+// Hub inventory, escrow orders and collectible finishes.
+const postName = k => S.NAMES2[k] || S.CRAFT[k]?.name || k;
+const postCatalog = [...S.VAULT_KEYS].sort((a, b) => postName(a).localeCompare(postName(b)));
+function itemCaption(key) {
+  const finish = S.FINISHES[key];
+  if (!finish && key !== 'hunterGlow') return postName(key);
+  const [mk, rarity, color] = S.PAINT_TIERS[finish?.tier ?? 3];
+  const swatch = finish ? PAINTS[finish.index][1] : '#ffa347';
+  return `<span tabindex="0" class="itemtip" style="--rarity:${color};--swatch:${swatch}"><i></i><strong>${postName(key)}</strong> <small>${mk} · ${rarity}</small><span role="tooltip">${mk} · ${rarity} · ${finish ? 'Hull and trim' : 'Engine glow'}</span></span>`;
+}
+function postOptions(selector, keys, all = '') {
+  const el = $(selector),
+    value = el.value;
+  const options =
+    (all ? '<option value="">' + all + '</option>' : '') +
+    keys.map(k => `<option value="${k}">${postName(k)}</option>`).join('');
+  if (el.dataset.options === options) return;
+  el.innerHTML = options;
+  el.dataset.options = options;
+  if ([...el.options].some(o => o.value === value)) el.value = value;
+}
+function workshopAction(t, fields) {
+  if (G.sector === 'hub') send({ t, seq: (me.tradeSeq || 0) + 1, ...fields });
+}
+function requestPostBook(page = 0) {
+  if (G.sector !== 'hub') return;
+  G.postRead = Date.now();
+  send({
+    t: 'postBook',
+    side: $('#book-side').value,
+    item: $('#book-item').value,
+    mine: $('#book-mine').checked,
+    page,
+  });
+}
+function postTotal() {
+  const item = $('#post-item').value,
+    n = $('#post-n').valueAsNumber,
+    price = $('#post-price').valueAsNumber;
+  const total = n * price,
+    sell = $('#post-side').value === 'sell';
+  $('#post-total').textContent =
+    `${Number.isFinite(total) ? total.toLocaleString() : 0} credits total · ${(me.vault?.[item] || 0).toLocaleString()} in vault · ${(me.credits || 0).toLocaleString()} credits available`;
+  $('#post-submit').disabled =
+    G.sector !== 'hub' ||
+    !item ||
+    !Number.isInteger(n) ||
+    !Number.isInteger(price) ||
+    n < 1 ||
+    price < 1 ||
+    (sell ? n > (me.vault?.[item] || 0) : total > me.credits);
+}
+function baitControls() {
+  const type = $('#bait-item').value,
+    loaded = me.bait?.n || 0,
+    n = $('#bait-n').valueAsNumber,
+    available = me.vault?.[type] || 0;
+  const rig = S.CRAFT[me.fit?.tool]?.fam === 'rig';
+  $('#bait-state').textContent = rig
+    ? (loaded ? postName(me.bait.item) : 'Unbaited rig') + ' · ' + loaded + ' / ' + S.BAIT_CAP + ' pieces'
+    : 'Equip a fishing rig in the tool slot.';
+  $('#bait-effect').textContent = type
+    ? S.BAITS[type].effect + ' ' + available + ' in vault. One piece per landed catch.'
+    : 'Craft bait in the Workshop or buy it at the Trading Post.';
+  $('#bait-load').disabled =
+    G.sector !== 'hub' ||
+    !rig ||
+    !Number.isInteger(n) ||
+    n < 1 ||
+    n > available ||
+    loaded + n > S.BAIT_CAP ||
+    (loaded > 0 && me.bait.item !== type);
+  $('#bait-unload').disabled = G.sector !== 'hub' || !loaded;
+}
+function renderPostInventory() {
+  const v = me.vault || {};
+  postOptions('#post-item', $('#post-side').value === 'sell' ? postCatalog.filter(k => v[k] > 0) : postCatalog);
+  postOptions('#book-item', postCatalog, 'All items');
+  postOptions(
+    '#bait-item',
+    Object.keys(S.BAITS).filter(k => v[k]),
+  );
+  postTotal();
+  baitControls();
+  const actions = postCatalog.filter(
+    k => v[k] && (S.PAINT_CASES[k] || S.FINISHES[k] || k === 'hunterGlow' || k === 'wreckLead'),
+  );
+  const inactive = G.sector === 'hub' ? '' : ' disabled';
+  $('#finish-inventory').innerHTML =
+    actions
+      .map(k => {
+        const sealed = S.PAINT_CASES[k],
+          collected = me.finishes?.includes(k),
+          lead = k === 'wreckLead';
+        const action = sealed ? 'identify' : lead ? 'plot' : 'unlock';
+        const label = sealed
+          ? 'Identify'
+          : lead
+            ? me.wreckTrip
+              ? 'Route plotted'
+              : 'Plot Drift wreck'
+            : collected
+              ? 'Already collected'
+              : 'Unlock';
+        return `<div class="postrow">${itemCaption(k)} <small>×${v[k]}${sealed ? ' · possible Mk I–V' : ''}</small>${S.FINISHES[k] ? `<button class="btn" data-preview-finish="${k}">Preview</button>` : ''}<button class="btn" data-use-item="${k}" data-use-action="${action}"${collected || (lead && me.wreckTrip) ? ' disabled' : inactive}>${label}</button><button class="textbtn" data-list-item="${k}"${inactive}>List for sale</button></div>`;
+      })
+      .join('') ||
+    '<p class="note">Unload an unidentified paint canister or rare salvage at the Hub to use it here.</p>';
+  if (G.previewFinish) drawFinish();
+}
+function renderPostRows() {
+  const book = G.postBook;
+  if (!book) return;
+  const el = $('#book-rows');
+  const entryValues = new Map([...el.querySelectorAll('input')].map(e => [e.dataset.fillQty, e.value]));
+  el.innerHTML =
+    book.rows
+      .map(o => {
+        const verb = o.side === 'sell' ? 'Buy' : 'Sell';
+        const n = Math.max(1, Math.min(o.left, Number(entryValues.get(o.id)) || 1));
+        return `<div class="postrow" data-order="${o.id}"><b>${o.side === 'sell' ? 'For sale' : 'Wanted'}</b> ${itemCaption(o.item)} <small>${o.left} available · ${o.price.toLocaleString()} cr each</small>${o.mine ? `<button class="btn" data-cancel="${o.id}">Cancel order</button>` : `<input type="number" aria-label="Trade quantity" min="1" max="${o.left}" value="${n}" data-fill-qty="${o.id}"><button class="btn pri" data-fill="${o.id}">${verb} · ${(n * o.price).toLocaleString()} cr</button>`}</div>`;
+      })
+      .join('') || '<p class="note">No open orders match. Place an order above.</p>';
+  $('#book-page').textContent = book.page + 1 + ' / ' + book.pages;
+  $('#book-prev').disabled = !book.page;
+  $('#book-next').disabled = book.page + 1 >= book.pages;
+}
+function drawFinish() {
+  const key = G.previewFinish,
+    info = S.FINISHES[key];
+  if (!info) return;
+  const slot = $('#preview-slot').value;
+  const lo = { ...me.lo, skin: '', [slot]: info.index };
+  const vox = shipGeo(lo, 0x79c6cf, 0).all;
+  const canvas = $('#finish-preview canvas'),
+    context = canvas.getContext('2d');
+  const points = vox
+    .map(([x, y, z, r, g, b]) => ({
+      x: x - z * 0.58,
+      y: -y + (x * 0.25 + z * 0.43),
+      depth: y + z + x * 0.58,
+      c: new T.Color(r, g, b).getStyle(),
+    }))
+    .sort((a, b) => a.depth - b.depth);
+  const xs = points.map(p => p.x),
+    ys = points.map(p => p.y);
+  const x0 = Math.min(...xs),
+    y0 = Math.min(...ys),
+    width = Math.max(...xs) - x0 + 2,
+    height = Math.max(...ys) - y0 + 2;
+  const scale = Math.min(250 / width, 132 / height);
+  context.clearRect(0, 0, 280, 160);
+  for (const point of points) {
+    context.fillStyle = point.c;
+    context.fillRect(
+      (280 - width * scale) / 2 + (point.x - x0) * scale,
+      (160 - height * scale) / 2 + (point.y - y0) * scale,
+      scale * 1.28,
+      scale * 1.2,
+    );
+  }
+  $('#finish-preview').hidden = false;
+  $('#preview-name').textContent = info.name + ' · ' + S.HULLS[lo.hull].name;
+}
+$('#post-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if ($('#post-submit').disabled) return;
+  workshopAction('postOrder', {
+    action: 'post',
+    side: $('#post-side').value,
+    item: $('#post-item').value,
+    n: $('#post-n').valueAsNumber,
+    price: $('#post-price').valueAsNumber,
+  });
+});
+$('#stpane-post').addEventListener('input', e => {
+  if (e.target.dataset.fillQty) {
+    const order = G.postBook?.rows.find(o => o.id === e.target.dataset.fillQty);
+    if (!order) return;
+    const n = e.target.valueAsNumber,
+      button = e.target.parentElement.querySelector('[data-fill]');
+    button.disabled = !Number.isInteger(n) || n < 1 || n > order.left;
+    button.textContent =
+      (order.side === 'sell' ? 'Buy' : 'Sell') +
+      ' · ' +
+      (Number.isFinite(n) ? n * order.price : 0).toLocaleString() +
+      ' cr';
+  } else postTotal();
+});
+$('#post-side').onchange = renderPostInventory;
+for (const key of ['item', 'side', 'mine']) $('#book-' + key).onchange = () => requestPostBook();
+$('#book-refresh').onclick = () => requestPostBook(G.postBook?.page || 0);
+$('#book-prev').onclick = () => requestPostBook(G.postBook.page - 1);
+$('#book-next').onclick = () => requestPostBook(G.postBook.page + 1);
+$('#bait-item').onchange = baitControls;
+$('#bait-n').oninput = baitControls;
+$('#bait-load').onclick = () =>
+  workshopAction('workshopItem', { action: 'loadBait', item: $('#bait-item').value, n: $('#bait-n').valueAsNumber });
+$('#bait-unload').onclick = () => workshopAction('workshopItem', { action: 'unloadBait' });
+$('#preview-slot').onchange = drawFinish;
+$('#station').addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset;
+  if (!d) return;
+  if (d.useItem) workshopAction('workshopItem', { action: d.useAction, item: d.useItem });
+  if (d.previewFinish) {
+    G.previewFinish = d.previewFinish;
+    drawFinish();
+  }
+  if (d.listItem) {
+    $('#post-side').value = 'sell';
+    renderPostInventory();
+    $('#post-item').value = d.listItem;
+    postTotal();
+    stationTab('post');
+  }
+  if (d.cancel) workshopAction('postOrder', { action: 'cancel', id: d.cancel });
+  if (d.fill)
+    workshopAction('postOrder', {
+      action: 'fill',
+      id: d.fill,
+      n: e.target.closest('.postrow').querySelector('input').valueAsNumber,
+    });
 });
 // Local camera only. The real ship remains in the server simulation.
 const FREECAM = { pos: new T.Vector3(), angles: new T.Euler(0, 0, 0, 'YXZ'), move: new T.Vector3(), sector: null };

@@ -11,6 +11,7 @@ const TOP = new Set([
   'guidance.js',
   'monitor.js',
   'progression.js',
+  'trading.js',
   'racing.js',
   'server.js',
   'release-info.cjs',
