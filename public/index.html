@@ -176,19 +176,16 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
   <section class="menulesson"><div><span class="eyebrow">FLIGHT SCHOOL</span><p class="note" id="tutgate"></p></div><button class="btn" id="tutorial" disabled>Flight lesson</button></section>
   </div><div class="menuactivities">
   <aside class="menuchangelog" aria-labelledby="updatetitle" tabindex="0">
-   <header><span class="eyebrow">DECEMBER 9, 2026</span><h2 id="updatetitle">Latest update</h2><p>Scroll for all changes.</p></header>
+   <header><span class="eyebrow">DECEMBER 11, 2026</span><h2 id="updatetitle">Latest update</h2><p>Dispatches from the Hub.</p></header>
    <ul>
-    <li><strong>Black Rim cargo risk</strong><span>If your ship is destroyed, your entire hold drops into a wreck. You return to the Hub with your fitted modules.</span></li>
-    <li><strong>Freecam and smoother flight</strong><span>Toggle Freecam with B (rebind in Settings &rarr; Controls). Hold air brake to slow steadily to a stop. Empty boost gets a short recovery delay instead of sputtering.</span></li>
-    <li><strong>Shadows during flight</strong><span>Nearby ships and asteroids now cast shadows in every sector, including the Hub. Enhanced graphics are on by default. Adjust quality and individual effects in Settings → Video.</span></li>
-    <li><strong>Controller flight controls</strong><span>L3 boosts, X brakes, View + D-pad up toggles engines, and View + D-pad down toggles landing gear. Flight prompts follow your controller and saved bindings. Custom bindings are preserved.</span></li>
-    <li><strong>Engine-off stealth</strong><span>Switch off your engines to drop bot targeting, player locks and missile guidance. Coast quietly while hacking; your ship remains visible and can still take damage.</span></li>
-    <li><strong>Enhanced graphics</strong><span>Shinier ships, better lighting, bloom, nebulae, gas clouds, exhaust and shield effects.</span></li>
-    <li><strong>Improved cockpit</strong><span>Enclosed canopy at wider FOVs, clearer instruments and optional high-contrast panels.</span></li>
-    <li><strong>Easier docking</strong><span>Land anywhere on the Hub ring with gear down, low speed and a level approach.</span></li>
-    <li><strong>Better fishing</strong><span>Improved line collisions and wrapping, plus extra hook time until your first creature catch.</span></li>
-    <li><strong>New creature artwork</strong><span>Models and icons for all 36 creatures and nine junk items.</span></li>
-    <li><strong>UI and stability improvements</strong><span>Cleaner menus, clearer crafting and equipment feedback, safer saves and reduced fishing-route processing spikes.</span></li>
+    <li><strong>Whale sightings</strong><span>Three times a day, a massive space whale drifts through the Hub. Give it room and watch where it goes. If its eyes turn red, it has already picked a pilot.</span></li>
+    <li><strong>Ring docking</strong><span>Lower your gear, level out and approach the Hub ring below 12 m/s. Dock for a full hull repair, an itemized unloading receipt and access to station services.</span></li>
+    <li><strong>Hub Exchange</strong><span>Trade with other pilots, fund a buy order or pin one to track the cargo you need on your next flight.</span></li>
+    <li><strong>Flight and fishing</strong><span>All 16 player hulls fly 10% faster. Below 10 m/s, tap the opposite throttle to stop. Craft four kinds of bait to change what bites and how it handles.</span></li>
+    <li><strong>Hangar finishes</strong><span>Collect 40 new paint colors, paint your landing gear and change fleet liveries at the dock. Each of the seven skills unlocks a livery at level 60.</span></li>
+    <li><strong>Thruster trails</strong><span>Craft six exhaust colors at Engineering level 5. Six more trail effects are earned through achievements.</span></li>
+    <li><strong>Black Rim wrecks</strong><span>Check the cargo warning before crossing. After a loss, your receipt shows what dropped into the wreck and what came home with the ship.</span></li>
+    <li><strong>On the radio</strong><span>Listen for Docked at the station and Adrift out in flight.</span></li>
    </ul>
    <p class="updatefooter">Your progress is preserved. Use <strong>Feedback</strong> to report bugs, confusing instructions or performance issues.</p>
   </aside>
@@ -674,7 +671,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='945eb58af8';
+const BUILD='04bc81370a';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
