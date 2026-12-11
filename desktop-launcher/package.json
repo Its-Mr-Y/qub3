@@ -1,0 +1,61 @@
+{
+  "name": "qub3",
+  "productName": "QUB3",
+  "version": "0.3.2",
+  "description": "QUB3",
+  "author": { "name": "QUB3" },
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "node scripts/build.cjs nsis",
+    "pack:win": "npm run dist",
+    "pack:zip": "node scripts/build.cjs zip",
+    "test": "node --test test/*.test.cjs"
+  },
+  "devDependencies": {
+    "electron-builder": "26.18.1",
+    "electron": "45.6.1"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.12",
+    "js-yaml": "4.3.3",
+    "steamworks.js": "0.4.0"
+  },
+  "engines": { "node": ">=22.12.0" },
+  "build": {
+    "appId": "dev.qub3.desktop",
+    "productName": "QUB3",
+    "copyright": "Copyright QUB3",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "update-controller.cjs", "launcher-news.cjs", "offline.html", "launcher.html", "launcher.css", "launcher.js", "starfield.js", "launcher/**/*", "icon.png", "icon.ico", "package.json"],
+    "asar": true,
+    "asarUnpack": ["node_modules/steamworks.js/dist/**"],
+    "npmRebuild": false,
+    "forceCodeSigning": false,
+    "publish": { "provider": "generic", "url": "https://qub3.dev/download/" },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "icon.ico",
+      "executableName": "QUB3",
+      "artifactName": "QUB3-Setup-${version}.exe",
+      "requestedExecutionLevel": "asInvoker",
+      "signAndEditExecutable": true,
+      "signExecutable": false,
+      "extraFiles": [{ "from": "node_modules/steamworks.js/dist/win64/steam_api64.dll", "to": "steam_api64.dll" }]
+    },
+    "nsis": {
+      "oneClick": true,
+      "include": "build/branding.nsh",
+      "installerHeaderIcon": "icon.ico",
+      "perMachine": false,
+      "allowElevation": false,
+      "packElevateHelper": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "QUB3",
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": true
+    }
+  }
+}

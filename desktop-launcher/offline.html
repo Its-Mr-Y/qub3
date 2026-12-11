@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>QUB3</title>
+  <link rel="stylesheet" href="launcher.css">
+  <link rel="stylesheet" href="launcher/assets/type/qub3-title-v3.css">
+  <script src="starfield.js" defer></script>
+  <script src="launcher.js" defer></script>
+</head>
+<body data-mode="offline">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <main>
+    <p class="eyebrow">QUB3 DESKTOP</p>
+    <h1><span class="qub3-brand"><img class="qub3-wordmark" src="launcher/assets/type/qub3-bubble-v3.svg" alt="QUB3" width="256" height="64"></span></h1>
+    <div class="status" role="status"><i aria-hidden="true"></i><span id="message">Connecting to the game</span></div>
+    <p id="detail">Your next flight is just ahead.</p>
+    <div class="actions"><button id="retry" hidden>Try again</button><button id="quit" class="quiet">Quit</button></div>
+  </main>
+  <footer><span>qub3.dev</span><span id="version"></span></footer>
+</body>
+</html>
+

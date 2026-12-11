@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>QUB3 Launcher</title>
+  <link rel="stylesheet" href="launcher.css">
+  <link rel="stylesheet" href="assets/type/qub3-title-v3.css">
+  <script src="launcher.js" defer></script>
+</head>
+<body>
+  <main class="deck">
+    <section class="feature" aria-labelledby="feature-title">
+      <img class="feature-art" src="hero.webp" alt="A violet-tipped Hushkite drifting above a ship in the gas clouds.">
+      <span class="qub3-brand"><img class="qub3-wordmark" src="assets/type/qub3-bubble-v3.svg" alt="QUB3" width="256" height="64"></span>
+      <div class="feature-copy">
+        <p class="eyebrow feature-label">Cloud fishing</p>
+        <h1 id="feature-title">Fishing the <br>Outer Rim</h1>
+        <p class="feature-description">Follow the Hushkite into the gas clouds.</p>
+      </div>
+    </section>
+
+    <aside class="news" aria-labelledby="news-title">
+      <header class="news-heading"><h2 id="news-title">Game news</h2><button id="quit" class="quit" type="button" title="Quit launcher" aria-label="Quit launcher" hidden>×</button></header>
+      <div class="feed" tabindex="0" role="region" aria-label="Scrollable game updates">
+        <p id="news-placeholder">Loading news…</p>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="launch-bar">
+    <div class="server">
+      <span class="eyebrow">Game server</span>
+      <div class="server-value"><span id="server-light" class="light" aria-hidden="true"></span><span id="server-status" role="status">Checking</span></div>
+    </div>
+    <div class="build">
+      <div class="build-line">
+        <span class="build-id"><span class="eyebrow">Desktop build</span> <strong id="build-version">—</strong></span>
+        <button id="check" class="check" aria-label="Check for updates" title="Check for updates" disabled>↻</button>
+      </div>
+      <div class="progress-line"><span id="build-status" role="status">Checking for updates…</span><span id="percent" aria-hidden="true"></span></div>
+      <progress id="progress" max="100" aria-label="Desktop update progress"></progress>
+    </div>
+    <button id="primary" class="primary" type="button" disabled><span id="action-icon" class="action-icon" data-icon="play" aria-hidden="true"></span><span id="action-label">Play</span></button>
+  </footer>
+</body>
+</html>

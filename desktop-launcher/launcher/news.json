@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "date": "2026-12-09",
+      "entries": [
+        {
+          "title": "A closer look at your catch",
+          "body": "All 36 cloud creatures and nine pieces of space junk have their own models and icons. Look for the violet tips of the Hushkite when you fish the Outer Rim."
+        },
+        {
+          "title": "The Pulse Laser fires a continuous beam",
+          "body": "Hold fire to keep the beam on a target up to 850 metres away. Watch your heat as you track it. Engineer turrets still fire individual bolts."
+        },
+        {
+          "title": "Find your berth on approach",
+          "body": "Follow the berth number to your highlighted landing pad. New landing and unloading instructions guide you through the rest of the docking sequence."
+        },
+        {
+          "title": "More time for your first catch",
+          "body": "You have extra time to hook a creature until you land your first one. Fishing lines also wrap more reliably when they catch on an obstacle."
+        },
+        {
+          "title": "Clearer instruments at wide angles",
+          "body": "The canopy stays enclosed at wider fields of view. Instruments are easier to read, and you can switch on high-contrast panels for sharper definition."
+        },
+        {
+          "title": "A changing view from the station",
+          "body": "Look past the station and you’ll see stars turning against the fixed nebula. A full rotation takes half an hour."
+        }
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "entries": [
+        {
+          "title": "Take a first flight lesson",
+          "body": "An optional five-step lesson and first-outing objectives help new pilots get started. Your first Mk I fishing rig now costs two Ferrite plates, down from ten."
+        },
+        {
+          "title": "More ways to practise with a squad",
+          "body": "Rated team matches require two human pilots on each side. Smaller groups can fly an unranked skirmish with bots and earn practice rewards."
+        }
+      ]
+    }
+  ]
+}
