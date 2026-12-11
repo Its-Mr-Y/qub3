@@ -780,13 +780,13 @@
     for (const k in UPGRADES) o[k] = clamp(Math.floor(+(up && up[k])) || 0, 0, UP_MAX);
     return o;
   }
-  function stats(lo, up) {
+  function stats(lo, up, player = true) {
     const h = HULLS[lo.hull],
       u = cleanUp(up);
     return {
       hp: Math.round(h.hp * (1 + 0.05 * u.hull)),
       sh: Math.round(h.sh * (1 + 0.05 * u.shield)),
-      spd: h.spd * (1 + 0.03 * u.engine),
+      spd: h.spd * (1 + 0.03 * u.engine) * (player ? 1.1 : 1),
       turn: h.turn * (1 + 0.03 * u.engine),
       heat: 1 - 0.08 * u.cool,
       dmg: 1,
@@ -1082,7 +1082,7 @@
   }
   function setLoadout(s, lo) {
     s.lo = cleanLo(lo);
-    s.st = stats(s.lo, s.up);
+    s.st = stats(s.lo, s.up, !!s.human);
     s.def = HULLS[s.lo.hull];
     s.r = s.def.r * s.def.size;
   }
@@ -5145,6 +5145,8 @@
       .multiplyScalar(clamp(fish.tn, 0, 1))
       .toArray();
   }
+  const THROTTLE_STOP_SPEED = 10;
+  const THROTTLE_STOP_FLAG = 512;
   function fly(s, dt, c) {
     s.boostCooldown = Math.max(0, (s.boostCooldown || 0) - dt);
     if (s.hub) {
@@ -5253,6 +5255,14 @@
       const L = _gd.length();
       if (L > 1) _t.addScaledVector(_gd, TH_PULL / L);
     } // Dash and ramming keep their existing committed movement.
+    // Cancel only low longitudinal motion on a neutral-stop command.
+    if (c.throttleStop && s.thr === 0 && !rm && !th && !(s.dashT > 0) && !s.winchLoad) {
+      const forwardSpeed = s.vel.dot(_gv);
+      if (Math.abs(forwardSpeed) < THROTTLE_STOP_SPEED) {
+        s.vel.addScaledVector(_gv, -forwardSpeed);
+        if (s.vel.lengthSq() < 1e-16) s.vel.set(0, 0, 0);
+      }
+    }
     s.vel.lerp(_t, 1 - Math.exp(-dt * (c.brake ? ACCEL * 3 : rm ? ACCEL * 1.6 : ACCEL)));
     s.pos.addScaledVector(s.vel, dt);
   }
@@ -5875,6 +5885,8 @@
     peachHabitats,
     peachCastSite,
     targetable,
+    THROTTLE_STOP_SPEED,
+    THROTTLE_STOP_FLAG,
     BRAKE_RATE,
     BOOST_RECOVERY,
     fishHookWindow,

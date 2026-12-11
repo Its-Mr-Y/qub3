@@ -6137,6 +6137,7 @@ function applyCmd(s, c, replay) {
     brake: !!(c[8] & 64),
     engineOff: !!(c[8] & 128),
     gearDown: !!(c[8] & 256),
+    throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
   });
   S.collide(
     s,
@@ -6772,6 +6773,7 @@ function onEvent(e) {
     if (!s) return;
     feedText(s, ' left; an AI pilot took over');
     s.human = false;
+    S.setLoadout(s, s.lo);
     s.name = e[2];
   } else if (k === 'over') {
     const r = G.myTeam ? 1 - e[1] : e[1];
@@ -7093,6 +7095,45 @@ function tutUpdate() {
 function cursorR() {
   return Math.min(W, H) * 0.3;
 }
+const THROTTLE_STOP_HOLD_MS = 250;
+function setFlightThrottle(s, dt) {
+  const pressed = K.throttleUpPress || K.throttleDownPress;
+  const input = clamp(
+    Number(!!(act('thrUp') || K.throttleUpPress)) - Number(!!(act('thrDown') || K.throttleDownPress)) - PAD.ly,
+    -1,
+    1,
+  );
+  K.throttleUpPress = K.throttleDownPress = false;
+  const direction = Math.sign(input);
+  if (pressed || direction !== s.throttleStopDir) s.throttleStopDir = 0;
+  if (G.engineOff || act('brake')) {
+    s.thr = 0;
+    s.throttleStopDir = 0;
+    return false;
+  }
+  if (!direction) return false;
+  const now = performance.now();
+  const next = clamp(s.thr + input * dt * 1.3, S.THR_MIN, 1);
+  if (!s.throttleStopDir) {
+    const speed = s.vel.dot(fwdOf(s, _f));
+    const opposesThrottle = s.thr * direction < 0;
+    const crossesNeutral = opposesThrottle && next * direction >= 0;
+    const opposesMotion = speed * direction < -1e-8;
+    if (
+      crossesNeutral ||
+      (Math.abs(speed) < S.THROTTLE_STOP_SPEED && (opposesThrottle || (opposesMotion && (pressed || !s.thr))))
+    ) {
+      s.throttleStopDir = direction;
+      s.throttleStopUntil = now + THROTTLE_STOP_HOLD_MS;
+    }
+  }
+  if (s.throttleStopDir && now < s.throttleStopUntil) {
+    s.thr = 0;
+    return true;
+  }
+  s.thr = next;
+  return false;
+}
 function playerCtl(s, dt) {
   const c = {
       yaw: 0,
@@ -7122,10 +7163,7 @@ function playerCtl(s, dt) {
   c.roll = (act('rollL') ? 1 : 0) - (act('rollR') ? 1 : 0);
   c.strafe = clamp((act('strafeR') ? 1 : 0) - (act('strafeL') ? 1 : 0) + PAD.lx, -1, 1);
   c.lift = (act('up') ? 1 : 0) - (act('down') ? 1 : 0);
-  if (G.engineOff) s.thr = 0;
-  else if (act('thrUp')) s.thr = Math.min(1, s.thr + dt * 1.3);
-  if (act('thrDown')) s.thr = Math.max(S.THR_MIN, s.thr - dt * 1.3);
-  if (PAD.ly) s.thr = clamp(s.thr - PAD.ly * dt * 1.3, S.THR_MIN, 1);
+  c.throttleStop = setFlightThrottle(s, dt);
   c.boost = act('boost');
   c.brake = act('brake');
   if (c.brake) {
@@ -7200,6 +7238,11 @@ const SKB = [
 ];
 // skill presses are latched when they happen, so a tap shorter than a frame still counts
 function latchSkill(code, pad) {
+  if (P?.alive && !G.freecam && !G.hack && G.cd <= 0) {
+    if (pad ? code === 'thrUp' : code === BK.thrUp) K.throttleUpPress = true;
+    if (pad ? code === 'thrDown' : code === BK.thrDown) K.throttleDownPress = true;
+  }
+
   for (const [a, bit] of SKB) if (pad ? a === code : BK[a] === code) G.skLatch |= bit;
   if (pad ? code === 'mode' : BK.mode === code) toggleMode();
   if (pad ? code === 'pov' : BK.pov === code) togglePov();
@@ -7587,7 +7630,8 @@ function update(dt) {
             (G.sector && G.tool && (c.fire || c.fire2) ? 32 : 0) |
             (c.brake ? 64 : 0) |
             (G.engineOff ? 128 : 0) |
-            (G.gearDown ? 256 : 0);
+            (G.gearDown ? 256 : 0) |
+            (c.throttleStop ? S.THROTTLE_STOP_FLAG : 0);
         if (fb) {
           const q4 = x => Math.round(x * 1e4) / 1e4,
             a = c.aim || fwdOf(P, _f),
@@ -9636,9 +9680,10 @@ function renderStarter() {
     B = B0.filter(x => S.STARTERS.includes(x[0]));
   $('#starters').innerHTML = B.map(([k, tag, txt]) => {
     const h = HULLS[k],
+      speed = S.stats({ ...S.DEFLO, hull: k }, {}).spd,
       bar = (n, v, m, t) =>
         `<div class="st"><span>${n}</span><div class="bar"><i style="width:${clamp((v / m) * 100, 3, 100)}%"></i></div><span class="v">${t}</span></div>`;
-    return `<button class="starter" data-start="${k}"${h.lore ? ` title="${h.lore}"` : ''}><em>${tag}</em><b>${h.name}</b><p>${txt}</p><p class="skl">Skill · <b>${SKILLS[SHIPSKILL[k]].name}</b>: ${SKILLS[SHIPSKILL[k]].blurb}</p><div class="stats">${bar('Armor', h.hp + h.sh, 1900, h.hp + h.sh)}${bar('Speed', h.spd, 95, h.spd + ' m/s')}${bar('Agility', h.turn, 2.6, h.turn.toFixed(1))}</div></button>`;
+    return `<button class="starter" data-start="${k}"${h.lore ? ` title="${h.lore}"` : ''}><em>${tag}</em><b>${h.name}</b><p>${txt}</p><p class="skl">Skill · <b>${SKILLS[SHIPSKILL[k]].name}</b>: ${SKILLS[SHIPSKILL[k]].blurb}</p><div class="stats">${bar('Armor', h.hp + h.sh, 1900, h.hp + h.sh)}${bar('Speed', speed, 105, speed.toFixed(1) + ' m/s')}${bar('Agility', h.turn, 2.6, h.turn.toFixed(1))}</div></button>`;
   }).join('');
 }
 function renderHangar() {

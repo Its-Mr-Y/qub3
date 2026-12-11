@@ -106,13 +106,13 @@ ws.on('message', d => {
     rocks = S.genArena(m.seed);
     for (const i of m.ships) {
       if (i.id === you) {
-        me = S.newShip({ id: i.id, team: i.team, lo: i.lo });
+        me = S.newShip({ id: i.id, team: i.team, lo: i.lo, human: i.human, up: i.up });
         me.pos.set(...i.p);
         me.q.set(...i.q);
         me.spawnN = i.sp;
         me.alive = true;
       } else {
-        const o = S.newShip({ id: i.id, team: i.team, lo: i.lo });
+        const o = S.newShip({ id: i.id, team: i.team, lo: i.lo, human: i.human, up: i.up });
         o.buf = [];
         o.alive = i.alive;
         others.set(i.id, o);
