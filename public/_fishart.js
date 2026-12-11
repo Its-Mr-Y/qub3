@@ -174,3 +174,143 @@ function fishCreatureTick(s, f, dt) {
     Math.sin(f.creatureAge * 4) * 0.12,
   );
 }
+
+// Haven field observations. The server supplies the habitat, catch and release route.
+function peachFieldStart(match) {
+  if (match.mode !== 'haven') return;
+  const sites = (match.peachSites || []).map(site => {
+    const puff = new T.Vector3(...site.puff);
+    const aim = new T.Vector3(...site.aim);
+    return { rock: site.rock, support: site.support, puff, aim, hop: aim.clone().sub(puff), nextPuff: 0 };
+  });
+  G.peach = { sites, near: null, offer: null, trail: null, pocket: null, marks: new Map() };
+  for (const marker of match.peachMarks || []) peachMark(marker, false);
+}
+
+function peachTrailClear() {
+  const trail = G.peach?.trail;
+  if (!trail) return;
+  scene.remove(trail.creature);
+  trail.creature.clear(); // Geometry and materials belong to FISH_ART.
+  G.peach.trail = null;
+}
+
+function peachFieldClear() {
+  peachTrailClear();
+  G.peach = null;
+}
+
+function peachTrailStart(message) {
+  const field = G.peach;
+  if (!field || !P?.alive || !message.path?.length) return;
+  peachTrailClear();
+  const path = message.path.map(point => new T.Vector3(...point));
+  const creature = fishArtMesh('haven_peachskip');
+  const model = QUB3_FISHVOX.model('haven_peachskip');
+  creature.scale.setScalar(3 / Math.max(...model.max.map((n, i) => n - model.min[i])));
+  creature.position.copy(path[0]);
+  scene.add(creature);
+  field.offer = null;
+  field.pocket = null;
+  field.trail = {
+    tag: message.tag,
+    path,
+    length: S.fishRopeLength(path),
+    speed: message.speed,
+    start: performance.now(),
+    creature,
+  };
+  G.fcardT = 0;
+  $('#fishcard').classList.remove('on');
+  centerMsg('Peachskip tagged', 'Follow its tag to a sheltered pocket.', 3);
+}
+
+function peachPocket(message) {
+  const field = G.peach;
+  if (!field || field.trail?.tag !== message.tag) return;
+  peachTrailClear();
+  field.pocket = { tag: message.tag, position: new T.Vector3(...message.p) };
+  centerMsg('Sheltered ore pocket found', 'Share its marker with pilots in Haven.', 3);
+}
+
+function peachMark(message, announce = true) {
+  const field = G.peach;
+  if (!field || !message.p) return;
+  const position = new T.Vector3(...message.p);
+  field.marks.set(message.p.join(','), { position, by: message.by, rock: message.rock, support: message.support });
+  if (field.pocket?.position.distanceToSquared(position) < 1) field.pocket = null;
+  if (announce) centerMsg('Pocket marked', message.by + ' shared a sheltered pocket in Haven.', 3);
+}
+
+function peachFieldTick() {
+  const field = G.peach;
+  if (!field || !P?.alive) return;
+  const now = performance.now();
+  let nearest = Infinity;
+  field.near = null;
+  for (const site of field.sites) {
+    if (G.mined?.get(site.rock)?.has(site.support)) continue;
+    const distance = P.vpos.distanceToSquared(site.puff);
+    if (distance < nearest) {
+      nearest = distance;
+      field.near = site;
+    }
+    if (distance > 220 * 220 || now < site.nextPuff) continue;
+    site.nextPuff = now + 1350;
+    for (let grain = 0; grain < 9; grain++) {
+      const velocity = site.hop.clone().multiplyScalar(0.65 + grain * 0.065);
+      velocity.x += rnd(-1.5, 1.5);
+      velocity.y += rnd(-1.5, 1.5);
+      velocity.z += rnd(-1.5, 1.5);
+      spawnP(site.puff, velocity, 0.85, rnd(0.65, 1.25), grain % 3 ? 0xffb082 : 0xffe4bc, 0);
+    }
+  }
+  const trail = field.trail;
+  if (!trail) return;
+  const distance = Math.min(trail.length, (now - trail.start) * 0.001 * trail.speed);
+  const position = S.fishRopePoint(trail.path, distance);
+  const next = S.fishRopePoint(trail.path, Math.min(trail.length, distance + 1));
+  trail.creature.position.copy(position);
+  if (position.distanceToSquared(next) > 0.01) trail.creature.lookAt(next);
+}
+
+function peachFieldAction() {
+  const field = G.peach;
+  if (!field || !P?.alive || G.released || G.freecam || G.hack || topOverlay() || overlayOn()) return false;
+  if (field.offer) {
+    send({ t: 'fishTag', tag: field.offer.tag });
+    return true;
+  }
+  if (field.pocket) {
+    send({ t: 'fishMark', tag: field.pocket.tag });
+    return true;
+  }
+  return false;
+}
+
+function peachFieldMarkers(mark, rig) {
+  const field = G.peach;
+  if (!field || !P.alive) return;
+  function label(position, name, color, arrow) {
+    mark(position, color, name + ' · ' + Math.round(P.vpos.distanceTo(position)) + ' m', arrow);
+  }
+  if (field.trail) label(field.trail.creature.position, 'Tagged Peachskip', '#ffc18b', true);
+  else if (field.pocket) label(field.pocket.position, 'Sheltered pocket', '#ffc18b', true);
+  else if (
+    rig &&
+    S.levelOf(me.skills?.fishing || 0) >= S.FISH.haven_peachskip.l &&
+    field.near &&
+    !G.fish &&
+    !field.offer &&
+    P.vpos.distanceToSquared(field.near.puff) > 120 * 120
+  ) {
+    label(field.near.puff, 'Haven overhang', '#ffcb9c', true);
+  }
+  let closest = null;
+  for (const marker of field.marks.values()) {
+    if (G.mined?.get(marker.rock)?.has(marker.support)) continue;
+    if (!closest || P.vpos.distanceToSquared(marker.position) < P.vpos.distanceToSquared(closest.position))
+      closest = marker;
+  }
+  if (closest) label(closest.position, 'Pocket · ' + closest.by, '#95e8c2', true);
+}

@@ -226,7 +226,14 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
  <section data-stpane="vault" id="stpane-vault" role="tabpanel" aria-labelledby="sttab-vault"><h3>Your vault</h3><p class="note">Fly into the landing terrace to unload. Everything stored here is safe.</p><div class="vgrid" id="stvault"></div></section>
  <section data-stpane="refine" id="stpane-refine" role="tabpanel" aria-labelledby="sttab-refine"><h3>Turn ore into parts</h3><p class="note">5 ore make 1 refined material. Start with Ferrite plates.</p><div id="strefine"></div></section>
  <section data-stpane="craft" id="stpane-craft" role="tabpanel" aria-labelledby="sttab-craft"><div class="stationintro"><h3>Craft your loadout</h3><p class="note">From your vault to your next flight.<br> Craft an item, then equip it here.</p></div><div class="craftfilters"><div class="craftcategories" role="group" aria-label="Equipment type"><button class="btn sm" data-cfilter="tools">Tools</button><button class="btn sm" data-cfilter="weapons">Weapons</button><button class="btn sm" data-cfilter="modules">Modules</button><button class="btn sm" data-cfilter="components">Components</button></div><label class="craftavailability"><input type="checkbox" id="craftable-only">Craftable now</label></div><div class="opts" id="stcraft"></div><div id="craft-empty" hidden><p class="note">No recipes in this category can be crafted here.</p><button class="textbtn" id="craft-show-all">Show all recipes</button></div></section>
- <section data-stpane="equip" id="stpane-equip" role="tabpanel" aria-labelledby="sttab-equip"><h3>Prepare your ship</h3><p class="note">Crafted gear works in Haven, the Drift and Black Rim only. Arena and ranked use your Hangar loadout. Fitted items are at risk in Black Rim; storage is safe.</p><div id="stfit"></div></section>
+ <section data-stpane="equip" id="stpane-equip" role="tabpanel" aria-labelledby="sttab-equip"><h3>Prepare your ship</h3><p class="note">Crafted gear works in Haven, the Drift and Black Rim only. Arena and ranked use your Hangar loadout. Fitted items are at risk in Black Rim; storage is safe.</p>
+  <fieldset id="ship-mounts"><legend>Hull mounts</legend>
+   <div class="mount-options">
+    <label>Cargo mounting<select id="hold-mount"><option value="center">Center hold</option><option value="racks">Outboard racks</option></select></label>
+    <label>Winch mounting<select id="winch-mount"><option value="center">Centerline</option><option value="port">Port · left</option><option value="starboard">Starboard · right</option></select></label>
+   </div>
+   <p id="mount-readout" aria-live="polite"></p><small id="mount-effect"></small>
+  </fieldset><div id="stfit"></div></section>
  <section data-stpane="sell" id="stpane-sell" role="tabpanel" aria-labelledby="sttab-sell"><h3>Sell your catch</h3><p class="note">Unload into the station first. Sold fish stay recorded in your collection.</p><div id="stfish"></div></section>
  </div>
 </section>
@@ -339,7 +346,12 @@ tr.me td{background:#0f2726}
 @media(max-width:600px){.score b{font-size:24px}.ab{width:68px}.status{width:46vw}}
 </style>
 <style>#hud.cockpit .status,#hud.cockpit #controls,#hud.cockpit .wrow,#hud.cockpit #landinghint,#hud.cockpit #modetag{display:none}#hud.cockpit #chat{bottom:270px}#garden-options .opts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}</style>
+<style>
+#hud-music{position:absolute;top:37px;left:16px;display:inline-flex;align-items:center;gap:5px;max-width:min(36vw,180px);padding:3px 7px;border-radius:4px;background:#0b151de0;color:#e1f3f2;font:12px/1.2 system-ui;pointer-events:none}
+#hud-music[hidden]{display:none}#hud-song{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hud-music-mode{font-size:10px;color:#a7bbb9}
+</style>
 <div id="hud" aria-hidden="true">
+  <div id="hud-music" hidden><span aria-label="Now playing">♫</span><strong id="hud-song"></strong><small id="hud-music-mode"></small></div>
   <div id="qline"></div>
   <div class="cargo"><span id="cargotxt"></span><div class="cbar"><i id="cargobar"></i></div><span id="cargoore"></span><span id="minetxt"></span></div>
   <div class="score"><b class="a" id="sa">0</b><div class="tm"><span id="tm">6:00</span><small id="goal">first to 15</small></div><b class="e" id="se">0</b></div>
@@ -411,6 +423,13 @@ tr.me td{background:#0f2726}
 </style>
 
 <style>
+/* Hull fittings share the Workshop's existing keyboard and controller navigation. */
+#ship-mounts{min-width:0;margin:0;padding:12px 14px;border:1px solid var(--line);background:#101c23}
+#ship-mounts legend{padding:0 6px;color:var(--ally);font-weight:700}
+.mount-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px 16px}
+.mount-options label{display:grid;gap:4px;font-size:13px}
+.mount-options select{width:100%;min-height:40px;background:#101820;border:1px solid var(--line);color:inherit;font:inherit;padding:4px 6px}
+#mount-readout{margin:10px 0 4px;font-variant-numeric:tabular-nums}#mount-effect{color:var(--dim)}
 /* Station workshop: quiet surfaces, equipment drawings and action-first cards. */
 #station{background:radial-gradient(ellipse at 50% 0,rgba(25,55,62,.25),rgba(3,8,14,.72));align-items:flex-start}
 #station .stationpanel{--accent:#9be8d4;width:min(1040px,100%);padding:0 32px 28px;background:linear-gradient(125deg,#111d26f7,#0b131dfc 70%);border:1px solid #354650;border-radius:12px;box-shadow:0 30px 100px #0009,inset 0 1px #b6e3dc14;gap:20px;scroll-padding-top:185px}

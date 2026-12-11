@@ -127,3 +127,50 @@ test('releasing boost or cycling engines does not clear recovery; Hub/free boost
   assert.equal(s.boostCooldown, 0);
   assert.equal(s.boostE, 1);
 });
+test('mounted cargo increases stopping distance and outboard cargo resists turning', () => {
+  const run = (mount, units) => {
+    const s = ship();
+    s.mount = mount;
+    s.cargoUnits = units;
+    s.vel.set(0, 0, -80);
+    for (let i = 0; i < 180; i++) S.fly(s, S.STEP, { ...idle, brake: true, yaw: i < 30 ? 1 : 0 });
+    assert.equal(s.vel.length(), 0);
+    return { distance: s.pos.length(), turn: new T.Quaternion().angleTo(s.q) };
+  };
+  const arena = run(null, 100),
+    empty = run(S.DEFAULT_MOUNT, 0),
+    center = run(S.DEFAULT_MOUNT, 100);
+  const racks = { hold: 'racks', winch: 'port' },
+    outboard = run(racks, 100);
+  assert.deepEqual(arena, empty);
+  assert.ok(center.distance > empty.distance * 1.3);
+  assert.equal(outboard.distance, center.distance);
+  assert.ok(outboard.turn < center.turn * 0.85);
+  assert.equal(S.cargoCap('fighter', 0, {}, racks), 130);
+  assert.equal(S.cargoCap('fighter', 0, {}), 100);
+  const fit = { mod: 'sboost1' };
+  assert.equal(S.fitBonus(fit, racks).sh, S.fitBonus(fit).sh * 1.1);
+  assert.equal(S.fitBonus({}, racks).sh, 1);
+  assert.deepEqual(S.mountLayout(null), S.DEFAULT_MOUNT);
+});
+test('a taut chain pulls along its first span and offset winches rotate in opposite directions', () => {
+  const routed = { ph: 'reel', tn: 0.8, rope: [new T.Vector3(), new T.Vector3(0, 0, -20), new T.Vector3(20, 0, -20)] };
+  assert.deepEqual(S.winchLoad(routed), [0, 0, -0.8]);
+  assert.equal(S.winchLoad({ ...routed, ph: 'wait' }), null);
+  const run = winch => {
+    const s = ship();
+    s.mount = { hold: 'center', winch };
+    s.winchLoad = S.winchLoad(routed);
+    const anchor = S.fishAnchor(s);
+    S.fly(s, 0.25, { ...idle, engineOff: true });
+    assert.ok(s.pos.z < 0);
+    return { flow: s.q.y, x: anchor.x };
+  };
+  const center = run('center'),
+    port = run('port'),
+    starboard = run('starboard');
+  assert.equal(center.flow, 0);
+  assert.equal(center.x, 0);
+  assert.ok(port.x < 0 && starboard.x > 0 && port.flow < 0 && starboard.flow > 0);
+  assert.equal(port.flow, -starboard.flow);
+});

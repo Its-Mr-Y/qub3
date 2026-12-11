@@ -8,22 +8,41 @@ let AC = null,
   ENG = null;
 const lastS = {};
 // One repeating playlist, uninterrupted by menus, sectors, or matches.
-const MUSIC_TRACKS = [
-  { title: 'Menu theme', src: '/qub3menumusic.wav' },
-  { title: 'Flight theme', src: '/qub3spacemusic.wav' },
-];
+const MUSIC_TRACKS = S.MUSIC_TRACKS;
+let shuffleQueue = null;
+function nextMusicIndex() {
+  if (!me.set.shuffleMusic) return (musicIndex + 1) % MUSIC_TRACKS.length;
+  if (!shuffleQueue?.length) {
+    const firstCycle = shuffleQueue === null;
+    shuffleQueue = MUSIC_TRACKS.map((_, i) => i);
+    if (firstCycle && shuffleQueue.length > 1) shuffleQueue.splice(musicIndex, 1);
+    for (let i = shuffleQueue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffleQueue[i], shuffleQueue[j]] = [shuffleQueue[j], shuffleQueue[i]];
+    }
+    if (shuffleQueue.length > 1 && shuffleQueue.at(-1) === musicIndex)
+      [shuffleQueue[0], shuffleQueue[shuffleQueue.length - 1]] = [musicIndex, shuffleQueue[0]];
+  }
+  return shuffleQueue.pop();
+}
 let menuMusic = null,
   musicIndex = 0,
   musicPending = null,
   musicBlocked = false;
 function updateMusicReadout() {
   const title = $('#music-track');
-  if (!title) return;
-  title.textContent = MUSIC_TRACKS[musicIndex].title;
-  $('#music-state').textContent = menuMusic && !menuMusic.paused ? 'Now playing' : 'Selected track';
+  const name = MUSIC_TRACKS[musicIndex].title,
+    playing = menuMusic && !menuMusic.paused;
+  if (title) {
+    title.textContent = name;
+    $('#music-state').textContent = playing ? 'Now playing' : 'Selected track';
+  }
+  $('#hud-song').textContent = name;
+  $('#hud-music-mode').textContent = me.set.shuffleMusic ? 'Shuffle' : 'Loop';
+  $('#hud-music').hidden = !playing;
 }
 function nextMusicTrack() {
-  musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
+  musicIndex = nextMusicIndex();
   musicPending = null;
   if (menuMusic) menuMusic.src = MUSIC_TRACKS[musicIndex].src;
   musicOn();
@@ -487,8 +506,11 @@ function addShip(info) {
   s.vq = new T.Quaternion();
   s.vqprev = new T.Quaternion();
   s.corr = new T.Vector3();
+  s.mount = info.mount ? S.mountLayout(info.mount) : null;
+  s.cargoUnits = info.cargoUnits || 0;
   s.npcKind = info.npc || null;
   S.worldStats(s);
+  if (info.st) Object.assign(s.st, info.st);
   s.hub = G.sector === 'hub';
   s.engineOff = !!info.eo;
   s.gearDown = !!info.gd;
@@ -509,6 +531,7 @@ function addShip(info) {
   s.prot = info.prot || 0;
   s.protLeft = s.protSpan = s.prot;
   s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s));
+  updateHullMounts(s);
   s.mesh.visible = s.alive;
   scene.add(s.mesh);
   s.trail = makeTrail(s.team === G.myTeam ? 0 : 1);
@@ -536,6 +559,7 @@ function remesh(s, stage) {
   s.mesh = s.capital ? buildCapital(s.npcKind) : buildShip(s.lo, teamCol(s), stage);
   s.mesh.position.copy(s.pos);
   s.mesh.quaternion.copy(s.q);
+  updateHullMounts(s);
   s.mesh.visible = old.visible;
   scene.add(s.mesh);
   disposeMesh(old);
@@ -809,6 +833,7 @@ function obClear() {
   if (G.ghIds) G.ghIds.clear();
 }
 function cleanup() {
+  peachFieldClear();
   stopFreecam(false);
   const b = $('#forfeit');
   G.dockPad = null;
@@ -998,7 +1023,13 @@ function onMsg(m) {
         }
       }
       me.fit = m.fit;
+      if (m.mounts) me.mounts = m.mounts;
       G.cap = m.cap;
+      if (P && G.sector && m.mounts) {
+        P.mount = S.mountLayout(m.mounts[P.lo.hull]);
+        P.cargoUnits = m.used || 0;
+        updateHullMounts(P);
+      }
       if (P && m.st && G.sector) P.st = Object.assign({}, P.st, m.st);
       if ($('#station').classList.contains('on')) renderStation();
       if ($('#skills').classList.contains('on')) renderSkills();
@@ -1011,6 +1042,15 @@ function onMsg(m) {
       break;
     case 'fcatch':
       fishCatch(m);
+      break;
+    case 'peachTrail':
+      peachTrailStart(m);
+      break;
+    case 'peachPocket':
+      peachPocket(m);
+      break;
+    case 'peachMark':
+      peachMark(m);
       break;
     case 'hkr':
       hackResult(m);
@@ -1401,6 +1441,7 @@ function startMatch(m) {
   P.vq.copy(P.q);
   P.vqprev.copy(P.q);
   for (const s of G.ships) for (let st = 1; st < 4; st++) shipGeo(s.lo, teamCol(s), st); // damage stages built now, not mid-fight
+  peachFieldStart(m);
   for (const a of m.lines || []) {
     const s = G.byId.get(a[0]);
     if (s) fishLine(s, new T.Vector3(a[1], a[2], a[3]), a[4], true);
@@ -1505,6 +1546,8 @@ function applyCmd(s, c, replay) {
 function reconcile(m) {
   if (!P || !P.alive || m.sp !== P.spawnN || G.state !== 'match') return;
   _s.copy(P.pos);
+  P.winchLoad = m.winchLoad || null;
+  if (m.cargoUnits !== undefined) P.cargoUnits = m.cargoUnits;
   P.pos.set(...m.p);
   P.q.set(...m.q);
   P.vel.set(...m.v);
@@ -2067,7 +2110,9 @@ function onEvent(e) {
   } else if (k === 'lo') {
     if (!s) return;
     s.up = e[3] || {};
+    s.mount = G.sector && e[4] ? S.mountLayout(e[4]) : null;
     S.setLoadout(s, e[2]);
+    if (e[5]) Object.assign(s.st, e[5]);
     s.hp = s.st.hp;
     s.sh = s.st.sh;
     remesh(s, 0);
@@ -2107,6 +2152,11 @@ function onEvent(e) {
 }
 function killLocal(v, killer, slot) {
   if (!v.alive) return;
+  if (v === P && G.peach) {
+    peachTrailClear();
+    G.peach.offer = null;
+    G.peach.pocket = null;
+  }
   v.alive = false;
   explode(v);
   v.mesh.visible = false;
@@ -2946,6 +2996,7 @@ function update(dt) {
   if (G.sector && G.field) {
     rockTick();
     fishLines(dt);
+    peachFieldTick();
     for (const w of G.wrecks.values()) {
       w.m.rotation.x += dt * 0.6;
       w.m.rotation.y += dt * 0.9;
@@ -3001,6 +3052,7 @@ function update(dt) {
       const ck = s.ckT > 0 || !!(G.ghIds && G.ghIds.has(s.id)),
         want = ck ? MAT_CLOAK : s.mesh.userData.visualMaterial || MAT_BODY;
       const ch = s.mesh.children;
+      if (s.mesh.userData.mountParts) s.mesh.userData.mountParts.visible = !ck;
       if (ch[0].material !== want) {
         ch[0].material = want;
         ch[1].material = ck ? MAT_CLOAK : MAT_GLOW;
@@ -3217,7 +3269,7 @@ function nameTag(text) {
 }
 // the lobby line-up: your ship in the middle, party mates beside it (each with its own paint and weapons)
 function rebuildPreview() {
-  const crew = [{ lo: me.lo, name: '' }];
+  const crew = [{ lo: me.lo, mount: me.mounts?.[me.lo.hull], name: '' }];
   if (N.party)
     for (const m of N.party.members) if (m.pid !== N.pid && m.lo) crew.push({ lo: S.cleanLo(m.lo), name: m.name });
   const key = JSON.stringify(crew);
@@ -3249,6 +3301,7 @@ function rebuildPreview() {
       r = radius(c),
       x = (k - (n - 1) / 2) * gap,
       z = ci ? -3 : 0;
+    if (c.mount) updateHullMounts({ mesh: m, lo: c.lo, mount: c.mount });
     m.userData.eng.scale.setScalar(HULLS[c.lo.hull].r * 1.1);
     m.position.set(x, 0, z);
     m.rotation.y = ci * 0.9;
@@ -3782,6 +3835,7 @@ function drawHUD() {
           ctx.fillText(label, tx, ty, W - 64);
         } else if (arrow) edgeArrow(_c, col, 0.9, label);
       };
+    peachFieldMarkers(mark, rg);
     const dock = dockingGuidance();
     dockingVisual(dock);
     if (dock) {
@@ -3961,7 +4015,7 @@ function hudDOM(dt) {
   if (G.sector) {
     const cg = me.cargo || {},
       used = S.VAULT_KEYS.reduce((n, k) => n + (cg[k] || 0), 0),
-      cap = G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit);
+      cap = G.cap || S.cargoCap(P.lo.hull, (me.skills || {}).hauling, me.fit, P.mount);
     setT(el.cargotxt, `Cargo ${used}/${cap}${used >= cap ? ' · full, head to the station' : ''}`);
     setW(el.cargobar, (used / cap) * 100);
     setT(
@@ -4568,6 +4622,7 @@ function renderStation() {
     `<span><b>${Number(me.credits || 0).toLocaleString()}</b> credits</span><span>Engineering <b>${L('engineering')}</b></span><span class="vaultsource">Materials from your vault</span>`;
   if (G.sector === 'hub') $('#stnote').textContent = G.stationNote || '';
   $('#stationfly').hidden = G.state !== 'match';
+  renderMountControls();
   renderFishMarket(v, esc);
   $('#stvault').innerHTML =
     S.VAULT_KEYS.filter(k => v[k])
@@ -5049,6 +5104,7 @@ function hackTarget() {
   return best && bd <= S.HACK_R + 60 ? { w: best, d: bd } : null;
 }
 function tryHack() {
+  if (peachFieldAction()) return;
   const t = hackTarget();
   if (!t || G.hack) return;
   if (t.w.own) return centerMsg('', 'That is your own wreck: fly through it to recover your cargo.', 2);
@@ -5075,6 +5131,14 @@ function hudMode() {
         : `Weapons offline · ${k('mode')} for tools`,
   );
   tag.className = G.tool ? 'tool' : '';
+  if (G.peach?.offer && P?.alive) {
+    setT(hint, k('hack') + ' · Tag and release' + (G.peach.offer.kept ? ' · Already in hold' : ' · Hold full'));
+    return;
+  }
+  if (G.peach?.pocket && P?.alive) {
+    setT(hint, k('hack') + ' · Share pocket with Haven');
+    return;
+  }
   const t = G.hack ? null : hackTarget();
   setT(
     hint,
@@ -5143,6 +5207,8 @@ function fishMsg(m) {
     f.dtn = 0;
     f.dpg = 0;
   }
+  f.tracked = !!m.tracked;
+  if (G.peach && m.ph === 'wait' && !was) G.peach.offer = null;
   if (m.ph === 'bite' && (!was || was.ph !== 'bite')) {
     f.winEnd = performance.now() + Math.max(0.2, m.w) * 1000;
     f.win = Math.max(0.2, m.w);
@@ -5167,15 +5233,17 @@ function fishHUD(rx, ry, h, rg) {
   ctx.save();
   ctx.textAlign = 'center';
   if (!F) {
-    if (rg) {
-      ctx.fillStyle = '#bff6ff';
-      ctx.fillText(
-        G.sector === 'hub'
+    if (rg && !G.peach?.offer && !G.peach?.pocket && !G.peach?.trail) {
+      const near = G.peach?.near && P.vpos.distanceToSquared(G.peach.near.puff) <= 120 * 120;
+      ctx.fillStyle = near ? '#ffcb9c' : '#bff6ff';
+      const hint = near
+        ? S.levelOf(me.skills?.fishing || 0) < S.FISH.haven_peachskip.l
+          ? 'Peachskip dust · Fishing ' + S.FISH.haven_peachskip.l + ' to hook'
+          : 'Cast ahead of the sideways dust'
+        : G.sector === 'hub'
           ? 'Take a gate out of the Hub to cast'
-          : 'Fire to cast anywhere · tow through gas clouds for bites',
-        rx,
-        ry + 46,
-      );
+          : 'Fire to cast anywhere · tow through gas clouds for bites';
+      ctx.fillText(hint, rx, ry + 46, W - 32);
     }
     ctx.restore();
     return;
@@ -5187,13 +5255,15 @@ function fishHUD(rx, ry, h, rg) {
   } else if (F.ph === 'wait') {
     ctx.fillStyle = '#bff6ff';
     ctx.fillText(
-      F.snag
-        ? 'Chain snagged · reverse around the obstacle'
-        : F.gas
-          ? F.drag
-            ? 'Towing through gas · watch for a bite'
-            : 'Line slack · reverse or strafe to tow the hook'
-          : 'No bites in clear space · tow the hook through a gas cloud',
+      F.tracked
+        ? 'Hook in the Peachskip’s path · watch for the bite'
+        : F.snag
+          ? 'Chain snagged · reverse around the obstacle'
+          : F.gas
+            ? F.drag
+              ? 'Towing through gas · watch for a bite'
+              : 'Line slack · reverse or strafe to tow the hook'
+            : 'No bites in clear space · tow the hook through a gas cloud',
       rx,
       ry + 46,
     );
@@ -5264,15 +5334,16 @@ function fishHUD(rx, ry, h, rg) {
 function fishCatch(m) {
   const f = S.FISH[m.id];
   if (!f) return;
+  if (G.peach) G.peach.offer = m.tag ? { tag: m.tag, kept: m.kept } : null;
   G.fish = null;
   if (P && P.fl) fishLine(P, null);
   sfx(m.junk ? 'ui' : f.r === 'legendary' || f.r === 'rare' ? 'cap' : 'kill');
   centerMsg(
     f.n,
-    `${RARNAME[f.r]} · +${m.xp} Fishing XP${m.kept ? ' · in your hold' : m.junk ? ' · not worth keeping' : ' · hold full, you let it go'}${m.lvl ? ` · Fishing level ${m.lvl}!` : ''}`,
+    `${RARNAME[f.r]} · +${m.xp} Fishing XP${m.kept ? ' · in your hold' : m.junk ? ' · not worth keeping' : m.tag ? ' · hold full, ready to tag' : ' · hold full, you let it go'}${m.lvl ? ` · Fishing level ${m.lvl}!` : ''}`,
     3.2,
   );
-  if (!m.kept && !m.junk) bigNote('Cargo hold full');
+  if (!m.kept && !m.junk && !m.tag) bigNote('Cargo hold full');
   const e = $('#fishcard');
   e.innerHTML = `${fishSprite(m.id, 72)}<div><b style="color:${RARCOL[f.r]}">${esc(f.n)}${m.first ? ' <span class="new">New</span>' : ''}</b><small>${RARNAME[f.r]} · ${S.SECTORS[f.s].name} · Fishing ${f.l}${f.r !== 'junk' ? ` · sells for ${S.fishPrice(m.id)} cr` : ''}</small><p>${esc(f.f)}</p><p class="x">${esc(f.x)}</p></div>`;
   e.classList.add('on');
@@ -5310,7 +5381,7 @@ function fishLog() {
   const lg = me.flog || {},
     caught = key => lg[key] > 0,
     n = S.FISH_KEYS.filter(caught).length;
-  return `<div class="flog"><h4>Fish log · ${n} of ${S.FISH_KEYS.length}</h4><p class="note">Craft Mk I at the Hub with 2 Ferrite plates (10 Ferrite ore). Equip it in Tool, fly to Haven and switch to tool mode. Cast in any direction, release fire and tow the hook through a gas cloud. Keep moving for bites, then press fire when you hear one. Hold to reel; release to ease strain. Return through the gate and unload to sell.</p>${[
+  return `<div class="flog"><h4>Fish log · ${n} of ${S.FISH_KEYS.length}</h4><p class="note">Craft Mk I at the Hub with 2 Ferrite plates (10 Ferrite ore). Equip it in Tool, fly to Haven and switch to tool mode. Cast in any direction, release fire and tow the hook through a gas cloud. Keep moving for bites, then press fire when you hear one. Hold to reel; release to ease strain. Return through the gate and unload to sell.</p><p class="note">Peachskip · Fishing 6 · Look beneath Haven overhangs for puffs of peach-colored dust. Cast ahead of the sideways hop. Tag and release the catch to follow it to a sheltered pocket you can mark for miners.</p>${[
     'haven',
     'drift',
     'rim',

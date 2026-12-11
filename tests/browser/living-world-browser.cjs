@@ -220,7 +220,8 @@ async function tp(page, p) {
   await a.screenshot({ path: path.join(out, 'living-black-crown.png') });
   await a.evaluate(() => {
     __q3.view = null;
-    __q3.G.engineOff = true;
+    __q3.G.engineOff = false;
+    __q3.P.thr = 0;
     const b = __q3.G.ships.find(s => s.capital),
       p = __q3.P;
     const q = new THREE.Quaternion().setFromRotationMatrix(
