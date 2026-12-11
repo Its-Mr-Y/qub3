@@ -52,6 +52,7 @@ const jobs = [
       'monitor.test.cjs',
       'progression.test.cjs',
       'hub-first-flight.test.cjs',
+      'hub-whale.test.cjs',
       'store.test.cjs',
       'trading.test.cjs',
       'flight-qol.test.cjs',
@@ -65,6 +66,8 @@ const jobs = [
   { name: 'creature-browser', args: ['creature-browser.cjs'], debug: true, ports: [8300, 8301] },
   { name: 'physics', args: ['quiet-hub.test.cjs'] },
   { name: 'world-routes', args: ['living-world.test.cjs'] },
+  { name: 'whale-protocol', args: ['whale-protocol.cjs'], ports: [8410, 8411] },
+  { name: 'whale-browser', args: ['whale-browser.cjs'], debug: true, ports: [8412, 8413] },
   { name: 'startup', args: ['hub-startup-test.cjs'] },
   { name: 'leaderboards', args: ['leaderboards-test.cjs'] },
   { name: 'landing-gear', args: ['landing-gear-browser.cjs'] },
@@ -120,6 +123,7 @@ let chosen = selected
 const hash = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const protectedFiles = [
   'server.js',
+  'hub-whale.js',
   'release-info.cjs',
   'store.js',
   'public/monitor-app.js',
@@ -144,6 +148,7 @@ const protectedFiles = [
   'public/_freecam.js',
   'public/_partC.js',
   'public/_world.js',
+  'public/_whale.js',
   'public/_cockpit.js',
   'public/_visuals.js',
   'public/_visualfx.js',

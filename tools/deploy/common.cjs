@@ -9,6 +9,7 @@ const TOP = new Set([
   'build.cjs',
   'fishvox.js',
   'guidance.js',
+  'hub-whale.js',
   'monitor.js',
   'progression.js',
   'trading.js',

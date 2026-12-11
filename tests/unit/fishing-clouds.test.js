@@ -74,6 +74,26 @@ test('the closest obstruction wins regardless of array order and corners remain 
   assert.ok(corner.toArray().every(Number.isFinite));
   assert.ok(corner.x < 0 || corner.y < 0);
 });
+test('Hub whale casts follow the spindle, ring, halo and gantries at their physical surfaces', () => {
+  const hub = S.hubBodies();
+  for (const [a, b] of [
+    [v(80, 910, 0), v(220, 910, 0)],
+    [v(260, -12, 0), v(320, -12, 0)],
+    [v(12, -38, 580), v(12, -38, 625)],
+  ]) {
+    assert.deepEqual(S.fishMove(a, b, hub), b);
+    assert.equal(S.fishLineBlocked(a, b, hub), false);
+  }
+  for (const [a, b] of [
+    [v(180, 910, 0), v(0, 910, 0)],
+    [v(550, 70, 0), v(550, -60, 0)],
+    [v(330, 575, 0), v(330, 525, 0)],
+    [v(0, -38, 580), v(0, -38, 625)],
+  ]) {
+    assert.ok(S.fishMove(a, b, hub).distanceTo(b) > 1);
+    assert.equal(S.fishLineBlocked(a, b, hub), true);
+  }
+});
 function world(sec = 'haven', full = false) {
   const messages = [],
     p = {

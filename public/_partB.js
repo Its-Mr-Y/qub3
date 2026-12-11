@@ -182,6 +182,15 @@ function noise(dur, vol, ft, f0, f1, o = {}) {
   src.stop(t + dur + 0.05);
 }
 const SFX = {
+  whaleSong: v => {
+    voice('sine', 93, 141, 2.2, 0.11 * v, { rev: 0.7 });
+    voice('sine', 186, 226, 1.5, 0.027 * v, { at: 0.18, rev: 0.6 });
+    voice('sine', 135, 69, 2.6, 0.08 * v, { at: 1.4, rev: 0.7 });
+  },
+  whaleAlarm: v => {
+    voice('triangle', 110, 43, 1.4, 0.12 * v, { ff: 280, rev: 0.5 });
+    voice('sine', 77, 37, 1.8, 0.13 * v, { rev: 0.6 });
+  },
   mine: v => {
     noise(0.07, 0.16 * v, 'bandpass', 1400, 700, { q: 4 });
     voice('triangle', 520, 380, 0.07, 0.03 * v);
@@ -295,11 +304,11 @@ const SFX = {
     voice('sine', 1050, 1050, 0.12, 0.06, { at: 0.07 });
   },
 };
-function sfx(k, pos) {
+function sfx(k, pos, range = 700) {
   if (!AC || !SFX[k]) return;
   let v = 1;
   if (pos) {
-    v = clamp(1 - pos.distanceTo(cam.position) / 700, 0, 1);
+    v = clamp(1 - pos.distanceTo(cam.position) / range, 0, 1);
     if (v <= 0.02) return;
   }
   const now = AC.currentTime;
@@ -845,6 +854,7 @@ function obClear() {
   if (G.ghIds) G.ghIds.clear();
 }
 function cleanup() {
+  clearWhaleView();
   peachFieldClear();
   stopFreecam(false);
   const b = $('#forfeit');
@@ -1483,6 +1493,7 @@ function startMatch(m) {
   P.vqprev.copy(P.q);
   for (const s of G.ships) for (let st = 1; st < 4; st++) shipGeo(s.lo, teamCol(s), st); // damage stages built now, not mid-fight
   peachFieldStart(m);
+  syncWhaleView(m.whale);
   for (const a of m.lines || []) {
     const s = G.byId.get(a[0]);
     if (s) fishLine(s, new T.Vector3(a[1], a[2], a[3]), a[4], true);
@@ -1763,6 +1774,7 @@ function onTur(tu) {
 }
 function onSnap(m) {
   const off = m.ts - Date.now();
+  syncWhaleView(m.whale);
   onTur(m.tu);
   onObj(m.ob);
   if (N.off === null || off > N.off) N.off = off;
@@ -2028,7 +2040,7 @@ function onEvent(e) {
     if (!v) return;
     if (v !== P) v.pos.set(e[3], e[4], e[5]);
     v.vel.set(e[6], e[7], e[8]);
-    killLocal(v, s || null, e[9] || 0);
+    killLocal(v, s || null, e[9] || 0, e[10] === 'whale');
   } else if (k === 'bm') {
     const p = new T.Vector3(e[1], e[2], e[3]),
       me = e[5] === G.myId || e[6] === G.myId,
@@ -2198,7 +2210,7 @@ function onEvent(e) {
     G.over = r;
   }
 }
-function killLocal(v, killer, slot) {
+function killLocal(v, killer, slot, swallowed = false) {
   if (!v.alive) return;
   if (v === P && G.peach) {
     peachTrailClear();
@@ -2210,18 +2222,20 @@ function killLocal(v, killer, slot) {
     setConfirmedDock(0);
     refreshDockServices();
   }
-  explode(v);
+  if (!swallowed) explode(v);
   v.mesh.visible = false;
   v.shimmer.visible = false;
   v.trail.l.visible = false;
   for (const o of G.ships) if (o.tgt === v) o.tgt = null;
-  addFeed(killer, v);
+  if (swallowed) feedText(v, ' was swallowed by the space whale');
+  else addFeed(killer, v);
   if (killer === P) {
     centerMsg('Kill', v.name, 1.2);
     sfx('kill');
     rumble(0.2, 0.5, 150);
   }
   if (v === P) {
+    if (swallowed) centerMsg('Swallowed', 'The space whale is slipping away', 3);
     rumble(1, 1, 500);
     G.deathPos = P.pos.clone();
     G.deathBy = killer;
@@ -2974,6 +2988,7 @@ function interp(s, rt) {
 function update(dt) {
   G.t += dt;
   livingFrame(dt);
+  whaleFrame(dt);
   obFrame(dt);
   if (G.cd > COUNTDOWN) {
     const e = $('#lotm');
@@ -3056,8 +3071,8 @@ function update(dt) {
       if (!G.released && G.tool && !rg && (act('fire1') || act('fire2'))) {
         fwdOf(P, _f);
         const st = _o3.copy(P.vpos).addScaledVector(_f, 4),
-          len = G.mineHit ? Math.max(1, G.mineHit.t - 4) : S.MINE_RANGE,
-          en = _e3.copy(P.vpos).addScaledVector(dir, len + 4);
+          range = G.mineHit ? Math.max(5, G.mineHit.t) : G.whale ? S.MINE_RANGE : S.MINE_RANGE + 4,
+          en = _e3.copy(P.vpos).addScaledVector(dir, whaleBeamDistance(P.vpos, dir, range));
         beam.position.addVectors(st, en).multiplyScalar(0.5);
         beam.scale.set(1, st.distanceTo(en), 1);
         beam.quaternion.setFromUnitVectors(UPV, _t.subVectors(en, st).normalize());
@@ -5396,7 +5411,9 @@ function fishHUD(rx, ry, h, rg) {
           ? 'Peachskip dust · Fishing ' + S.FISH.haven_peachskip.l + ' to hook'
           : 'Cast ahead of the sideways dust'
         : G.sector === 'hub'
-          ? 'Take a gate out of the Hub to cast'
+          ? ['cruise', 'chase', 'cloud'].includes(G.whale?.phase)
+            ? 'Fire to cast your line'
+            : 'Line stowed in the Hub · Take a gate out to cast'
           : 'Fire to cast anywhere · tow through gas clouds for bites';
       ctx.fillText(hint, rx, ry + 46, W - 32);
       if (me.bait) ctx.fillText(S.BAITS[me.bait.item].name + ' · ' + me.bait.n + '/50', rx, ry + 64, W - 32);

@@ -9,6 +9,7 @@ const T = require('three');
 const S = require('./shared.js')(T),
   RC = require('./racing.js');
 const { createStore, StoreRefusal } = require('./store.js');
+const { startWhale, stepWhale, whaleContact, whaleSnapshot } = require('./hub-whale.js');
 const PROG = require('./progression.js')(S),
   PROJECT_REWARDS = process.env.QUB3_PROJECT_REWARDS !== 'off';
 const PORT = +process.env.PORT || 8080,
@@ -1006,6 +1007,7 @@ class Match {
       sc: this.score,
       goal: this.def.score,
       bc: this.bc(),
+      whale: this.sector === 'hub' ? whaleSnapshot(this) : undefined,
       peachSites: this.peachSites,
       peachMarks: this.peachMarks ? [...this.peachMarks.values()] : undefined,
       lines: this.sector
@@ -1432,6 +1434,14 @@ class Match {
   }
   mine(s, dir) {
     s.mineT = 0.1;
+    if (this.sector === 'hub' && this.whale) {
+      let reach = S.beamWorld(s.pos, dir, S.MINE_RANGE, this.rocks, this.mined);
+      for (const other of this.ships) {
+        if (other !== s && other.alive && !other.decoy)
+          reach = Math.min(reach, S.beamSphere(s.pos, dir, other.pos, other.r, reach));
+      }
+      whaleContact(this, s, s.pos, _x1.copy(s.pos).addScaledVector(dir, reach));
+    }
     const h = S.rayVoxel(this.field, this.mined, s.pos, dir, S.MINE_RANGE);
     if (process.env.MINEDBG)
       log(
@@ -1562,7 +1572,8 @@ class Match {
   fishCast(s, dir, rig) {
     const p = DB.players[s.tok];
     if (!p) return;
-    if (this.sector === 'hub') return this.note(s, 'Fishing lines stay stowed in the Hub. Take a gate out to cast.');
+    if (this.sector === 'hub' && !this.whaleAllowsLines())
+      return this.note(s, 'Fishing lines stay stowed in the Hub. Take a gate out to cast.');
     s.peachOffer = null;
     rig = S.baitedRig(rig, p.bait?.item);
     const anchor = S.fishAnchor(s),
@@ -1571,13 +1582,26 @@ class Match {
       min = S.fishMin(this.sector);
     const target = S.peachCastSite(this.peachSites, anchor, dir, reach, this.rocks, this.mined, this.ships, s);
     const tracked = target && lvl >= S.FISH.haven_peachskip.l;
+    // Observe the hook's actual swept path, including slides on solids, separately from its narrower chain.
+    const onHookTravel = this.sector === 'hub' ? (a, b) => whaleContact(this, s, a, b, S.FISH_HOOK_RADIUS) : undefined;
     const b = tracked
       ? target.b
-      : S.fishMove(anchor, anchor.clone().addScaledVector(dir, reach), this.rocks, this.mined, this.ships, s);
+      : S.fishMove(
+          anchor,
+          anchor.clone().addScaledVector(dir, reach),
+          this.rocks,
+          this.mined,
+          this.ships,
+          s,
+          false,
+          S.FISH_HOOK_RADIUS,
+          onHookTravel,
+        );
     s.fish = {
       ph: 'wait',
       b,
       site: tracked ? target.site : null,
+      onHookTravel,
       t0: this.t,
       bait: p.bait?.item,
       rig,
@@ -1588,6 +1612,7 @@ class Match {
     };
     if (!S.fishRope(s.fish, anchor, b, this.rocks, this.mined, this.ships, s, rig.range * S.FISH_SNAP))
       return this.fishEnd(s, 'snag');
+    if (this.sector === 'hub') this.whaleLineContact(s);
     this.ev.push(['fl', s.id, ...v3(b), S.fishRopePack(s.fish)]);
     this.fishSend(s);
     if (target && !tracked)
@@ -1693,12 +1718,24 @@ class Match {
     this.ev.push(['fl', s.id]);
     if (s.human) send(s.human, { t: 'fs', ph: null, why });
   }
+  whaleAllowsLines() {
+    const phase = this.whale?.phase;
+    return phase === 'cruise' || phase === 'chase' || phase === 'cloud';
+  }
+  whaleLineContact(s) {
+    const line = s.fish;
+    if (whaleContact(this, s, line.b, line.b, S.FISH_HOOK_RADIUS)) return;
+    if (line.ropeStale || line.ropeBlocked) return;
+    for (let i = 1; i < line.rope.length; i++) {
+      if (whaleContact(this, s, line.rope[i - 1], line.rope[i], S.FISH_CHAIN_RADIUS)) return;
+    }
+  }
   fishStep(dt) {
     for (const s of this.ships) {
       const F = s.fish;
       if (!F) continue;
       const rig = s.fb?.fish && (F.rig || s.fb.fish);
-      if (!s.alive || !rig || this.sector === 'hub') {
+      if (!s.alive || !rig || (this.sector === 'hub' && !this.whaleAllowsLines())) {
         this.fishEnd(s, null);
         continue;
       }
@@ -1706,12 +1743,24 @@ class Match {
         this.fishEnd(s, 'far');
         continue;
       }
-      const exposure = S.fishTow(F, S.fishAnchor(s), rig.range, dt, this.clouds, this.rocks, this.mined, this.ships, s);
+      const exposure = S.fishTow(
+        F,
+        S.fishAnchor(s),
+        rig.range,
+        dt,
+        this.clouds,
+        this.rocks,
+        this.mined,
+        this.ships,
+        s,
+        F.onHookTravel,
+      );
       s.winchLoad = S.winchLoad(F);
       if (F.ropeBlocked) {
         this.fishEnd(s, 'snag');
         continue;
       }
+      if (this.sector === 'hub') this.whaleLineContact(s);
       if (F.ph === 'retrieve') {
         if (F.ropeLength <= 3) {
           this.fishEnd(s, 'reel');
@@ -1730,7 +1779,7 @@ class Match {
         F.site = null;
         F.wait = this.fishWait(rig);
       }
-      if (F.ph === 'wait' && this.t >= F.t0 + S.FISH_CAST_TIME && (F.site || exposure > 0)) {
+      if (this.sector !== 'hub' && F.ph === 'wait' && this.t >= F.t0 + S.FISH_CAST_TIME && (F.site || exposure > 0)) {
         F.wait -= F.site ? dt : exposure;
         if (F.wait <= 0) {
           F.ph = 'bite';
@@ -2305,6 +2354,7 @@ class Match {
     log(`${c.prof.callsign} jumped ${this.sector} -> ${to}`);
   }
   sectorIdle(dt) {
+    if (this.sector === 'hub') this.whaleStep(dt);
     this.regrow(dt);
     for (let i = this.wrecks.length - 1; i >= 0; i--)
       if (this.t > this.wrecks[i].until) {
@@ -2330,8 +2380,17 @@ class Match {
       }
     }
   }
+  whaleStep(dt) {
+    if (this.whale) {
+      for (const ship of this.ships) {
+        if (ship.human && ship.alive) whaleContact(this, ship, ship.pp || ship.pos, ship.pos, ship.r);
+      }
+    }
+    stepWhale(this, Date.now(), dt, ship => this.kill(ship, null, 'whale'));
+  }
   sectorStep(dt) {
     this.fishStep(dt);
+    if (this.sector === 'hub') this.whaleStep(dt);
     if (this.peachSites) this.peachFollows();
     if (this.track) this.raceTick(dt);
     // gates: the Hub's and Haven's are instant; the Drift and Black Rim spool 3 s, and any hit restarts the spool (Piloting 20/40 shortens it)
@@ -3156,13 +3215,13 @@ class Match {
       if (d < rad) this.damage(s, S.packet(lo, k * (1 - S.clamp(d / rad, 0, 1) * 0.6), slot), src, slot);
     }
   }
-  kill(s, src) {
+  kill(s, src, cause) {
     if (!s.alive) return;
     if (s.fish) this.fishEnd(s, null);
     s.fHeld = false;
     this.ownerGone(s);
     let k = src;
-    if (!k) {
+    if (!k && !cause) {
       let lt = -1;
       for (const [x, t] of s.dmgBy)
         if (t > lt && this.t - t < 8) {
@@ -3182,7 +3241,9 @@ class Match {
       else k = null;
       s.dmgBy.clear();
       for (const e of this.ships) if (e.tgt === s) e.tgt = null;
-      this.ev.push(['k', k ? k.id : 0, s.id, ...v3(s.pos), ...v3(s.vel), s.lastSlot || 0]);
+      const event = ['k', k ? k.id : 0, s.id, ...v3(s.pos), ...v3(s.vel), s.lastSlot || 0];
+      if (cause) event.push(cause);
+      this.ev.push(event);
       if (s.tok && k && (k.pirate || k.hunter)) {
         k.barkAt = -99;
         this.bark(k, 'kill', s);
@@ -3638,6 +3699,7 @@ class Match {
     return {
       t: 's',
       ts: Date.now(),
+      whale: this.sector === 'hub' ? whaleSnapshot(this) : undefined,
       cd: r2(Math.max(0, this.cd)),
       tm: Math.max(0, Math.ceil(this.time)),
       sc: this.score,
@@ -4862,6 +4924,10 @@ function handle(c, m) {
   if (!M || !s) return;
   // test servers only (QUB3_TEST=1): put your own ship somewhere, or hurt it
   if (TESTHOOK && m.t === 'worldtest') {
+    if (M.sector === 'hub') {
+      const elapsed = { whale: 0, 'whale-midpass': 120, 'whale-cloud': 239 };
+      if (Object.hasOwn(elapsed, m.action)) return startWhale(M, Date.now(), elapsed[m.action]);
+    }
     const b = M.ships.find(x => x.npcKind === 'dreadnought');
     if (b && m.action === 'defeat') M.damage(b, { k: 100000, hull: true }, s);
     if (b && m.action === 'respawn') b.returnAt = M.t;

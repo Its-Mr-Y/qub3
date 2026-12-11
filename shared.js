@@ -3350,6 +3350,26 @@
   // Sweep the whole hook, not just its endpoint. Voxel boxes are expanded by the
   // hook radius; ships use their existing collision spheres. Contacts slide without
   // damaging or moving the other body. The chain uses the same sweeps with its radius.
+  // The station bounds contain open flight paths. Trace the surfaces used by ships for hook and chain contact.
+  function fishHubSweep(start, end, body, radius) {
+    const delta = end.clone().sub(start),
+      length = delta.length(),
+      point = start.clone();
+    const clearance = normal =>
+      (body.hubShape ? hubShapeD(point, body.hubShape, normal) : hubHaloD(point, normal) - HUB_HALO.tube) - radius;
+    let travel = 0;
+    while (true) {
+      const gap = clearance();
+      if (gap <= 1e-6) {
+        const n = new T.Vector3();
+        clearance(n);
+        return { t: length ? travel / length : 0, n, depth: Math.max(0, -gap) };
+      }
+      if (travel === length || gap > length - travel) return null;
+      travel = Math.min(length, travel + Math.max(gap, 0.1));
+      point.copy(start).addScaledVector(delta, travel / length);
+    }
+  }
   function fishMove(
     from,
     to,
@@ -3359,6 +3379,7 @@
     owner = null,
     moving = false,
     radius = FISH_HOOK_RADIUS,
+    onTravel,
   ) {
     const p = from.clone(),
       goal = to.clone(),
@@ -3370,7 +3391,7 @@
       const keep = h => {
         if (h && (!best || h.t < best.t)) best = h;
       };
-      const box = (c, half) => {
+      const box = (c, extents) => {
         const rel = p.clone().sub(c);
         let enter = 0,
           leave = 1,
@@ -3381,6 +3402,7 @@
           exitAxis = 'x',
           exitSign = 1;
         for (const k of ['x', 'y', 'z']) {
+          const half = typeof extents === 'number' ? extents : extents[k];
           const gap = half - Math.abs(rel[k]);
           if (gap <= 0) inside = false;
           if (gap < depth) {
@@ -3444,6 +3466,14 @@
           segment = delta.lengthSq(),
           u = segment ? clamp(a.c.clone().sub(p).dot(delta) / segment, 0, 1) : 0;
         if (p.clone().addScaledVector(delta, u).distanceToSquared(a.c) > bound * bound) continue;
+        if (a.hubShape || a.hubHalo) {
+          keep(fishHubSweep(p, goal, a, radius));
+          continue;
+        }
+        if (a.hubBox) {
+          box(a.c, a.half.clone().addScalar(radius));
+          continue;
+        }
         if (!a.idx) {
           sphere(a.c, a.c, a.r + radius);
           continue;
@@ -3489,7 +3519,11 @@
         const start = moving && s.pp ? s.pp.clone().lerp(s.pos, time) : s.pos;
         sphere(start, s.pos, s.r + radius);
       }
-      if (!best) return goal;
+      if (!best) {
+        if (onTravel) onTravel(p, goal);
+        return goal;
+      }
+      if (onTravel) onTravel(p, p.clone().addScaledVector(delta, best.t));
       p.addScaledVector(delta, best.t).addScaledVector(best.n, best.depth + skin);
       const rest = delta.multiplyScalar(1 - best.t),
         travel = best.travel ? best.travel.clone().multiplyScalar(1 - best.t) : new T.Vector3();
@@ -3569,7 +3603,7 @@
       const u = len ? clamp(c.clone().sub(a).dot(d) / len, 0, 1) : 0;
       return a.clone().addScaledVector(d, u).distanceToSquared(c) < r * r - 1e-8;
     };
-    const box = (x, y, z, h) => {
+    const box = (x, y, z, extents) => {
       let lo = 0,
         hi = 1;
       for (const [k, c] of [
@@ -3577,6 +3611,7 @@
         ['y', y],
         ['z', z],
       ]) {
+        const h = typeof extents === 'number' ? extents : extents[k];
         if (Math.abs(d[k]) < 1e-12) {
           if (Math.abs(a[k] - c) >= h - 1e-8) return false;
           continue;
@@ -3592,6 +3627,14 @@
     };
     for (const r of rocks || []) {
       if (!r.r || !sphere(r.c, r.r + radius + AST_V)) continue;
+      if (r.hubShape || r.hubHalo) {
+        if (fishHubSweep(a, b, r, radius)) return true;
+        continue;
+      }
+      if (r.hubBox) {
+        if (box(r.c.x, r.c.y, r.c.z, r.half.clone().addScalar(radius))) return true;
+        continue;
+      }
       if (!r.idx) {
         if (sphere(r.c, r.r + radius)) return true;
         continue;
@@ -3786,10 +3829,10 @@
   }
   // A loose hook stays put until its paid-out line is taut, then follows its wrapped path.
   // Only actual hook motion inside gas counts as fishing time (casting and idle lines do not).
-  function fishTow(F, pos, range, dt, clouds, rocks = [], mined = null, ships = [], owner = null) {
+  function fishTow(F, pos, range, dt, clouds, rocks = [], mined = null, ships = [], owner = null, onHookTravel) {
     const old = F.b.clone(),
       budget = range * FISH_SNAP;
-    F.b.copy(fishMove(old, F.b, rocks, mined, ships, owner, true));
+    F.b.copy(fishMove(old, F.b, rocks, mined, ships, owner, true, FISH_HOOK_RADIUS, onHookTravel));
     if (!fishRope(F, pos, F.b, rocks, mined, ships, owner, budget, true)) return 0;
     const length =
       F.ph === 'retrieve'
@@ -3804,7 +3847,7 @@
       const target = F.rope[i],
         dist = F.b.distanceTo(target),
         want = F.b.clone().lerp(target, Math.min(1, pull / Math.max(0.001, dist))),
-        next = fishMove(F.b, want, rocks, mined, ships, owner);
+        next = fishMove(F.b, want, rocks, mined, ships, owner, false, FISH_HOOK_RADIUS, onHookTravel);
       const moved = F.b.distanceTo(next);
       F.b.copy(next);
       pull -= moved;
