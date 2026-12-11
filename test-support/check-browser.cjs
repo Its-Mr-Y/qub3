@@ -48,6 +48,18 @@ async function checkWindowsPointerLock(page) {
   assert.deepEqual(await page.evaluate(() => window.lockChanges), [true, false]);
   assert.equal(await page.evaluate(() => document.pointerLockElement), null);
   await assertNativeCursorFree();
+  // Replacing a document removes its listeners, including the test's Escape handler.
+  await page.setContent('<button>Capture</button>');
+  await page.evaluate(() => {
+    document.querySelector('button').onclick = () => document.body.requestPointerLock();
+  });
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button').click();
+    await page.waitForFunction(() => document.pointerLockElement === document.body);
+    await assertNativeCursorFree();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.pointerLockElement === null);
+  }
   await session.detach();
 }
 
