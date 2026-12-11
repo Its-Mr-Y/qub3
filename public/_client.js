@@ -4576,8 +4576,10 @@ let AC = null,
   NB = null,
   ENG = null;
 const lastS = {};
-// One repeating playlist, uninterrupted by menus, sectors, or matches.
-const MUSIC_TRACKS = S.MUSIC_TRACKS;
+// Docking temporarily interrupts the flight playlist without consuming its shuffle queue.
+const MUSIC_TRACKS = S.MUSIC_TRACKS.filter(track => !track.docked);
+const dockMusic = S.MUSIC_TRACKS.find(track => track.docked);
+let flightMusicPosition = 0;
 let shuffleQueue = null;
 function nextMusicIndex() {
   if (!me.set.shuffleMusic) return (musicIndex + 1) % MUSIC_TRACKS.length;
@@ -4600,17 +4602,19 @@ let menuMusic = null,
   musicBlocked = false;
 function updateMusicReadout() {
   const title = $('#music-track');
-  const name = MUSIC_TRACKS[musicIndex].title,
+  const name = (menuMusic?.loop ? dockMusic : MUSIC_TRACKS[musicIndex]).title,
     playing = menuMusic && !menuMusic.paused;
   if (title) {
     title.textContent = name;
+    $('#next-track').disabled = !!menuMusic?.loop;
     $('#music-state').textContent = playing ? 'Now playing' : 'Selected track';
   }
   $('#hud-song').textContent = name;
-  $('#hud-music-mode').textContent = me.set.shuffleMusic ? 'Shuffle' : 'Loop';
+  $('#hud-music-mode').textContent = !menuMusic?.loop && me.set.shuffleMusic ? 'Shuffle' : 'Loop';
   $('#hud-music').hidden = !playing;
 }
 function nextMusicTrack() {
+  if (menuMusic?.loop) return;
   musicIndex = nextMusicIndex();
   musicPending = null;
   if (menuMusic) menuMusic.src = MUSIC_TRACKS[musicIndex].src;
@@ -4619,6 +4623,16 @@ function nextMusicTrack() {
 }
 function syncMusic() {
   if (!menuMusic) return;
+  const docked = dockedAtHub();
+  if (docked !== menuMusic.loop) {
+    if (docked) flightMusicPosition = menuMusic.currentTime;
+    menuMusic.loop = docked;
+    menuMusic.src = (docked ? dockMusic : MUSIC_TRACKS[musicIndex]).src;
+    menuMusic.currentTime = docked ? 0 : flightMusicPosition;
+    musicPending = null;
+    musicBlocked = false;
+    updateMusicReadout();
+  }
 
   const muted = me.set.bgMute && (document.hidden || !document.hasFocus());
   menuMusic.volume = clamp(me.set.master * me.set.music, 0, 1);

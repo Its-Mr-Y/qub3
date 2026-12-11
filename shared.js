@@ -5874,6 +5874,8 @@
     { title: 'Enigma', src: '/music/enigma.wav' },
     { title: 'Stalled', src: '/music/stalled.wav' },
     { title: 'Fling', src: '/music/fling.mp3' },
+    { title: 'Adrift', src: '/music/adrift.mp3' },
+    { title: 'Docked', src: '/music/docked.mp3', docked: true },
   ];
   return {
     MUSIC_TRACKS,
