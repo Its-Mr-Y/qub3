@@ -196,3 +196,18 @@ test('a taut chain pulls along its first span and offset winches rotate in oppos
   assert.ok(port.x < 0 && starboard.x > 0 && port.flow < 0 && starboard.flow > 0);
   assert.equal(port.flow, -starboard.flow);
 });
+
+test('neutral stop cancels forward and reverse motion below 10 m/s and preserves lateral drift', () => {
+  for (const speed of [-10, -9.99, -2, 2, 9.99, 10]) {
+    const s = ship();
+    s.thr = 0;
+    s.vel.set(3, 0, -speed);
+    S.fly(s, S.STEP, { ...idle, throttleStop: true });
+    if (Math.abs(speed) < 10) assert.equal(s.vel.z, 0);
+    else assert.ok(s.vel.z * speed < 0);
+    assert.ok(s.vel.x > 0);
+    s.vel.set(0, 0, -speed);
+    S.fly(s, S.STEP, { ...idle, throttleStop: true });
+    if (Math.abs(speed) < 10) assert.equal(s.vel.length(), 0);
+  }
+});

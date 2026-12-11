@@ -3379,6 +3379,7 @@ class Match {
               brake: !!(c[8] & 64),
               engineOff: !!(c[8] & 128),
               gearDown: !!(c[8] & 256),
+              throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
             }),
           );
           S.collide(s, this.rocks, a => this.damage(s, { k: a, hull: true }, null), this.bound || S.ARENA, this.mined);
@@ -4753,7 +4754,7 @@ function handle(c, m) {
     for (const c of m.c.slice(0, 40)) {
       if (!Array.isArray(c) || !num(c[0]) || c[0] <= (s.inLast || 0)) continue;
       s.inLast = c[0];
-      const fb = num(c[8]) ? c[8] & 511 : 0,
+      const fb = num(c[8]) ? c[8] & (511 | S.THROTTLE_STOP_FLAG) : 0,
         cmd = [
           c[0],
           cl(c[1]),
