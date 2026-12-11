@@ -322,9 +322,9 @@ const check = (ok, message) => {
   await page.locator('[data-cancel]').waitFor();
   check(
     (await page.locator('#book-side').inputValue()) === 'sell' && (await page.locator('#post-form').isHidden()),
-    'Trading Post reopens on sale listings with order entry collapsed',
+    'Exchange reopens on sale listings with order entry collapsed',
   );
-  await page.screenshot({ animations: 'disabled', path: path.join(out, 'trading-post.png') });
+  await page.screenshot({ animations: 'disabled', path: path.join(out, 'exchange.png') });
   await page.locator('#post-toggle').click();
   await page.locator('#post-side').selectOption('buy');
   check(await page.locator('#post-submit').isVisible(), 'Place an order opens the funded buy order form');

@@ -10120,7 +10120,7 @@ function baitControls() {
     : 'Equip a fishing rig in the tool slot.';
   $('#bait-effect').textContent = type
     ? S.BAITS[type].effect + ' ' + available + ' in vault. One piece per landed catch.'
-    : 'Craft bait in the Workshop or buy it at the Trading Post.';
+    : 'Craft bait in the Workshop or buy it at the Exchange.';
   $('#bait-load').disabled =
     !dockedAtHub() ||
     !rig ||
