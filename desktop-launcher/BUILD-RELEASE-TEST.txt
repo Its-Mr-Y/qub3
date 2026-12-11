@@ -42,3 +42,29 @@ keep the established %APPDATA%\QUB3 settings path.
 
 For future revisions, edit the files in launcher/, update the package version
 and root lockfile version together, and build a fresh installer and manifest.
+
+Build the Steam Playtest Windows depot
+
+    npm run pack:steam-playtest
+    node scripts/verify-dist.cjs --steam-playtest
+
+SteamPipe content root: dist/steam-playtest/win-unpacked
+Steamworks launch option: QUB3.exe, Windows, 64-bit, default launch.
+The Steam client supplies the Playtest App ID. The launcher reads the running
+app's ID from Steam and leaves the standalone updater inactive. A direct launch
+without a Steam context shows an instruction to open the Playtest from Steam.
+The normal installer and ZIP still use their existing launch settings.
+
+After Steamworks assigns the Playtest App ID and its Windows depot ID, copy
+scripts/steam-playtest-preview.vdf.in alongside itself with a .vdf extension
+and replace the two named placeholders. The paths are relative to that folder.
+SteamPipe preview mode lists the build contents without uploading them.
+Use the Playtest app's launch options and review branch for an installation
+test through Steam. Valve's upload guide is at
+https://partner.steamgames.com/doc/sdk/uploading
+
+The hosted service currently requires a QUB3 account. For an initial closed
+batch, give each newly admitted tester a QUB3 invite through the existing
+tester workflow or use an existing tester account. Provide a review account
+through Valve's reviewer instructions. Check that the test server validates
+the assigned App ID and that a returning pilot keeps their progress.

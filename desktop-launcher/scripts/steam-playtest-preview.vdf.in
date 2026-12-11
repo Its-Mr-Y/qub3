@@ -1,0 +1,20 @@
+"AppBuild"
+{
+    "AppID"       "QUB3_PLAYTEST_APP_ID"
+    "Desc"        "QUB3 Playtest Windows x64 preview"
+    "Preview"     "1"
+    "ContentRoot" "../dist/steam-playtest/win-unpacked"
+    "BuildOutput" "../dist/steam-playtest/steam-pipe-output"
+    "Depots"
+    {
+        "QUB3_WINDOWS_DEPOT_ID"
+        {
+            "FileMapping"
+            {
+                "LocalPath" "*"
+                "DepotPath" "."
+                "Recursive" "1"
+            }
+        }
+    }
+}

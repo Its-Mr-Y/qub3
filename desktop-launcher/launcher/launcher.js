@@ -22,6 +22,8 @@ function presentation() {
   const target = state.latestVersion ? ' ' + state.latestVersion : '';
   const canPlay = state.server === 'online' && !state.requiresUpdate && !!api;
   const view = { message: '', label: 'Play', icon: 'play', value: 0, disabled: true };
+  if (state.needsSteamLaunch) return { ...view, message: 'Open QUB3 Playtest from your Steam Library.' };
+  if (state.steamPlaytest) return { ...view, message: 'Steam manages playtest updates.', disabled: !canPlay };
   switch (state.phase) {
     case 'checking':
       return { ...view, message: 'Checking for updates…', label: 'Checking', icon: 'busy', value: null };

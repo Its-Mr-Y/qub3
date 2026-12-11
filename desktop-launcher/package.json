@@ -11,6 +11,7 @@
     "dist": "node scripts/build.cjs nsis",
     "pack:win": "npm run dist",
     "pack:zip": "node scripts/build.cjs zip",
+    "pack:steam-playtest": "node scripts/build.cjs steam-playtest",
     "test": "node --test test/*.test.cjs"
   },
   "devDependencies": {

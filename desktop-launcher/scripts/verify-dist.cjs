@@ -12,12 +12,14 @@ const yaml = builderRequire('js-yaml');
 const root = path.resolve(__dirname, '..');
 const pkg = require('../package.json');
 const isZip = process.argv.includes('--zip');
-const dist = path.join(root, 'dist', ...(isZip ? ['zip'] : []));
+const isSteam = process.argv.includes('--steam-playtest');
+const distribution = isSteam ? 'steam-playtest' : isZip ? 'zip' : 'nsis';
+const dist = path.join(root, 'dist', distribution === 'nsis' ? '' : distribution);
 const unpacked = path.join(dist, 'win-unpacked');
 const archive = path.join(unpacked, 'resources', 'app.asar');
 const packedPackage = JSON.parse(asar.extractFile(archive, 'package.json'));
 assert.equal(packedPackage.version, pkg.version);
-assert.equal(packedPackage.qub3Distribution, isZip ? 'zip' : 'nsis');
+assert.equal(packedPackage.qub3Distribution, distribution);
 const launcherFiles = fs
   .readdirSync(path.join(root, 'launcher'), { recursive: true })
   .map(name => path.join('launcher', name))
@@ -75,7 +77,12 @@ while (queue.length) {
   }
 }
 console.log(`Verified ${visited.size} packaged production dependencies.`);
-if (isZip) {
+if (isSteam) {
+  assert.ok(fs.statSync(path.join(unpacked, 'QUB3.exe')).size > 0);
+  for (const item of ['latest.yml', 'win-unpacked/resources/app-update.yml', 'win-unpacked/steam_appid.txt']) {
+    assert.equal(fs.existsSync(path.join(dist, item)), false, item + ' must be absent from a Steam distribution');
+  }
+} else if (isZip) {
   assert.ok(fs.statSync(path.join(dist, `QUB3-${pkg.version}-win-x64.zip`)).size > 0);
   assert.equal(fs.existsSync(path.join(dist, 'latest.yml')), false, 'ZIP must not overwrite installer feed metadata');
 } else {
@@ -114,6 +121,4 @@ const result = spawnSync(
 assert.ifError(result.error);
 assert.equal(result.status, 0, result.stderr || result.stdout);
 console.log(result.stdout.trim());
-console.log(
-  `${isZip ? 'ZIP' : 'NSIS'} artifact checks passed: version, source, Steam binaries, metadata${isZip ? '' : ', installer SHA-512'}.`,
-);
+console.log(`${distribution} artifact checks passed: version, source, Steam binaries and distribution metadata.`);

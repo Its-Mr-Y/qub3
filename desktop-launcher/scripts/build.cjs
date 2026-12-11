@@ -6,7 +6,7 @@ const { build, Platform, Arch } = require('electron-builder');
 const fs = require('node:fs');
 const path = require('node:path');
 const target = process.argv[2];
-if (!['nsis', 'zip'].includes(target)) throw new Error('Expected nsis or zip');
+if (!['nsis', 'zip', 'steam-playtest'].includes(target)) throw new Error('Expected nsis, zip, or steam-playtest');
 const config = {
   // electron-builder loads package.json itself; pass only overrides so arrays
   // such as extraFiles are not merged twice and copied concurrently.
@@ -19,8 +19,10 @@ const config = {
         win: { artifactName: 'QUB3-${version}-win-x64.zip' },
       }
     : {}),
+  ...(target === 'steam-playtest' ? { directories: { output: 'dist/steam-playtest' }, publish: null } : {}),
 };
-build({ targets: Platform.WINDOWS.createTarget([target], Arch.x64), config, publish: 'never' })
+const packageTarget = target === 'steam-playtest' ? 'dir' : target;
+build({ targets: Platform.WINDOWS.createTarget([packageTarget], Arch.x64), config, publish: 'never' })
   .then(() => {
     if (target === 'nsis') {
       const root = path.resolve(__dirname, '..');

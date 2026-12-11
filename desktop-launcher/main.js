@@ -6,6 +6,8 @@ const { createNewsFeed } = require('./launcher-news.cjs');
 const fs = require('fs'),
   path = require('path');
 const { pathToFileURL } = require('url');
+const distribution = require('./package.json').qub3Distribution;
+const steamPlaytest = distribution === 'steam-playtest';
 
 // Use the same data directory in development, installed builds and ZIP builds.
 app.setName('QUB3');
@@ -74,15 +76,21 @@ app.commandLine.appendSwitch('force_high_performance_gpu');
 let steam = null,
   steamErr = '';
 // The overlay (Shift+Tab) forces Chromium's GPU work into the main process, which crashed on startup for some PCs: off unless "steamOverlay": true
-const noSteam = !primary || process.argv.includes('--no-steam') || cfg.steam === false;
+const noSteam = !primary || (!steamPlaytest && (process.argv.includes('--no-steam') || cfg.steam === false));
+let activeSteamApp;
 if (noSteam) {
   steamErr = 'Steam disabled for this launch';
   if (primary) log('steam: disabled');
 } else
   try {
     const sw = require('steamworks.js');
-    steam = sw.init(cfg.steamApp);
-    log('steam: signed in to app', cfg.steamApp);
+    // Steam supplies the Playtest App ID at launch. Keep standalone preferences out of that context.
+    steam = steamPlaytest ? sw.init() : sw.init(cfg.steamApp);
+    activeSteamApp = steamPlaytest ? steam.utils.getAppId() : cfg.steamApp;
+    if (steamPlaytest && (!Number.isInteger(activeSteamApp) || activeSteamApp <= 0 || activeSteamApp === 480)) {
+      throw new Error('Launch QUB3 Playtest from your Steam Library.');
+    }
+    log('steam: signed in to app', activeSteamApp);
     if (cfg.steamOverlay === true) {
       sw.electronEnableSteamOverlay();
       log('steam: overlay on');
@@ -166,7 +174,7 @@ const updates = createUpdateController({
   },
 });
 function launcherState() {
-  return { ...updates.snapshot(), server };
+  return { ...updates.snapshot(), server, steamPlaytest, needsSteamLaunch: steamPlaytest && !steam };
 }
 
 async function checkHealth() {
@@ -207,14 +215,9 @@ function startUpdater() {
   void checkHealth();
   healthTimer = setInterval(() => void checkHealth(), 60000);
   healthTimer.unref();
-  if (
-    !primary ||
-    !app.isPackaged ||
-    process.platform !== 'win32' ||
-    require('./package.json').qub3Distribution === 'zip'
-  ) {
+  if (!primary || !app.isPackaged || process.platform !== 'win32' || distribution === 'zip' || steamPlaytest) {
     updates.disable();
-    log('updater: disabled (development, ZIP, or unsupported platform)');
+    log('updater: standalone installer updates disabled for this launch');
     return;
   }
   try {
@@ -283,7 +286,7 @@ async function showLauncher() {
 }
 
 function launcherPrimary(event) {
-  if (!fromLauncher(event) || enteringGame) return;
+  if (!fromLauncher(event) || enteringGame || (steamPlaytest && !steam)) return;
   const { phase, requiresUpdate } = updates.snapshot();
   if (phase === 'ready') {
     updates.install();
@@ -417,7 +420,7 @@ ipcMain.handle('steam-info', e => {
   try {
     return {
       ok: true,
-      app: cfg.steamApp,
+      app: activeSteamApp,
       name: steam.localplayer.getName(),
       id: String(steam.localplayer.getSteamId().steamId64),
     };

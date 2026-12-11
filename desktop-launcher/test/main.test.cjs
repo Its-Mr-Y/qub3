@@ -186,6 +186,16 @@ async function boot(options = {}) {
       }
       if (name === 'steamworks.js') {
         calls.steamLoads++;
+        if (options.steamAppId !== undefined)
+          return {
+            init(...args) {
+              calls.steamInitArgs = args;
+              return {
+                utils: { getAppId: () => options.steamAppId },
+                localplayer: { getName: () => 'Fixture', getSteamId: () => ({ steamId64: 1n }) },
+              };
+            },
+          };
         throw new Error('Steam unavailable');
       }
       return requireMain(name);
@@ -246,6 +256,30 @@ test('second instance appends logs, avoids Steam/updater and does not rewrite da
   assert.equal(h.writes.length, 0);
   assert.ok(h.logs.some(line => line.includes('already running')));
   assert.equal(h.calls.dialogs[0][0], 'QUB3 is already running');
+});
+
+test('Playtest uses the Steam launch context with legacy standalone preferences and opens the hosted login', async () => {
+  const h = await boot({ distribution: 'steam-playtest', steamAppId: 123456, config: { steamApp: 480, steam: false } });
+  await h.show();
+  assert.deepEqual(h.calls.steamInitArgs, []);
+  assert.equal(h.invoke('steam-info').app, 123456);
+  assert.equal(h.invoke('launcher-state').needsSteamLaunch, false);
+  assert.equal(h.calls.updaterLoads, 0);
+  h.invoke('launcher-primary');
+  assert.equal(h.win.urls[0], 'https://qub3.dev/play/');
+  assert.equal(h.invoke('update-restart'), false);
+});
+
+test('a missing Steam context or Spacewar context leaves the Playtest at the launcher', async () => {
+  for (const steamAppId of [undefined, 0, 480]) {
+    const h = await boot({ distribution: 'steam-playtest', steamAppId });
+    await h.show();
+    assert.equal(h.invoke('launcher-state').needsSteamLaunch, true);
+    assert.equal(h.invoke('steam-info').ok, false);
+    h.invoke('launcher-primary');
+    assert.equal(h.win.urls.length, 0);
+    assert.equal(h.calls.updaterLoads, 0);
+  }
 });
 
 test('progress is exposed precisely and logged once per ten-percent bucket; Later keeps install-on-quit', async () => {
