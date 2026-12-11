@@ -10,6 +10,7 @@ const TOP = new Set([
   'fishvox.js',
   'guidance.js',
   'hub-whale.js',
+  'milestones.js',
   'monitor.js',
   'progression.js',
   'trading.js',

@@ -47,6 +47,7 @@ const jobs = [
       'test-support/staging.test.cjs',
       'test-support/environment.test.cjs',
       'fishing.test.js',
+      'milestones.test.cjs',
       'fishing-clouds.test.js',
       'racing.test.js',
       'monitor.test.cjs',
@@ -124,6 +125,7 @@ const hash = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest(
 const protectedFiles = [
   'server.js',
   'hub-whale.js',
+  'milestones.js',
   'release-info.cjs',
   'store.js',
   'public/monitor-app.js',
