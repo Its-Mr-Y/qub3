@@ -46,8 +46,12 @@ test.before(async () => {
   }
   throw Error('server did not start:\n' + out);
 });
-test.after(() => {
-  if (server && server.exitCode === null) server.kill();
+test.after(async () => {
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const stopped = new Promise(resolve => server.once('exit', resolve));
+    server.kill();
+    await stopped;
+  }
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
