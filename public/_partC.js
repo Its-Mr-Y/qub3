@@ -775,6 +775,10 @@ document.addEventListener('click', e => {
   }
   const ht = e.target.closest('[data-htab]');
   if (ht) {
+    if (G.htab !== ht.dataset.htab) {
+      G.previewLivery = null;
+      $('#livery-status').textContent = '';
+    }
     G.htab = ht.dataset.htab;
     renderHangar();
     return;

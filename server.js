@@ -293,6 +293,8 @@ const todoMsg = () => ({ t: 'todo', todo: DB.todo });
 function pubProf(p) {
   return {
     cosmetics: p.cosmetics,
+    skillLiveries: p.skillLiveries || [],
+    equippedLivery: p.equippedLivery ?? null,
     project: PROG.status(p),
     projectRewards: PROJECT_REWARDS,
     lastRimLoss: p.lastRimLoss || null,
@@ -462,6 +464,7 @@ const MONITOR = require('./monitor').create({
   S,
   publicDir: PUB,
   dataDir: path.dirname(DATA),
+  onSuggestionSaved: reconcileTesterLiveries,
   pidOf,
   log,
   connections: () => [...conns].map(c => ({ ...c, monitorQueued: lobby.conns.has(c) || soloQueue.has(c) })),
@@ -925,6 +928,7 @@ class Match {
       id: this.nid++,
       name: c.prof.callsign,
       team,
+      livery: pilotLivery(c),
       hub: this.sector === 'hub',
       lo: this.trial
         ? S.cleanLo({ ...c.prof.lo, hull: this.trial, wep: 'laser', wep2: 'laser', shd: 'adaptive' })
@@ -959,6 +963,7 @@ class Match {
   info(s) {
     return {
       npc: s.npcKind || null,
+      livery: s.livery || undefined,
       id: s.id,
       name: s.name,
       team: s.team,
@@ -1385,6 +1390,11 @@ class Match {
     if (g) {
       g.ghost = 0;
       g.human = c;
+      const livery = pilotLivery(c);
+      if (g.livery !== livery) {
+        g.livery = livery;
+        this.ev.push(['livery', g.id, livery]);
+      }
       c.match = this;
       c.ship = g;
       g.inQ = [];
@@ -2686,6 +2696,7 @@ class Match {
         rating: s.rating,
         human: null,
         decoy: true,
+        livery: s.livery,
         owner: s,
         side,
         skill: 0,
@@ -4000,6 +4011,7 @@ function partyState(pt) {
     rating: c.prof.rating,
     hull: c.prof.lo.hull,
     lo: S.cleanLo(c.prof.lo),
+    livery: pilotLivery(c),
     leader: c === pt.leader,
     busy: c.match ? (c.match.sector ? 'in ' + c.match.cfg.name : 'in a match') : lobby.conns.has(c) ? 'searching' : '',
   }));
@@ -4213,6 +4225,9 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
 // ---------- Steam sign-in: the desktop app sends a ticket from GetAuthTicketForWebApi; Valve tells us whose it is
 const STEAM_KEY = process.env.STEAM_KEY || '',
   STEAM_APP = +process.env.STEAM_APP || 480,
+  playtestId = Number(process.env.QUB3_STEAM_PLAYTEST_APP_ID),
+  testerGrantsOpen =
+    Number.isSafeInteger(playtestId) && playtestId > 0 && playtestId !== 480 && playtestId === STEAM_APP,
   STEAM_IDENTITY = 'qub3',
   STEAM_API =
     process.env.STEAM_API ||
@@ -4228,7 +4243,7 @@ async function steamVerify(ticket) {
     );
     const j = await r.json().catch(() => null),
       p = j && j.response && j.response.params;
-    if (p && p.result === 'OK' && /^\d{17}$/.test(String(p.steamid)))
+    if (r.ok && p && p.result === 'OK' && /^\d{17}$/.test(String(p.steamid)))
       return { id: String(p.steamid), owner: String(p.ownersteamid || p.steamid), pubBan: !!p.publisherbanned };
     return { err: (j && j.response && j.response.error && j.response.error.errordesc) || `Steam answered ${r.status}` };
   } catch (e) {
@@ -4266,6 +4281,34 @@ function refuse(c, msg, ban, kind) {
 }
 const banMsg = b =>
   `This pilot is banned${b.until ? ' until ' + new Date(b.until).toUTCString() : ''}${b.reason ? ': ' + b.reason : ''}.`;
+
+function ownsFleetLivery(c, id) {
+  return (
+    (ACC.SKILL_LIVERIES.some(entry => entry.id === id) && c.prof.skillLiveries?.includes(id)) ||
+    (c.acct &&
+      !c.acct.disabled &&
+      c.acct.pilot === c.tok &&
+      DB.accounts[c.acct.id] === c.acct &&
+      ACC.ownsLivery(c.acct, id))
+  );
+}
+function pilotLivery(c) {
+  const id = c.prof.equippedLivery ?? ACC.equippedLivery(c.acct);
+  return id && ownsFleetLivery(c, id) ? id : '';
+}
+function reconcileTesterLiveries(a) {
+  if (!testerGrantsOpen || !a?.tester || a.disabled || DB.accounts[a.id] !== a || a.testerPlaytestApp !== playtestId)
+    return;
+  const pilot = DB.players[a.pilot];
+  if (!a.steam || pilot?.steam !== a.steam || DB.steam[a.steam] !== a.pilot) return;
+  if (!SITE.tester?.active?.(a.tester)) return;
+  const added = ACC.grantTesterLiveries(a, pilot.playSec || 0, MONITOR.countSuggestions(a.id));
+  if (!added.length) return;
+  save(a.pilot);
+  const owned = ACC.pub(a).testerLiveries;
+  for (const c of conns)
+    if (c.acct === a && c.tok === a.pilot) send(c, { t: 'testerLiveries', owned, added: added.map(t => t.name) });
+}
 
 async function hello(c, m) {
   let sid = null,
@@ -4326,6 +4369,17 @@ async function hello(c, m) {
     log(`pilot ${pidOf(tok)} linked to Steam ${sid}`);
   }
   if (sid) p.steamName = sname || p.steamName;
+  if (
+    testerGrantsOpen &&
+    A?.tester &&
+    sid &&
+    sid === p.steam &&
+    DB.steam[sid] === tok &&
+    (!A.steam || A.steam === sid)
+  ) {
+    A.steam = sid;
+    A.testerPlaytestApp = playtestId;
+  }
   save(tok); // not in play yet: c.tok is set below
   for (const o of conns)
     if (o !== c && o.tok === tok) {
@@ -4344,6 +4398,7 @@ async function hello(c, m) {
     chatDisabled: !chatAllowed(c),
     token: A ? null : tok,
     acct: A ? ACC.pub(A) : null,
+    liveryCatalog: [...ACC.TESTER_LIVERIES, ...ACC.SKILL_LIVERIES],
     pid: pidOf(tok),
     prof: pubProf(p),
     todo: DB.todo,
@@ -4351,6 +4406,7 @@ async function hello(c, m) {
     b: build(),
     steam: sid ? { ok: true, name: sname || p.steamName || '' } : m.steam ? { ok: false, err: serr } : null,
   });
+  reconcileTesterLiveries(A);
 }
 
 // ---------- flood control: a token bucket per connection; normal play sends ~32 messages a second
@@ -4597,6 +4653,25 @@ function handle(c, m) {
       ledger(c.tok, 'upgrade', { cr: -cost, item: k + ':' + (l + 1) });
     }
     return prof();
+  }
+  if (m.t === 'equipLivery') {
+    const current = pilotLivery(c);
+    if (!dockedAtHub(c))
+      return send(c, { t: 'liveryEquipped', id: current, error: 'Dock on the Hub ring to change your fleet livery.' });
+    if (m.id !== '' && !ownsFleetLivery(c, m.id))
+      return send(c, { t: 'liveryEquipped', id: current, error: 'Choose a livery you own.' });
+    if (m.id !== current) {
+      p.equippedLivery = m.id;
+      save(c.tok);
+      if (c.match && c.ship) {
+        for (const ship of [c.ship, ...(c.ship.ghosts || [])]) {
+          ship.livery = m.id;
+          c.match.ev.push(['livery', ship.id, m.id]);
+        }
+      }
+      partyPing(c);
+    }
+    return send(c, { t: 'liveryEquipped', id: m.id });
   }
   if (m.t === 'lo') {
     if (p.owned.hull.length) {
@@ -5066,6 +5141,7 @@ setInterval(() => {
     } catch (e) {}
     if (c.prof && c.match) {
       c.prof.playSec = (c.prof.playSec || 0) + 15;
+      reconcileTesterLiveries(c.acct);
       n++;
     }
   }
@@ -5095,6 +5171,8 @@ process.on('SIGINT', () => shutdown('SIGINT'));
   for (const n of Object.keys(S.SECTORS)) sector(n);
   log(`sectors built at startup in ${Date.now() - t0} ms: ${Object.keys(S.SECTORS).join(', ')}`);
 }
+// Recover enrolled accounts after a receipt reached disk before its grant was saved.
+if (testerGrantsOpen) for (const account of Object.values(DB.accounts)) reconcileTesterLiveries(account);
 server.listen(PORT, HOST, () => log(`QUB3 server on ${HOST}:${PORT}`));
 
 // ---------- admin API: localhost only (use admin.js inside the container)

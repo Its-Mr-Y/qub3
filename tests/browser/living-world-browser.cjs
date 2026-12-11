@@ -147,9 +147,11 @@ async function tp(page, p) {
   await sleep(300);
   assert.equal(await b.evaluate(() => __q3.me.lo.skin), '');
   await b.evaluate(() => __q3.show('hangar'));
+  await b.locator('[data-htab="cosmetics"]').click();
   assert.equal(await b.locator('#garden-options').isVisible(), false);
   await b.keyboard.press('Escape');
   await a.evaluate(() => __q3.show('hangar'));
+  await a.locator('[data-htab="cosmetics"]').click();
   await a.locator('[data-g="skin"][data-k="frog"]').click();
   await a.waitForFunction(() => __q3.P.lo.skin === 'frog');
   await b.waitForFunction(() => __q3.G.ships.some(s => s.name === 'Reco' && s.lo.skin === 'frog'));

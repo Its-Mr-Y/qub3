@@ -108,8 +108,9 @@ function applyShipFinish(ship, enhanced) {
   const sg = ship.userData.visualShip,
     body = ship.children[0];
   const custom = (sg.hullPaint || sg.trimPaint) && VIS.features.materials;
-  const materials = enhanced || custom ? shipFinishMaterials(sg, enhanced) : MAT_BODY;
-  body.geometry = enhanced || custom ? visualFinish(sg) : sg.body;
+  const livery = ship.userData.liveryMaterial;
+  const materials = livery || (enhanced || custom ? shipFinishMaterials(sg, enhanced) : MAT_BODY);
+  body.geometry = livery ? sg.liveryBody : enhanced || custom ? visualFinish(sg) : sg.body;
   ship.userData.visualMaterial = materials;
   if (body.material !== MAT_CLOAK) body.material = materials;
 }

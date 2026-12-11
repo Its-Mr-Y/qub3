@@ -175,11 +175,12 @@ const check = (ok, message) => {
   await page.locator('[data-go="hangar"]').click();
   await page.locator('[data-g="hull"][data-k="frigate"]').click();
   await page.waitForFunction(() => __q3.me.lo.hull === 'frigate' && __q3.P.lo.hull === 'frigate');
-  await page.locator('[data-htab="paint"]').click();
+  await page.locator('[data-htab="cosmetics"]').click();
   await page.locator('[data-g="trail"][data-k="ionBlue"]').click();
   await page.waitForFunction(
     () => __q3.P.lo.trail === 'ionBlue' && __q3.P.mesh.userData.ecBoost.getHexString() === '74dfff',
   );
+  await page.locator('[data-htab="paint"]').click();
   await page.locator('#o-gear-paint [aria-label="Crimson"]').click();
   await page.waitForFunction(() => __q3.P.mesh.userData.gear.children[0].material.color.getHexString() === 'c4313b');
   check(
