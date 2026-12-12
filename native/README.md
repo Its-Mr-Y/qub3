@@ -4,7 +4,7 @@
 
 - Engine: Unity 6 LTS, project pinned to `6000.0.62f1`, built-in renderer, new Input System. There is no repository evidence to replace Unity with another engine. License/console terms require owner review.
 - Source baseline: reviewed GitHub main `2b67c77bc6be24b82cf0e39433f7974e25cbb277`, fetched December 11 through the workstation's configured Windows Git credentials. Existing dirty development work and launcher were not changed.
-- Branch: `dev/native-unity-slice-20261211`. Separate worktree `C:/Users/defyd/.codex/worktrees/qub3-native-unity/qub3`. Git worktree metadata was created under WSL; use WSL Git for this worktree.
+- Branch: `dev/native-unity-slice-20261211`, [draft PR #27](https://github.com/Its-Mr-Y/qub3/pull/27) (do not merge; CI could not start due to account billing/spending restriction). Separate worktree `C:/Users/defyd/.codex/worktrees/qub3-native-unity/qub3`. Git worktree metadata was created under WSL; use WSL Git for this worktree.
 - Node remains authoritative. No save/account migration, production access, main merge, deployment, Steam upload or console upload.
 - Native connections are intentionally **loopback-only** in `Session.cs`; real auth uses the existing account login/logout API. Native server negotiation is disabled unless `QUB3_NATIVE=1`. Neither of these development guards should be removed as part of packaging.
 

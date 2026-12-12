@@ -22,7 +22,7 @@ Development branch `dev/native-unity-slice-20261211`, reviewed source `2b67c77bc
 | C# native HTTP/WebSocket live fixture on Windows | PASS real existing account API → Hub (8 ships, 37 bodies) → 240 flight steps → forced socket abort → same pilot; [receipt](evidence/windows-core-live.txt) |
 | C# ack/replay/error handling | PASS ack pruning/rewind/replay, future/stale ack rejection, stale spawn rejection, 120-input cap/reset, incompatible welcome and changed-pilot refusal, interpolation math and live-endpoint guard |
 | Unity source syntax | CSharpier 0.30.6 parses/formats all 11 C# files. Not a Unity API/import/build test |
-| Runtime packaging safety tests | Initial 32/34 passed; 2 committed-artifact tests cannot find the uncommitted new module. Must re-run after branch commit; final receipt is recorded separately |
+| Runtime packaging safety tests | **PASS 34/34 after code commit `5146a1c`**, including archive exclusion/real-auth bundle boot; initial pre-commit missing-module failures are retained below; [receipt](evidence/packaging-safety.txt) |
 
 Golden provenance: shared rules SHA-256 and exact browser apply-function SHA-256 are stored in `fixtures/movement.json`. Validator refuses source drift until a deliberate reviewed re-record. Maximum observed C# position difference **7.46036036412459e-13 m**, velocity **2.5224267119483557e-13**, quaternion `abs(1-abs(dot))` **2.220446049250313e-16**. Scenarios cover free flight, turn/roll/strafe/lift, boost, reverse, gradual stop/brake, engine-off drift, neutral-stop, loaded mount handling, radial boundary and **verified nonzero collision corrections** for station ring/core/halo/support boxes/derelict voxels. This does not establish docking/skills/combat/fishing parity.
 
@@ -35,9 +35,13 @@ Final recorded Windows checker live run: **178.51891413909672 m** displacement, 
 - Node **24.24.0** under the session toolchain; repository dependencies are the existing pinned package versions. Linux Git fetch initially failed for lack of GitHub credentials; configured Windows Git fetch succeeded and confirmed `origin/main` at reviewed `2b67c77`. No credential was copied/printed.
 - Initial C# compile found a shadowed pattern variable in `World.Read`; fixed, then rebuilt and parity passed. CSharpier caught multiline native UI string literals; fixed, then all sources parsed/formatted. This does not rule out Unity API/build errors.
 - Initial local-server helper omitted `package.json`, so startup failed and the first C# connection was refused. Fixed staging, restarted only the disposable fixture and reran Linux/Windows smoke successfully. Helper clears inherited QUB3/mail/Steam config and never starts in the source checkout.
-- Initial committed-runtime packaging tests ran before `native-protocol.cjs` existed in a commit: two failed on missing runtime file. No deployment was attempted. Re-run the tests after commit and record the final result.
+- Initial committed-runtime packaging tests ran before `native-protocol.cjs` existed in a commit: two failed on missing runtime file. Re-run after code commit `5146a1c` passed **34/34**. These are local safety tests and synthetic bundle boot, not a service deployment. Pre-commit regression also passed **1/1** ([receipt](evidence/hook-regression.txt)).
 - Full browser regression, all-platform player tests, physical controller/audio/UI acceptance, Unity graphics/import/IL2CPP and soak/performance captures were **not** run. Main CI remains required; any draft PR is review only.
 
 ## Explicit missing acceptance evidence
 
 There is no Windows Unity game binary/screenshot/manual playtest, no frame/CPU/GPU or game memory/load numbers, and no genuine input-to-photon result. See [profiling](PROFILING.md) for exact N/A status and a capture procedure. macOS/Linux Unity players are not built; Windows/Linux headless checker results are not graphics compatibility evidence. Xbox/PlayStation/Nintendo approvals, target selection, SDKs, devkits, identity/session integrations, hardware/performance testing and certification are tracked as blocked in [roadmap](ROADMAP.md). Unity installation/license and platform access are necessary next steps, not features that have already shipped.
+
+## Branch backup and CI blocker
+
+Code commit `5146a1c` was pushed only to development branch and opened as [draft PR #27](https://github.com/Its-Mr-Y/qub3/pull/27). GitHub native-core and existing CI jobs could not start because of an account billing/spending restriction; job step arrays were empty. [Exact blocker and run links](evidence/ci-blocked.txt). **CI is not passing and no merge is authorized.** Documentation/evidence follow-up commits remain on this same branch.

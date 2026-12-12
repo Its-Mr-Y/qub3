@@ -1,0 +1,52 @@
+✔ committed artifact excludes every protected file (7276.931094ms)
+Bundle smoke passed: 5146a1c521eca34a86a1a6ff7a36df1439bdbacc, 04bc81370a, 65 files
+✔ committed runtime archive boots with real authentication and matching public assets (21322.195924ms)
+✔ the private probe route resolves only the configured HTTPS hostname (1.35342ms)
+✔ Proxmox transport targets only the explicit container and cleans up host uploads (0.393546ms)
+✔ reject traversal, secret paths, absolute paths and links (3.696048ms)
+✔ approval and runtime drift fail before stopping the service (12.389264ms)
+✔ tampered artifact fails before service operations (2.491374ms)
+✔ transport sidecars cannot authorize protected or traversing archive parents (2.995893ms)
+✔ online players receive warning and countdown before stop; successful deployment preserves data (38.39422ms)
+✔ warning failure and late joins prevent restart (6.420171ms)
+✔ failed startup restores code/removes new files while preserving newer player data (55.607951ms)
+✔ players remaining after warning or joining during backup prevent stopping (12.125165ms)
+✔ protected-file drift and disk exhaustion during countdown abort before backup or stop (7.928988ms)
+✔ unclean shutdown never installs candidate files (5.035027ms)
+✔ protected files and external trees survive installation and failed-health rollback byte for byte (83.822885ms)
+✔ manifests and rollback metadata cannot authorize protected paths (36.061041ms)
+✔ low disk space and unreadable service-user dependencies abort before stop or backup (3.347992ms)
+✔ adapter reports df and runs require three from the live root as qub3 (1.897405ms)
+✔ dependency check runs after installation and before restart; failure restores code (57.611574ms)
+✔ restart loops trigger rollback and failed recovery is recorded (104.861762ms)
+✔ missing monitor filter and protected-directory targets fail closed (2.791837ms)
+✔ failed post-start HTTP health automatically restores and restarts the backup (55.293666ms)
+✔ root-only umask cannot create unreadable runtime files or directories (33.163674ms)
+✔ manual rollback validates backup before stop and preserves current saves (51.700733ms)
+✔ manual rollback rejects unclean shutdown and restores service without overwriting code (31.956995ms)
+✔ successful explicit restart accepts reset historical restart count (31.766286ms)
+✔ a process replacement during verification triggers code recovery (52.879737ms)
+✔ release identity detects modified and missing files without returning filenames (8.225102ms)
+✔ missing release is development; malformed, unsafe and unreadable manifests fail closed (3.499232ms)
+✔ release scans share in-flight work, cache results and refresh after TTL (3.102091ms)
+From /tmp/qub3-main-gate-r5H8Vp/origin
+ * branch            main       -> FETCH_HEAD
+From /tmp/qub3-main-gate-r5H8Vp/origin
+ * branch            main       -> FETCH_HEAD
+From /tmp/qub3-main-gate-r5H8Vp/origin
+ * branch            main       -> FETCH_HEAD
+From /tmp/qub3-main-gate-r5H8Vp/origin
+ * branch            main       -> FETCH_HEAD
+   f2090d5..34dad9d  main       -> origin/main
+✔ release checks refuse files through symlinked directories (1.334727ms)
+✔ main gate rejects missing credentials, stale main, non-main CI and latest failed/pending runs (0.760621ms)
+✔ checkout gate fetches origin and rejects dirty, ahead and behind worktrees (118.426867ms)
+✔ shipping requires exact archive members, matching manifests and a successful preparation receipt (59.831792ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28868.526339

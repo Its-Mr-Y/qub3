@@ -1,0 +1,5 @@
+Draft PR: https://github.com/Its-Mr-Y/qub3/pull/27
+Native core run: https://github.com/Its-Mr-Y/qub3/actions/runs/48918701367
+Existing CI run: https://github.com/Its-Mr-Y/qub3/actions/runs/48918701292
+GitHub jobs failed to start; steps arrays were empty. Annotation: "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the Billing & plans section in your settings".
+This is an external CI execution blocker, not passing CI. Do not merge.
