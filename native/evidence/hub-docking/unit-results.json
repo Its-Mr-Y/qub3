@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "name": "unit",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 1.5,
+      "log": "logs/unit.log"
+    },
+    {
+      "name": "build-creature-art",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.7,
+      "log": "logs/build-creature-art.log"
+    },
+    {
+      "name": "creature-art",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.6,
+      "log": "logs/creature-art.log"
+    },
+    {
+      "name": "physics",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 2.3,
+      "log": "logs/physics.log"
+    },
+    {
+      "name": "world-routes",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 1.5,
+      "log": "logs/world-routes.log"
+    }
+  ]
+}

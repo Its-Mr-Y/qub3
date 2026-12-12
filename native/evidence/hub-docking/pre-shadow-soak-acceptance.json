@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "reason": "real-input approach / virtual G docking and takeoff / same-pilot reconnect",
+  "phase": 4,
+  "distanceMeters": 386.94545342970775,
+  "elapsedSeconds": 315.391654179,
+  "renderingErrors": 0,
+  "unity": "6000.0.62f1",
+  "platform": "LinuxPlayer",
+  "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "physicalInputTested": false,
+  "dockedSoakSecondsRequested": 300,
+  "maxSettledDockHeightErrorMeters": 0.0377936369295675,
+  "approachInput": "normal native flight commands",
+  "gearInput": "virtual keyboard G"
+}

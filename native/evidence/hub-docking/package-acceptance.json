@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "reason": "same-pilot reconnect / real native keyboard event path",
+  "unity": "6000.0.62f1",
+  "platform": "LinuxPlayer",
+  "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "graphicsApi": "OpenGLCore",
+  "maxSpeed": 137.84956541774665,
+  "distance": 608.55835279319308,
+  "elapsedSeconds": 9.8256416900000012,
+  "physicalInputTested": false,
+  "renderingErrors": 0
+}

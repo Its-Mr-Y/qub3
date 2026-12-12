@@ -44,7 +44,7 @@ Status: **tested** means the evidence named below exists; **partial** is not acc
 | Enhanced graphics | Source palette/basic lighting, Standard parameter approximation | Selective bloom, finish/clearcoat/env reflection, shadow quality/LOD, surface detail/crevice AO and combat/cloud VFX |
 | Pools/GC/streaming | Mesh templates cached and Hub material batches retained | Bounded projectile/missile/flare/particle/rope pools, reset/exhaustion/GC and scene cleanup tests |
 | Anti-cheat | Existing server checks retained; no third-party integration | EAC/BattlEye product/SDK/licensing/security/privacy decisions and supported-target tests |
-| Performance | Actual short Linux software-renderer profile plus 300s dock soak | Release/hardware GPU CPU/GPU/memory/load/latency distributions, crowded/combat/fishing/ten-reconnect leak scenes |
+| Performance | Actual short and final shadow-enabled 300s Linux software-renderer captures | Release/hardware GPU CPU/GPU/memory/load/latency distributions, crowded/combat/fishing/ten-reconnect leak scenes |
 | Windows | BLOCKED: build module absent | Real native x64 build, D3D11/12, physical input/audio, profiling, signing/installer/updater |
 | macOS | BLOCKED: module/hardware not verified | Apple Silicon/Intel/Metal, native session storage, signing/notarization and peripherals |
 | Linux production | Development player only | Vulkan/OpenGL hardware, X11/Wayland/audio/distro/dependency/package matrix and release-like acceptance |
