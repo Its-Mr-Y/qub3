@@ -453,6 +453,7 @@ namespace Qub3.UnityClient
                 accounts.Field = (e as AccountException)?.Field ?? "";
                 session?.Dispose();
                 session = null;
+                if (game != null && sourceNotices != null) game.OwnRegistrationAccepted -= sourceNotices.OwnRegistration;
                 if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
                 sourceNotices?.Retire();
                 sourceNotices = null;
@@ -1763,6 +1764,7 @@ namespace Qub3.UnityClient
             bool logoutFailed = false;
             // Hide the game before awaiting HTTP: no flight controls during sign-out.
             if (game != null) game.CombatSoundAccepted -= OnCombatSound;
+            if (game != null && sourceNotices != null) game.OwnRegistrationAccepted -= sourceNotices.OwnRegistration;
             if (game != null) { game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
             sourceNotices = null;
@@ -1826,6 +1828,7 @@ namespace Qub3.UnityClient
             noticeDiagnostics?.Finish();
 #endif
             flightInput.Detach();
+            if (game != null && sourceNotices != null) game.OwnRegistrationAccepted -= sourceNotices.OwnRegistration;
             if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
             targetAdapter?.Dispose();

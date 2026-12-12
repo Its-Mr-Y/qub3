@@ -75,5 +75,6 @@
   "fragment: protocol negotiation": "76522ea30e4d3f6d260fdb876f6c6f4ba2acc60f31f42ef70e353c09279d7ce5",
   "fragment: server frame order": "bdcdd7084171ec32febcdf941957cd7d65c08ca354743f05ddee8c610868165c",
   "fragment: server respawn": "abc01428a97e9938b7c30cb4ad46697298e7bd783d1af1709a1c07e4ec0545ab",
-  "fragment: server ticking": "83daaf979656607e007c346f89a4785fb93bf088857cda9a2fada89b78754205"
+  "fragment: server ticking": "83daaf979656607e007c346f89a4785fb93bf088857cda9a2fada89b78754205",
+  "native/Unity/Assets/QUB3/Core/MiningSmokeAdmission.cs": "382d03110dffc544ae4540b84956f0df57dd52d20a3c4c16fcb5e293f4a70128"
 }
