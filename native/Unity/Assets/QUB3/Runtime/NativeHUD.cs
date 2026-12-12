@@ -1,5 +1,6 @@
 using System;
 using Qub3.Native;
+using Qub3.Native.ProposedTargetAdapter;
 using Qub3.TargetProposal;
 using UnityEngine;
 
@@ -13,6 +14,13 @@ namespace Qub3.UnityClient
         HudReadout cached;
         Game cachedGame;
         float nextReadout;
+        GUIStyle targetTitle, targetLine, targetSmall, targetCenterEnemy, targetCenterBright, targetLocked;
+        RemoteShip targetTextShip, targetCardShip;
+        string targetTextName, targetCardName, targetTextTitle, targetTextShield, targetTextThrough, targetTextLabel;
+        int targetTextMeters = -1;
+        bool targetTextShowShield;
+        string targetPrimary, targetSecondary, targetNpc, targetLabelShield;
+        bool? targetHuman;
 
         void Update()
         {
@@ -87,6 +95,16 @@ namespace Qub3.UnityClient
             tiny.normal.textColor = Muted;
             // Browser .ab span wraps long hull skill names inside the original .ab.sk 92px content box.
             skillName = new GUIStyle(tiny) { fontSize = 11, wordWrap = true };
+            targetTitle = NativeFonts.Apply(new GUIStyle(text) { fontSize = 12 }, NativeFonts.Face.ChakraSemiBold);
+            targetLine = NativeFonts.Apply(new GUIStyle(text) { fontSize = 12 }, NativeFonts.Face.ChakraRegular);
+            targetSmall = new GUIStyle(targetLine) { fontSize = 11 };
+            targetSmall.normal.textColor = Muted;
+            targetCenterEnemy = new GUIStyle(targetLine) { alignment = TextAnchor.MiddleCenter };
+            targetCenterEnemy.normal.textColor = Enemy;
+            targetCenterBright = new GUIStyle(targetCenterEnemy);
+            targetCenterBright.normal.textColor = Hex("#ffd23d");
+            targetLocked = NativeFonts.Apply(new GUIStyle(targetCenterEnemy) { fontSize = 12 }, NativeFonts.Face.OxaniumExtraBold);
+            targetLocked.normal.textColor = Hex("#ff2e2e");
         }
 
         static void Fill(Rect r, Color c)
@@ -224,25 +242,140 @@ namespace Qub3.UnityClient
 
         // Browser-local advisory only. Never show a fabricated shield, damage percentage,
         // lock or lead when their accepted/source-local inputs are absent.
+        static readonly Color TargetPanel = new Color(6f / 255, 12f / 255, 20f / 255, .9f),
+            TargetBright = Hex("#ffd23d"), TargetLock = Hex("#ff2e2e");
+        static readonly Color TargetBar = new Color(0, 0, 0, .55f);
+
+        static void Corners(Vector2 p, float s, Color color)
+        {
+            float k = (float)TargetHudGeometry.CornerLength(s);
+            // Original bracket() traces three sides at all four corners, thick for P.tgt.
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2)
+                {
+                    var outer = p + new Vector2(sx * s, sy * s);
+                    Stroke(p + new Vector2(sx * s, sy * (s - k)), outer, color, 2.4f);
+                    Stroke(outer, p + new Vector2(sx * (s - k), sy * s), color, 2.4f);
+                }
+        }
+
         void TargetReadout(Game game, float scale, float w, float h)
         {
-            var frame=app.TargetFrame;
-            if(frame == null || !frame.FrameKnown || !(frame.SelectionIdentity is TargetActor actor)
-                || actor.Alive != true || actor.Hidden || !game.Ships.TryGetValue(actor.Id,out var ship)) return;
-            Box(new Rect(w-320, h-268, 300, 56));
-            Label(new Rect(w-311,h-264,282,23), ship.Name ?? "TARGET", text);
-            Label(new Rect(w-311,h-240,282,20),
-                frame.LockInputsKnown ? (frame.LockedId == actor.Id ? "LOCKED" :
-                    "LOCK " + Math.Round(frame.LockProgress*100).ToString() + "%") : "LOCK UNKNOWN", tiny);
-            var cam=app.View?.FlightCamera;
-            if (!cam || !frame.LeadPosition.HasValue) return;
-            var point=cam.WorldToScreenPoint(app.View.Relative(frame.LeadPosition.Value));
-            if(point.z<=0 || point.x<0 || point.x>Screen.width || point.y<0 || point.y>Screen.height) return;
-            var p=new Vector2(point.x/scale,h-point.y/scale);
-            Stroke(p+new Vector2(0,-7),p+new Vector2(7,0),Enemy);
-            Stroke(p+new Vector2(7,0),p+new Vector2(0,7),Enemy);
-            Stroke(p+new Vector2(0,7),p+new Vector2(-7,0),Enemy);
-            Stroke(p+new Vector2(-7,0),p+new Vector2(0,-7),Enemy);
+            // TargetFrame validates the original admitted actor identity/generation/world/MID/spawn
+            // and latest typed flags. Selection is browser-local; Node has NOT accepted a hit/lock.
+            var frame = app.TargetFrame;
+            if (frame == null || !frame.FrameKnown || !(frame.SelectionIdentity is TargetActor actor)
+                || actor.Alive != true || actor.Hidden || actor.EngineOff == true || actor.Cloaked == true
+                || !game.Ships.TryGetValue(actor.Id, out var ship)
+                || ship.Hidden || ship.ScopeSpawn < 0) return;
+            var cam = app.View?.FlightCamera;
+            if (!cam) return;
+            var viewPos = app.View.Relative(actor.Position);
+            var point = cam.WorldToScreenPoint(viewPos);
+            double distance = Vector3.Distance(cam.transform.position, viewPos);
+            // Original CSS hides the card at viewport <=760px. It does not hide a projected bracket.
+            if (Screen.width > 760 && ship.Name != null)
+                TargetCard(game, ship, w);
+            // Browser lead is projected independently of whether the selected ship is on-screen.
+            DrawTargetLead(frame, cam, scale, h);
+            if (!TargetHudGeometry.TryBracket(ship.Hull, distance, point.z,
+                point.x / scale, h - point.y / scale, w, h, out double sz))
+                return;
+            var p = new Vector2(point.x / scale, h - point.y / scale);
+            Color color = (ship.SnapshotFlags.Value & 512) != 0 ? TargetBright : Enemy;
+            Corners(p, (float)sz, color);
+            if (TargetHudGeometry.TryBars(ship.HudShield, ship.HudHp, ship.ShieldMax, ship.HpMax,
+                ship.HudLimitsKnown, out double shieldFill, out double hullFill))
+            {
+                float barWidth = (float)Math.Max(34, sz * 2);
+                Fill(new Rect(p.x - barWidth / 2, p.y - (float)sz - 12, barWidth, 6), TargetBar);
+                Fill(new Rect(p.x - barWidth / 2, p.y - (float)sz - 12,
+                    barWidth * (float)shieldFill, 2.5f), ShieldColor);
+                Fill(new Rect(p.x - barWidth / 2, p.y - (float)sz - 8.5f,
+                    barWidth * (float)hullFill, 2.5f), color);
+            }
+            if (ship.Name == null) return; // Unknown admitted name does not become an invented label.
+            int meters = TargetHudGeometry.DistanceLabel(distance);
+            bool showShield = (frame.LockedId == actor.Id && game.Ships.TryGetValue(game.You, out var local)
+                && (string)local.Loadout?["hull"] == "prism") || (ship.SnapshotFlags.Value & 512) != 0;
+            string shieldId = ship.Loadout?["shd"]?.Type == Newtonsoft.Json.Linq.JTokenType.String
+                ? (string)ship.Loadout["shd"] : null;
+            if (ship != targetTextShip || ship.Name != targetTextName || targetTextMeters != meters
+                || showShield != targetTextShowShield || targetLabelShield != shieldId)
+            {
+                targetTextShip = ship; targetTextName = ship.Name; targetTextMeters = meters;
+                targetTextShowShield = showShield; targetLabelShield = shieldId;
+                string suffix = showShield && TargetHudGeometry.TryShield(shieldId, out string shieldName)
+                    ? " · " + shieldName.Replace(" Shield", "") : "";
+                targetTextLabel = (ship.Name ?? "") + (ship.Human == true ? " ◆" : "") +
+                    "  " + meters + "m" + suffix;
+            }
+            Label(new Rect(p.x - 130, p.y + (float)sz + 10, 260, 19), targetTextLabel,
+                (ship.SnapshotFlags.Value & 512) != 0 ? targetCenterBright : targetCenterEnemy);
+            // Source diamond: only local P.lkTo == P.tgt. Never treat it as a server lock.
+            if (frame.LockInputsKnown && frame.LockToId == actor.Id)
+            {
+                bool locked = frame.LockedId == actor.Id;
+                float rr = (float)TargetHudGeometry.DiamondRadius(sz,
+                    locked ? 1 : frame.LockProgress / TargetPolicy.LockSeconds);
+                Color tint = locked ? TargetLock : new Color(1, 1, 1, .75f);
+                float thickness = locked ? 2.2f : 1.4f;
+                Stroke(p + new Vector2(0, -rr), p + new Vector2(rr, 0), tint, thickness);
+                Stroke(p + new Vector2(rr, 0), p + new Vector2(0, rr), tint, thickness);
+                Stroke(p + new Vector2(0, rr), p + new Vector2(-rr, 0), tint, thickness);
+                Stroke(p + new Vector2(-rr, 0), p + new Vector2(0, -rr), tint, thickness);
+                if (locked) Label(new Rect(p.x - 65, p.y - rr - 24, 130, 18), "LOCKED", targetLocked);
+            }
+        }
+
+        void DrawTargetLead(AdvisoryResult frame, Camera cam, float scale, float h)
+        {
+            if (!frame.LeadPosition.HasValue) return;
+            var point = cam.WorldToScreenPoint(app.View.Relative(frame.LeadPosition.Value));
+            // Original leadPt marker has no 16px viewport gate; Unity clips its strokes.
+            if (point.z <= 0 || float.IsNaN(point.x) || float.IsNaN(point.y)
+                || float.IsInfinity(point.x) || float.IsInfinity(point.y)) return;
+            var p = new Vector2(point.x / scale, h - point.y / scale);
+            Stroke(p + new Vector2(0, -7), p + new Vector2(7, 0), Enemy, 1.6f);
+            Stroke(p + new Vector2(7, 0), p + new Vector2(0, 7), Enemy, 1.6f);
+            Stroke(p + new Vector2(0, 7), p + new Vector2(-7, 0), Enemy, 1.6f);
+            Stroke(p + new Vector2(-7, 0), p + new Vector2(0, -7), Enemy, 1.6f);
+        }
+
+        void TargetCard(Game game, RemoteShip ship, float w)
+        {
+            string shield = ship.Loadout?["shd"]?.Type == Newtonsoft.Json.Linq.JTokenType.String
+                ? (string)ship.Loadout["shd"] : null;
+            string primary = null, secondary = null;
+            if (game.Ships.TryGetValue(game.You, out var local))
+            {
+                primary = local.Loadout?["wep"]?.Type == Newtonsoft.Json.Linq.JTokenType.String ? (string)local.Loadout["wep"] : null;
+                secondary = local.Loadout?["wep2"]?.Type == Newtonsoft.Json.Linq.JTokenType.String ? (string)local.Loadout["wep2"] : null;
+            }
+            if (ship != targetCardShip || ship.Name != targetCardName || shield != targetTextShield
+                || primary != targetPrimary || secondary != targetSecondary || targetHuman != ship.Human
+                || targetNpc != ship.Npc)
+            {
+                targetCardShip = ship; targetCardName = ship.Name;
+                targetTextShield = shield; targetPrimary = primary; targetSecondary = secondary;
+                targetHuman = ship.Human; targetNpc = ship.Npc;
+                targetTextTitle = (ship.Name ?? "") +
+                    (TargetHudGeometry.TryClassification(ship.Npc, ship.Human, out string classification)
+                        ? " · " + classification : "");
+                targetTextThrough = TargetHudGeometry.TryThroughPercent(primary, shield, out int a)
+                    && TargetHudGeometry.TryThroughPercent(secondary, shield, out int b)
+                    ? "Damage through shield: " + a + "% primary · " + b + "% secondary" : null;
+            }
+            bool knownShield = TargetHudGeometry.TryShield(shield, out string knownName);
+            float height = 20 + 20 + (knownShield ? 20 : 0) + (targetTextThrough != null ? 20 : 0);
+            // CSS width:230 is the content box; padding 12px per side plus 2px border.
+            float x = w - 20 - 256;
+            Fill(new Rect(x, 124, 256, height), TargetPanel);
+            Fill(new Rect(x, 124, 2, height), Enemy);
+            Label(new Rect(x + 14, 134, 230, 19), targetTextTitle, targetTitle);
+            if (knownShield) Label(new Rect(x + 14, 154, 230, 19), knownName, targetLine);
+            if (targetTextThrough != null)
+                Label(new Rect(x + 14, 154 + (knownShield ? 20 : 0), 230, 19), targetTextThrough, targetSmall);
         }
 
         void Card(Rect rect, string heading, string body)

@@ -23,7 +23,7 @@ namespace Qub3.Native.ProposedTargetAdapter
     public sealed class AdvisoryResult
     {
         public readonly long Frame;
-        public readonly int AcceptedSteps, SelectedId, LockedId;
+        public readonly int AcceptedSteps, SelectedId, LockedId, LockToId;
         public readonly object SelectionIdentity;
         public readonly bool FrameKnown, AimKnown, LockInputsKnown;
         public readonly double LockProgress;
@@ -33,6 +33,7 @@ namespace Qub3.Native.ProposedTargetAdapter
         {
             Frame=frame; AcceptedSteps=steps; FrameKnown=known; AimKnown=aimKnown; Aim=aim;
             SelectedId=policy.Selected?.Id ?? 0; LockedId=policy.Locked?.Id ?? 0;
+            LockToId=policy.LockTo?.Id ?? 0; // Browser-local P.lkTo, not a server lock grant.
             SelectionIdentity=policy.Selected; LockInputsKnown=policy.LockInputsKnown; LockProgress=policy.Progress;
             LeadPosition=leadPosition;
         }

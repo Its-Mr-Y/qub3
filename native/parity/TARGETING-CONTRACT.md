@@ -8,6 +8,8 @@ Facts policy is **original browser-local**, not an accepted server aura: the rev
 
 A same-Pump visible engine-off flag immediately clears a retained local lock even if a newer engine-on snapshot follows in the same Pump. Hidden/cloaked/dead/replaced actors, generation/world/MID/spawn changes, menus/focus/station/risk overlays, death, sign-out, reconnect and late Flush clear the sent ID to zero. No row19 other-player target or row22 health maxima are target grants. Neither local lock nor native lead overrides Node's weapon/aim validation. Host Unity changes are confined to `NativeApp` and `NativeHUD`; no Editor/player acceptance is implied by the offline C#9 compilation.
 
+See [bounded follow-up target UI and passive development observer](TARGET-UI-CONTRACT.md) for selected projected bracket/card/bars/lead readout and the remaining browser/UI/player gaps. The present source/clock contract remains unchanged.
+
 ## Offline review reproduction
 
 With Node24 and .NET8 available, from repository root:

@@ -177,6 +177,8 @@ namespace Qub3.UnityClient
             // Passive acceptance only: combat smoke retains all driving, reconnect and quit ownership.
             if (Array.IndexOf(args, "--native-remote-check") >= 0)
                 gameObject.AddComponent<NativeRemoteAcceptance>();
+            if (nativeTargetingRequested && Array.IndexOf(args, "--native-target-check") >= 0)
+                gameObject.AddComponent<NativeTargetObserver>(); // passive; never drives a player or a smoke
             // Passive observer; the ordinary smoke alone owns fire and process exit.
             if (nativeCombatRequested && Array.IndexOf(args, "--native-combat-smoke") >= 0
                 && Array.IndexOf(args, "--native-combat-audio-acceptance") >= 0)

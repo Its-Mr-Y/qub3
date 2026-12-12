@@ -32,6 +32,10 @@ namespace Qub3.Native
         public string Npc,
             Livery;
         public int Hp = -1; // Unknown until an authoritative snapshot; no invented initial damage.
+        // Drawing-only typed latest-row facts; never derive shield or max from HP/damage history.
+        public int? HudHp, HudShield;
+        public bool HudLimitsKnown;
+        public bool? Human; // Exact info.human boolean, not a name/NPC guess.
         public double HpMax, ShieldMax; // Exact server maxima, including fractional fit/pirate multipliers.
         public double AppearanceHpMax; // Original browser rendering denominator, never a health/readout authority.
         public string Name,
@@ -439,6 +443,18 @@ namespace Qub3.Native
             ship.AppearanceHpMax = appearance;
             ship.HpMax = hp;
             ship.ShieldMax = sh;
+            ship.HudLimitsKnown = true;
+        }
+
+        static int? TypedHudHealth(JToken value)
+        {
+            if (!(value is JValue j) || j.Type != JTokenType.Integer) return null;
+            // Newtonsoft's JSON integer is a long; test-built JArrays may contain an int.
+            long raw;
+            if (j.Value is long l) raw = l;
+            else if (j.Value is int i) raw = i;
+            else return null;
+            return raw >= int.MinValue && raw <= int.MaxValue ? (int?)raw : null;
         }
 
         public void Accept(JObject m, double now)
@@ -676,6 +692,9 @@ namespace Qub3.Native
                             // Optional native 1.3 row[22] is authoritative, not highest-observed HP.
                             if (row.Count > 22) ReadShipLimits(stats, row[22], false);
                             stats.Hp = (int)row[11];
+                            // Only the exact latest typed snapshot can drive target bars.
+                            stats.HudHp = TypedHudHealth(row[11]);
+                            stats.HudShield = TypedHudHealth(row[12]);
                         }
                         if (id2 == You)
                         {
@@ -746,6 +765,8 @@ namespace Qub3.Native
                         if ((string)e[0] == "sp" && Ships.TryGetValue((int)e[1], out var respawned))
                         {
                             respawned.Hp = -1;
+                            respawned.HudHp = respawned.HudShield = null;
+                            respawned.HudLimitsKnown = false; // Wait for this spawn's own row22.
                             InvalidateRemoteMotion(respawned);
                             // This event is the only remote spawn identity supplied by the wire.
                             if ((int)e[1] != You && e.Count > 9 && e[9].Type == JTokenType.Integer)
@@ -781,6 +802,8 @@ namespace Qub3.Native
                             updated.Mount = e.Count > 4 ? e[4] as JObject : null;
                             updated.Hull = (string)e[2]["hull"];
                             updated.Hp = -1;
+                            updated.HudHp = updated.HudShield = null;
+                            updated.HudLimitsKnown = false;
                             updated.HpMax = updated.ShieldMax = updated.AppearanceHpMax = 0;
                             if (e.Count > 5) ReadShipLimits(updated, e[5]);
                             InvalidateRemoteMotion(updated); // Native conservative unknown-data boundary.
@@ -1037,6 +1060,7 @@ namespace Qub3.Native
                 AdmissionOrder = ++nextAdmissionOrder,
                 Team = team,
                 Name = (string)j["name"],
+                Human = j["human"]?.Type == JTokenType.Boolean ? (bool?)j["human"] : null,
                 ScopeGeneration = Generation,
                 ScopeWorldEpoch = WorldEpoch,
                 ScopeMid = MatchMid,
