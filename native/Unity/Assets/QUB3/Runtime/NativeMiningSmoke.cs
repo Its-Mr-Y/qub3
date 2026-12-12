@@ -29,6 +29,7 @@ namespace Qub3.UnityClient
         Gamepad pad, oldPad;
         InputSettings.BackgroundBehavior oldBackground;
         bool backgroundChanged, done, passed, edited, vrSeen, beam, candidate, inventory, xpChanged;
+        bool harvestAckObserved;
         int errors, hubMid = -1, mid = -1, generation, ship, spawn, waypoint, fieldId = -1, ordinal = -1, captureFrame = -1;
         int beforeCargo;
         long epoch, firingSequence;
@@ -343,6 +344,7 @@ namespace Qub3.UnityClient
                     if (Count(g.Station.Profile, "ferrite", out int count) && count > beforeCargo) inventory = true;
                     if (g.TryMiningXP(out double xp) && xp > beforeXp) xpChanged = true;
                     if (!edited || !inventory || g.Predictor.LastAck < firingSequence) return;
+                    harvestAckObserved = firingSequence > 0; // Historical admitted harvest ACK, before reconnect resets sequence.
                     Queue(false); Capture("received-vx-cg-ack"); Change(Phase.Receipt); return;
                 }
                 if (phase == Phase.Receipt)
@@ -380,8 +382,9 @@ namespace Qub3.UnityClient
                         ["sourceFieldId"] = fieldId, ["sourceOrdinal"] = ordinal,
                         ["authoritativeVxObserved"] = edited, ["authoritativeVrObserved"] = vrSeen,
                         ["acceptedFerriteCargoIncrease"] = inventory,
-                        ["acceptedMiningXpIncrease"] = xpChanged, ["currentAckObserved"] = firingSequence > 0
-                            && app.CurrentGame?.Predictor.LastAck >= firingSequence,
+                        ["acceptedMiningXpIncrease"] = xpChanged, ["currentAckObserved"] = harvestAckObserved, // Backward-compatible harvest witness, NOT new-generation ACK.
+                        ["harvestAckObservedBeforeReconnect"] = harvestAckObserved,
+                        ["reconnectAckObserved"] = success && app.CurrentGame?.Predictor.LastAck > 0,
                         ["beamRendererEnabled"] = beam, ["advisoryFerriteCandidate"] = candidate,
                         ["samePilotReconnect"] = success, ["unityErrorCount"] = errors,
                         ["actualScreenshotVisualApproval"] = false, ["physicalInputTested"] = false,
