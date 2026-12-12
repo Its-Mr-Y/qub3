@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Qub3.Native;
@@ -54,6 +55,19 @@ class Program
                 maxA = Math.Max(maxA, Difference(s.Angular, e["av"]));
                 maxQ = Math.Max(maxQ, QuaternionError(s.Rotation, e["q"]));
                 checks++;
+                if (e["park"] != null)
+                {
+                    Check(
+                        s.Parked == ((int)e["park"] > 0),
+                        (string)scenario["name"] + " park parity at " + i
+                    );
+                    Check(s.GearDown == (bool)e["gd"], "gear state parity");
+                    Check(s.EngineOff == (bool)e["eo"], "engine state parity");
+                    Check(
+                        Math.Abs(s.Throttle - (double)e["thr"]) < 1e-12,
+                        "docked throttle parity"
+                    );
+                }
                 Check(
                     Difference(s.Position, e["p"]) < 1e-7,
                     (string)scenario["name"]
@@ -154,6 +168,97 @@ class Program
             Check(game.Fatal, "different pilot on reconnect rejected");
         }
 
+        using (var preview = new Session("http://127.0.0.1:18080"))
+        {
+            var game = new Game(preview);
+            game.Accept(
+                new JObject
+                {
+                    ["t"] = "welcome",
+                    ["pid"] = "synthetic-docking",
+                    ["prof"] = new JObject { ["callsign"] = "Synthetic" },
+                    ["protocol"] = new JObject
+                    {
+                        ["name"] = "qub3-native",
+                        ["major"] = 1,
+                        ["minor"] = 1,
+                        ["features"] = new JArray("hub-docking"),
+                    },
+                },
+                0
+            );
+            Check(
+                game.DockingSupported && !game.ConfirmedDock,
+                "docking capability, no inferred confirmation"
+            );
+            foreach (JObject message in (JArray)f["world"])
+                game.World.Read(message);
+            game.Predictor.Reset(1);
+            game.Predictor.State.Parked = true;
+            Check(
+                !game.ConfirmedDock && !game.Docked,
+                "prediction alone cannot authorize docking UI"
+            );
+            var state = (JObject)first["initial"].DeepClone();
+            state["t"] = "m";
+            state["sp"] = 1;
+            state["ack"] = 0;
+            state["park"] = 1;
+            state["gd"] = true;
+            game.Accept(state, 1);
+            Check(
+                game.ConfirmedDock && game.Predictor.State.Parked,
+                "authoritative docking accepted"
+            );
+            Check(!game.Docked, "disconnected session cannot use dock UI");
+            state["ack"] = 9999;
+            state["park"] = 0;
+            game.Accept(state, 2);
+            Check(game.ConfirmedDock, "invalid ack cannot change dock confirmation");
+            state["ack"] = 0;
+            game.Accept(state, 3);
+            Check(!game.ConfirmedDock, "server releases dock confirmation");
+            game.Reconnect();
+            Check(!game.ConfirmedDock && !game.Docked, "reconnect clears dock confirmation");
+            Console.WriteLine(
+                "PASS native docking confirmation is server-only, ack-guarded and cleared on reconnect"
+            );
+        }
+
+        using (var preview = new Session("http://127.0.0.1:18080"))
+        {
+            var game = new Game(preview);
+            var welcome = new JObject
+            {
+                ["t"] = "welcome",
+                ["pid"] = "generation-fixture",
+                ["prof"] = new JObject { ["callsign"] = "Synthetic" },
+                ["protocol"] = new JObject
+                {
+                    ["name"] = "qub3-native",
+                    ["major"] = 1,
+                    ["minor"] = 1,
+                    ["features"] = new JArray("hub-docking"),
+                },
+            };
+            preview.Incoming.Enqueue(new InboundFrame(99, welcome));
+            game.Pump(0);
+            Check(!game.Welcomed && !game.Fatal, "future/old connection envelope ignored");
+            preview.Incoming.Enqueue(new InboundFrame(0, welcome));
+            game.Pump(1);
+            Check(game.Welcomed && game.DockingSupported, "current connection envelope decoded");
+            preview.Generation = 1;
+            preview.Incoming.Enqueue(new InboundFrame(0, welcome));
+            game.Pump(2);
+            Check(
+                !game.Welcomed && !game.ConfirmedDock && !game.DockingSupported,
+                "connection reset discards stale welcome and docking capability"
+            );
+            Console.WriteLine(
+                "PASS transport generation envelopes reject stale connection messages"
+            );
+        }
+
         refused = false;
         try
         {
@@ -233,13 +338,34 @@ class Program
         }
     }
 
+    sealed class UnpumpedContext : SynchronizationContext
+    {
+        public int Posts;
+
+        public override void Post(SendOrPostCallback callback, object state)
+        {
+            Interlocked.Increment(ref Posts);
+        }
+    }
+
     static async Task<int> Live(string address)
     {
         using (var session = new Session(address))
         {
             await session.SignIn("nativefixture", "fixture-native-password");
             var game = new Game(session);
-            var task = session.Run();
+            var previousContext = SynchronizationContext.Current;
+            var unpumped = new UnpumpedContext();
+            Task task;
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(unpumped);
+                task = session.Run();
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(previousContext);
+            }
             long begin = Clock.Milliseconds;
             bool reconnect = false,
                 done = false;
@@ -301,12 +427,17 @@ class Program
             }
             session.Dispose();
             await task;
+            Check(
+                unpumped.Posts == 0,
+                "transport must never depend on caller/render SynchronizationContext"
+            );
             Check(done, "C# native reconnect timed out: " + session.Status + " / " + game.Note);
             Console.WriteLine(
                 new JObject
                 {
                     ["kind"] = "C# desktop transport smoke (NOT Unity rendering)",
                     ["samePilot"] = true,
+                    ["transportSynchronizationContextPosts"] = unpumped.Posts,
                     ["flightSteps"] = steps,
                     ["distanceMeters"] = distance,
                     ["bytesReceived"] = session.BytesReceived,
@@ -322,6 +453,11 @@ class Program
     {
         try
         {
+            if (args.Length == 1 && args[0] == "--adversarial")
+            {
+                AdversarialChecks.Run();
+                return 0;
+            }
             if (args.Length == 2 && args[0] == "--parity")
                 return Parity(args[1]);
             if (args.Length == 2 && args[0] == "--recorded")

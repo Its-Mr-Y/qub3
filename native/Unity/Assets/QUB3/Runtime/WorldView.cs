@@ -42,6 +42,25 @@ namespace Qub3.UnityClient
             camera.AddComponent<AudioListener>();
             // Source colors are deliberately unmanaged, as in Three's LinearSRGB output.
             Shader.SetGlobalVector("_Qub3SunDirection", new Vector4(.6f, .7f, .4f, 0).normalized);
+            // Basic browser mode still enables local directional shadows independently of enhanced VFX.
+            var sunlight = new GameObject("Original sunlight shadows").AddComponent<Light>();
+            sunlight.transform.SetParent(transform, false);
+            sunlight.type = LightType.Directional;
+            sunlight.transform.rotation = Quaternion.LookRotation(
+                -new Vector3(.6f, .7f, .4f),
+                Vector3.up
+            );
+            sunlight.intensity = 1;
+            sunlight.shadows = LightShadows.Soft;
+            sunlight.shadowStrength = 1;
+            sunlight.shadowBias = .08f;
+            sunlight.shadowNormalBias = .4f;
+            sunlight.shadowResolution = UnityEngine.Rendering.LightShadowResolution.High;
+            QualitySettings.pixelLightCount = Math.Max(1, QualitySettings.pixelLightCount);
+            QualitySettings.shadows = ShadowQuality.All;
+            QualitySettings.shadowDistance = 90;
+            QualitySettings.shadowCascades = 2;
+            FlightCamera.renderingPath = RenderingPath.Forward;
             Shader.SetGlobalColor("_Qub3SunColor", OriginalArt.ColorOf("#d5edff") * 1.25f);
             Shader.SetGlobalColor("_Qub3HemiSky", OriginalArt.ColorOf("#9cc0ff") * .8f);
             Shader.SetGlobalColor("_Qub3HemiGround", OriginalArt.ColorOf("#3a2430") * .8f);
@@ -193,11 +212,19 @@ namespace Qub3.UnityClient
                         info.Npc == "guardian" || info.Npc == "dreadnought"
                             ? OriginalArt.Spawn(info.Npc, shipRoot.transform)
                             : OriginalArt.Ship(info.Loadout, stage, shipRoot.transform);
+                    if (info.Npc != "guardian" && info.Npc != "dreadnought")
+                        LandingGear.Build(obj, info.Loadout, stage);
                     t = obj.transform;
                     ships[pair.Key] = t;
                     keys[pair.Key] = signature;
                 }
                 var pose = info.Pose(now);
+                var gear = t.GetComponent<LandingGear>();
+                if (gear)
+                    gear.Show(
+                        pair.Key == game.You ? state.GearDown : pose?.GearDown == true,
+                        Time.unscaledDeltaTime
+                    );
                 if (pair.Key == game.You)
                 {
                     t.gameObject.SetActive(!Cockpit);

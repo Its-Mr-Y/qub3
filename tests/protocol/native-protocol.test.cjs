@@ -6,7 +6,8 @@ const fs = require('node:fs'),
   assert = require('node:assert/strict');
 const { spawn } = require('node:child_process'),
   WebSocket = require('ws'),
-  N = require('./native-protocol.cjs');
+  N = require('./native-protocol.cjs'),
+  T = require('three');
 const sleep = ms => new Promise(r => setTimeout(r, ms)),
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-native-protocol-'));
 let server,
@@ -100,7 +101,7 @@ async function stop() {
       { name: 'qub3-native', major: 1, minor: -1 },
     ])
       assert.ok(N.negotiate(p, true).error);
-    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 0);
+    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 1);
     port = await free();
     base = 'http://127.0.0.1:' + port;
     env.PORT = String(port);
@@ -151,7 +152,10 @@ async function stop() {
     self = await until(() => [...a.m].reverse().find(m => m.t === 'm' && m.ack >= 50));
     assert.ok(Math.hypot(...self.p.map((x, i) => x - initial[i])) > 10);
     assert.ok(Math.hypot(...self.p) < 10000);
-    const before = self;
+    a.send({ t: 'in', sp: self.sp, c: [[++seq, 0, 0, 0, 0, 0, 0, false, 256]] });
+    const gearUp = await until(() => [...a.m].reverse().find(m => m.t === 'm' && m.ack >= seq));
+    assert.equal(gearUp.gd, false, 'v1.0 must continue masking gear');
+    const before = gearUp;
     a.send({ t: 'in', sp: before.sp - 1, c: [[999, 0, 0, 0, 0, 0, 1, true, 0]] });
     a.send({ t: 'in', sp: before.sp, c: [[1, 0, 0, 0, 0, 0, 1, true, 0]] });
     await sleep(140);
@@ -162,14 +166,82 @@ async function stop() {
     a.ws.terminate();
     await sleep(150);
     const again = await api('login', { user: 'nativefixture', pass: 'fixture-native-password' });
-    const b = await socket(again.cookie, hello);
+    const dockingHello = { t: 'hello', protocol: { name: N.NAME, major: 1, minor: 1 } };
+    const b = await socket(again.cookie, dockingHello);
     const w2 = await until(() => b.m.find(m => m.t === 'welcome'));
+    assert.equal(w2.protocol.minor, 1);
+    assert.ok(w2.protocol.features.includes('hub-docking'));
     assert.equal(w2.pid, welcome.pid);
     assert.deepEqual(w2.prof.up, welcome.prof.up);
     assert.equal(w2.prof.credits, welcome.prof.credits);
     b.send({ t: 'sector', s: 'hub' });
     await until(() => b.m.some(m => m.t === 'm'));
+    // Fly normally to the deck: no teleport, TESTHOOK, position trust or pilot/save edits.
+    let dockSeq = 0,
+      docked;
+    const flightStart = Date.now(),
+      target = new T.Vector3(0, 20, 540);
+    while (Date.now() - flightStart < 25000) {
+      const state = [...b.m].reverse().find(m => m.t === 'm');
+      if (state.park > 0) {
+        docked = state;
+        break;
+      }
+      const velocity = target
+        .clone()
+        .sub(new T.Vector3(...state.p))
+        .multiplyScalar(0.5)
+        .clampLength(0, 45)
+        .applyQuaternion(new T.Quaternion(...state.q).invert());
+      const speed = state.nativeFlight.speed,
+        clamp = (v, lo = -1) => Math.max(lo, Math.min(1, v));
+      b.send({
+        t: 'in',
+        sp: state.sp,
+        c: [
+          [
+            ++dockSeq,
+            0,
+            0,
+            0,
+            clamp(velocity.x / (speed * 0.7)),
+            clamp(velocity.y / (speed * 0.7)),
+            clamp(-velocity.z / speed, -0.35),
+            false,
+            256,
+          ],
+        ],
+        park: 1,
+        hp: 999999,
+      });
+      await sleep(17);
+    }
+    assert.ok(docked, 'native normal-input approach must dock');
+    assert.equal(docked.gd, true);
+    assert.ok(docked.nativeFlight.landingHeight > 0);
+    assert.equal(Math.hypot(...docked.v), 0, 'server secures ship');
+    for (let i = 0; i < 60; i++) {
+      b.send({ t: 'in', sp: docked.sp, c: [[++dockSeq, 0, 0, 0, 0, 0, 0, false, 256]] });
+      await sleep(17);
+    }
+    const settled = [...b.m].reverse().find(m => m.t === 'm');
+    assert.ok(Math.abs(settled.p[1] - settled.nativeFlight.landingHeight) < 0.5, 'source landing height');
+    for (let i = 0; i < 60; i++) {
+      b.send({ t: 'in', sp: settled.sp, c: [[++dockSeq, 0, 0, 0, 0, 0, 0, false, 0]] });
+      await sleep(17);
+    }
+    const lifted = await until(() => [...b.m].reverse().find(m => m.t === 'm' && m.ack >= dockSeq - 2));
+    assert.equal(lifted.park, 0);
+    assert.equal(lifted.gd, false);
+    assert.ok(lifted.p[1] > settled.p[1] + 7, 'server-owned takeoff impulse');
     b.ws.terminate();
+    await sleep(150);
+    const afterDock = await socket(again.cookie, dockingHello);
+    const retained = await until(() => afterDock.m.find(m => m.t === 'welcome'));
+    assert.equal(retained.pid, welcome.pid);
+    assert.deepEqual(retained.prof.up, welcome.prof.up);
+    assert.equal(retained.prof.credits, welcome.prof.credits);
+    afterDock.ws.terminate();
     await sleep(120);
     const legacy = await socket(again.cookie, { t: 'hello' });
     const wl = await until(() => legacy.m.find(m => m.t === 'welcome'));
@@ -190,7 +262,7 @@ async function stop() {
     fs.mkdirSync('test-results', { recursive: true });
     fs.writeFileSync('test-results/native-session.json', JSON.stringify({ synthetic: true, trace }));
     console.log(
-      'PASS native v1 negotiation, real sign-in, Hub world/movement, stale spawn/sequence rejection, authoritative position, same-pilot reconnect, unchanged progression, legacy compatibility, logout revocation',
+      'PASS native v1.0/v1.1 negotiation, gear capability mask, real-input Hub docking/takeoff, post-dock same-pilot reconnect, real sign-in, Hub world/movement, stale spawn/sequence rejection, authoritative position, same-pilot reconnect, unchanged progression, legacy compatibility, logout revocation',
     );
   } finally {
     await stop();

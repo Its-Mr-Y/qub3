@@ -16,8 +16,10 @@ namespace Qub3.Native
         public bool Boost,
             Brake,
             EngineOff,
+            GearDown,
             Stop;
-        public int Flags => (Brake ? 64 : 0) | (EngineOff ? 128 : 0) | (Stop ? 512 : 0);
+        public int Flags =>
+            (Brake ? 64 : 0) | (EngineOff ? 128 : 0) | (GearDown ? 256 : 0) | (Stop ? 512 : 0);
 
         public JArray Wire() =>
             new JArray(Seq, Yaw, Pitch, Roll, Strafe, Lift, Throttle, Boost, Flags);
@@ -35,6 +37,7 @@ namespace Qub3.Native
                 Boost = (bool)a[7],
                 Brake = ((int)a[8] & 64) != 0,
                 EngineOff = ((int)a[8] & 128) != 0,
+                GearDown = ((int)a[8] & 256) != 0,
                 Stop = ((int)a[8] & 512) != 0,
             };
     }
@@ -48,6 +51,7 @@ namespace Qub3.Native
         public double Speed,
             Turn,
             Radius,
+            LandingHeight,
             HandlingTurn = 1,
             HandlingBrake = 1,
             Throttle,
@@ -55,7 +59,9 @@ namespace Qub3.Native
             Cooldown;
         public bool Hub = true,
             Boosting,
-            EngineOff;
+            EngineOff,
+            GearDown,
+            Parked;
 
         public FlightState Copy() => (FlightState)MemberwiseClone();
 
@@ -64,6 +70,7 @@ namespace Qub3.Native
             Speed = (double)f["speed"];
             Turn = (double)f["turn"];
             Radius = (double)f["radius"];
+            LandingHeight = (double?)f["landingHeight"] ?? Radius;
             Hub = (bool)f["hub"];
             Boosting = (bool)f["boosting"];
             HandlingTurn = (double)f["handling"]["turn"];
@@ -85,6 +92,8 @@ namespace Qub3.Native
             Cooldown = (double)m["bcd"];
             Throttle = (double)m["thr"];
             EngineOff = (bool)m["eo"];
+            GearDown = (bool?)m["gd"] ?? false;
+            Parked = ((int?)m["park"] ?? 0) > 0;
             Metadata((JObject)m["nativeFlight"]);
         }
     }
@@ -93,7 +102,7 @@ namespace Qub3.Native
     {
         public const double Step = 1.0 / 60;
 
-        // Port of shared.js fly(), deliberately limited to Hub, gear-up, no skills/winch.
+        // Port of shared.js fly(), limited to Hub flight/docking, no skills/winch.
         // Collision damage, cargo, inventory, fishing and combat are NEVER produced here.
         public static void Advance(FlightState s, Command c)
         {
@@ -108,6 +117,40 @@ namespace Qub3.Native
             else if (s.Energy <= 0 && s.Cooldown == 0)
                 s.Cooldown = .8;
             s.EngineOff = c.EngineOff;
+            s.GearDown = c.GearDown;
+            double radial = Math.Sqrt(s.Position.X * s.Position.X + s.Position.Z * s.Position.Z);
+            bool aligned =
+                1 - 2 * (s.Rotation.X * s.Rotation.X + s.Rotation.Z * s.Rotation.Z)
+                >= Math.Cos(Math.PI / 12);
+            if (
+                s.Hub
+                && s.GearDown
+                && radial >= 460
+                && radial <= 620
+                && s.Position.Y >= 0
+                && s.Position.Y < 37
+                && aligned
+                && s.Velocity.Dot(s.Velocity) < 144
+            )
+            {
+                // Visual movement only. Server alone repairs hull, unloads cargo and authorizes services.
+                s.Parked = true;
+                s.Throttle = 0;
+                s.Boosting = false;
+                s.Velocity = s.Angular = new V3();
+                V3 f = s.Rotation.Rotate(new V3(0, 0, -1));
+                Q4 level = Q4.EulerXYZ(new V3(0, Math.Atan2(-f.X, -f.Z), 0));
+                double settle = 1 - Math.Exp(-dt * 4);
+                s.Rotation = Q4.Slerp(s.Rotation, level, settle);
+                s.Position.Y += (s.LandingHeight - s.Position.Y) * settle;
+                return;
+            }
+            if (s.Parked && !s.GearDown && !s.EngineOff)
+            {
+                s.Position.Y += 8;
+                s.Velocity = new V3(0, 8, 0);
+            }
+            s.Parked = false;
             if (s.EngineOff)
             {
                 s.Throttle = 0;
@@ -208,7 +251,7 @@ namespace Qub3.Native
         {
             int sp = (int)m["sp"];
             long ack = (long)m["ack"];
-            if (sp < Spawn)
+            if (sp < Spawn || ack < 0)
                 return false;
             if (sp != Spawn)
             {

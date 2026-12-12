@@ -20,15 +20,28 @@ namespace Qub3.Native
         public static long Milliseconds => Watch.ElapsedMilliseconds;
     }
 
+    public sealed class InboundFrame
+    {
+        public readonly int Generation;
+        public readonly JObject Message;
+
+        public InboundFrame(int generation, JObject message)
+        {
+            Generation = generation;
+            Message = message;
+        }
+    }
+
     public sealed class Session : IDisposable
     {
-        public readonly ConcurrentQueue<JObject> Incoming = new ConcurrentQueue<JObject>();
+        public readonly ConcurrentQueue<InboundFrame> Incoming =
+            new ConcurrentQueue<InboundFrame>();
         readonly ConcurrentQueue<string> outgoing = new ConcurrentQueue<string>();
         readonly CancellationTokenSource life = new CancellationTokenSource();
         readonly CookieContainer cookies = new CookieContainer();
         readonly HttpClient http;
         readonly Uri endpoint;
-        ClientWebSocket socket;
+        volatile ClientWebSocket socket;
         public volatile string Status = "Signed out";
         public volatile bool Connected;
         public int Generation;
@@ -130,7 +143,11 @@ namespace Qub3.Native
             catch (ObjectDisposedException) { }
         }
 
-        public async Task Run()
+        // Unity's SynchronizationContext otherwise schedules every socket/timer continuation on a rendered frame.
+        // Keep all transport work off that context; only Game.Pump touches gameplay/presentation on the main thread.
+        public Task Run() => Task.Run(RunTransport);
+
+        async Task RunTransport()
         {
             int failures = 0;
             while (!life.IsCancellationRequested)
@@ -159,7 +176,7 @@ namespace Qub3.Native
                         };
                         await ws.ConnectAsync(builder.Uri, deadline.Token);
                     }
-                    Interlocked.Increment(ref Generation);
+                    int epoch = Interlocked.Increment(ref Generation);
                     Connected = true;
                     Status = "Negotiating";
                     var hello = new JObject
@@ -169,7 +186,7 @@ namespace Qub3.Native
                         {
                             ["name"] = "qub3-native",
                             ["major"] = 1,
-                            ["minor"] = 0,
+                            ["minor"] = 1,
                         },
                     };
                     await Write(ws, hello.ToString(Formatting.None), life.Token);
@@ -177,7 +194,7 @@ namespace Qub3.Native
                         var connection = CancellationTokenSource.CreateLinkedTokenSource(life.Token)
                     )
                     {
-                        var reader = Read(ws, connection.Token);
+                        var reader = Read(ws, epoch, connection.Token);
                         var writer = WriteLoop(ws, connection.Token);
                         await Task.WhenAny(reader, writer);
                         connection.Cancel();
@@ -246,7 +263,7 @@ namespace Qub3.Native
             }
         }
 
-        async Task Read(ClientWebSocket ws, CancellationToken token)
+        async Task Read(ClientWebSocket ws, int generation, CancellationToken token)
         {
             byte[] buffer = new byte[16384];
             while (ws.State == WebSocketState.Open && !token.IsCancellationRequested)
@@ -291,7 +308,7 @@ namespace Qub3.Native
                             DateParseHandling = DateParseHandling.None,
                         }
                     )
-                        Incoming.Enqueue(JObject.Load(jr));
+                        Incoming.Enqueue(new InboundFrame(generation, JObject.Load(jr)));
                 }
             }
         }

@@ -9,7 +9,8 @@ namespace Qub3.Native
         public double Received;
         public V3 P;
         public Q4 Q;
-        public bool Alive;
+        public bool Alive,
+            GearDown;
     }
 
     public sealed class RemoteShip
@@ -59,6 +60,7 @@ namespace Qub3.Native
                 P = a.P + (b.P - a.P) * f,
                 Q = Q4.Slerp(a.Q, b.Q, f),
                 Alive = b.Alive,
+                GearDown = b.GearDown,
             };
         }
     }
@@ -72,6 +74,16 @@ namespace Qub3.Native
         public bool Playing,
             Welcomed,
             Fatal;
+        public bool DockingSupported,
+            ConfirmedDock,
+            ServerParked,
+            ServerGearDown;
+        public bool Docked =>
+            Playing
+            && Session.Connected
+            && DockingSupported
+            && ConfirmedDock
+            && Predictor.State.GearDown;
         public string PilotId,
             Note = "",
             Callsign = "";
@@ -97,28 +109,53 @@ namespace Qub3.Native
             Session = session;
         }
 
+        void ResetConnection(int generation)
+        {
+            Generation = generation;
+            Playing =
+                Welcomed =
+                ConfirmedDock =
+                DockingSupported =
+                ServerParked =
+                ServerGearDown =
+                    false;
+            batch.Clear();
+            Ships.Clear();
+            World = new World();
+            Predictor.World = World;
+            Predictor.Reset(0);
+        }
+
         public void Pump(double now)
         {
             if (Generation != Session.Generation)
-            {
-                Generation = Session.Generation;
-                Playing = Welcomed = false;
-                batch.Clear();
-                Ships.Clear();
-                World = new World();
-                Predictor.World = World;
-                Predictor.Reset(0);
-            }
+                ResetConnection(Session.Generation);
             if (!Session.Connected)
             {
                 Playing = false;
                 batch.Clear();
             }
             int count = 0;
-            while (count++ < 2048 && Session.Incoming.TryDequeue(out JObject m))
+            while (count++ < 2048 && Session.Incoming.TryDequeue(out InboundFrame frame))
             {
+                if (frame.Generation != Session.Generation)
+                    continue;
+                if (Generation != frame.Generation)
+                    ResetConnection(frame.Generation);
                 LastMessage = now;
-                Accept(m, now);
+                try
+                {
+                    Accept(frame.Message, now);
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    // Fail closed: a bad event/world must not leave old flight/dock permission active.
+                    ResetConnection(Generation);
+                    Fatal = true;
+                    Note = "Malformed native protocol message";
+                    Session.Dispose();
+                    break;
+                }
             }
         }
 
@@ -138,7 +175,8 @@ namespace Qub3.Native
                         p == null
                         || (string)p["name"] != "qub3-native"
                         || (int)p["major"] != 1
-                        || (int)p["minor"] != 0
+                        || (int)p["minor"] < 0
+                        || (int)p["minor"] > 1
                     )
                     {
                         Fatal = true;
@@ -154,6 +192,12 @@ namespace Qub3.Native
                         Session.Dispose();
                         return;
                     }
+                    DockingSupported =
+                        (int)p["minor"] >= 1
+                        && (p["features"] as JArray)
+                            ?.ToObject<List<string>>()
+                            .Contains("hub-docking") == true;
+                    ConfirmedDock = false;
                     PilotId = id;
                     Callsign = (string)m["prof"]["callsign"];
                     Welcomed = true;
@@ -168,6 +212,9 @@ namespace Qub3.Native
                         Session.Dispose();
                         return;
                     }
+                    Playing = ConfirmedDock = ServerParked = ServerGearDown = false;
+                    World = new World();
+                    Predictor.World = World;
                     You = (int)m["you"];
                     Ships.Clear();
                     foreach (JObject ship in (JArray)m["ships"])
@@ -182,6 +229,8 @@ namespace Qub3.Native
                                 Velocity = FlightState.Vector(ship["v"]),
                                 Rotation = FlightState.Quaternion(ship["q"]),
                                 Throttle = (double)ship["thr"],
+                                GearDown = (bool?)ship["gd"] ?? false,
+                                Parked = ((int?)ship["park"] ?? 0) > 0,
                             };
                             Predictor.State.Metadata((JObject)m["nativeFlight"]);
                         }
@@ -200,6 +249,9 @@ namespace Qub3.Native
                 case "m":
                     if (World.Ready && Predictor.Reconcile(m))
                     {
+                        ServerParked = ((int?)m["park"] ?? 0) > 0;
+                        ServerGearDown = (bool?)m["gd"] == true;
+                        ConfirmedDock = DockingSupported && ServerParked && ServerGearDown;
                         Playing = true;
                         Session.Status = "Hub · online";
                     }
@@ -240,6 +292,7 @@ namespace Qub3.Native
                                         (double)row[7]
                                     ),
                                     Alive = (flags & 1) != 0 && (flags & 128) == 0,
+                                    GearDown = (flags & 8192) != 0,
                                 }
                             );
                     }
@@ -302,6 +355,7 @@ namespace Qub3.Native
                     P = FlightState.Vector(j["p"]),
                     Q = FlightState.Quaternion(j["q"]),
                     Alive = (bool)j["alive"],
+                    GearDown = (bool?)j["gd"] ?? false,
                 }
             );
             Ships[s.Id] = s;
@@ -311,6 +365,9 @@ namespace Qub3.Native
         {
             if (!Playing || !Session.Connected)
                 return;
+            command.GearDown &= DockingSupported;
+            if (!command.GearDown)
+                ConfirmedDock = false;
             batch.Add(Predictor.Predict(command));
             if (batch.Count >= 2)
                 Flush();
@@ -336,7 +393,7 @@ namespace Qub3.Native
 
         public void Reconnect()
         {
-            Playing = false;
+            Playing = ConfirmedDock = false;
             batch.Clear();
             Session.Reconnect();
         }

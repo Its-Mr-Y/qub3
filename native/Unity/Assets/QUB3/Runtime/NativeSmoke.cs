@@ -70,6 +70,11 @@ namespace Qub3.UnityClient
                 generation = game.Session.Generation;
                 initial = game.Predictor.State.Position;
             }
+            if (!reconnecting && game.Session.Generation != generation)
+            {
+                Finish(false, "unexpected reconnect before flight completion");
+                return;
+            }
             double t = now - ready;
             maxSpeed = Math.Max(maxSpeed, game.Predictor.State.Velocity.Length);
             distance = Math.Max(distance, (game.Predictor.State.Position - initial).Length);

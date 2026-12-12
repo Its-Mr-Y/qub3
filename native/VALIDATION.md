@@ -1,6 +1,8 @@
 # Native validation — December 11, 2026
 
-**Current addendum:** [real Linux Unity build and faithful-art results](evidence/faithful-linux/REPORT.md). The initial validation below is retained as historical evidence: its “no Unity installed/no Linux player” statements were true before the user supplied the licensed Linux Editor. Windows, hardware-performance and full-feature acceptance are still incomplete.
+**Docking continuation:** [protocol 1.1, native docking and actual Linux soak evidence](evidence/hub-docking/REPORT.md). Full native feature parity remains incomplete.
+
+**Previous addendum:** [real Linux Unity build and faithful-art results](evidence/faithful-linux/REPORT.md). The initial validation below is retained as historical evidence: its “no Unity installed/no Linux player” statements were true before the user supplied the licensed Linux Editor. Windows, hardware-performance and full-feature acceptance are still incomplete.
 
 ## Initial preview validation (superseded where noted)
 

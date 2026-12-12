@@ -32,6 +32,8 @@ const context = vm.createContext({
   ARENA: S.ARENA,
 });
 vm.runInContext(source + ';this.apply=applyCmd;', context);
+const docking = process.argv.includes('--docking'),
+  reverseLimit = process.argv.includes('--reverse-limit');
 const cases = [];
 const profiles = {
   straight: i => [0, 0, 0, 0, 0, 0.7, false, 0],
@@ -49,8 +51,45 @@ const profiles = {
   collision: i => [0, 0, 0, 0, 0, 1, false, 0],
   loaded: i => [0.5, -0.3, 0.2, -0.7, 0.6, 0.65, i < 240, i > 420 ? 64 : 0],
 };
-for (const [name, profile] of Object.entries(profiles)) {
-  const s = S.newShip({ id: 99, lo: S.cleanLo({ hull: 'fighter' }), human: {}, hub: true, alive: true });
+const dockCases = {};
+if (docking) {
+  for (const hull of Object.keys(S.HULLS))
+    for (const skin of ['', 'frog', 'bee', 'strawberry', 'carrot', 'eggplant', 'pea-pod'])
+      dockCases['settle/' + hull + '/' + skin] = { hull, skin };
+  for (const kind of ['tilted', 'fast', 'inner', 'outer', 'ceiling', 'below', 'takeoff', 'engineoff', 'coast-release'])
+    dockCases[kind] = { hull: 'fighter', skin: '', kind };
+}
+const active = reverseLimit
+  ? { 'reverse-limit': i => [0, 0, 0, 0, 0, -0.45, false, 0] }
+  : docking
+    ? Object.fromEntries(
+        Object.keys(dockCases).map(name => [
+          name,
+          i => {
+            const kind = dockCases[name].kind;
+            const release = ['takeoff', 'coast-release'].includes(kind) && i >= 180;
+            return [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              false,
+              (release ? 0 : 256) | (['engineoff', 'coast-release'].includes(kind) ? 128 : 0),
+            ];
+          },
+        ]),
+      )
+    : profiles;
+for (const [name, profile] of Object.entries(active)) {
+  const s = S.newShip({
+    id: 99,
+    lo: S.cleanLo(docking ? dockCases[name] : { hull: 'fighter' }),
+    human: {},
+    hub: true,
+    alive: true,
+  });
   s.pos.set(name === 'collision' ? 500 : 900, name === 'collision' ? 65 : 400, 900);
   s.q.set(0, 0, 0, 1);
   s.vel.set(0, 0, -30);
@@ -68,6 +107,21 @@ for (const [name, profile] of Object.entries(profiles)) {
     s.mount = { hold: 'racks', winch: 'center' };
     s.cargoUnits = 230;
   }
+  if (docking) {
+    const kind = dockCases[name].kind;
+    s.pos.set(540, 24, 0);
+    s.vel.set(0, 0, 0);
+    s.q.setFromEuler(new T.Euler(0.08, 1.3, -0.07));
+    if (kind === 'tilted') s.q.setFromEuler(new T.Euler(0, 0, Math.PI / 6));
+    if (kind === 'fast') {
+      s.vel.set(12.01, 0, 0);
+      s.engineOff = true;
+    }
+    if (kind === 'inner') s.pos.x = 450;
+    if (kind === 'outer') s.pos.x = 630;
+    if (kind === 'ceiling') s.pos.y = 37;
+    if (kind === 'below') s.pos.y = -40;
+  }
   const state = () => ({
     p: s.pos.toArray(),
     q: s.q.toArray(),
@@ -77,6 +131,7 @@ for (const [name, profile] of Object.entries(profiles)) {
     bcd: s.boostCooldown,
     thr: s.thr,
     eo: s.engineOff,
+    ...(docking ? { gd: !!s.gearDown, park: s.park || 0 } : {}),
     nativeFlight: N.flight(S, s),
   });
   const initial = state(),
@@ -95,6 +150,8 @@ for (const [name, profile] of Object.entries(profiles)) {
       boostCooldown: s.boostCooldown,
       mount: s.mount,
       cargoUnits: s.cargoUnits,
+      gearDown: s.gearDown,
+      park: s.park,
     });
     S.fly(free, S.STEP, {
       yaw: a[1],
@@ -106,12 +163,21 @@ for (const [name, profile] of Object.entries(profiles)) {
       brake: !!(a[8] & 64),
       engineOff: !!(a[8] & 128),
       throttleStop: !!(a[8] & 512),
+      gearDown: !!(a[8] & 256),
     });
     context.apply(s, a, true);
     if (free.pos.distanceTo(s.pos) > 1e-8 || free.vel.distanceTo(s.vel) > 1e-8) corrections++;
     if (i % 30 === 29) expected.push({ step: i + 1, ...state() });
   }
   if (name.includes('collision') && corrections === 0) throw Error(name + ' did not exercise collision');
+  if (docking) {
+    const firstDock = expected.findIndex(e => e.park);
+    const rejected = ['tilted', 'inner', 'outer', 'ceiling', 'below'].includes(dockCases[name].kind);
+    if (rejected && firstDock >= 0) throw Error(name + ' unexpectedly docked');
+    if (!rejected && firstDock < 0) throw Error(name + ' never docked');
+    if (['takeoff', 'coast-release'].includes(dockCases[name].kind) && expected.at(-1).park)
+      throw Error(name + ' failed to release');
+  }
   cases.push({ name, initial, commands, expected, collisionCorrections: corrections });
 }
 const out = {
@@ -127,7 +193,16 @@ const out = {
   world,
   cases,
 };
-const dest = process.argv[2] || path.join(root, 'native/fixtures/movement.json');
+const dest =
+  process.argv.slice(2).find(a => !a.startsWith('--')) ||
+  path.join(
+    root,
+    reverseLimit
+      ? 'native/fixtures/reverse-limit.json'
+      : docking
+        ? 'native/fixtures/docking.json'
+        : 'native/fixtures/movement.json',
+  );
 fs.mkdirSync(path.dirname(dest), { recursive: true });
 fs.writeFileSync(dest, JSON.stringify(out));
 console.log('Recorded ' + cases.length + ' browser prediction cases / ' + cases.length * 600 + ' steps: ' + dest);

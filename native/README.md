@@ -4,7 +4,8 @@
 
 - Engine: Unity 6 LTS, project pinned to `6000.0.62f1`, built-in renderer, new Input System. There is no repository evidence to replace Unity with another engine. License/console terms require owner review.
 - Source baseline: reviewed GitHub main `2b67c77bc6be24b82cf0e39433f7974e25cbb277`, fetched December 11 through the workstation's configured Windows Git credentials. Existing dirty development work and launcher were not changed.
-- Current branch: `dev/native-faithful-visuals-20261211`, based on `dev/native-unity-slice-20261211`, [draft PR #28](https://github.com/Its-Mr-Y/qub3/pull/28), stacked on [preview PR #27](https://github.com/Its-Mr-Y/qub3/pull/27) (do not merge; CI could not start due to account billing/spending restriction). Separate worktree `C:/Users/defyd/.codex/worktrees/qub3-native-unity/qub3`. Git worktree metadata was created under WSL; use WSL Git for this worktree.
+- Previous visual checkpoint: `dev/native-faithful-visuals-20261211`, based on `dev/native-unity-slice-20261211`, [draft PR #28](https://github.com/Its-Mr-Y/qub3/pull/28), stacked on [preview PR #27](https://github.com/Its-Mr-Y/qub3/pull/27) (do not merge; CI could not start due to account billing/spending restriction). Separate worktree `C:/Users/defyd/.codex/worktrees/qub3-native-unity/qub3`. Git worktree metadata was created under WSL; use WSL Git for this worktree.
+- Current continuation: `dev/native-hub-docking-20261211`, stacked on the visual checkpoint. Protocol 1.1 adds native gear/docking/takeoff without enabling unported station transactions. See [docking evidence](evidence/hub-docking/REPORT.md).
 - Node remains authoritative. No save/account migration, production access, main merge, deployment, Steam upload or console upload.
 - Native connections are intentionally **loopback-only** in `Session.cs`; real auth uses the existing account login/logout API. Native server negotiation is disabled unless `QUB3_NATIVE=1`. Neither of these development guards should be removed as part of packaging.
 
@@ -81,15 +82,16 @@ For a development profiling player, add `-qub3Profile` to the build command and 
 
 | Keyboard | Controller |
 |---|---|
-| W/S throttle (reverse minimum -0.35) | RT/LT adjust throttle |
+| W/S throttle (reverse minimum -0.45) | RT/LT adjust throttle |
 | arrows pitch/yaw | right stick pitch/yaw |
 | A/D strafe, Space/Left Ctrl lift | left stick strafe/lift |
 | Q/E roll | LB/RB roll |
 | Left Shift boost, X brake, Z neutral | A boost, X brake, Y neutral |
-| O engine toggle | engine toggle not mapped yet |
+| O engine toggle | right-stick click engine toggle |
+| G landing gear (protocol 1.1) | B / east face button landing gear |
 | Esc flight menu, R reconnect | Start menu, Back reconnect |
 
-Focus loss and opening the menu send neutral/brake commands; multiplayer simulation is never paused. Pad disconnection clears held throttle. The source implements a dead zone, native sign-in form, HUD, resume/reconnect/sign-out/quit controls and native procedural engine audio. Controller text entry, all-menu navigation, rebinding and accessibility remain incomplete. Original voxel hulls, base whale/capital art, Hub and sky are now present. Full cockpit, livery/decal/gear/exhaust/trail/whale-animation/enhanced-VFX and soundtrack parity remain incomplete.
+Focus loss and opening the menu send neutral/brake commands; multiplayer simulation is never paused. Pad disconnection clears held throttle. The source implements a dead zone, native sign-in form, HUD, resume/reconnect/sign-out/quit controls and native procedural engine audio. Controller text entry, all-menu navigation, rebinding and accessibility remain incomplete. Original voxel hulls, base whale/capital art, Hub and sky are now present. Full cockpit, livery/decal/exhaust/trail/whale-animation/enhanced-VFX and soundtrack parity remain incomplete.
 
 ## Executable checks (available without Unity)
 
@@ -103,6 +105,10 @@ node tools/check.cjs
 # node native/tools/generate-parity.cjs
 
 dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/movement.json
+dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/docking.json
+dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/reverse-limit.json
+dotnet run --project native/tests/NativeChecks.csproj -- --adversarial
+node native/tools/export-landing-gear.cjs --verify
 dotnet run --project native/tests/NativeChecks.csproj -- --recorded native/fixtures/recorded-session.json
 # with the disposable server already running:
 dotnet run --project native/tests/NativeChecks.csproj -- --live http://127.0.0.1:18080
@@ -122,3 +128,20 @@ The framework-dependent Windows checker needs the .NET 8 runtime, already instal
 - `tests/NativeChecks.csproj`: executable core parity, wire replay and live fixture smoke checks.
 - `tools`: disposable server, golden recording and profile reduction tools.
 - [Protocol contract](PROTOCOL.md) · [Remaining parity/platform work](ROADMAP.md) · [Measured/unmeasured results](VALIDATION.md).
+
+## Docking continuation
+
+Approach the lit Hub ring, level within 15 degrees, lower gear with **G** / pad **B**, and slow below **12 m/s** at Y <37 m. UI distinguishes securing/predicted park from **DOCKED · SERVER CONFIRMED**. Raise gear with engines on to lift off. Native station-service screens and the mechanic animation are still missing; a docked ship is not full Hub parity.
+
+The native gear uses original browser-exported geometry/materials (448 hull/skin/damage cases, 79 factory/paint choices) and the browser's extension rate. `node native/tools/export-landing-gear.cjs --verify` reconstructs source data offline and rejects drift. No JavaScript runs in the player.
+
+Development-only local acceptance, using a NEW disposable server on an unused loopback port:
+
+```bash
+QUB3_NATIVE_CAPTURE_DIR="$PWD/native/artifacts/docking-smoke" \
+  native/Unity/Builds/Linux/QUB3-Native --native-server http://127.0.0.1:18094 \
+  --native-docking-smoke --profile-native -screen-width 1280 -screen-height 720 -screen-fullscreen 0
+# Add --native-docking-soak for 300 seconds secured on deck before takeoff/reconnect.
+```
+
+Approach automation uses normal native flight commands; gear deployment/retraction uses virtual keyboard G. This is not physical keyboard/controller acceptance. Failed rendering exceptions, timeout, missing server docking/takeoff, incorrect pilot or insufficient flight fail the check. The ordinary `--native-smoke` remains the virtual W/boost/brake flight regression.

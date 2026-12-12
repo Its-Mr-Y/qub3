@@ -1,0 +1,229 @@
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+using System;
+using System.IO;
+using Newtonsoft.Json.Linq;
+using Qub3.Native;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace Qub3.UnityClient
+{
+    // Local development acceptance. Approach uses ordinary flight commands, gear uses virtual keyboard events.
+    // No teleport, server test hook, live connection, account mutation or forced docking state.
+    public sealed class NativeDockingSmoke : MonoBehaviour
+    {
+        NativeApp app;
+        Keyboard keyboard;
+        double started,
+            secured = -1,
+            liftedY,
+            distance,
+            maxDockHeightError;
+        bool Soak => Array.IndexOf(Environment.GetCommandLineArgs(), "--native-docking-soak") >= 0;
+        int phase,
+            generation,
+            errors;
+        string pilot;
+        bool complete,
+            gearPressed;
+        V3 initial;
+        string Dir =>
+            Environment.GetEnvironmentVariable("QUB3_NATIVE_CAPTURE_DIR")
+            ?? Path.Combine(Application.persistentDataPath, "docking-acceptance");
+
+        void Awake()
+        {
+            app = GetComponent<NativeApp>();
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            keyboard = InputSystem.AddDevice<Keyboard>("QUB3DockingKeyboard");
+            keyboard.MakeCurrent();
+            started = Time.realtimeSinceStartupAsDouble;
+            Directory.CreateDirectory(Dir);
+            Application.logMessageReceived += Log;
+        }
+
+        public Command Drive(Command input)
+        {
+            input.Throttle = input.Yaw = input.Pitch = input.Roll = input.Strafe = input.Lift = 0;
+            input.Brake = input.Boost = input.EngineOff = false;
+            if (phase != 0 || pilot == null)
+                return input;
+            var state = app.CurrentGame.Predictor.State;
+            V3 velocity = (new V3(0, 20, 540) - state.Position) * .5;
+            if (velocity.Length > 45)
+                velocity *= 45 / velocity.Length;
+            var q = state.Rotation;
+            velocity = new Q4(-q.X, -q.Y, -q.Z, q.W).Rotate(velocity);
+            input.Strafe = Math.Max(-1, Math.Min(1, velocity.X / (state.Speed * .7)));
+            input.Lift = Math.Max(-1, Math.Min(1, velocity.Y / (state.Speed * .7)));
+            input.Throttle = Math.Max(-.45, Math.Min(1, -velocity.Z / state.Speed));
+            return input;
+        }
+
+        void Update()
+        {
+            if (complete)
+                return;
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now - started > (Soak ? 390 : 65))
+            {
+                Finish(false, "timed out in phase " + phase);
+                return;
+            }
+            keyboard.MakeCurrent();
+            var game = app.CurrentGame;
+            if (game == null)
+                return;
+            if (game.Fatal)
+            {
+                Finish(false, game.Note);
+                return;
+            }
+            if (!game.Playing)
+                return;
+            if (pilot == null)
+            {
+                pilot = game.PilotId;
+                generation = game.Session.Generation;
+                initial = game.Predictor.State.Position;
+                if (!game.DockingSupported)
+                {
+                    Finish(false, "protocol 1.1 docking required");
+                    return;
+                }
+            }
+            if (phase < 3 && game.Session.Generation != generation)
+            {
+                Finish(false, "unexpected reconnect before takeoff");
+                return;
+            }
+            distance = Math.Max(distance, (game.Predictor.State.Position - initial).Length);
+            if (!gearPressed)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.G));
+                gearPressed = true;
+            }
+            else
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            var state = game.Predictor.State;
+            if (phase == 0 && game.Docked)
+            {
+                phase = 1;
+                secured = now;
+            }
+            if (phase == 1 && now - secured > 1.5)
+                maxDockHeightError = Math.Max(
+                    maxDockHeightError,
+                    Math.Abs(state.Position.Y - state.LandingHeight)
+                );
+            if (
+                phase == 1
+                && now - secured > (Soak ? 301.5 : 1.5)
+                && Math.Abs(state.Position.Y - state.LandingHeight) < .4
+            )
+            {
+                ScreenCapture.CaptureScreenshot(Path.Combine(Dir, "native-docked.png"));
+                File.WriteAllText(
+                    Path.Combine(Dir, "docked-state.json"),
+                    new JObject
+                    {
+                        ["serverConfirmed"] = game.Docked,
+                        ["position"] = new JArray(state.Position.Array()),
+                        ["landingHeight"] = state.LandingHeight,
+                        ["gearDown"] = state.GearDown,
+                        ["parked"] = state.Parked,
+                        ["correctionMeters"] = game.Predictor.Correction,
+                    }.ToString()
+                );
+                liftedY = state.Position.Y;
+                phase = 2;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.G));
+            }
+            if (
+                phase == 2
+                && !game.ConfirmedDock
+                && !game.ServerParked
+                && !game.ServerGearDown
+                && !state.Parked
+                && !state.GearDown
+                && state.Position.Y > liftedY + 7
+            )
+            {
+                phase = 3;
+                ScreenCapture.CaptureScreenshot(Path.Combine(Dir, "native-takeoff.png"));
+                game.Reconnect();
+            }
+            if (phase == 3 && game.Session.Generation > generation && game.Playing)
+            {
+                phase = 4;
+                Finish(
+                    game.PilotId == pilot && distance > 100 && !game.Docked,
+                    "real-input approach / virtual G docking and takeoff / same-pilot reconnect"
+                );
+            }
+        }
+
+        void Log(string message, string stack, LogType type)
+        {
+            if (type == LogType.Exception || type == LogType.Error || type == LogType.Assert)
+                errors++;
+        }
+
+        void Finish(bool ok, string reason)
+        {
+            if (complete)
+                return;
+            complete = true;
+            ok &= errors == 0;
+            var game = app.CurrentGame;
+            ScreenCapture.CaptureScreenshot(
+                Path.Combine(Dir, ok ? "native-final.png" : "native-failure.png")
+            );
+            File.WriteAllText(
+                Path.Combine(Dir, "native-docking-smoke.json"),
+                new JObject
+                {
+                    ["passed"] = ok,
+                    ["initialGeneration"] = generation,
+                    ["finalGeneration"] = game?.Session.Generation,
+                    ["lastAck"] = game?.Predictor.LastAck,
+                    ["sequence"] = game?.Predictor.Sequence,
+                    ["pendingInputs"] = game?.Predictor.Pending.Count,
+                    ["transportStatus"] = game?.Session.Status,
+                    ["reason"] = reason,
+                    ["phase"] = phase,
+                    ["distanceMeters"] = distance,
+                    ["elapsedSeconds"] = Time.realtimeSinceStartupAsDouble - started,
+                    ["renderingErrors"] = errors,
+                    ["unity"] = Application.unityVersion,
+                    ["platform"] = Application.platform.ToString(),
+                    ["graphics"] = SystemInfo.graphicsDeviceName,
+                    ["physicalInputTested"] = false,
+                    ["dockedSoakSecondsRequested"] = Soak ? 300 : 0,
+                    ["maxSettledDockHeightErrorMeters"] = maxDockHeightError,
+                    ["approachInput"] = "normal native flight commands",
+                    ["gearInput"] = "virtual keyboard G",
+                }.ToString()
+            );
+            Debug.Log("QUB3 native docking smoke " + (ok ? "PASS" : "FAIL") + ": " + reason);
+            exitCode = ok ? 0 : 1;
+            Invoke(nameof(Quit), .75f);
+        }
+
+        int exitCode;
+
+        void Quit()
+        {
+            Application.Quit(exitCode);
+        }
+
+        void OnDestroy()
+        {
+            Application.logMessageReceived -= Log;
+            if (keyboard != null)
+                InputSystem.RemoveDevice(keyboard);
+        }
+    }
+}
+#endif

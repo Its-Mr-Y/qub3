@@ -35,12 +35,14 @@ namespace Qub3.Native
             TorusRadius = 81,
             TorusTube = 13;
         public int Mid;
+        bool begun;
 
         public void Read(JObject m)
         {
             if ((bool?)m["begin"] == true)
             {
                 Ready = false;
+                begun = true;
                 Bodies.Clear();
                 Mid = (int)m["mid"];
                 Bound = (double)m["bound"];
@@ -50,6 +52,8 @@ namespace Qub3.Native
                 Gates = (JArray)m["gates"];
                 return;
             }
+            if (!begun || Ready)
+                throw new InvalidOperationException("World chunk outside begin/end");
             if ((int)m["mid"] != Mid)
                 throw new InvalidOperationException("World match mismatch");
             if (m["body"] is JObject b)
@@ -220,8 +224,12 @@ namespace Qub3.Native
                 if (b.Kind == "core" || b.Kind == "ring")
                 {
                     double d = RevolvedDistance(s.Position, b.Kind == "core", out V3 n);
-                    if (d < s.Radius)
-                        Bump(s, n, s.Radius - d);
+                    double radius =
+                        b.Kind == "ring" && s.Parked && s.GearDown && n.Y > .99
+                            ? Math.Min(s.Radius, s.LandingHeight)
+                            : s.Radius;
+                    if (d < radius)
+                        Bump(s, n, radius - d);
                     continue;
                 }
                 if (b.Kind == "halo")

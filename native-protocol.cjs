@@ -2,7 +2,7 @@
 'use strict';
 const NAME = 'qub3-native',
   MAJOR = 1,
-  MINOR = 0;
+  MINOR = 1;
 function negotiate(request, enabled) {
   if (request === undefined) return { legacy: true };
   if (!enabled) return { error: 'Native preview is disabled on this server.' };
@@ -10,7 +10,7 @@ function negotiate(request, enabled) {
     !request ||
     request.name !== NAME ||
     request.major !== MAJOR ||
-    !Number.isInteger(request.minor) ||
+    !Number.isSafeInteger(request.minor) ||
     request.minor < 0
   )
     return { error: 'Unsupported client protocol. Expected qub3-native 1.x.' };
@@ -19,13 +19,31 @@ function negotiate(request, enabled) {
       name: NAME,
       major: MAJOR,
       minor: Math.min(request.minor, MINOR),
-      features: ['hub-flight', 'account-cookie', 'world-chunks', 'ack-replay'],
+      features: [
+        'hub-flight',
+        'account-cookie',
+        'world-chunks',
+        'ack-replay',
+        ...(request.minor >= 1 ? ['hub-docking'] : []),
+      ],
     },
   };
 }
 function flight(S, s) {
   const handling = s.mount ? S.mountHandling(s.lo.hull, s.mount, s.cargoUnits) : { brake: 1, turn: 1 };
-  return { speed: s.st.spd, turn: s.st.turn, radius: s.r, handling, hub: !!s.hub, boosting: !!s.boosting };
+  return {
+    speed: s.st.spd,
+    turn: s.st.turn,
+    radius: s.r,
+    handling,
+    hub: !!s.hub,
+    boosting: !!s.boosting,
+    landingHeight: S.landingHeight(s.lo),
+  };
+}
+// Keep v1.0 gear-up behavior and never enable weapons/skills through native flags.
+function inputMask(protocol) {
+  return 64 | 128 | 512 | (protocol.minor >= 1 && protocol.features.includes('hub-docking') ? 256 : 0);
 }
 function* world(S, M) {
   yield {
@@ -49,4 +67,4 @@ function* world(S, M) {
   }
   yield { t: 'nw', mid: M.id, end: true };
 }
-module.exports = { NAME, MAJOR, MINOR, negotiate, flight, world };
+module.exports = { NAME, MAJOR, MINOR, negotiate, flight, inputMask, world };

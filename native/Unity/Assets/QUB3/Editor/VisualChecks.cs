@@ -52,6 +52,48 @@ namespace Qub3.UnityClient.Editor
                 UnityEngine.Object.DestroyImmediate(original);
                 UnityEngine.Object.DestroyImmediate(native);
             }
+            int gearCases = 0;
+            foreach (var entry in (JObject)LandingGear.Data["cases"])
+            {
+                var parts = entry.Key.Split('/');
+                var obj = new GameObject("Gear check");
+                float hullScale = (float)OriginalArt.Catalog["hulls"][parts[0]]["size"];
+                obj.transform.localScale =
+                    Vector3.one
+                    * (
+                        parts[1] == ""
+                            ? hullScale
+                            : (float)OriginalArt.Catalog["hulls"][parts[0]]["r"] * hullScale / 3.8f
+                    );
+                var lo = new JObject { ["hull"] = parts[0], ["skin"] = parts[1] };
+                var gear = LandingGear.Build(obj, lo, int.Parse(parts[2]));
+                if (gear.Assembly.gameObject.activeSelf)
+                    throw new Exception("retracted gear visible");
+                gear.Show(true, 10);
+                if (!gear.Assembly.gameObject.activeSelf || gear.Assembly.childCount != 6)
+                    throw new Exception("deployed gear missing");
+                for (int i = 0; i < 6; i++)
+                {
+                    var expectedPiece = entry.Value["pieces"][i];
+                    var p = expectedPiece["p"];
+                    var size = expectedPiece["scale"];
+                    var actualPiece = gear.Assembly.GetChild(i);
+                    var expectedPosition =
+                        new Vector3((float)p[0], (float)p[1], -(float)p[2]) * hullScale;
+                    var expectedSize =
+                        new Vector3((float)size[0], (float)size[1], (float)size[2]) * hullScale;
+                    if (
+                        Vector3.Distance(actualPiece.position, expectedPosition) > 1e-5f
+                        || Vector3.Distance(actualPiece.lossyScale, expectedSize) > 1e-5f
+                    )
+                        throw new Exception("original gear transform mismatch " + entry.Key);
+                    if (actualPiece.GetComponent<Collider>())
+                        throw new Exception("presentation gear cannot own physics");
+                }
+                UnityEngine.Object.DestroyImmediate(obj);
+                gearCases++;
+            }
+            Debug.Log("PASS source landing gear transforms: " + gearCases + " cases");
             var reference = JObject.Parse(
                 File.ReadAllText("Assets/QUB3/Editor/VisualReference.json")
             );
@@ -118,6 +160,7 @@ namespace Qub3.UnityClient.Editor
                     ["passed"] = true,
                     ["checks"] = report,
                     ["farOriginCentimeterCheck"] = true,
+                    ["sourceLandingGearCases"] = gearCases,
                     ["sourceSampleCases"] = ((JArray)reference["cases"]).Count,
                     ["sourceMaxPositionDifferenceMeters"] = maxPosition,
                     ["sourceMaxColorChannelDifference"] = maxColor,

@@ -24,10 +24,13 @@ namespace Qub3.UnityClient
         bool busy,
             menu,
             engineOff,
+            gearDown,
             focused = true;
         double accumulator;
         float throttle;
         int selected;
+        int controlGeneration = -1,
+            controlSpawn = -1;
         bool hadPad;
         V3 visual;
         bool visualReady;
@@ -66,6 +69,13 @@ namespace Qub3.UnityClient
                 SmokeMode = true;
                 password = "fixture-native-password";
                 gameObject.AddComponent<NativeSmoke>();
+                SignIn();
+            }
+            else if (Array.IndexOf(args, "--native-docking-smoke") >= 0)
+            {
+                SmokeMode = true;
+                password = "fixture-native-password";
+                gameObject.AddComponent<NativeDockingSmoke>();
                 SignIn();
             }
 #endif
@@ -118,6 +128,7 @@ namespace Qub3.UnityClient
 
         void Update()
         {
+            bool menuAtFrameStart = menu;
             var k = Keyboard.current;
             var pad = Gamepad.current;
             bool connected = pad != null;
@@ -178,7 +189,15 @@ namespace Qub3.UnityClient
                 Reconnect();
             if (k?.vKey.wasPressedThisFrame ?? false)
                 view.Cockpit = !view.Cockpit;
-            if ((k?.oKey.wasPressedThisFrame ?? false) && !menu)
+            if (
+                (
+                    (k?.oKey.wasPressedThisFrame ?? false)
+                    || (pad?.rightStickButton.wasPressedThisFrame ?? false)
+                )
+                && !menu
+                && focused
+                && game.Playing
+            )
                 engineOff = !engineOff;
             if ((k?.zKey.wasPressedThisFrame ?? false) && !menu)
                 throttle = 0;
@@ -189,6 +208,24 @@ namespace Qub3.UnityClient
                 sound.SetFlight(0, false);
                 return;
             }
+            if (controlGeneration != session.Generation || controlSpawn != game.Predictor.Spawn)
+            {
+                controlGeneration = session.Generation;
+                controlSpawn = game.Predictor.Spawn;
+                gearDown = game.Predictor.State.GearDown;
+                engineOff = game.Predictor.State.EngineOff;
+            }
+            if (
+                !menu
+                && !menuAtFrameStart
+                && (focused || SmokeMode)
+                && game.DockingSupported
+                && (
+                    (k?.gKey.wasPressedThisFrame ?? false)
+                    || (pad?.buttonEast.wasPressedThisFrame ?? false)
+                )
+            )
+                gearDown = !gearDown;
             float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
             bool enabled = (focused || SmokeMode) && !menu;
             float yaw = 0,
@@ -209,7 +246,7 @@ namespace Qub3.UnityClient
                     lift = Axis(k.spaceKey.isPressed, k.leftCtrlKey.isPressed);
                     throttle = Mathf.Clamp(
                         throttle + Axis(k.wKey.isPressed, k.sKey.isPressed) * dt * .7f,
-                        -.35f,
+                        -.45f,
                         1
                     );
                     boost = k.leftShiftKey.isPressed;
@@ -233,7 +270,7 @@ namespace Qub3.UnityClient
                             + (pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue())
                                 * dt
                                 * .7f,
-                        -.35f,
+                        -.45f,
                         1
                     );
                     boost |= pad.buttonSouth.isPressed;
@@ -272,8 +309,14 @@ namespace Qub3.UnityClient
                 Boost = boost,
                 Brake = brake,
                 EngineOff = engineOff,
+                GearDown = gearDown,
                 Stop = true,
             };
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            var dockingSmoke = GetComponent<NativeDockingSmoke>();
+            if (dockingSmoke)
+                cmd = dockingSmoke.Drive(cmd);
+#endif
             accumulator += dt;
             try
             {
@@ -310,7 +353,7 @@ namespace Qub3.UnityClient
         {
             game?.Reconnect();
             throttle = 0;
-            engineOff = false;
+            engineOff = gearDown = false;
             accumulator = 0;
             visualReady = false;
             menu = false;
@@ -404,6 +447,20 @@ namespace Qub3.UnityClient
             GUI.color = Color.white;
             GUI.Label(new Rect(30, 65, 300, 26), "THE HUB  /  " + game.Callsign, label);
             GUI.Label(new Rect(30, 92, 480, 24), session.Status, small);
+            var flight = game.Predictor.State;
+            string landing =
+                !game.DockingSupported ? "GEAR UNAVAILABLE · server protocol 1.0"
+                : game.Docked ? "DOCKED · SERVER CONFIRMED"
+                : flight.Parked ? "SECURING · waiting for server"
+                : flight.GearDown ? "GEAR DOWN · level over ring, below 12 m/s"
+                : "GEAR UP · G / pad B to deploy";
+            GUI.Label(new Rect(30, 115, 600, 26), landing, small);
+            if (game.Docked)
+                GUI.Label(
+                    new Rect(30, 141, 720, 26),
+                    "G / pad B: retract and lift off. Hub service screens are not ported yet.",
+                    small
+                );
             float y0 = Screen.height - 124;
             Panel(new Rect(24, y0, 285, 102));
             GUI.Label(
@@ -503,7 +560,7 @@ namespace Qub3.UnityClient
             sound.SetFlight(0, false);
             password = "";
             throttle = 0;
-            engineOff = false;
+            engineOff = gearDown = false;
         }
 
         void OnDestroy()

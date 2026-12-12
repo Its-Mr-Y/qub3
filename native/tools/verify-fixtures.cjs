@@ -16,6 +16,14 @@ assert.equal(
   'shared rules drifted: review/re-record fixtures deliberately',
 );
 assert.equal(fixture.browserApplySha256, sha(text.slice(start, end)), 'browser predictor drifted');
+const docking = JSON.parse(read('native/fixtures/docking.json'));
+assert.equal(docking.sharedSha256, fixture.sharedSha256, 'docking shared rules drifted');
+assert.equal(docking.browserApplySha256, fixture.browserApplySha256, 'docking browser predictor drifted');
+assert.equal(docking.cases.length, 121);
+const reverse = JSON.parse(read('native/fixtures/reverse-limit.json'));
+assert.equal(reverse.sharedSha256, fixture.sharedSha256, 'reverse shared rules drifted');
+assert.equal(reverse.browserApplySha256, fixture.browserApplySha256, 'reverse browser predictor drifted');
+assert.equal(reverse.cases.length, 1);
 const recording = JSON.parse(read('native/fixtures/recorded-session.json'));
 assert.equal(recording.synthetic, true);
 function noSecrets(value) {

@@ -1,6 +1,10 @@
 # Native profiling and acceptance
 
-## Actual Linux development capture
+## Docking continuation
+
+[Docking report](evidence/hub-docking/REPORT.md) adds an actual **300-second secured-on-deck Linux development-player soak**, 23,880 frames, with normal-command approach, server-confirmed takeoff and same-pilot reconnect. [Raw CSV, gzip](evidence/hub-docking/pre-shadow-soak.csv.gz) and [summary](evidence/hub-docking/pre-shadow-soak-summary.json) are preserved. This capture predates the directional-shadow correction; do not present it as the final shadow-enabled build performance. It is software llvmpipe, not hardware GPU evidence. Frame interval p50/p95/p99 **12.515 / 18.349 / 22.379 ms**; peak Unity allocated **103,839,225 B**, process working set **703,950,848 B**. GPU/render-thread timing and input latency were unavailable; automated approach bypasses hardware sampling. See final shadow-enabled measurements in the report.
+
+## Earlier actual Linux development capture
 
 Actual player CSV: [raw](evidence/faithful-linux/profile.csv), [summary](evidence/faithful-linux/profile-summary.json). Unity 6000.0.62f1, Mono development build, 1280×720 window, VSync 1, OpenGLCore, Linux/WSL display, i9-13900F, **llvmpipe LLVM 20.1.2 software GPU**. This is a short 788-frame acceptance capture including load/reconnect, **not representative desktop-GPU performance or a five-minute soak**.
 

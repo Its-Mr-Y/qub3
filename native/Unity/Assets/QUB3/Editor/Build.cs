@@ -117,6 +117,20 @@ namespace Qub3.UnityClient.Editor
             );
             if (result.summary.result != BuildResult.Succeeded)
                 throw new Exception("Native build failed: " + result.summary.result);
+            // Unity can report a successful player while shipping a failed/pink shader. Fail that build explicitly.
+            foreach (
+                string name in new[]
+                {
+                    "QUB3/OriginalVertexLit",
+                    "QUB3/OriginalVertexGlow",
+                    "QUB3/OriginalSky",
+                }
+            )
+            foreach (var message in ShaderUtil.GetShaderMessages(Shader.Find(name)))
+                if (message.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error)
+                    throw new Exception(
+                        "Native shader compile failed: " + name + " / " + message.message
+                    );
             Debug.Log("Native preview built: " + result.summary.outputPath);
         }
     }

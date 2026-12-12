@@ -13,10 +13,14 @@
 - [ ] Add Unity EditMode/PlayMode tests for native input bindings, handedness, camera/mesh winding, world construction, audio lifecycle and UI events; automated player smoke. Current tests do not cover Unity graphics or hardware.
 - [ ] Capture cold/warm loading, frame/CPU/GPU/memory and genuine input latency. No performance acceptance until real data exists.
 
+## Docking continuation — partial Hub milestone
+
+Protocol 1.1 now supports server-validated gear/docking/takeoff; 1.0 and legacy stay compatible. See [docking evidence](evidence/hub-docking/REPORT.md). Original gear geometry/materials, movement replay, real-auth normal-input docking/takeoff and a 300-second Linux docked soak have passed. Station screens, damaged repair/unload acceptance and mechanic animation are **not** complete.
+
 ## Full game parity — remain on authoritative Node server
 
 1. **Account/service hardening:** account creation/recovery/name flows in native UI; approved production endpoint/HTTPS/WSS and trust policy, durable session handling through each platform's secure credential storage (never plaintext cookies/passwords), force sign-out and ban coverage, account/pilot linking/recovery, protocol migration and rollout/rollback compatibility. No existing player migration should occur before recovery tests and separate authorization.
-2. **Flight/render/asset parity:** all hull geometry, paints/cosmetics/gear, cockpit/chase/freecam, ship fit/skills, docking/repairs, station spindles, whale, lighting/sky panoramas/effects, collision/scene streaming/LOD and quality tiers. Original voxel hulls/paints/engines/skins, animated Hub, base capital/whale and panoramas/stars are exported and checked; full cockpit/gear/livery/trails/enhanced materials/VFX remain missing. Resolve asset attribution/redistribution and audio license provenance before publishing.
+2. **Flight/render/asset parity:** all hull geometry, paints/cosmetics/gear, cockpit/chase/freecam, ship fit/skills, docking/repairs, station spindles, whale, lighting/sky panoramas/effects, collision/scene streaming/LOD and quality tiers. Original voxel hulls/paints/engines/skins, animated Hub, base capital/whale and panoramas/stars are exported and checked; gear/docking/takeoff now have source/real-player checks; full cockpit/livery/trails/enhanced materials/VFX remain missing. Resolve asset attribution/redistribution and audio license provenance before publishing.
 3. **Sectors and traversal:** Haven/Drift/Black Rim/gas clouds, mines, hulks, salvage, gates/warps, region streaming, ship losses/ghost/reconnect rules. Preview currently refuses saved outside-Hub locations instead of overwriting them. Extend contract with recorded traces and C# parity before enabling any sector.
 4. **Combat:** weapons, aim/lead, skill state, lock/rewind display and replicated effects, missiles/turrets/bots, cloak visibility, damage/death/respawn, teams, tutorial/practice/ranked/duels/parties. Server remains sole hit/damage/reward authority; prediction is presentation only. Add hostile/forged/reordered/flood/latency tests.
 5. **Persistence/economy/station:** cargo/fit/mining/refining/crafting/Exchange/order book/bait/cosmetics/achievements/quests, transactions and offline-save behavior. Keep `store.js` and authoritative ledgers; test reconnection at each transaction boundary and byte-for-byte no-loss recovery with synthetic data, never a copy of live pilots.
@@ -30,7 +34,7 @@
 |---|---|---|
 | Windows x64 | Native .NET core checker built/run; Unity game source only | Windows module, real Windows player build/run, D3D11/12 GPU/peripheral testing, installer/signing/update and real performance capture |
 | macOS Intel/Apple Silicon | No native Unity build or hardware run | Mac Editor/module, Metal, ARM64/Intel builds as supported, keychain, controller/input/audio/window/fullscreen tests, signing + notarization + entitlements on an actual Mac |
-| Linux x64 | Real Unity Mono development player built/run; disposable Hub flight/reconnect with original art; OpenGLCore **software llvmpipe** capture | Release-like build, Vulkan/physical GPU, actual X11/Wayland/PipeWire/PulseAudio/peripherals, distro/dependency/packaging matrix and longer performance/soak tests |
+| Linux x64 | Real Unity Mono development player built/run; disposable Hub flight/reconnect with original art; OpenGLCore **software llvmpipe** capture | Release-like build, Vulkan/physical GPU, actual X11/Wayland/PipeWire/PulseAudio/peripherals, distro/dependency/packaging matrix and representative hardware/crowded/combat/fishing and repeated-reconnect soak tests |
 
 `Build.Windows`, `Build.Mac`, `Build.Linux` are build entry points; Linux is now built/tested, Windows/macOS are not. IL2CPP/AOT/stripping and transport/JSON compatibility need separate verification; the initial desktop script uses Mono. Console backend/build settings will differ.
 

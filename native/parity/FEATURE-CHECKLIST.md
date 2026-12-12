@@ -1,6 +1,6 @@
 # Full QUB3 native acceptance checklist — NOT COMPLETE
 
-Baseline: fetched reviewed `origin/main` **2b67c77bc6be24b82cf0e39433f7974e25cbb277**, refreshed after the Linux build. This freezes the reviewed source target, not proof that every unknown production behavior was enumerated. Main, live service and player data are unchanged. Native protocol v1.0 intentionally exposes Hub flight only; do not remove that guard to make missing features appear functional.
+Baseline: fetched reviewed `origin/main` **2b67c77bc6be24b82cf0e39433f7974e25cbb277**, refreshed after the Linux build. This freezes the reviewed source target, not proof that every unknown production behavior was enumerated. Main, live service and player data are unchanged. Native protocol v1.0 exposes Hub flight only; additive v1.1 permits Hub gear/docking/takeoff only; do not remove that guard to make missing features appear functional.
 
 Machine-readable [inventory](live-feature-inventory.json) records 47 directly compared server message names, 15 source HTML screen/panel IDs, shared catalog hashes and 26 shipped art/audio files. It is a **lower-bound source inventory**, not an exhaustive runtime feature detector. Delegated/dynamic handlers, settings, help, administrative/support flows and hidden state transitions need manual review as well. No “all features complete” percentage is inferred from these counts.
 
@@ -10,9 +10,9 @@ Status: **tested** means the evidence named below exists; **partial** is not acc
 |---|---|---|
 | Existing account sign-in/logout | Tested against real local HTTP/cookie APIs | Signup, recovery, tester gating, name change, session expiry/ban/force logout UI; secure platform persistence |
 | Same-pilot reconnect | Tested in actual Linux player | Server restart, prolonged loss, transaction-boundary reconnect, multiple concurrent clients, suspend/resume |
-| Protocol negotiation | Tested v1.0 opt-in; existing browser preserved | Per-feature capabilities and additive versions before expanding out of Hub; malformed/flood/loss/reorder tests |
-| Hub basic flight | Tested C# golden movement + actual Linux keyboard-event path | Mouse aiming, complete browser bindings, gear/park/dock and skill modifiers |
-| Prediction/ack rewind/replay | Tested 8,400 golden steps, 280 checkpoints, recorded wire replay | Complete flight/combat/skills/docking/other-sector cases, 50/100/200ms jitter/loss/stall matrix |
+| Protocol negotiation | Tested v1.0/v1.1 opt-in and gear capability mask; existing browser preserved | Per-feature capabilities and additive versions before expanding out of Hub; malformed/flood/loss/reorder tests |
+| Hub basic flight | Tested C# golden movement + actual Linux keyboard-event path | Mouse aiming, complete browser bindings, skill modifiers and physical input acceptance |
+| Prediction/ack rewind/replay | Tested 81,600 flight/docking/reverse-limit steps, 2,720 checkpoints, original recorded wire replay | Complete flight/combat/skills/other-sector cases, 50/100/200ms jitter/loss/stall matrix |
 | Controller | Input System mapping exists, partial menu navigation | Physical pad, hotplug, disconnect/replug, text entry, full UI focus, rebind/invert/deadzone/sensitivity |
 | Sixteen voxel hulls | Complete default triangle-position comparison; appearance samples | Runtime equip/unlock/fit flows; all damaged hulls in real scene |
 | 78 paints / 9 engine colors / 6 Garden skins | Catalog preserved; all source-derived appearance cases checked | Native unlock/equip/purchase flows, actual finish/highlight/material acceptance |
@@ -25,7 +25,7 @@ Status: **tested** means the evidence named below exists; **partial** is not acc
 | HUD | Minimal native health/shield/speed/status/labels | Faithful full reticle/radar/cargo/boost/lead/lock/skills/tutorial/route/gate/nameplate/message layout |
 | Native menus/settings | Sign-in and basic escape actions only | Full screen inventory, graphics/audio/input/accessibility/settings persistence and controller navigation |
 | Tutorial/first outing | Missing native flow | Tutorial combat/training/objectives/routes/quest markers, completion/rewards |
-| Hub docking/landing gear/repair | Missing | Exact flight/contact/animation parity, native station entry/exit, authoritative docking/repair outcomes |
+| Hub docking/landing gear/repair | Partial: real Linux docking/takeoff/reconnect; 121 browser cases and 448 source gear transforms; 300s dock soak | Native station-service screens, damaged-ship repair/cargo unload acceptance, mechanic animation, hardware input and latency matrix |
 | Haven, Drift, Black Rim | Missing native gameplay; panorama assets alone do not count | Streaming terrain/rocks/clouds/gates/warps, danger/cargo-loss/rejoin/ghost rules |
 | Mining/salvage/hauling | Missing | Tools, asteroid depletion, cargo limits, yields, hauling fits, station transfers and server ledger outcomes |
 | Crafting/refining/rigs/fit | Missing | Recipes, unlock/license costs, queue/cancel, weapons/shields/equipment/module modifications |
@@ -44,7 +44,7 @@ Status: **tested** means the evidence named below exists; **partial** is not acc
 | Enhanced graphics | Source palette/basic lighting, Standard parameter approximation | Selective bloom, finish/clearcoat/env reflection, shadow quality/LOD, surface detail/crevice AO and combat/cloud VFX |
 | Pools/GC/streaming | Mesh templates cached and Hub material batches retained | Bounded projectile/missile/flare/particle/rope pools, reset/exhaustion/GC and scene cleanup tests |
 | Anti-cheat | Existing server checks retained; no third-party integration | EAC/BattlEye product/SDK/licensing/security/privacy decisions and supported-target tests |
-| Performance | Actual short Linux software-renderer profile | Release/hardware GPU CPU/GPU/memory/load/latency distributions, long soak/crowded/combat/fishing scenes |
+| Performance | Actual short Linux software-renderer profile plus 300s dock soak | Release/hardware GPU CPU/GPU/memory/load/latency distributions, crowded/combat/fishing/ten-reconnect leak scenes |
 | Windows | BLOCKED: build module absent | Real native x64 build, D3D11/12, physical input/audio, profiling, signing/installer/updater |
 | macOS | BLOCKED: module/hardware not verified | Apple Silicon/Intel/Metal, native session storage, signing/notarization and peripherals |
 | Linux production | Development player only | Vulkan/OpenGL hardware, X11/Wayland/audio/distro/dependency/package matrix and release-like acceptance |

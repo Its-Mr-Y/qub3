@@ -1105,6 +1105,10 @@ class Match {
     }
     if (s.carry) s.carry = {};
     s.inQ = [];
+    if (s.human && s.human.native) {
+      s.inLast = 0;
+      s.ack = 0;
+    }
     s.inBud = 0;
     s.qHi = 0;
     s.spawnMs = Date.now();
@@ -5130,9 +5134,12 @@ function handle(c, m) {
     if (!Array.isArray(m.c) || m.sp !== s.spawnN) return;
     const cl = x => (num(x) ? S.clamp(x, -1, 1) : 0);
     for (const c of m.c.slice(0, 40)) {
-      if (!Array.isArray(c) || !num(c[0]) || c[0] <= (s.inLast || 0)) continue;
+      if (!Array.isArray(c) || !(s.human.native ? Number.isSafeInteger(c[0]) : num(c[0])) || c[0] <= (s.inLast || 0))
+        continue;
       s.inLast = c[0];
-      const fb = num(c[8]) ? c[8] & (s.human.native ? 64 | 128 | S.THROTTLE_STOP_FLAG : 511 | S.THROTTLE_STOP_FLAG) : 0,
+      const fb = (s.human.native ? Number.isSafeInteger(c[8]) && c[8] >= 0 : num(c[8]))
+          ? c[8] & (s.human.native ? NATIVE.inputMask(s.human.native) : 511 | S.THROTTLE_STOP_FLAG)
+          : 0,
         cmd = [
           c[0],
           cl(c[1]),
@@ -5141,7 +5148,7 @@ function handle(c, m) {
           cl(c[4]),
           cl(c[5]),
           num(c[6]) ? S.clamp(c[6], S.THR_MIN, 1) : 0.8,
-          !!c[7],
+          s.human.native ? c[7] === true : !!c[7],
           fb,
         ];
       if (fb) {
