@@ -75,7 +75,7 @@ Private developer-review repository: [Its-Mr-Y/qub3](https://github.com/Its-Mr-Y
 
 ## Native client development preview
 
-A separate [Unity native Hub preview](native/README.md) is under development. The
-Windows C# protocol/flight core is tested; the Unity game build and native graphics
-profiling remain blocked on Editor/license tooling. This is not the Electron
+A separate [Unity native Hub preview](native/README.md) is under development. A real Linux Unity development player builds and has passed disposable-server flight,
+Hub docking, station transactions and same-pilot reconnect. Windows Unity build support
+is not installed; physical GPU/peripheral and full-game acceptance remain outstanding. This is not the Electron
 launcher, a released native game, or a console compatibility claim.

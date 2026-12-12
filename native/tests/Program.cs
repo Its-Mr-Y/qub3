@@ -453,6 +453,13 @@ class Program
     {
         try
         {
+            if (args.Length == 2 && args[0] == "--station-recorded") { StationChecks.Recorded(args[1]); return 0; }
+            if (args.Length == 2 && args[0] == "--input") return InputChecks.Run(args[1]);
+            if (args.Length == 1 && args[0] == "--station")
+            {
+                StationChecks.Run();
+                return 0;
+            }
             if (args.Length == 1 && args[0] == "--adversarial")
             {
                 AdversarialChecks.Run();

@@ -1,6 +1,7 @@
 Shader "QUB3/OriginalVertexLit" {
 Properties {
 _Color("Color",Color)=(1,1,1,1)
+_EmissionColor("Source emissive",Color)=(0,0,0,1)
 _Standard("Source Standard material",Float)=0
 _Metalness("Metalness",Range(0,1))=0
 _Roughness("Roughness",Range(0,1))=.7
@@ -14,6 +15,7 @@ CGPROGRAM
 #include "AutoLight.cginc"
 struct appdata { float4 vertex:POSITION;float3 normal:NORMAL;float4 color:COLOR; };
 struct v2f { float4 pos:SV_POSITION;float3 normal:TEXCOORD0;float3 world:TEXCOORD1;float depth:TEXCOORD2;float4 color:COLOR; SHADOW_COORDS(3) };
+float4 _EmissionColor;
 float4 _Color,_Qub3SunColor,_Qub3HemiSky,_Qub3HemiGround,_Qub3Ambient,_Qub3Fog;
 float3 _Qub3SunDirection;
 float _Standard,_Metalness,_Roughness;
@@ -36,6 +38,8 @@ if(_Standard>.5){
  float3 F=f0+(1-f0)*fresnel;
  c=i.color.rgb*(1-_Metalness)*(indirect+_Qub3SunColor.rgb*nl)+F*(D*visibility)*(_Qub3SunColor.rgb*UNITY_PI*nl);
 }
+// Source Lambert adds emissive after reflected lighting, before scene fog.
+c += _EmissionColor.rgb;
 float fog=1-exp(-.00052*.00052*i.depth*i.depth);
 return float4(lerp(c,_Qub3Fog.rgb,saturate(fog)),1);
 }

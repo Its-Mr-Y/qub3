@@ -1,0 +1,6 @@
+RUN build-trading-protocol
+PASS build-trading-protocol
+RUN trading-protocol
+PASS trading-protocol
+Results: /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/.test-runs/run-yMQ7co
+Source checkout unchanged

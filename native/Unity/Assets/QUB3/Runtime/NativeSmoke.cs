@@ -14,6 +14,16 @@ namespace Qub3.UnityClient
     {
         NativeApp app;
         Keyboard keyboard;
+        Gamepad pad;
+        bool PadMode => Array.IndexOf(Environment.GetCommandLineArgs(), "--native-pad-smoke") >= 0;
+        bool padThrottle,
+            padPitch,
+            padLiftUp,
+            padLiftDown,
+            padBoost,
+            padBrake;
+        V3 initialForward;
+        double forwardDistance;
         double started,
             ready = -1;
         bool captured,
@@ -38,6 +48,11 @@ namespace Qub3.UnityClient
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             keyboard = InputSystem.AddDevice<Keyboard>("QUB3SmokeKeyboard");
             keyboard.MakeCurrent();
+            if (PadMode)
+            {
+                pad = InputSystem.AddDevice<Gamepad>("QUB3SmokeGamepad");
+                pad.MakeCurrent();
+            }
             started = Time.realtimeSinceStartupAsDouble;
             Directory.CreateDirectory(Dir);
         }
@@ -69,6 +84,7 @@ namespace Qub3.UnityClient
                 pilot = game.PilotId;
                 generation = game.Session.Generation;
                 initial = game.Predictor.State.Position;
+                initialForward = game.Predictor.State.Rotation.Rotate(new V3(0, 0, -1));
             }
             if (!reconnecting && game.Session.Generation != generation)
             {
@@ -78,7 +94,36 @@ namespace Qub3.UnityClient
             double t = now - ready;
             maxSpeed = Math.Max(maxSpeed, game.Predictor.State.Velocity.Length);
             distance = Math.Max(distance, (game.Predictor.State.Position - initial).Length);
-            if (t < 3)
+            forwardDistance = Math.Max(
+                forwardDistance,
+                (game.Predictor.State.Position - initial).Dot(initialForward)
+            );
+            if (PadMode)
+            {
+                pad.MakeCurrent();
+                var last = app.LastCommand;
+                padThrottle |= last.Throttle > .25;
+                padPitch |= last.Pitch > .5;
+                padLiftUp |= last.Lift > .5;
+                padLiftDown |= last.Lift < -.5;
+                padBoost |= last.Boost;
+                padBrake |= last.Brake;
+                var state = new GamepadState();
+                if (t < 1.5)
+                    state.leftStick = new Vector2(0, 1); // Unity positive UP must accelerate forward.
+                else if (t < 2)
+                    state.rightStick = new Vector2(0, 1);
+                else if (t < 2.5)
+                    state = state.WithButton(GamepadButton.South);
+                else if (t < 3)
+                    state = state.WithButton(GamepadButton.East);
+                else if (t < 5)
+                    state = state.WithButton(GamepadButton.LeftStick);
+                else if (t < 7)
+                    state = state.WithButton(GamepadButton.West);
+                InputSystem.QueueStateEvent(pad, state);
+            }
+            else if (t < 3)
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
             else if (t < 5)
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
@@ -130,8 +175,24 @@ namespace Qub3.UnityClient
                 reconnectCaptured = true;
                 ScreenCapture.CaptureScreenshot(Path.Combine(Dir, "native-reconnected.png"));
                 Finish(
-                    game.PilotId == pilot && distance > 10 && maxSpeed > 10,
-                    "same-pilot reconnect / real native keyboard event path"
+                    game.PilotId == pilot
+                        && distance > 10
+                        && maxSpeed > 10
+                        && (
+                            !PadMode
+                            || (
+                                forwardDistance > 10
+                                && padThrottle
+                                && padPitch
+                                && padLiftUp
+                                && padLiftDown
+                                && padBoost
+                                && padBrake
+                            )
+                        ),
+                    PadMode
+                        ? "same-pilot reconnect / virtual InputSystem gamepad / positive-up axis and default buttons"
+                        : "same-pilot reconnect / real native keyboard event path"
                 );
             }
         }
@@ -152,6 +213,19 @@ namespace Qub3.UnityClient
                     ["platform"] = Application.platform.ToString(),
                     ["graphics"] = SystemInfo.graphicsDeviceName,
                     ["graphicsApi"] = SystemInfo.graphicsDeviceType.ToString(),
+                    ["inputDevice"] = PadMode
+                        ? "virtual InputSystem Gamepad"
+                        : "virtual InputSystem Keyboard",
+                    ["padChecks"] = new JObject
+                    {
+                        ["throttle"] = padThrottle,
+                        ["pitch"] = padPitch,
+                        ["liftUp"] = padLiftUp,
+                        ["liftDown"] = padLiftDown,
+                        ["boost"] = padBoost,
+                        ["brake"] = padBrake,
+                        ["forwardDistance"] = forwardDistance,
+                    },
                     ["maxSpeed"] = maxSpeed,
                     ["distance"] = distance,
                     ["elapsedSeconds"] = Time.realtimeSinceStartupAsDouble - started,
@@ -182,6 +256,8 @@ namespace Qub3.UnityClient
             Application.logMessageReceived -= Log;
             if (keyboard != null)
                 InputSystem.RemoveDevice(keyboard);
+            if (pad != null)
+                InputSystem.RemoveDevice(pad);
         }
     }
 }

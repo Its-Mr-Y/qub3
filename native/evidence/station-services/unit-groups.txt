@@ -1,0 +1,12 @@
+RUN unit
+PASS unit
+RUN build-creature-art
+PASS build-creature-art
+RUN creature-art
+PASS creature-art
+RUN physics
+PASS physics
+RUN world-routes
+PASS world-routes
+Results: /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/.test-runs/run-A7eaYc
+Source checkout unchanged

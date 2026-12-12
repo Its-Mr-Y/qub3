@@ -37,18 +37,44 @@ const env = {
   QUB3_DATA: path.join(dir, 'qub3.json'),
   QUB3_LEDGER: path.join(dir, 'ledger.jsonl'),
 };
+// Optional station fixture is seeded OFFLINE in this helper-owned OS temporary database only.
+// It never imports player data, exposes test hooks, or edits the source tree.
+const stationFixture = process.argv.includes('--station-fixture');
 let log = '',
-  created = false;
-const server = spawn(process.execPath, ['server.js'], {
-  cwd: stage,
-  env,
-  stdio: ['ignore', 'pipe', 'pipe'],
-  windowsHide: true,
-});
-server.stdout.on('data', async b => {
-  process.stdout.write(b);
-  log += b;
-  if (!created && log.includes('QUB3 server on')) {
+  created = false,
+  server,
+  restarting = false,
+  readyPrinted = false,
+  seeded = !stationFixture;
+function ready() {
+  if (readyPrinted) return;
+  readyPrinted = true;
+  console.log(
+    '\nDISPOSABLE NATIVE PREVIEW http://127.0.0.1:' +
+      port +
+      '\nLocal fixture user: nativefixture / password: fixture-native-password' +
+      '\nStation synthetic inventory fixture: ' +
+      stationFixture +
+      '\nNo production data. Temporary directory: ' +
+      dir,
+  );
+}
+function launch() {
+  log = '';
+  server = spawn(process.execPath, ['server.js'], {
+    cwd: stage,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  server.stdout.on('data', async b => {
+    process.stdout.write(b);
+    log += b;
+    if (!log.includes('QUB3 server on')) return;
+    if (created) {
+      if (!restarting && seeded) ready();
+      return;
+    }
     created = true;
     try {
       const r = await fetch('http://127.0.0.1:' + port + '/api/account/signup', {
@@ -62,21 +88,49 @@ server.stdout.on('data', async b => {
         }),
       });
       if (!r.ok) throw Error('Fixture signup returned ' + r.status);
-      console.log(
-        '\nDISPOSABLE NATIVE PREVIEW http://127.0.0.1:' +
-          port +
-          '\nLocal fixture user: nativefixture / password: fixture-native-password\nNo production data. Temporary directory: ' +
-          dir,
-      );
+      if (!stationFixture) {
+        ready();
+        return;
+      }
+      restarting = true;
+      const stopped = new Promise(resolve => server.once('exit', resolve));
+      server.kill('SIGTERM');
+      await stopped;
+      const db = JSON.parse(fs.readFileSync(env.QUB3_DATA, 'utf8'));
+      const pilots = Object.values(db.players);
+      if (pilots.length !== 1 || pilots[0].callsign !== 'Native Fixture')
+        throw Error('Unexpected synthetic fixture identity');
+      const p = pilots[0],
+        S = require(path.join(stage, 'shared.js'))(require(path.join(stage, 'node_modules/three')));
+      p.credits = 10000;
+      p.skills.engineering = S.XP_AT[20];
+      for (const [key, n] of Object.entries({ plate: 200, scrap: 200, lens: 100, charge: 100 })) p.vault[key] = n;
+      p.cargo[S.REFINE.plate.from] = 15;
+      p.cargo.scrap = 2;
+      p.haulAcc = 10;
+      fs.writeFileSync(env.QUB3_DATA, JSON.stringify(db));
+      restarting = false;
+      seeded = true;
+      launch();
     } catch (e) {
       console.error(e);
-      server.kill();
+      restarting = false;
+      if (server.exitCode === null) server.kill();
+      else cleanup(1);
     }
-  }
-});
-server.stderr.on('data', b => process.stderr.write(b));
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.kill());
-server.on('exit', code => {
+  });
+  server.stderr.on('data', b => process.stderr.write(b));
+  server.on('exit', code => {
+    if (!restarting) cleanup(code || 0);
+  });
+}
+function cleanup(code) {
   fs.rmSync(dir, { recursive: true, force: true });
-  process.exitCode = code || 0;
-});
+  process.exitCode = code;
+}
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.on(signal, () => {
+    restarting = false;
+    server?.kill();
+  });
+launch();

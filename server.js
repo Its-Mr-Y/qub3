@@ -4566,9 +4566,11 @@ function handle(c, m) {
     return;
   }
   if (!c.prof) return;
-  // This negotiated preview supports Hub flight only. Do not expose unfinished gameplay controls.
-  if (c.native && !['ping', 'sector', 'in', 'leave'].includes(m.t))
-    return send(c, { t: 'note', msg: 'This native preview supports Hub flight only.' });
+  // Additive native capabilities only. Never expose unsupported combat, travel or social controls.
+  if (c.native && !NATIVE.allows(c.native, m.t))
+    return send(c, { t: 'note', msg: 'This native preview supports Hub flight only, plus negotiated Hub services.' });
+  if (c.native && NATIVE.serviceOperations.has(m.t) && !dockedAtHub(c))
+    return send(c, { t: 'note', msg: 'Dock on the Hub ring to use station services.' });
   const p = c.prof,
     prof = () => send(c, { t: 'prof', prof: pubProf(p) });
   // every sign-in path chooses a pilot name with the account path's validation

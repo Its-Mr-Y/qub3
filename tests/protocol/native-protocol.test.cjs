@@ -101,7 +101,7 @@ async function stop() {
       { name: 'qub3-native', major: 1, minor: -1 },
     ])
       assert.ok(N.negotiate(p, true).error);
-    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 1);
+    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 2);
     port = await free();
     base = 'http://127.0.0.1:' + port;
     env.PORT = String(port);

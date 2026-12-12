@@ -20,7 +20,8 @@ namespace Qub3.Native
         public string Npc,
             Livery;
         public int Hp,
-            HpMax;
+            HpMax,
+            ShieldMax;
         public string Name,
             Hull;
         public readonly List<RemoteSample> Samples = new List<RemoteSample>();
@@ -69,6 +70,8 @@ namespace Qub3.Native
     {
         public readonly Session Session;
         public readonly Predictor Predictor = new Predictor();
+        public readonly Station Station = new Station();
+        readonly string serviceCatalogHash;
         public World World = new World();
         public readonly Dictionary<int, RemoteShip> Ships = new Dictionary<int, RemoteShip>();
         public bool Playing,
@@ -104,9 +107,10 @@ namespace Qub3.Native
         public event Action WorldChanged;
         readonly List<Command> batch = new List<Command>();
 
-        public Game(Session session)
+        public Game(Session session, string expectedCatalogHash = null)
         {
             Session = session;
+            serviceCatalogHash = expectedCatalogHash;
         }
 
         void ResetConnection(int generation)
@@ -119,6 +123,7 @@ namespace Qub3.Native
                 ServerParked =
                 ServerGearDown =
                     false;
+            Station.Reset();
             batch.Clear();
             Ships.Clear();
             World = new World();
@@ -135,6 +140,7 @@ namespace Qub3.Native
                 Playing = false;
                 batch.Clear();
             }
+            Station.Tick(now);
             int count = 0;
             while (count++ < 2048 && Session.Incoming.TryDequeue(out InboundFrame frame))
             {
@@ -176,7 +182,7 @@ namespace Qub3.Native
                         || (string)p["name"] != "qub3-native"
                         || (int)p["major"] != 1
                         || (int)p["minor"] < 0
-                        || (int)p["minor"] > 1
+                        || (int)p["minor"] > 2
                     )
                     {
                         Fatal = true;
@@ -197,6 +203,9 @@ namespace Qub3.Native
                         && (p["features"] as JArray)
                             ?.ToObject<List<string>>()
                             .Contains("hub-docking") == true;
+                    Station.Negotiate((JObject)p, serviceCatalogHash);
+                    if (Station.Supported || m["prof"]?["cargo"] is JObject)
+                        Station.Accept(m);
                     ConfirmedDock = false;
                     PilotId = id;
                     Callsign = (string)m["prof"]["callsign"];
@@ -212,6 +221,7 @@ namespace Qub3.Native
                         Session.Dispose();
                         return;
                     }
+                    Station.LeaveDock();
                     Playing = ConfirmedDock = ServerParked = ServerGearDown = false;
                     World = new World();
                     Predictor.World = World;
@@ -249,9 +259,12 @@ namespace Qub3.Native
                 case "m":
                     if (World.Ready && Predictor.Reconcile(m))
                     {
+                        bool wasDocked = ConfirmedDock;
                         ServerParked = ((int?)m["park"] ?? 0) > 0;
                         ServerGearDown = (bool?)m["gd"] == true;
                         ConfirmedDock = DockingSupported && ServerParked && ServerGearDown;
+                        if (wasDocked && !ConfirmedDock)
+                            Station.LeaveDock();
                         Playing = true;
                         Session.Status = "Hub · online";
                     }
@@ -309,6 +322,11 @@ namespace Qub3.Native
                         {
                             updated.Loadout = (JObject)e[2];
                             updated.Hull = (string)e[2]["hull"];
+                            if (e.Count > 5 && e[5] is JObject limits)
+                            {
+                                updated.HpMax = (int)limits["hp"];
+                                updated.ShieldMax = (int)limits["sh"];
+                            }
                         }
                         else if (
                             (string)e[0] == "livery"
@@ -321,13 +339,36 @@ namespace Qub3.Native
                             Ships.Remove((int)e[1]);
                         else if ((string)e[0] == "sp" && (int)e[1] == You)
                         {
+                            Station.LeaveDock();
+                            ConfirmedDock = false;
                             Predictor.Reset((int)e[9]);
                             batch.Clear();
                             Playing = false;
                         }
                     }
                     break;
+                case "cg":
+                    if (m["st"] is JObject limits2 && Ships.TryGetValue(You, out var localStats))
+                    {
+                        localStats.HpMax = (int)limits2["hp"];
+                        localStats.ShieldMax = (int)limits2["sh"];
+                    }
+                    if (m["receipt"] != null && !Predictor.State.GearDown)
+                    {
+                        var withoutOldReceipt = (JObject)m.DeepClone();
+                        withoutOldReceipt.Remove("receipt");
+                        Station.Accept(withoutOldReceipt);
+                    }
+                    else
+                        Station.Accept(m);
+                    break;
+                case "prof":
+                case "orderBook":
+                case "liveryEquipped":
+                    Station.Accept(m);
+                    break;
                 case "note":
+                    Station.Accept(m);
                     Note = (string)m["msg"];
                     break;
                 case "left":
@@ -342,6 +383,8 @@ namespace Qub3.Native
             var s = new RemoteShip
             {
                 Id = (int)j["id"],
+                HpMax = (int?)j["st"]?["hp"] ?? 0,
+                ShieldMax = (int?)j["st"]?["sh"] ?? 0,
                 Name = (string)j["name"],
                 Loadout = (JObject)j["lo"],
                 Npc = (string)j["npc"],
@@ -367,7 +410,11 @@ namespace Qub3.Native
                 return;
             command.GearDown &= DockingSupported;
             if (!command.GearDown)
+            {
+                if (ConfirmedDock)
+                    Station.LeaveDock();
                 ConfirmedDock = false;
+            }
             batch.Add(Predictor.Predict(command));
             if (batch.Count >= 2)
                 Flush();
@@ -391,9 +438,18 @@ namespace Qub3.Native
             batch.Clear();
         }
 
+        public bool Service(JObject request, double now)
+        {
+            if (!Station.TryRequest(request, Docked, Session.Connected, now, out var wire))
+                return false;
+            Session.Send(wire);
+            return true;
+        }
+
         public void Reconnect()
         {
             Playing = ConfirmedDock = false;
+            Station.Reset();
             batch.Clear();
             Session.Reconnect();
         }

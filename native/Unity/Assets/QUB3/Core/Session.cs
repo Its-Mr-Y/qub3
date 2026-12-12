@@ -186,7 +186,7 @@ namespace Qub3.Native
                         {
                             ["name"] = "qub3-native",
                             ["major"] = 1,
-                            ["minor"] = 1,
+                            ["minor"] = 2,
                         },
                     };
                     await Write(ws, hello.ToString(Formatting.None), life.Token);

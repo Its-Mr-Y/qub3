@@ -10,12 +10,15 @@ namespace Qub3.UnityClient
     {
         public Game CurrentGame => game;
         public WorldView View => view;
+        public Command LastCommand { get; private set; }
         public bool SmokeMode;
         Session session;
         Game game;
         Task network;
         WorldView view;
         EngineAudio sound;
+        StationUI stationUI;
+        public StationUI Services => stationUI;
         NativeMetrics metrics;
         string endpoint = "http://127.0.0.1:18080",
             user = "nativefixture",
@@ -27,11 +30,12 @@ namespace Qub3.UnityClient
             gearDown,
             focused = true;
         double accumulator;
+        readonly ThrottleInput throttleInput = new ThrottleInput();
         float throttle;
         int selected;
         int controlGeneration = -1,
             controlSpawn = -1;
-        bool hadPad;
+        Gamepad previousPad;
         V3 visual;
         bool visualReady;
         long lastInput;
@@ -55,6 +59,7 @@ namespace Qub3.UnityClient
             view = gameObject.AddComponent<WorldView>();
             sound = gameObject.AddComponent<EngineAudio>();
             metrics = gameObject.AddComponent<NativeMetrics>();
+            stationUI = gameObject.AddComponent<StationUI>();
         }
 
         void Start()
@@ -64,17 +69,25 @@ namespace Qub3.UnityClient
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--native-smoke") >= 0)
+            if (
+                Array.IndexOf(args, "--native-smoke") >= 0
+                || Array.IndexOf(args, "--native-pad-smoke") >= 0
+            )
             {
                 SmokeMode = true;
                 password = "fixture-native-password";
                 gameObject.AddComponent<NativeSmoke>();
                 SignIn();
             }
-            else if (Array.IndexOf(args, "--native-docking-smoke") >= 0)
+            else if (
+                Array.IndexOf(args, "--native-docking-smoke") >= 0
+                || Array.IndexOf(args, "--native-station-smoke") >= 0
+            )
             {
                 SmokeMode = true;
                 password = "fixture-native-password";
+                if (Array.IndexOf(args, "--native-station-smoke") >= 0)
+                    gameObject.AddComponent<NativeStationSmoke>();
                 gameObject.AddComponent<NativeDockingSmoke>();
                 SignIn();
             }
@@ -97,7 +110,7 @@ namespace Qub3.UnityClient
                 password = "";
                 await session.SignIn(user, pass);
                 pass = null;
-                game = new Game(session);
+                game = new Game(session, stationUI.CatalogHash);
                 game.WorldChanged += () =>
                 {
                     view.Build(game.World);
@@ -106,6 +119,7 @@ namespace Qub3.UnityClient
                 };
                 network = session.Run();
                 menu = false;
+                ResetInput();
                 metrics.MarkLogin();
             }
             catch (Exception e)
@@ -121,23 +135,24 @@ namespace Qub3.UnityClient
             }
         }
 
-        static float Axis(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);
-
-        static float Dead(float n) =>
-            Mathf.Abs(n) < .18f ? 0 : Mathf.Sign(n) * (Mathf.Abs(n) - .18f) / .82f;
+        void ResetInput()
+        {
+            throttleInput.Reset();
+            throttle = 0;
+        }
 
         void Update()
         {
-            bool menuAtFrameStart = menu;
+            bool servicesAtFrameStart = stationUI != null && stationUI.Open;
+            bool menuAtFrameStart = menu || servicesAtFrameStart;
             var k = Keyboard.current;
             var pad = Gamepad.current;
-            bool connected = pad != null;
-            if (hadPad && !connected)
+            if (previousPad != null && previousPad != pad)
             {
-                throttle = 0;
+                ResetInput();
                 engineOff = false;
             }
-            hadPad = connected;
+            previousPad = pad;
             if (game == null)
             {
                 if (
@@ -161,48 +176,63 @@ namespace Qub3.UnityClient
                 return;
             }
             if (
-                (k?.escapeKey.wasPressedThisFrame ?? false)
-                || (pad?.startButton.wasPressedThisFrame ?? false)
+                !servicesAtFrameStart
+                && (
+                    (k?.escapeKey.wasPressedThisFrame ?? false)
+                    || (pad?.startButton.wasPressedThisFrame ?? false)
+                )
             )
             {
                 menu = !menu;
-                throttle = 0;
+                ResetInput();
             }
             if (menu && pad != null)
             {
-                if (pad.dpad.down.wasPressedThisFrame || pad.dpad.up.wasPressedThisFrame)
+                if (
+                    !pad.selectButton.isPressed
+                    && (pad.dpad.down.wasPressedThisFrame || pad.dpad.up.wasPressedThisFrame)
+                )
                     selected = 1 - selected;
                 if (pad.buttonSouth.wasPressedThisFrame)
                 {
                     if (selected == 0)
+                    {
                         menu = false;
+                        ResetInput();
+                    }
                     else
                         Reconnect();
                 }
                 if (pad.buttonEast.wasPressedThisFrame)
+                {
                     menu = false;
+                    ResetInput();
+                }
             }
-            if (
-                (k?.rKey.wasPressedThisFrame ?? false)
-                || (pad?.selectButton.wasPressedThisFrame ?? false)
-            )
+            if ((k?.rKey.wasPressedThisFrame ?? false))
                 Reconnect();
-            if (k?.vKey.wasPressedThisFrame ?? false)
+            if (
+                (k?.vKey.wasPressedThisFrame ?? false)
+                || (pad?.rightStickButton.wasPressedThisFrame ?? false)
+            )
                 view.Cockpit = !view.Cockpit;
             if (
                 (
-                    (k?.oKey.wasPressedThisFrame ?? false)
-                    || (pad?.rightStickButton.wasPressedThisFrame ?? false)
+                    FlightInputMap.EngineToggle(
+                        k?.yKey.wasPressedThisFrame ?? false,
+                        pad?.selectButton.isPressed ?? false,
+                        pad?.dpad.up.wasPressedThisFrame ?? false
+                    )
                 )
                 && !menu
-                && focused
+                && !menuAtFrameStart
+                && (focused || SmokeMode)
                 && game.Playing
             )
                 engineOff = !engineOff;
-            if ((k?.zKey.wasPressedThisFrame ?? false) && !menu)
-                throttle = 0;
             if (!game.Playing)
             {
+                ResetInput();
                 accumulator = 0;
                 visualReady = false;
                 sound.SetFlight(0, false);
@@ -214,6 +244,7 @@ namespace Qub3.UnityClient
                 controlSpawn = game.Predictor.Spawn;
                 gearDown = game.Predictor.State.GearDown;
                 engineOff = game.Predictor.State.EngineOff;
+                ResetInput();
             }
             if (
                 !menu
@@ -221,68 +252,101 @@ namespace Qub3.UnityClient
                 && (focused || SmokeMode)
                 && game.DockingSupported
                 && (
-                    (k?.gKey.wasPressedThisFrame ?? false)
-                    || (pad?.buttonEast.wasPressedThisFrame ?? false)
+                    FlightInputMap.GearToggle(
+                        (k?.nKey.wasPressedThisFrame ?? false)
+                            || (SmokeMode && (k?.gKey.wasPressedThisFrame ?? false)),
+                        pad?.selectButton.isPressed ?? false,
+                        pad?.dpad.down.wasPressedThisFrame ?? false
+                    )
                 )
             )
                 gearDown = !gearDown;
             float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
-            bool enabled = (focused || SmokeMode) && !menu;
-            float yaw = 0,
-                pitch = 0,
-                roll = 0,
-                strafe = 0,
-                lift = 0;
-            bool boost = false,
-                brake = !enabled;
+            bool enabled = (focused || SmokeMode) && !menu && !menuAtFrameStart;
+            FlightAxes axes = new FlightAxes();
             if (enabled)
             {
                 if (k != null)
-                {
-                    yaw = Axis(k.leftArrowKey.isPressed, k.rightArrowKey.isPressed);
-                    pitch = Axis(k.upArrowKey.isPressed, k.downArrowKey.isPressed);
-                    roll = Axis(k.qKey.isPressed, k.eKey.isPressed);
-                    strafe = Axis(k.dKey.isPressed, k.aKey.isPressed);
-                    lift = Axis(k.spaceKey.isPressed, k.leftCtrlKey.isPressed);
-                    throttle = Mathf.Clamp(
-                        throttle + Axis(k.wKey.isPressed, k.sKey.isPressed) * dt * .7f,
-                        -.45f,
-                        1
+                    axes = FlightInputMap.Keyboard(
+                        new KeyboardFlightInput
+                        {
+                            W = k.wKey.isPressed,
+                            S = k.sKey.isPressed,
+                            WPressed = k.wKey.wasPressedThisFrame,
+                            SPressed = k.sKey.wasPressedThisFrame,
+                            Left = k.leftArrowKey.isPressed,
+                            Right = k.rightArrowKey.isPressed,
+                            Up = k.upArrowKey.isPressed,
+                            Down = k.downArrowKey.isPressed,
+                            Q = k.qKey.isPressed,
+                            E = k.eKey.isPressed,
+                            A = k.aKey.isPressed,
+                            D = k.dKey.isPressed,
+                            Space = k.spaceKey.isPressed,
+                            Ctrl = k.leftCtrlKey.isPressed,
+                            Shift = k.leftShiftKey.isPressed,
+                            X = k.xKey.isPressed,
+                        }
                     );
-                    boost = k.leftShiftKey.isPressed;
-                    brake = k.xKey.isPressed;
-                }
                 if (pad != null)
                 {
                     var left = pad.leftStick.ReadValue();
                     var right = pad.rightStick.ReadValue();
-                    yaw = Mathf.Clamp(yaw - Dead(right.x), -1, 1);
-                    pitch = Mathf.Clamp(pitch + Dead(right.y), -1, 1);
-                    strafe = Mathf.Clamp(strafe + Dead(left.x), -1, 1);
-                    lift = Mathf.Clamp(lift + Dead(left.y), -1, 1);
-                    roll = Mathf.Clamp(
-                        roll + Axis(pad.leftShoulder.isPressed, pad.rightShoulder.isPressed),
-                        -1,
-                        1
+                    axes = FlightInputMap.Combine(
+                        axes,
+                        FlightInputMap.Gamepad(
+                            new GamepadFlightInput
+                            {
+                                LeftX = left.x,
+                                LeftY = -left.y,
+                                RightX = right.x,
+                                RightY = -right.y,
+                                South = pad.buttonSouth.isPressed,
+                                East = pad.buttonEast.isPressed,
+                                West = pad.buttonWest.isPressed,
+                                LeftShoulder = pad.leftShoulder.isPressed,
+                                RightShoulder = pad.rightShoulder.isPressed,
+                                LeftStickClick = pad.leftStickButton.isPressed,
+                            }
+                        )
                     );
-                    throttle = Mathf.Clamp(
-                        throttle
-                            + (pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue())
-                                * dt
-                                * .7f,
-                        -.45f,
-                        1
-                    );
-                    boost |= pad.buttonSouth.isPressed;
-                    brake |= pad.buttonWest.isPressed;
-                    if (pad.buttonNorth.wasPressedThisFrame)
-                        throttle = 0;
                 }
             }
             else
-                throttle = 0;
+                ResetInput();
+            float yaw = (float)axes.Yaw,
+                pitch = (float)axes.Pitch,
+                roll = (float)axes.Roll,
+                strafe = (float)axes.Strafe,
+                lift = (float)axes.Lift;
+            bool boost = axes.Boost,
+                brake = !enabled || axes.Brake;
+            bool upPress = axes.UpPress,
+                downPress = axes.DownPress;
+            var predicted = game.Predictor.State;
+            double forwardSpeed = predicted.Velocity.Dot(
+                predicted.Rotation.Rotate(new V3(0, 0, -1))
+            );
+            bool stop = throttleInput.Update(
+                dt,
+                Time.realtimeSinceStartupAsDouble * 1000,
+                forwardSpeed,
+                axes.ThrottleUp,
+                axes.ThrottleDown,
+                ref upPress,
+                ref downPress,
+                axes.PadThrottleY,
+                engineOff,
+                brake
+            );
+            if (enabled && (k?.zKey.wasPressedThisFrame ?? false))
+            {
+                ResetInput(); // Native-only neutral shortcut; not a browser default binding.
+                stop = false;
+            }
+            throttle = (float)throttleInput.Throttle;
             if (brake)
-                throttle = 0;
+                boost = false;
             bool input =
                 Mathf.Abs(yaw)
                     + Mathf.Abs(pitch)
@@ -310,13 +374,14 @@ namespace Qub3.UnityClient
                 Brake = brake,
                 EngineOff = engineOff,
                 GearDown = gearDown,
-                Stop = true,
+                Stop = stop,
             };
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             var dockingSmoke = GetComponent<NativeDockingSmoke>();
             if (dockingSmoke)
                 cmd = dockingSmoke.Drive(cmd);
 #endif
+            LastCommand = cmd;
             accumulator += dt;
             try
             {
@@ -351,8 +416,9 @@ namespace Qub3.UnityClient
 
         void Reconnect()
         {
+            stationUI?.Close();
             game?.Reconnect();
-            throttle = 0;
+            ResetInput();
             engineOff = gearDown = false;
             accumulator = 0;
             visualReady = false;
@@ -364,7 +430,7 @@ namespace Qub3.UnityClient
             focused = focus;
             if (!focus)
             {
-                throttle = 0;
+                ResetInput();
                 engineOff = false;
             }
         }
@@ -401,6 +467,9 @@ namespace Qub3.UnityClient
 
         void OnGUI()
         {
+            // Overlay owns all UI while open: do not draw flight HUD or world labels over services.
+            if (stationUI != null && stationUI.Open)
+                return;
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { fontSize = 16 };
@@ -453,12 +522,14 @@ namespace Qub3.UnityClient
                 : game.Docked ? "DOCKED · SERVER CONFIRMED"
                 : flight.Parked ? "SECURING · waiting for server"
                 : flight.GearDown ? "GEAR DOWN · level over ring, below 12 m/s"
-                : "GEAR UP · G / pad B to deploy";
+                : "GEAR UP · N / View+D-pad down to deploy";
             GUI.Label(new Rect(30, 115, 600, 26), landing, small);
             if (game.Docked)
                 GUI.Label(
                     new Rect(30, 141, 720, 26),
-                    "G / pad B: retract and lift off. Hub service screens are not ported yet.",
+                    game.Station.Supported
+                        ? "F / pad Y: Hub services. N / View+D-pad down: retract and lift off."
+                        : game.Station.Note,
                     small
                 );
             float y0 = Screen.height - 124;
@@ -484,6 +555,10 @@ namespace Qub3.UnityClient
                 "HULL " + game.Hp + "    SHIELD " + game.Shield,
                 small
             );
+            if (local?.HpMax > 0)
+                hpMax = local.HpMax;
+            if (local?.ShieldMax > 0)
+                shieldMax = local.ShieldMax;
             Bar(new Rect(38, y0 + 67, 120, 5), game.Hp / hpMax, Teal);
             Bar(new Rect(168, y0 + 67, 120, 5), game.Shield / shieldMax, new Color(.4f, .7f, 1));
             GUI.Label(
@@ -505,6 +580,8 @@ namespace Qub3.UnityClient
             view.Labels(game);
             if (!string.IsNullOrEmpty(error))
                 GUI.Label(new Rect(30, 140, 900, 40), error, label);
+            if (stationUI != null && stationUI.Open)
+                return;
             if (menu || game.Fatal)
             {
                 float x = Screen.width * .5f - 220,
@@ -517,7 +594,10 @@ namespace Qub3.UnityClient
                     small
                 );
                 if (!game.Fatal && GUILayout.Button("RESUME", button))
+                {
                     menu = false;
+                    ResetInput();
+                }
                 if (!game.Fatal && GUILayout.Button("RECONNECT TO SAME PILOT", button))
                     Reconnect();
                 if (
@@ -529,6 +609,7 @@ namespace Qub3.UnityClient
                 {
                     view.Cockpit = !view.Cockpit;
                     menu = false;
+                    ResetInput();
                 }
                 if (GUILayout.Button("SIGN OUT", button))
                     SignOut();
@@ -559,7 +640,7 @@ namespace Qub3.UnityClient
             view.Clear();
             sound.SetFlight(0, false);
             password = "";
-            throttle = 0;
+            ResetInput();
             engineOff = gearDown = false;
         }
 

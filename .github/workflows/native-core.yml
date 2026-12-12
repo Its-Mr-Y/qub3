@@ -23,6 +23,11 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: pnpm install --frozen-lockfile
+      - run: node native/tools/export-original-audio.cjs --verify
+      - run: node native/tools/verify-station-recording.cjs
+      - run: node native/tools/throttle-oracle.cjs --verify
+      - run: node native/tools/export-service-catalog.cjs --verify
+      - run: node native/tools/station-integration.cjs
       - run: node native/tools/verify-fixtures.cjs
       - run: node native/tools/verify-original-art.cjs
       - run: node native/tools/export-landing-gear.cjs --verify
@@ -31,6 +36,9 @@ jobs:
       - run: dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/movement.json
       - run: dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/docking.json
       - run: dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/reverse-limit.json
+      - run: dotnet run --project native/tests/NativeChecks.csproj -- --input native/fixtures/throttle.tsv
+      - run: dotnet run --project native/tests/NativeChecks.csproj -- --station-recorded native/fixtures/recorded-station.json
+      - run: dotnet run --project native/tests/NativeChecks.csproj -- --station
       - run: dotnet run --project native/tests/NativeChecks.csproj -- --adversarial
       - run: dotnet run --project native/tests/NativeChecks.csproj -- --recorded native/fixtures/recorded-session.json
       # Licensed editor builds are a separate gate; no desktop or console certification claim.

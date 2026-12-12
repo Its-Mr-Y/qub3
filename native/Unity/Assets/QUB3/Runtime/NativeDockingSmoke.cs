@@ -66,7 +66,7 @@ namespace Qub3.UnityClient
             if (complete)
                 return;
             double now = Time.realtimeSinceStartupAsDouble;
-            if (now - started > (Soak ? 390 : 65))
+            if (now - started > (Soak ? 390 : 150))
             {
                 Finish(false, "timed out in phase " + phase);
                 return;
@@ -117,6 +117,13 @@ namespace Qub3.UnityClient
                     maxDockHeightError,
                     Math.Abs(state.Position.Y - state.LandingHeight)
                 );
+            var services = GetComponent<NativeStationSmoke>();
+            if (phase == 1 && services != null && !services.Tick())
+            {
+                if (services.Failed)
+                    Finish(false, "station smoke: " + services.Failure);
+                return;
+            }
             if (
                 phase == 1
                 && now - secured > (Soak ? 301.5 : 1.5)
@@ -158,7 +165,10 @@ namespace Qub3.UnityClient
             {
                 phase = 4;
                 Finish(
-                    game.PilotId == pilot && distance > 100 && !game.Docked,
+                    game.PilotId == pilot
+                        && distance > 100
+                        && !game.Docked
+                        && (services == null || services.VerifyReconnect()),
                     "real-input approach / virtual G docking and takeoff / same-pilot reconnect"
                 );
             }

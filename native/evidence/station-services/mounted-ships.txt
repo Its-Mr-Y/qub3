@@ -1,0 +1,6 @@
+RUN build-mounted-ships
+PASS build-mounted-ships
+RUN mounted-ships
+PASS mounted-ships
+Results: /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/.test-runs/run-XkNapQ
+Source checkout unchanged

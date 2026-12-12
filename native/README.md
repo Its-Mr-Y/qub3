@@ -1,11 +1,12 @@
 # QUB3 native Unity Hub preview — development only
 
-**Status: a real Linux Unity development player now builds and passes disposable-server Hub sign-in → rendering → keyboard-event flight → same-pilot reconnect. Full game parity is NOT complete. Windows player build support is not installed.** See [current visual/player evidence](evidence/faithful-linux/REPORT.md), [feature checklist](parity/FEATURE-CHECKLIST.md) and [profiling](PROFILING.md). Earlier Windows C# checker results are not Windows game-build evidence.
+**Status: a real Linux Unity development player builds and passes disposable-server Hub sign-in → original voxel rendering → keyboard/gamepad-event flight → docking → native station service transactions → takeoff → same-pilot reconnect. Full game parity is NOT complete. Windows player build support is not installed.** See [current visual/player evidence](evidence/faithful-linux/REPORT.md), [feature checklist](parity/FEATURE-CHECKLIST.md) and [profiling](PROFILING.md). Earlier Windows C# checker results are not Windows game-build evidence.
 
 - Engine: Unity 6 LTS, project pinned to `6000.0.62f1`, built-in renderer, new Input System. There is no repository evidence to replace Unity with another engine. License/console terms require owner review.
 - Source baseline: reviewed GitHub main `2b67c77bc6be24b82cf0e39433f7974e25cbb277`, fetched December 11 through the workstation's configured Windows Git credentials. Existing dirty development work and launcher were not changed.
 - Previous visual checkpoint: `dev/native-faithful-visuals-20261211`, based on `dev/native-unity-slice-20261211`, [draft PR #28](https://github.com/Its-Mr-Y/qub3/pull/28), stacked on [preview PR #27](https://github.com/Its-Mr-Y/qub3/pull/27) (do not merge; CI could not start due to account billing/spending restriction). Separate worktree `C:/Users/defyd/.codex/worktrees/qub3-native-unity/qub3`. Git worktree metadata was created under WSL; use WSL Git for this worktree.
-- Current continuation: `dev/native-hub-docking-20261211`, [stacked draft PR #29](https://github.com/Its-Mr-Y/qub3/pull/29) on the visual checkpoint. Protocol 1.1 adds native gear/docking/takeoff without enabling unported station transactions. See [docking evidence](evidence/hub-docking/REPORT.md).
+- Previous docking checkpoint: `dev/native-hub-docking-20261211`, [stacked draft PR #29](https://github.com/Its-Mr-Y/qub3/pull/29) on the visual checkpoint. Protocol 1.1 adds native gear/docking/takeoff without enabling unported station transactions. See [docking evidence](evidence/hub-docking/REPORT.md).
+- Current continuation: `dev/native-station-services-20261212`, based on docking checkpoint `8ebc867`. Additive protocol1.2 `hub-services` with exact catalog fingerprint; native Flight deck/Hangar/Workshop/Vault/Exchange/Journey screens and server transactions. [Station evidence](evidence/station-services/REPORT.md) and [source contract](parity/STATION-CONTRACT.md). No full UI/art/feature-parity claim.
 - Node remains authoritative. No save/account migration, production access, main merge, deployment, Steam upload or console upload.
 - Native connections are intentionally **loopback-only** in `Session.cs`; real auth uses the existing account login/logout API. Native server negotiation is disabled unless `QUB3_NATIVE=1`. Neither of these development guards should be removed as part of packaging.
 
@@ -35,8 +36,9 @@ Unity `6000.0.62f1` is installed as `unity-editor`, with Linux build support and
 node native/tools/local-server.cjs 18092
 # In a second shell, from the repository root:
 node native/tools/verify-original-art.cjs
+node native/tools/export-original-audio.cjs --verify
 unity-editor -batchmode -nographics -quit -projectPath "$PWD/native/Unity" \
-  -executeMethod Qub3.UnityClient.Editor.Build.Linux -qub3Profile \
+  -executeMethod Qub3.UnityClient.Editor.SoundtrackBuild.Linux -qub3Profile \
   -logFile /tmp/qub3-linux-build.log
 native/Unity/Builds/Linux/QUB3-Native --native-server http://127.0.0.1:18092
 ```
@@ -63,13 +65,13 @@ The smoke fails on errors/exceptions, insufficient actual predicted movement/spe
 
 1. Install Unity Hub and **Unity 6000.0.62f1** with Windows Build Support; activate an appropriate Unity license. This is a local game client, not the Electron launcher. Import `native/Unity`. The Linux Editor-generated package lock/settings are now committed; validate the Windows module independently.
 2. Unity resolves Input System `1.11.2`, Newtonsoft JSON `3.2.1` and built-in modules from `Packages/manifest.json`. No browser runtime is used.
-3. Use **QUB3 → Build Windows native preview**. `Assets/QUB3/Editor/Build.cs` creates an empty bootstrap scene, includes the original-art shaders, selects new Input System and builds a windowed Windows x64 Mono player. The bootstrap constructs native geometry/UI/audio at runtime. The Linux build has validated API/package compatibility; Windows execution is still untested.
+3. Use **QUB3 → Build Windows with original soundtrack** (validates imports before the existing native build pipeline). `Assets/QUB3/Editor/Build.cs` creates an empty bootstrap scene, includes the original-art shaders, selects new Input System and builds a windowed Windows x64 Mono player. The bootstrap constructs native geometry/UI/audio at runtime. The Linux build has validated API/package compatibility; Windows execution is still untested.
 4. Equivalent batch command (PowerShell; adjust the installed editor location):
 
 ```powershell
 $Unity = 'C:/Program Files/Unity/Hub/Editor/6000.0.62f1/Editor/Unity.exe'
 & $Unity -batchmode -quit -projectPath "$PWD/native/Unity" `
-  -executeMethod Qub3.UnityClient.Editor.Build.Windows -logFile "$PWD/native-unity-build.log"
+  -executeMethod Qub3.UnityClient.Editor.SoundtrackBuild.Windows -logFile "$PWD/native-unity-build.log"
 if ($LASTEXITCODE -ne 0) { throw 'Unity build failed; inspect log' }
 & './native/Unity/Builds/Windows/QUB3-Native.exe'
 ```
@@ -80,18 +82,20 @@ For a development profiling player, add `-qub3Profile` to the build command and 
 
 ### Controls (native keyboard-event path tested; physical peripherals not validated)
 
-| Keyboard | Controller |
-|---|---|
-| W/S throttle (reverse minimum -0.45) | RT/LT adjust throttle |
-| arrows pitch/yaw | right stick pitch/yaw |
-| A/D strafe, Space/Left Ctrl lift | left stick strafe/lift |
-| Q/E roll | LB/RB roll |
-| Left Shift boost, X brake, Z neutral | A boost, X brake, Y neutral |
-| O engine toggle | right-stick click engine toggle |
-| G landing gear (protocol 1.1) | B / east face button landing gear |
-| Esc flight menu, R reconnect | Start menu, Back reconnect |
+| Keyboard                                                                   | Controller                                                                  |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| W/S throttle, original 1.3/s and 250ms neutral hold, reverse minimum -0.45 | left stick Y throttle (up = forward)                                        |
+| arrows pitch/yaw                                                           | right stick pitch/yaw                                                       |
+| A/D strafe, Space/Left Ctrl lift                                           | left stick X strafe, A/B lift/descend                                       |
+| Q/E roll                                                                   | LB/RB roll                                                                  |
+| Left Shift boost, X brake; Z native-only neutral shortcut                  | L3 boost, X brake                                                           |
+| Y engine toggle                                                            | View held + D-pad up engine toggle                                          |
+| N landing gear (protocol1.1+)                                              | View held + D-pad down landing gear                                         |
+| V chase/first-person camera (cockpit shell incomplete)                     | R3 camera                                                                   |
+| Esc flight menu, R native-only reconnect shortcut                          | Start flight menu                                                           |
+| F opens/closes docked Hub services (protocol1.2 + catalog match)           | Y opens services, B closes, LB/RB tabs, D-pad/A actions, right stick scroll |
 
-Focus loss and opening the menu send neutral/brake commands; multiplayer simulation is never paused. Pad disconnection clears held throttle. The source implements a dead zone, native sign-in form, HUD, resume/reconnect/sign-out/quit controls and native procedural engine audio. Controller text entry, all-menu navigation, rebinding and accessibility remain incomplete. Original voxel hulls, base whale/capital art, Hub and sky are now present. Full cockpit, livery/decal/exhaust/trail/whale-animation/enhanced-VFX and soundtrack parity remain incomplete.
+Focus loss and opening the menu send neutral/brake commands; multiplayer simulation is never paused. Pad disconnection clears held throttle. The source implements the original radial .15/exponent1.5 stick mapping, native sign-in form, HUD, dock services, resume/reconnect/sign-out/quit controls and native audio. Default flight mappings and neutral hold have executed-browser oracle coverage; the Unity virtual-gamepad path is tested separately. Controller text entry, all-menu navigation, rebinding and accessibility remain incomplete. Original voxel hulls, base whale/capital art, Hub and sky are now present. Original five-track native streaming/playlist/docked seek playback now passes actual player checks. Full cockpit, livery/decal/exhaust/trail/whale-animation/enhanced-VFX, positional SFX, full shared mixer/settings and physical-device parity remain incomplete.
 
 ## Executable checks (available without Unity)
 
@@ -107,6 +111,13 @@ node tools/check.cjs
 dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/movement.json
 dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/docking.json
 dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/reverse-limit.json
+node native/tools/export-service-catalog.cjs --verify
+node native/tools/throttle-oracle.cjs --verify
+node native/tools/verify-station-recording.cjs
+node native/tools/station-integration.cjs
+dotnet run --project native/tests/NativeChecks.csproj -- --input native/fixtures/throttle.tsv
+dotnet run --project native/tests/NativeChecks.csproj -- --station
+dotnet run --project native/tests/NativeChecks.csproj -- --station-recorded native/fixtures/recorded-station.json
 dotnet run --project native/tests/NativeChecks.csproj -- --adversarial
 node native/tools/export-landing-gear.cjs --verify
 dotnet run --project native/tests/NativeChecks.csproj -- --recorded native/fixtures/recorded-session.json
@@ -131,7 +142,7 @@ The framework-dependent Windows checker needs the .NET 8 runtime, already instal
 
 ## Docking continuation
 
-Approach the lit Hub ring, level within 15 degrees, lower gear with **G** / pad **B**, and slow below **12 m/s** at Y <37 m. UI distinguishes securing/predicted park from **DOCKED · SERVER CONFIRMED**. Raise gear with engines on to lift off. Native station-service screens and the mechanic animation are still missing; a docked ship is not full Hub parity.
+Approach the lit Hub ring, level within 15 degrees, lower gear with **N** / pad **View+D-pad down**, and slow below **12 m/s** at Y <37 m. UI distinguishes securing/predicted park from **DOCKED · SERVER CONFIRMED**. Raise gear with engines on to lift off. Open native Hub services with **F** / pad **Y** after server confirmation. Basic service screens and transactions now run; exact browser layout/art, all item/unlock chains, mechanic animation, physical peripherals and full Hub parity remain incomplete.
 
 The native gear uses original browser-exported geometry/materials (448 hull/skin/damage cases, 79 factory/paint choices) and the browser's extension rate. `node native/tools/export-landing-gear.cjs --verify` reconstructs source data offline and rejects drift. No JavaScript runs in the player.
 
@@ -145,3 +156,19 @@ QUB3_NATIVE_CAPTURE_DIR="$PWD/native/artifacts/docking-smoke" \
 ```
 
 Approach automation uses normal native flight commands; gear deployment/retraction uses virtual keyboard G. This is not physical keyboard/controller acceptance. Failed rendering exceptions, timeout, missing server docking/takeoff, incorrect pilot or insufficient flight fail the check. The ordinary `--native-smoke` remains the virtual W/boost/brake flight regression.
+
+## Station acceptance fixture (development only)
+
+```bash
+# NEW server, unused ports. This flag adds synthetic stock OFFLINE after signup/restart,
+# inside this helper's own temporary database. It never loads player saves.
+node native/tools/local-server.cjs 18102 --station-fixture
+# Second shell; wait for the final DISPOSABLE NATIVE PREVIEW banner:
+QUB3_NATIVE_CAPTURE_DIR="$PWD/native/artifacts/station-smoke" \
+  native/Unity/Builds/Linux/QUB3-Native --native-server http://127.0.0.1:18102 \
+  --native-station-smoke --profile-native -screen-width 1280 -screen-height 720 -screen-fullscreen 0
+# New ordinary disposable fixture for default-controller mapping:
+# --native-pad-smoke tests virtual InputSystem gamepad events, NOT a physical pad.
+```
+
+Station smoke approaches with ordinary commands, deploys virtual gear, checks server unload receipt, visits six screens, activates the native semantic controller-button path for refine/craft/fit/upgrade/hull purchase/equip/paint and Exchange sell/buy escrow/cancellation, lifts off and reconnects. It checks exact authoritative profile preservation and fails on errors, mismatches or timeout. It does not prove that every live item/unlock, every UI focus path, market expiry/races, damaged-ship repair, or physical input is accepted. No automatic transaction retry occurs; delayed/unknown results require reconnect to refresh the authoritative sequence.

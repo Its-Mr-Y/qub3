@@ -14,11 +14,19 @@ namespace Qub3.UnityClient
         public Camera FlightCamera;
         readonly Dictionary<int, Transform> ships = new Dictionary<int, Transform>();
         readonly Dictionary<int, string> keys = new Dictionary<int, string>();
+        Material ownedSkybox,
+            priorSkybox;
+
+        // Rewire predecessors if an older view is torn down while another view owns the sky.
+        static readonly Dictionary<Material, Material> skyPredecessors =
+            new Dictionary<Material, Material>();
         Transform whale;
         Transform[] hubMotion;
         JArray motion;
         Quaternion cameraRotation;
-        bool cameraReady;
+        bool cameraReady,
+            initialized,
+            disposed;
         public bool Cockpit;
         public double OriginX,
             OriginY,
@@ -33,6 +41,9 @@ namespace Qub3.UnityClient
 
         void Awake()
         {
+            if (initialized)
+                return;
+            initialized = true;
             var camera = new GameObject("QUB3 flight camera");
             FlightCamera = camera.AddComponent<Camera>();
             FlightCamera.nearClipPlane = .5f;
@@ -69,19 +80,34 @@ namespace Qub3.UnityClient
             var panorama = Resources.Load<Texture2D>("OriginalArt/hub-sky");
             if (panorama)
             {
-                var sky = new Material(Shader.Find("QUB3/OriginalSky"));
+                priorSkybox = RenderSettings.skybox;
+                var sky = ownedSkybox = new Material(Shader.Find("QUB3/OriginalSky"));
+                skyPredecessors.Add(sky, priorSkybox);
                 sky.SetTexture("_MainTex", panorama);
                 sky.SetTexture("_StarMap", Resources.Load<Texture2D>("OriginalArt/stars"));
                 RenderSettings.skybox = sky;
             }
         }
 
+#if UNITY_EDITOR
+        // Ordinary MonoBehaviours need not receive Awake/OnDestroy in Edit mode.
+        // Exercise the same runtime paths without enabling ExecuteAlways on game rendering.
+        public void InitializeForEditorChecks() => Awake();
+
+        public void DisposeForEditorChecks() => OnDestroy();
+#endif
+
         public void Clear()
         {
             if (root)
-                Destroy(root);
+            {
+                foreach (var owner in root.GetComponentsInChildren<OwnedUnityResources>(true))
+                    owner.ReleaseMeshes();
+                OwnedUnityResources.Release(root);
+            }
             if (shipRoot)
-                Destroy(shipRoot);
+                OwnedUnityResources.Release(shipRoot);
+            root = shipRoot = station = null;
             ships.Clear();
             keys.Clear();
             whale = null;
@@ -148,6 +174,8 @@ namespace Qub3.UnityClient
                     Vector3.zero,
                     root.transform
                 );
+                // Only this direct Voxels result is unique; Ship/Spawn clones use cached meshes.
+                hulk.AddComponent<OwnedUnityResources>().CaptureMeshes();
                 hulk.transform.position = Relative(body.Position);
             }
             foreach (JObject gate in world.Gates)
@@ -175,8 +203,8 @@ namespace Qub3.UnityClient
             if (!root)
                 return;
             var state = game.Predictor.State;
-            if (RenderSettings.skybox)
-                RenderSettings.skybox.SetFloat(
+            if (ownedSkybox && RenderSettings.skybox == ownedSkybox)
+                ownedSkybox.SetFloat(
                     "_Angle",
                     (float)(Time.realtimeSinceStartupAsDouble % 1800 / 1800 * Math.PI * 2)
                 );
@@ -355,9 +383,24 @@ namespace Qub3.UnityClient
 
         void OnDestroy()
         {
+            if (disposed)
+                return;
+            disposed = true;
             Clear();
             if (FlightCamera)
-                Destroy(FlightCamera.gameObject);
+                OwnedUnityResources.Release(FlightCamera.gameObject);
+            if (ownedSkybox)
+            {
+                priorSkybox = skyPredecessors[ownedSkybox];
+                foreach (var sky in new List<Material>(skyPredecessors.Keys))
+                    if (sky != ownedSkybox && skyPredecessors[sky] == ownedSkybox)
+                        skyPredecessors[sky] = priorSkybox;
+                if (RenderSettings.skybox == ownedSkybox)
+                    RenderSettings.skybox = priorSkybox;
+                skyPredecessors.Remove(ownedSkybox);
+                OwnedUnityResources.Release(ownedSkybox);
+                ownedSkybox = priorSkybox = null;
+            }
         }
     }
 }

@@ -1,5 +1,9 @@
 # Native profiling and acceptance
 
+## Station services continuation
+
+[Station report](evidence/station-services/REPORT.md) includes an actual native Linux development-player station transaction/capture/reconnect scenario. Like prior captures this is llvmpipe software graphics, not a hardware budget pass. Screenshot/readback, initial loads, GC, background build/test work can affect it; no A/B claim. Final integrated-build measurements belong in that report, not copied from an earlier binary. Genuine physical input-to-photon latency and GPU busy time remain unavailable.
+
 ## Docking continuation
 
 [Docking report](evidence/hub-docking/REPORT.md) adds an actual **300-second secured-on-deck Linux development-player soak**, 23,880 frames, with normal-command approach, server-confirmed takeoff and same-pilot reconnect. [Raw CSV, gzip](evidence/hub-docking/pre-shadow-soak.csv.gz) and [summary](evidence/hub-docking/pre-shadow-soak-summary.json) are preserved. This capture predates the directional-shadow correction; do not present it as the final shadow-enabled build performance. It is software llvmpipe, not hardware GPU evidence. Frame interval p50/p95/p99 **12.515 / 18.349 / 22.379 ms**; peak Unity allocated **103,839,225 B**, process working set **703,950,848 B**. GPU/render-thread timing and input latency were unavailable; automated approach bypasses hardware sampling. The **final shadow-enabled** 300-second soak passed with 10,307 frames: p50/p95/p99 **29.846 / 37.953 / 43.975 ms**, peak Unity/process **104,391,169 / 725,524,480 B**, GPU/render-thread NA. [Final summary](evidence/hub-docking/profile-summary.json), [raw gzip](evidence/hub-docking/profile.csv.gz). Shadow cost on llvmpipe is substantial; this is not a hardware-budget pass or an isolated A/B comparison. Extracted package keyboard-event acceptance also passed; its separate software sample→LateUpdate p50/p95 **0.339 / 0.474 ms** is not physical input latency. See details and loading markers in the report.
@@ -8,16 +12,16 @@
 
 Actual player CSV: [raw](evidence/faithful-linux/profile.csv), [summary](evidence/faithful-linux/profile-summary.json). Unity 6000.0.62f1, Mono development build, 1280×720 window, VSync 1, OpenGLCore, Linux/WSL display, i9-13900F, **llvmpipe LLVM 20.1.2 software GPU**. This is a short 788-frame acceptance capture including load/reconnect, **not representative desktop-GPU performance or a five-minute soak**.
 
-| Measurement | Actual result |
-|---|---|
-| Frame interval p50 / p95 / p99 | **13.017 / 17.035 / 33.477 ms**; worst **2621.139 ms** during startup/load |
-| FrameTiming CPU p50 / p95 / p99 | **13.010 / 17.028 / 23.658 ms**, 784 available samples |
-| Main Thread recorder p50 / p95 / p99 | **13.014 / 17.026 / 23.656 ms**, 787 samples; includes waiting, not isolated busy CPU work |
-| Render thread / GPU time | **Unavailable (NA)** from this configuration; no invented zeros or hardware-GPU claim |
-| Unity allocated / process working set peak | **103,539,039 / 662,876,160 bytes** (~98.7 / 632.2 MiB) |
-| Player-relative login / first world-ready | **2.966 / 4.661 s**; reconnect world-ready 13.695 s. Does not include externally measured process-start-to-first-present |
-| Software input-sample → LateUpdate p50 / p95 | **0.586 / 0.989 ms**, 503 samples; NOT input-to-photon latency |
-| Physical input latency | **Not measured**; hardware trigger/camera/display measurement still required |
+| Measurement                                  | Actual result                                                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Frame interval p50 / p95 / p99               | **13.017 / 17.035 / 33.477 ms**; worst **2621.139 ms** during startup/load                                               |
+| FrameTiming CPU p50 / p95 / p99              | **13.010 / 17.028 / 23.658 ms**, 784 available samples                                                                   |
+| Main Thread recorder p50 / p95 / p99         | **13.014 / 17.026 / 23.656 ms**, 787 samples; includes waiting, not isolated busy CPU work                               |
+| Render thread / GPU time                     | **Unavailable (NA)** from this configuration; no invented zeros or hardware-GPU claim                                    |
+| Unity allocated / process working set peak   | **103,539,039 / 662,876,160 bytes** (~98.7 / 632.2 MiB)                                                                  |
+| Player-relative login / first world-ready    | **2.966 / 4.661 s**; reconnect world-ready 13.695 s. Does not include externally measured process-start-to-first-present |
+| Software input-sample → LateUpdate p50 / p95 | **0.586 / 0.989 ms**, 503 samples; NOT input-to-photon latency                                                           |
+| Physical input latency                       | **Not measured**; hardware trigger/camera/display measurement still required                                             |
 
 No performance budget is accepted as met. CPU frame/Main Thread values include scheduling/waits and must not be equated with useful CPU execution. The capture includes cold stalls and reconnect work. Release-like build comparison, hardware GPU captures, longer scenarios, audio/peripheral acceptance, cold/warm launch distributions and leak/soak tests remain outstanding. Earlier preview's “no player captures” status is superseded by these files, not by synthetic checker timings.
 

@@ -98,6 +98,10 @@ namespace Qub3.UnityClient
                         m.SetFloat("_Standard", kind == 2 ? 1 : 0);
                         m.SetFloat("_Metalness", parameters[0]);
                         m.SetFloat("_Roughness", parameters[1]);
+                        m.SetColor(
+                            "_EmissionColor",
+                            new Color(parameters[2], parameters[3], parameters[4])
+                        );
                     }
                     m.color = new Color(color[0], color[1], color[2], color[3]);
                     mats[i] = m;

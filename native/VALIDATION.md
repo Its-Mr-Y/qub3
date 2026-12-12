@@ -1,3 +1,7 @@
+# Current native validation continuation — December12
+
+[Station services report](evidence/station-services/REPORT.md) supersedes the older blockers below for Linux Editor/player availability, Hub station transactions and default keyboard/controller mapping. Protocol1.2, source-derived service catalog, actual disposable economic transactions,156-frame recording and native screen/button/reconnect acceptance are now implemented/tested. Full feature/UI/art parity, real peripherals/hardware GPU/latency, Windows player and consoles are NOT accepted. The historical measurements and failed attempts below retain their original date/scope; do not read their old “no Linux build” wording as current status.
+
 # Native validation — December 11, 2026
 
 **Docking continuation:** [protocol 1.1, native docking and actual Linux soak evidence](evidence/hub-docking/REPORT.md). Full native feature parity remains incomplete.
@@ -14,21 +18,21 @@ Development branch `dev/native-unity-slice-20261211`, reviewed source `2b67c77bc
 
 ## Executed checks
 
-| Check | Actual result / evidence |
-|---|---|
-| `node tools/check.cjs` | PASS; pinned formatting and byte-identical generated browser build; [receipt](evidence/check.txt) |
-| Isolated `--unit` | PASS **145 unit tests** plus creature-art, physics and world-routes groups; [results](evidence/unit-results.json) |
-| Isolated real-auth `--suite=native-protocol` | PASS: login/version/Hub/world/flight/stale inputs/authority/reconnect/progression/browser compatibility/logout; [receipt](evidence/protocol-run.txt) |
-| Isolated real-auth `--suite=malformed-requests` | PASS **3 tests**, invalid targets/cookies do not crash; [results](evidence/malformed-requests-results.json) |
-| Current-source golden hashes / fixture sanitation | PASS `node native/tools/verify-fixtures.cjs`; no cookie/token/password/account store fields in the recorded session |
-| Profiling summary reducer | PASS 1 synthetic test. It is **not** a game measurement |
-| C# Linux native core parity | PASS **14 scenarios × 600 = 8,400 steps / 280 checkpoints** against actual current-browser `applyCmd` (replay path), not a new JS approximation; [receipt](evidence/linux-core-parity.txt) |
-| C# Windows x64 core parity | PASS same 8,400 steps; [receipt](evidence/windows-core-parity.txt) |
-| C# recorded protocol decoding | PASS on Linux and Windows: **102 server frames / 60 inputs / ack 60**, actual sanitized local world and spawn/ack state; [receipt](evidence/windows-recorded-protocol.txt) |
-| C# native HTTP/WebSocket live fixture on Windows | PASS real existing account API → Hub (8 ships, 37 bodies) → 240 flight steps → forced socket abort → same pilot; [receipt](evidence/windows-core-live.txt) |
-| C# ack/replay/error handling | PASS ack pruning/rewind/replay, future/stale ack rejection, stale spawn rejection, 120-input cap/reset, incompatible welcome and changed-pilot refusal, interpolation math and live-endpoint guard |
-| Unity source syntax | CSharpier 0.30.6 parses/formats all 11 C# files. Not a Unity API/import/build test |
-| Runtime packaging safety tests | **PASS 34/34 after code commit `5146a1c`**, including archive exclusion/real-auth bundle boot; initial pre-commit missing-module failures are retained below; [receipt](evidence/packaging-safety.txt) |
+| Check                                             | Actual result / evidence                                                                                                                                                                               |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `node tools/check.cjs`                            | PASS; pinned formatting and byte-identical generated browser build; [receipt](evidence/check.txt)                                                                                                      |
+| Isolated `--unit`                                 | PASS **145 unit tests** plus creature-art, physics and world-routes groups; [results](evidence/unit-results.json)                                                                                      |
+| Isolated real-auth `--suite=native-protocol`      | PASS: login/version/Hub/world/flight/stale inputs/authority/reconnect/progression/browser compatibility/logout; [receipt](evidence/protocol-run.txt)                                                   |
+| Isolated real-auth `--suite=malformed-requests`   | PASS **3 tests**, invalid targets/cookies do not crash; [results](evidence/malformed-requests-results.json)                                                                                            |
+| Current-source golden hashes / fixture sanitation | PASS `node native/tools/verify-fixtures.cjs`; no cookie/token/password/account store fields in the recorded session                                                                                    |
+| Profiling summary reducer                         | PASS 1 synthetic test. It is **not** a game measurement                                                                                                                                                |
+| C# Linux native core parity                       | PASS **14 scenarios × 600 = 8,400 steps / 280 checkpoints** against actual current-browser `applyCmd` (replay path), not a new JS approximation; [receipt](evidence/linux-core-parity.txt)             |
+| C# Windows x64 core parity                        | PASS same 8,400 steps; [receipt](evidence/windows-core-parity.txt)                                                                                                                                     |
+| C# recorded protocol decoding                     | PASS on Linux and Windows: **102 server frames / 60 inputs / ack 60**, actual sanitized local world and spawn/ack state; [receipt](evidence/windows-recorded-protocol.txt)                             |
+| C# native HTTP/WebSocket live fixture on Windows  | PASS real existing account API → Hub (8 ships, 37 bodies) → 240 flight steps → forced socket abort → same pilot; [receipt](evidence/windows-core-live.txt)                                             |
+| C# ack/replay/error handling                      | PASS ack pruning/rewind/replay, future/stale ack rejection, stale spawn rejection, 120-input cap/reset, incompatible welcome and changed-pilot refusal, interpolation math and live-endpoint guard     |
+| Unity source syntax                               | CSharpier 0.30.6 parses/formats all 11 C# files. Not a Unity API/import/build test                                                                                                                     |
+| Runtime packaging safety tests                    | **PASS 34/34 after code commit `5146a1c`**, including archive exclusion/real-auth bundle boot; initial pre-commit missing-module failures are retained below; [receipt](evidence/packaging-safety.txt) |
 
 Golden provenance: shared rules SHA-256 and exact browser apply-function SHA-256 are stored in `fixtures/movement.json`. Validator refuses source drift until a deliberate reviewed re-record. Maximum observed C# position difference **7.46036036412459e-13 m**, velocity **2.5224267119483557e-13**, quaternion `abs(1-abs(dot))` **2.220446049250313e-16**. Scenarios cover free flight, turn/roll/strafe/lift, boost, reverse, gradual stop/brake, engine-off drift, neutral-stop, loaded mount handling, radial boundary and **verified nonzero collision corrections** for station ring/core/halo/support boxes/derelict voxels. This does not establish docking/skills/combat/fishing parity.
 

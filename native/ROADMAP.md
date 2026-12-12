@@ -15,7 +15,7 @@
 
 ## Docking continuation — partial Hub milestone
 
-Protocol 1.1 now supports server-validated gear/docking/takeoff; 1.0 and legacy stay compatible. See [docking evidence](evidence/hub-docking/REPORT.md). Original gear geometry/materials, movement replay, real-auth normal-input docking/takeoff and a 300-second Linux docked soak have passed. Station screens, damaged repair/unload acceptance and mechanic animation are **not** complete.
+Protocol 1.1 now supports server-validated gear/docking/takeoff; 1.0 and legacy stay compatible. See [docking evidence](evidence/hub-docking/REPORT.md). Original gear geometry/materials, movement replay, real-auth normal-input docking/takeoff and a 300-second Linux docked soak have passed. Station1.2 now has native screens and tested automatic unload/transactions/reconnect; full browser UI/art fidelity, every recipe/fit/unlock, damaged-to-repaired transition and mechanic animation are still **not** complete. See [station evidence](evidence/station-services/REPORT.md).
 
 ## Full game parity — remain on authoritative Node server
 
@@ -30,11 +30,11 @@ Protocol 1.1 now supports server-validated gear/docking/takeoff; 1.0 and legacy 
 
 ## Desktop builds
 
-| Target | Current evidence | Required gates |
-|---|---|---|
-| Windows x64 | Native .NET core checker built/run; Unity game source only | Windows module, real Windows player build/run, D3D11/12 GPU/peripheral testing, installer/signing/update and real performance capture |
-| macOS Intel/Apple Silicon | No native Unity build or hardware run | Mac Editor/module, Metal, ARM64/Intel builds as supported, keychain, controller/input/audio/window/fullscreen tests, signing + notarization + entitlements on an actual Mac |
-| Linux x64 | Real Unity Mono development player built/run; disposable Hub flight/reconnect with original art; OpenGLCore **software llvmpipe** capture | Release-like build, Vulkan/physical GPU, actual X11/Wayland/PipeWire/PulseAudio/peripherals, distro/dependency/packaging matrix and representative hardware/crowded/combat/fishing and repeated-reconnect soak tests |
+| Target                    | Current evidence                                                                                                                          | Required gates                                                                                                                                                                                                       |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows x64               | Native .NET core checker built/run; Unity game source only                                                                                | Windows module, real Windows player build/run, D3D11/12 GPU/peripheral testing, installer/signing/update and real performance capture                                                                                |
+| macOS Intel/Apple Silicon | No native Unity build or hardware run                                                                                                     | Mac Editor/module, Metal, ARM64/Intel builds as supported, keychain, controller/input/audio/window/fullscreen tests, signing + notarization + entitlements on an actual Mac                                          |
+| Linux x64                 | Real Unity Mono development player built/run; disposable Hub flight/reconnect with original art; OpenGLCore **software llvmpipe** capture | Release-like build, Vulkan/physical GPU, actual X11/Wayland/PipeWire/PulseAudio/peripherals, distro/dependency/packaging matrix and representative hardware/crowded/combat/fishing and repeated-reconnect soak tests |
 
 `Build.Windows`, `Build.Mac`, `Build.Linux` are build entry points; Linux is now built/tested, Windows/macOS are not. IL2CPP/AOT/stripping and transport/JSON compatibility need separate verification; the initial desktop script uses Mono. Console backend/build settings will differ.
 
@@ -42,15 +42,15 @@ Protocol 1.1 now supports server-validated gear/docking/takeoff; 1.0 and legacy 
 
 No platform access, SDK, devkit, native build, performance evidence or certification is available/claimed for any console.
 
-| Gate | Xbox | PlayStation | Nintendo |
-|---|---|---|---|
-| Developer/publisher approval | Not verified; apply through Xbox onboarding/ID@Xbox | Not verified; PlayStation Partners approval | Not verified; Nintendo Developer Portal approval |
-| Exact target | Owner must select hardware/generation | Owner must select PS target | **Switch and Switch 2 are separate access/target decisions** |
-| NDA SDK + matching Unity platform module/license | Unavailable/unverified | Unavailable/unverified | Unavailable/unverified |
-| Devkit/test hardware | Unavailable | Unavailable | Unavailable |
-| Platform identity, account linking, network sessions/crossplay privileges | Not implemented | Not implemented | Not implemented |
-| Suspend/resume, user changes, disconnects, saves, safety/privacy/commerce | Not tested | Not tested | Not tested |
-| Certification + store package/signing | Not started | Not started | Not started |
+| Gate                                                                      | Xbox                                                | PlayStation                                 | Nintendo                                                     |
+| ------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| Developer/publisher approval                                              | Not verified; apply through Xbox onboarding/ID@Xbox | Not verified; PlayStation Partners approval | Not verified; Nintendo Developer Portal approval             |
+| Exact target                                                              | Owner must select hardware/generation               | Owner must select PS target                 | **Switch and Switch 2 are separate access/target decisions** |
+| NDA SDK + matching Unity platform module/license                          | Unavailable/unverified                              | Unavailable/unverified                      | Unavailable/unverified                                       |
+| Devkit/test hardware                                                      | Unavailable                                         | Unavailable                                 | Unavailable                                                  |
+| Platform identity, account linking, network sessions/crossplay privileges | Not implemented                                     | Not implemented                             | Not implemented                                              |
+| Suspend/resume, user changes, disconnects, saves, safety/privacy/commerce | Not tested                                          | Not tested                                  | Not tested                                                   |
+| Certification + store package/signing                                     | Not started                                         | Not started                                 | Not started                                                  |
 
 Read official partner/Unity console documentation after access; do not guess proprietary APIs or compliance details. Platform-neutral `Session`/input/UI abstractions are a starting point only, not a platform networking implementation. Required work includes platform transports and identity adapters, native account linking that preserves the server pilot, privilege/age/privacy rules, platform text entry and controller glyphs, suspend/resume and user switching, approved persistence/session behavior, crash/telemetry rules, performance/memory/thermal budgets on devkits, test-lab passes, store metadata/ratings and formal certification. Unity desktop Mono and `ClientWebSocket` are not a promise of console support.
 

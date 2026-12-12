@@ -84,7 +84,8 @@ test('features and masks follow negotiated minor, not requested feature list', (
   for (const [asked, minor, gear] of [
     [0, 0, 0],
     [1, 1, 256],
-    [7, 1, 256],
+    [2, 2, 256],
+    [7, 2, 256],
   ]) {
     const p = native.negotiate(
       { name: native.NAME, major: 1, minor: asked, features: ['teleport', 'hub-docking'] },
@@ -97,6 +98,7 @@ test('features and masks follow negotiated minor, not requested feature list', (
       'world-chunks',
       'ack-replay',
       ...(gear ? ['hub-docking'] : []),
+      ...(minor >= 2 ? ['hub-services'] : []),
     ]);
     assert.equal(native.inputMask(p), 64 | 128 | 512 | gear);
   }
@@ -274,7 +276,14 @@ test('authoritative -0.45 reverse is preserved and native controls use the full 
   const shared = fs.readFileSync(path.join(source, 'shared.js'), 'utf8');
   const ui = fs.readFileSync(path.join(source, 'native/Unity/Assets/QUB3/Runtime/NativeApp.cs'), 'utf8');
   assert.match(shared, /THR_MIN\s*=\s*-0\.45\b/);
-  assert.match(ui, /-\.45f/); // Client uses the unchanged authoritative reverse limit.
+  const input = fs.readFileSync(path.join(source, 'native/Unity/Assets/QUB3/Core/ThrottleInput.cs'), 'utf8');
+  assert.match(input, /Clamp\(Throttle \+ input \* dtSeconds \* 1\.3, -\.45, 1\)/);
+  assert.match(input, /StopUntilMs = nowMs \+ 250/);
+  assert.match(ui, /throttleInput\.Update\(/);
+  assert.match(ui, /Stop = stop,/);
+  assert.match(ui, /LeftY = -left\.y/);
+  assert.match(ui, /RightY = -right\.y/); // Unity-positive-up converts to browser-positive-down.
+
   const cmd = [1, 0, 0, 0, 0, 0, -1, false, 0];
   assert.equal(wire([cmd]).inQ[0][6], -0.45);
   assert.equal(wire([cmd], { protocol: legacy }).inQ[0][6], -0.45);

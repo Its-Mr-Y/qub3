@@ -1,0 +1,6 @@
+RUN build-native-protocol
+PASS build-native-protocol
+RUN native-protocol
+PASS native-protocol
+Results: /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/.test-runs/run-v4Z8ew
+Source checkout unchanged

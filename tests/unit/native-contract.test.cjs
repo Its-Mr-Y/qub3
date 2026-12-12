@@ -14,7 +14,7 @@ test('native handshake rejects unsupported versions and is disabled by default',
     assert.ok(N.negotiate(input, true).error);
   assert.ok(N.negotiate({ name: N.NAME, major: 1, minor: 0 }, false).error);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
-  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol.minor, 1);
+  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol.minor, 2);
 });
 test('native docking is opt-in minor 1 and never enables combat flags', () => {
   const old = N.negotiate({ name: N.NAME, major: 1, minor: 0 }, true).protocol;
@@ -46,4 +46,19 @@ test('native world chunks preserve exact voxel order and stay bounded', () => {
     Array.from(vox),
   );
   for (const m of messages) assert.ok(Buffer.byteLength(JSON.stringify(m)) < 262144);
+});
+
+test('native station minor2 is an explicit dock-services capability, not all gameplay', () => {
+  const current = N.negotiate({ name: N.NAME, major: 1, minor: 2 }, true).protocol;
+  assert.ok(current.features.includes('hub-services'));
+  assert.match(current.catalogHash, /^[0-9a-f]{64}$/);
+  for (const operation of N.serviceOperations) {
+    assert.ok(N.allows(current, operation), operation);
+    for (const minor of [0, 1])
+      assert.equal(N.allows(N.negotiate({ name: N.NAME, major: 1, minor }, true).protocol, operation), false);
+  }
+  for (const operation of ['queue', 'fishx', 'hack', 'practice', 'chat', 'tp', 'worldtest'])
+    assert.equal(N.allows(current, operation), false);
+  assert.equal(N.inputMask(current) & 63, 0, 'station capability never grants weapons or skills');
+  assert.equal(N.allows({ ...current, features: [] }, 'buy'), false, 'missing feature fails closed');
 });

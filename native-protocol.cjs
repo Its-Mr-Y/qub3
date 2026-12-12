@@ -2,7 +2,34 @@
 'use strict';
 const NAME = 'qub3-native',
   MAJOR = 1,
-  MINOR = 1;
+  MINOR = 2;
+const catalogHash = require('node:crypto')
+  .createHash('sha256')
+  .update(require('node:fs').readFileSync(require('node:path').join(__dirname, 'shared.js')))
+  .digest('hex');
+const serviceOperations = new Set([
+  'starter',
+  'buy',
+  'upgrade',
+  'lo',
+  'mount',
+  'craft',
+  'fit',
+  'sell',
+  'refine',
+  'postBook',
+  'postOrder',
+  'workshopItem',
+  'equipLivery',
+  'project',
+  'license',
+]);
+function allows(protocol, operation) {
+  return (
+    ['ping', 'sector', 'in', 'leave'].includes(operation) ||
+    (protocol.minor >= 2 && protocol.features.includes('hub-services') && serviceOperations.has(operation))
+  );
+}
 function negotiate(request, enabled) {
   if (request === undefined) return { legacy: true };
   if (!enabled) return { error: 'Native preview is disabled on this server.' };
@@ -19,12 +46,14 @@ function negotiate(request, enabled) {
       name: NAME,
       major: MAJOR,
       minor: Math.min(request.minor, MINOR),
+      ...(request.minor >= 2 ? { catalogHash } : {}),
       features: [
         'hub-flight',
         'account-cookie',
         'world-chunks',
         'ack-replay',
         ...(request.minor >= 1 ? ['hub-docking'] : []),
+        ...(request.minor >= 2 ? ['hub-services'] : []),
       ],
     },
   };
@@ -67,4 +96,4 @@ function* world(S, M) {
   }
   yield { t: 'nw', mid: M.id, end: true };
 }
-module.exports = { NAME, MAJOR, MINOR, negotiate, flight, inputMask, world };
+module.exports = { NAME, MAJOR, MINOR, negotiate, flight, inputMask, world, allows, serviceOperations };
