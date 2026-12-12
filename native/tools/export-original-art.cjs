@@ -133,7 +133,39 @@ for (let i = api.hubMotion.length - 1; i >= 0; i--) {
 save('hub', api.havenGroup);
 manifest.hubMotion = motion;
 for (const kind of ['guardian', 'dreadnought']) save(kind, api.buildCapital(kind));
-save('whale', api.whaleModel().body);
+save('whale', api.whaleModel().body); // Keep the existing flat source export byte-identical.
+// Export the same original model a second time, preserving pivot-local meshes for
+// the native articulated view. The original flat whale and all other art stay intact.
+const articulated = api.whaleModel(),
+  moving = {
+    jaw: articulated.jaw,
+    tail: articulated.tail,
+    leftFin: articulated.leftFin,
+    rightFin: articulated.rightFin,
+  };
+manifest.whale = { parts: {}, glints: [] };
+for (const glint of articulated.body.children.filter(o => o.isSprite))
+  manifest.whale.glints.push({
+    p: glint.position.toArray(),
+    size: glint.scale.x,
+    color: '#' + glint.material.color.getHexString(),
+  });
+for (const [part, object] of Object.entries(moving)) {
+  manifest.whale.parts[part] = { pivot: object.position.toArray(), scale: object.scale.toArray() };
+  object.removeFromParent();
+  object.position.set(0, 0, 0); // Mesh vertices remain in original pivot-local coordinates.
+  save('whale-' + part, object);
+}
+save('whale-trunk', articulated.body); // Includes the source socket, iris and pupil meshes.
+// Execute the original seeded Sprite placement; never approximate a cloud by
+// inventing placements in the native client. The 17 source puffs share three tints.
+vm.runInContext(
+  `{const cloud=new T.Group();${section(whale, '  const mists =', '  scene.add(root);')}
+this.whalePuffs=cloud.children.map(p=>({p:p.position.toArray(),size:p.scale.x,color:'#'+p.material.color.getHexString()}));}`,
+  ctx,
+);
+manifest.whale.puffs = ctx.whalePuffs;
+
 vm.runInContext('this.materials={body:MAT_BODY,glow:MAT_GLOW};', ctx);
 for (const hull of Object.keys(S.HULLS)) {
   const lo = S.cleanLo({ hull });

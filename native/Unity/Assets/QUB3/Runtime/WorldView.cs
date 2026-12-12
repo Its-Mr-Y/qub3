@@ -31,7 +31,7 @@ namespace Qub3.UnityClient
         long remoteFrameEpoch;
         bool remoteFrameReady;
         readonly Dictionary<Transform, V3> fixedBodies = new Dictionary<Transform, V3>();
-        Transform whale;
+        WhaleView whaleView;
         Transform[] hubMotion;
         JArray motion;
         SectorView sectorView;
@@ -133,7 +133,8 @@ namespace Qub3.UnityClient
             ships.Clear();
             boundActors.Clear();
             combatAudioDrawSpawns.Clear();
-            whale = null;
+            whaleView?.Dispose();
+            whaleView = null;
             hubMotion = null;
             motion = null;
             sectorView = null;
@@ -439,18 +440,24 @@ namespace Qub3.UnityClient
                     );
                 }
             }
-            if (sectorName == "hub" && game.Whale != null)
+            // Render only current admitted Hub facts. A null, malformed or wrong-scope
+            // packet destroys owned VFX now; no inferred phase/age/direction or stale mesh.
+            if (sectorName == "hub" && game.Playing && game.World.Ready
+                && game.Session.Connected && game.Generation == game.Session.Generation
+                && game.MatchMid >= 0 && WhalePresentation.TryRead(game.Whale, out var whale))
             {
-                if (!whale)
-                    whale = OriginalArt.Spawn("whale", root.transform).transform;
-                whale.gameObject.SetActive(true);
-                whale.position = Relative(FlightState.Vector(game.Whale["p"]));
-                var d = Position(FlightState.Vector(game.Whale["dir"]));
-                if (d.sqrMagnitude > .001f)
-                    whale.rotation = Quaternion.LookRotation(d, Vector3.up);
+                if (whaleView == null || whaleView.Id != whale.Id)
+                {
+                    whaleView?.Dispose();
+                    whaleView = new WhaleView(root.transform, whale.Id);
+                }
+                whaleView.Draw(whale, game.Whale, this, now, Time.unscaledDeltaTime);
             }
-            else if (whale)
-                whale.gameObject.SetActive(false);
+            else if (whaleView != null)
+            {
+                whaleView.Dispose();
+                whaleView = null;
+            }
         }
 
         static bool CombatAudioFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);

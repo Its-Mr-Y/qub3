@@ -1,0 +1,425 @@
+{
+  "source": {
+    "public/_whale.js": "8f6b15aea0498781e9d507027ec0bbdacb2a72941fd1410d67008616f709a449",
+    "hub-whale.js": "1a6999e7cc9383df3bf3c707616cbcf54a62e68da15ee937b333d65256e8700e"
+  },
+  "kind": "SOURCE_EXECUTED_ORIGINAL_RENDER_MATH_NOT_NATIVE_PLAYER",
+  "records": [
+    {
+      "input": {
+        "id": 42,
+        "phase": "cruise",
+        "age": 0,
+        "cloud": false,
+        "portal": false,
+        "dt": 0,
+        "now": 1200,
+        "received": 1199.9,
+        "previousJaw": 0
+      },
+      "output": {
+        "tailX": 0.00933874510825729,
+        "finZ": 0.08051834938215204,
+        "rightFinZ": -0.08051834938215204,
+        "jawX": 0,
+        "fade": 1,
+        "mistOpacity": 0.14,
+        "eyeOpacity": 0.47,
+        "eye": 8978416,
+        "eyeGlow": 6750178,
+        "portalScale": 1,
+        "discRotation": 0,
+        "lipOpacity": 1,
+        "bodyBlend": 0,
+        "cloudVisible": false,
+        "portalVisible": false,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "cruise",
+        "age": 13.125,
+        "cloud": true,
+        "portal": false,
+        "dt": 0.12,
+        "now": 1200.75,
+        "received": 1200.65,
+        "previousJaw": 0.2
+      },
+      "output": {
+        "tailX": -0.10669705257023153,
+        "finZ": 0.01195174166304501,
+        "rightFinZ": -0.01195174166304501,
+        "jawX": 0.07180386345859646,
+        "fade": 1,
+        "mistOpacity": 0.14,
+        "eyeOpacity": 0.47,
+        "eye": 8978416,
+        "eyeGlow": 6750178,
+        "portalScale": 1,
+        "discRotation": 0,
+        "lipOpacity": 1,
+        "bodyBlend": 0.8977157932844625,
+        "cloudVisible": true,
+        "portalVisible": false,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "chase",
+        "age": 0.15,
+        "cloud": true,
+        "portal": false,
+        "dt": 0.033,
+        "now": 1201.5,
+        "received": 1201.4,
+        "previousJaw": 0
+      },
+      "output": {
+        "tailX": 0.18708556610150973,
+        "finZ": 0.1278720078112962,
+        "rightFinZ": -0.1278720078112962,
+        "jawX": 0.1275273885844193,
+        "fade": 1,
+        "mistOpacity": 0.14,
+        "eyeOpacity": 0.95,
+        "eye": 16722727,
+        "eyeGlow": 16718093,
+        "portalScale": 1,
+        "discRotation": 0,
+        "lipOpacity": 1,
+        "bodyBlend": 0.6030718511741175,
+        "cloudVisible": false,
+        "portalVisible": false,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "chase",
+        "age": 2.48,
+        "cloud": true,
+        "portal": false,
+        "dt": 0.016,
+        "now": 1202.25,
+        "received": 1202.15,
+        "previousJaw": 0.2
+      },
+      "output": {
+        "tailX": -0.08514551529486312,
+        "finZ": 0.05093713698188651,
+        "rightFinZ": -0.05093713698188651,
+        "jawX": 0.23319169498658035,
+        "fade": 1,
+        "mistOpacity": 0.14,
+        "eyeOpacity": 0.95,
+        "eye": 16722727,
+        "eyeGlow": 16718093,
+        "portalScale": 1,
+        "discRotation": 0,
+        "lipOpacity": 1,
+        "bodyBlend": 0.3610953159680838,
+        "cloudVisible": false,
+        "portalVisible": false,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "swallowed",
+        "age": 0.15,
+        "cloud": true,
+        "portal": true,
+        "dt": 0.02,
+        "now": 1203,
+        "received": 1202.9,
+        "previousJaw": 0
+      },
+      "output": {
+        "tailX": 0.02319947554639351,
+        "finZ": 0.08870878100468707,
+        "rightFinZ": -0.08870878100468707,
+        "jawX": 0,
+        "fade": 1,
+        "mistOpacity": 0.14,
+        "eyeOpacity": 0.95,
+        "eye": 16722727,
+        "eyeGlow": 16718093,
+        "portalScale": 7,
+        "discRotation": 372.93,
+        "lipOpacity": 0.5067976735605905,
+        "bodyBlend": 0.31613859078764417,
+        "cloudVisible": false,
+        "portalVisible": true,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "swallowed",
+        "age": 0.7,
+        "cloud": true,
+        "portal": true,
+        "dt": 0.05,
+        "now": 1203.75,
+        "received": 1203.65,
+        "previousJaw": 0.2
+      },
+      "output": {
+        "tailX": 0.06916723264202493,
+        "finZ": 0.11587154656119655,
+        "rightFinZ": -0.11587154656119655,
+        "jawX": 0.10976232721880529,
+        "fade": 1,
+        "mistOpacity": 0.14,
+        "eyeOpacity": 0.95,
+        "eye": 16722727,
+        "eyeGlow": 16718093,
+        "portalScale": 217.97551020403066,
+        "discRotation": 373.1625,
+        "lipOpacity": 0.8071591362891235,
+        "bodyBlend": 0.6132589765454988,
+        "cloudVisible": false,
+        "portalVisible": true,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "wormhole",
+        "age": 1.2,
+        "cloud": true,
+        "portal": true,
+        "dt": 0.033,
+        "now": 1204.5,
+        "received": 1204.4,
+        "previousJaw": 0
+      },
+      "output": {
+        "tailX": 0.09828106102648118,
+        "finZ": 0.13307517242473887,
+        "rightFinZ": -0.13307517242473887,
+        "jawX": 0.010463785730003635,
+        "fade": 1,
+        "mistOpacity": 0.14,
+        "eyeOpacity": 0.95,
+        "eye": 16722727,
+        "eyeGlow": 16718093,
+        "portalScale": 700,
+        "discRotation": 373.395,
+        "lipOpacity": 0.48202959504253146,
+        "bodyBlend": 0.4658080245285159,
+        "cloudVisible": false,
+        "portalVisible": true,
+        "clipping": true,
+        "rendererClipping": true
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "wormhole",
+        "age": 3.85,
+        "cloud": true,
+        "portal": true,
+        "dt": 0.03,
+        "now": 1205.25,
+        "received": 1205.15,
+        "previousJaw": 0.2
+      },
+      "output": {
+        "tailX": -0.023565717601926536,
+        "finZ": 0.061074803235225225,
+        "rightFinZ": -0.061074803235225225,
+        "jawX": 0.14920962277993322,
+        "fade": 1,
+        "mistOpacity": 0.14,
+        "eyeOpacity": 0.95,
+        "eye": 16722727,
+        "eyeGlow": 16718093,
+        "portalScale": 10.204081632689233,
+        "discRotation": 373.6275,
+        "lipOpacity": 0.8254197448285407,
+        "bodyBlend": 0.4344745613004629,
+        "cloudVisible": false,
+        "portalVisible": true,
+        "clipping": true,
+        "rendererClipping": true
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "wormhole",
+        "age": 2.9,
+        "cloud": true,
+        "portal": false,
+        "dt": 0.016,
+        "now": 1206,
+        "received": 1205.9,
+        "previousJaw": 0
+      },
+      "output": {
+        "tailX": 0.06134520891306293,
+        "finZ": 0.11124944163044628,
+        "rightFinZ": -0.11124944163044628,
+        "jawX": 0.005590180208266162,
+        "fade": 1,
+        "mistOpacity": 0.14,
+        "eyeOpacity": 0.95,
+        "eye": 16722727,
+        "eyeGlow": 16718093,
+        "portalScale": 1,
+        "discRotation": 0,
+        "lipOpacity": 1,
+        "bodyBlend": 0.26213913354940876,
+        "cloudVisible": false,
+        "portalVisible": false,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "cloud",
+        "age": 0,
+        "cloud": true,
+        "portal": false,
+        "dt": 0.02,
+        "now": 1206.75,
+        "received": 1206.65,
+        "previousJaw": 0.2
+      },
+      "output": {
+        "tailX": 0.013006970443550701,
+        "finZ": 0.08268593708027995,
+        "rightFinZ": -0.08268593708027995,
+        "jawX": 0.16415348065918098,
+        "fade": 1,
+        "mistOpacity": 0.19199999999999817,
+        "eyeOpacity": 0.47,
+        "eye": 8978416,
+        "eyeGlow": 6750178,
+        "portalScale": 1,
+        "discRotation": 0,
+        "lipOpacity": 1,
+        "bodyBlend": 0.31613859078764417,
+        "cloudVisible": true,
+        "portalVisible": false,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "cloud",
+        "age": 5.7,
+        "cloud": true,
+        "portal": false,
+        "dt": 0.016,
+        "now": 1207.5,
+        "received": 1207.4,
+        "previousJaw": 0
+      },
+      "output": {
+        "tailX": 0.10998908340357239,
+        "finZ": 0.13999354928392915,
+        "rightFinZ": -0.13999354928392915,
+        "jawX": 0.005590180208266162,
+        "fade": 0.7540049739930219,
+        "mistOpacity": 0.30599999999999816,
+        "eyeOpacity": 0.3543823377767203,
+        "eye": 8978416,
+        "eyeGlow": 6750178,
+        "portalScale": 1,
+        "discRotation": 0,
+        "lipOpacity": 1,
+        "bodyBlend": 0.26213913354940876,
+        "cloudVisible": true,
+        "portalVisible": false,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "cloud",
+        "age": 10.5,
+        "cloud": true,
+        "portal": false,
+        "dt": 0.15,
+        "now": 1208.25,
+        "received": 1208.15,
+        "previousJaw": 0.2
+      },
+      "output": {
+        "tailX": -0.0637616199130052,
+        "finZ": 0.0373226791423151,
+        "rightFinZ": -0.0373226791423151,
+        "jawX": 0.059770213221226554,
+        "fade": 0.23618603294941842,
+        "mistOpacity": 0.31,
+        "eyeOpacity": 0.11100743548622666,
+        "eye": 8978416,
+        "eyeGlow": 6750178,
+        "portalScale": 1,
+        "discRotation": 0,
+        "lipOpacity": 1,
+        "bodyBlend": 0.9421556791251615,
+        "cloudVisible": true,
+        "portalVisible": false,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    },
+    {
+      "input": {
+        "id": 42,
+        "phase": "cloud",
+        "age": 14.78,
+        "cloud": true,
+        "portal": false,
+        "dt": 0.04,
+        "now": 1209,
+        "received": 1208.9,
+        "previousJaw": 0
+      },
+      "output": {
+        "tailX": 0.013375062293324061,
+        "finZ": 0.08290344590060059,
+        "rightFinZ": -0.08290344590060059,
+        "jawX": 0.012198931462203494,
+        "fade": 0,
+        "mistOpacity": 0.0008202600000012506,
+        "eyeOpacity": 0,
+        "eye": 8978416,
+        "eyeGlow": 6750178,
+        "portalScale": 1,
+        "discRotation": 0,
+        "lipOpacity": 1,
+        "bodyBlend": 0.5323335729900908,
+        "cloudVisible": true,
+        "portalVisible": false,
+        "clipping": false,
+        "rendererClipping": false
+      }
+    }
+  ]
+}
