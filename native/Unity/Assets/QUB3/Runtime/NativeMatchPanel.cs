@@ -9,6 +9,19 @@ namespace Qub3.UnityClient
     public sealed class NativeMatchPanel
     {
         string mode = "tdm";
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // Semantic activation of this panel's PRACTICE button when IMGUI has no
+        // navigable focus target. Only a visible, admitted Hub panel may invoke it.
+        // This calls the identical public callback as GUILayout.Button, not a socket.
+        public bool ActivatePracticeForSmoke(Game game)
+        {
+            if (game == null || !game.CompetitiveSupported || !game.Session.Connected
+                || game.Sector != "hub" || !game.Playing || !game.LocalAlive || !game.World.Ready
+                || game.Matches.InMatch || game.Matches.Finished != null || game.Matches.Queued)
+                return false;
+            return game.MatchControl("practice", mode == "dom" ? "dom" : "tdm");
+        }
+#endif
         public void Draw(Game game)
         {
             if (game == null || !game.CompetitiveSupported || !game.Session.Connected) return;
