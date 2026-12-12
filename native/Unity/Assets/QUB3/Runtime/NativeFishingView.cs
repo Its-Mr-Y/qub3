@@ -186,7 +186,9 @@ namespace Qub3.UnityClient
                 || !capture.TryGetRocks(out var rocks, out _)) { Clear(); return; }
             EnsureResources();
             var seen = new HashSet<int>();
+            // Browser frame(): Math.min(.05, raw / 1000) || .016, including a zero frame.
             double dt = Math.Min(.05, Time.unscaledDeltaTime);
+            if (dt == 0) dt = .016;
             foreach (var line in game.Fishing.Lines)
             {
                 if (!game.FishingScopeCurrent() || !capture.TryGetRocks(out rocks, out _)) { Clear(); return; }

@@ -86,6 +86,7 @@ namespace Qub3.UnityClient
             {
                 var facts = FishingProfileFacts.Read(g.Station.Profile);
                 var tool = g.Fitted.Get("tool");
+                JToken whalePhase = g.Whale?["phase"];
                 var context = new FishingHudContext
                 {
                     HasPlayer = true, PlayerAlive = g.LocalAlive, State = "match", Sector = g.Sector,
@@ -93,8 +94,8 @@ namespace Qub3.UnityClient
                     FitToolId = tool?.Id, ViewWidth = Screen.width,
                     ReticleX = Screen.width * .5, ReticleY = Screen.height * .5,
                     AnimationSeconds = Time.realtimeSinceStartupAsDouble,
-                    WhalePhaseKnown = g.Whale?["phase"]?.Type == JTokenType.String,
-                    WhalePhase = (string)g.Whale?["phase"],
+                    WhalePhaseKnown = whalePhase?.Type == JTokenType.String,
+                    WhalePhase = whalePhase?.Type == JTokenType.String ? (string)whalePhase : null,
                     BaitKnown = facts.BaitKnown,
                     BaitItem = facts.BaitItem, BaitCount = facts.BaitCount,
                     FishingXp = facts.FishingXp,
