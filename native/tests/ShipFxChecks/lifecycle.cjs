@@ -1,0 +1,76 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '../../..');
+const world = fs.readFileSync(root + '/native/Unity/Assets/QUB3/Runtime/WorldView.cs', 'utf8');
+const fx = fs.readFileSync(root + '/native/Unity/Assets/QUB3/Runtime/ShipFxView.cs', 'utf8');
+const plume = fs.readFileSync(root + '/native/Unity/Assets/QUB3/Runtime/ShipAchievementPlume.cs', 'utf8');
+const shader = fs.readFileSync(root + '/native/Unity/Assets/QUB3/Runtime/Resources/ShipFxAdditive.shader', 'utf8');
+const radTex = fs.readFileSync(root + '/public/_partA.js', 'utf8');
+const T = require(root + '/node_modules/three');
+const S = require(root + '/shared.js')(T);
+const near = (src, a, b) => src.includes(a) && src.includes(b) && src.indexOf(a) < src.indexOf(b);
+const check = (w, f) =>
+  near(w, 'shipFx?.Dispose();', 'shipRoot.SetActive(false)') &&
+  near(w, 'shipFx?.Rebase();', 'foreach (var pair in game.Ships)') &&
+  near(w, 'shipFx?.BeginFrame(Math.Min(.25, Time.unscaledDeltaTime));', 'foreach (var pair in game.Ships)') &&
+  w.includes(
+    'if (!isLocal && !remoteVisible)\n                {\n                    combatAudioDrawSpawns.Remove(pair.Key);\n                    shipFx?.Hide(pair.Key);',
+  ) &&
+  near(
+    w,
+    'boundActors.Remove(pair.Key);\n                    shipFx?.Hide(pair.Key);',
+    'if (!ships.TryGetValue(pair.Key, out var t))',
+  ) &&
+  near(w, 'combatAudioDrawSpawns[pair.Key] = info.ScopeSpawn;', 'shipFx?.Draw(') &&
+  near(w, 'shipFx?.Draw(', 'combatView?.Draw(game, visualPosition, now, this)') &&
+  w.includes(
+    'ShipFxRules.RemoteReady(\n                    info.SnapshotFlags, remoteVisible, pose?.Velocity.HasValue == true)',
+  ) &&
+  w.includes('isLocal ? (double?)state.Throttle : null') &&
+  w.includes('isLocal ? state.EngineOff : (info.SnapshotFlags.Value & 4096) != 0') &&
+  w.includes('isLocal ? state.Boosting : (info.SnapshotFlags.Value & 2) != 0') &&
+  f.includes('if (!ReferenceEquals(slot.Actor, actor) || slot.Spawn != spawn || slot.GeometryKey != geometry)') &&
+  f.includes('slot.Primed = false;\n                slot.Socket = ShipFxRules.EngineSocket') &&
+  f.includes('slot.Trail.SetActive(false);') &&
+  f.includes('if (slot == null) return null; // Bound effect pool; do not evict another actor.') &&
+  f.includes('new System.Random(unchecked(id * 131 + spawn))') &&
+  f.includes('quad.colors = new[] { Color.white, Color.white, Color.white, Color.white };') &&
+  f.includes('plume?.Draw(slot.Index, slot.TrailId, slot.Core, slot.Edge,');
+assert(check(world, fx), 'current source lifecycle must retain strict draw order and resets');
+for (const [a, b] of [
+  ['shipFx?.Rebase();', '// removed rebase'],
+  ['shipFx?.BeginFrame(Math.Min(.25, Time.unscaledDeltaTime));', '// removed plume clock'],
+  ['combatAudioDrawSpawns[pair.Key] = info.ScopeSpawn;', '// removed preceding draw record'],
+  ['isLocal ? (double?)state.Throttle : null', 'isLocal ? (double?)state.Throttle : 0'],
+  ['pose?.Velocity.HasValue == true', 'true'],
+  ['shipFx?.Hide(pair.Key);', '// removed scope hide'],
+]) {
+  assert(world.includes(a));
+  assert(!check(world.replace(a, b), fx), 'wrong WorldView lifecycle variant not rejected: ' + a);
+}
+for (const [a, b] of [
+  ['slot.Spawn != spawn', 'false'],
+  ['quad.colors = new[] { Color.white, Color.white, Color.white, Color.white };', '// missing vertex colors'],
+  ['!ReferenceEquals(slot.Actor, actor)', 'false'],
+  ['slot.GeometryKey != geometry', 'false'],
+  [
+    'if (slot == null) return null; // Bound effect pool; do not evict another actor.',
+    'if (slot == null) return slots[0];',
+  ],
+]) {
+  assert(fx.includes(a));
+  assert(!check(world, fx.replace(a, b)), 'wrong FX lifecycle variant not rejected: ' + a);
+}
+// Palette and achievement shape tables must equal executed shared.js, including achievement unlocks;
+// not an invented hue. This does not accept stitch/aurora ribbons.
+for (const [id, def] of Object.entries(S.TRAILS)) {
+  assert(fx.includes(`{ "${id}", new[] { "${def.core}", "${def.edge}" } }`), 'source trail palette drift ' + id);
+  if (def.shape) assert(plume.includes(`{ "${id}", "${def.shape}" }`), 'source achievement shape drift ' + id);
+}
+assert(radTex.includes("g.addColorStop(0.25, 'rgba(255,255,255,.5)')"));
+assert(radTex.includes('c.width = c.height = 64'));
+assert(shader.includes('r < .125 ? 1 - 4 * r : max(0, .5 - (r - .125) * (4.0 / 3.0))'));
+assert(!shader.replace('r < .125 ? 1 - 4 * r', 'r < .25 ? 1 - 2 * r').includes('r < .125 ? 1 - 4 * r'));
+console.log('PASS current lifecycle, source radial stops, palette table, 12 semantic wrong-variant controls');

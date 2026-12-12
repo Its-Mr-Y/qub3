@@ -24,6 +24,7 @@ namespace Qub3.UnityClient
         SectorClouds cloudView;
         SectorGateVisual gateView;
         CombatView combatView;
+        ShipFxView shipFx;
         Game trackedGame;
         double remoteFrameSeconds;
         int remoteFrameGeneration, remoteFrameMid, remoteFrameSpawn;
@@ -113,6 +114,8 @@ namespace Qub3.UnityClient
             gateView = null;
             combatView?.Dispose();
             combatView = null;
+            shipFx?.Dispose();
+            shipFx = null;
             fixedBodies.Clear();
             if (root)
             {
@@ -222,6 +225,7 @@ namespace Qub3.UnityClient
                 cloudView.Build(transform, exportedClouds, OriginX, OriginY, OriginZ);
                 FlightCamera.clearFlags = CameraClearFlags.Skybox;
                 combatView = new CombatView();
+                shipFx = new ShipFxView();
             }
             catch
             {
@@ -283,9 +287,11 @@ namespace Qub3.UnityClient
                 sectorView?.Rebase(origin);
                 gateView?.Rebase(origin);
                 cloudView?.Rebase(OriginX, OriginY, OriginZ);
+                shipFx?.Rebase();
             }
             Vector3 local = Relative(visualPosition);
             sectorView?.Tick(p);
+            shipFx?.BeginFrame(Math.Min(.25, Time.unscaledDeltaTime));
             foreach (var pair in game.Ships)
             {
                 var info = pair.Value;
@@ -296,6 +302,7 @@ namespace Qub3.UnityClient
                 if (!isLocal && !remoteVisible)
                 {
                     combatAudioDrawSpawns.Remove(pair.Key);
+                    shipFx?.Hide(pair.Key);
                     if (ships.TryGetValue(pair.Key, out var concealed))
                         concealed.gameObject.SetActive(false);
                     continue;
@@ -311,6 +318,7 @@ namespace Qub3.UnityClient
                     Destroy(oldTransform.gameObject);
                     ships.Remove(pair.Key);
                     boundActors.Remove(pair.Key);
+                    shipFx?.Hide(pair.Key);
                 }
                 if (!ships.TryGetValue(pair.Key, out var t))
                 {
@@ -329,7 +337,7 @@ namespace Qub3.UnityClient
                 var gear = actor.Gear;
                 if (gear)
                     gear.Show(
-                        pair.Key == game.You ? state.GearDown : pose?.GearDown == true,
+                        pair.Key == game.You ? state.GearDown : (info.SnapshotFlags.Value & 8192) != 0,
                         Time.unscaledDeltaTime
                     );
                 if (pair.Key == game.You)
@@ -346,12 +354,25 @@ namespace Qub3.UnityClient
                     combatAudioDrawSpawns[pair.Key] = info.ScopeSpawn;
                     t.rotation = Rotation(pose.Q);
                 }
+                // Own double-precision prediction, or Core-admitted scoped sampled P/Q/V.
+                // Never treat a missing remote throttle as zero or derive it from speed.
+                if (t.gameObject.activeSelf && (isLocal || ShipFxRules.RemoteReady(
+                    info.SnapshotFlags, remoteVisible, pose?.Velocity.HasValue == true)))
+                    shipFx?.Draw(pair.Key, info, info.ScopeSpawn, actor, t, t.position, t.rotation,
+                        FlightCamera, stage, isLocal ? (float)state.Radius :
+                        (actor.Capital ? 0 : (float)OriginalArt.Catalog["hulls"][(string)info.Loadout["hull"]]["r"]),
+                        isLocal ? (double?)state.Throttle : null,
+                        isLocal ? state.Boosting : (info.SnapshotFlags.Value & 2) != 0,
+                        isLocal ? state.EngineOff : (info.SnapshotFlags.Value & 4096) != 0,
+                        Math.Min(.25, Time.unscaledDeltaTime));
+                else shipFx?.Hide(pair.Key);
             }
             var removed = new List<int>();
             foreach (var item in ships)
                 if (!game.Ships.ContainsKey(item.Key))
                 {
                     item.Value.gameObject.SetActive(false);
+                    shipFx?.Hide(item.Key);
                     Destroy(item.Value.gameObject);
                     removed.Add(item.Key);
                 }

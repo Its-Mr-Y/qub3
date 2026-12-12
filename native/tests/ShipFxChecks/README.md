@@ -1,0 +1,5 @@
+# Ship FX checks
+
+Run source oracle `node native/tests/ShipFxChecks/source-fixtures.cjs /tmp/your-own-shipfx-fixtures.json`, then `dotnet run --project native/tests/ShipFxChecks/ShipFxChecks.csproj -- /tmp/your-own-shipfx-fixtures.json native/Unity/Assets/Resources/OriginalArt/catalog.json`.
+
+Original `_partA.js`, `_world.js` and `_partB.js` are executed in an inert VM with Three r187 and immutable exported original mesh input. The Unity-only pool and shader require Editor/player acceptance by the lead; these portable comparisons do not establish image parity. Geometry creation is stubbed, not source geometry calculation, to keep the fixture focused on the exhaust socket. The fixture also executes original six achievement-particle shape transforms and all source trail color recipes. `node native/tests/ShipFxChecks/lifecycle.cjs` checks current lifecycle ordering and twelve semantic wrong-variant controls. `node native/tests/ShipFxChecks/mutants.cjs /tmp/your-own-shipfx-output` builds scratch altered rule variants and must reject all seven. Neither checker claims shader pixel/ribbon/audio parity.
