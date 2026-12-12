@@ -27,7 +27,11 @@ namespace Qub3.Native
         };
         JObject profile,
             book,
-            receipt;
+            receipt,
+            guideProfile;
+        // Exact full pubProf guide fields plus accepted cg deltas; unlike Profile's backwards-compatible merge,
+        // an absent field on a fresh full profile cannot inherit stale first-outing progress.
+        public JObject GuideProfile => guideProfile == null ? null : (JObject)guideProfile.DeepClone();
         public JObject Profile => profile == null ? null : (JObject)profile.DeepClone();
         public JObject Book => book == null ? null : (JObject)book.DeepClone();
         public JObject Receipt => receipt == null ? null : (JObject)receipt.DeepClone();
@@ -45,7 +49,7 @@ namespace Qub3.Native
 
         public void Reset()
         {
-            profile = book = receipt = null;
+            profile = book = receipt = guideProfile = null;
             Liveries = AccountLiveries = null;
             EquippedLivery = null;
             Supported = PendingTrade = PendingRequest = false;
@@ -85,7 +89,7 @@ namespace Qub3.Native
                 Count(p.Value, p.Name);
         }
 
-        void Data(JObject source)
+        void Data(JObject source, bool full)
         {
             ValidateCounts(source, "cargo");
             ValidateCounts(source, "vault");
@@ -98,6 +102,11 @@ namespace Qub3.Native
                 if (field.Name != "t" && field.Name != "receipt")
                     next[field.Name] = field.Value.DeepClone();
             profile = next;
+            if (full) guideProfile = (JObject)source.DeepClone();
+            else if (guideProfile != null)
+                foreach (var field in source.Properties())
+                    if (field.Name != "t" && field.Name != "receipt")
+                        guideProfile[field.Name] = field.Value.DeepClone();
             TradeSequence = seq;
             EquippedLivery = (string)profile["equippedLivery"] ?? EquippedLivery;
             Revision++;
@@ -109,7 +118,7 @@ namespace Qub3.Native
             switch (t)
             {
                 case "welcome":
-                    Data((JObject)message["prof"]);
+                    Data((JObject)message["prof"], true);
                     AccountLiveries = message["acct"]?["testerLiveries"] is JArray owned
                         ? (JArray)owned.DeepClone()
                         : new JArray();
@@ -118,11 +127,11 @@ namespace Qub3.Native
                         : new JArray();
                     break;
                 case "prof":
-                    Data((JObject)message["prof"]);
+                    Data((JObject)message["prof"], true);
                     PendingRequest = false;
                     break;
                 case "cg":
-                    Data(message);
+                    Data(message, false);
                     if (message["receipt"] is JObject r)
                     {
                         ValidateCounts(r, "items");

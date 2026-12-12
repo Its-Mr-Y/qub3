@@ -54,7 +54,7 @@
   "native/Unity/Assets/QUB3/Core/SourceMiningCatalog.cs": "a9ebad83a018601f55e02fe84d546e57f34eea5362ba6f04f80b6eacdb2c99f4",
   "native/Unity/Assets/QUB3/Core/SourceNoticeLayout.cs": "0fab080cd3b3e26d5c10bc1dbaeb4b4004c31ceba4cbf3ab10b64de1180110fc",
   "native/Unity/Assets/QUB3/Core/SourceNoticeState.cs": "00b0e1a1eb268c352e59ad44cbf06d21b7d03de1149d4c1b7f6d0a75dc2094c0",
-  "native/Unity/Assets/QUB3/Core/Station.cs": "491397a511a97e1cab4b7bd49eee7e37339f10d48e920dce95d03367a498891b",
+  "native/Unity/Assets/QUB3/Core/Station.cs": "d75e6fa3e2e72cf08407c116126c3a090b46ad087c8e75400e404bbf63691dc4",
   "native/Unity/Assets/QUB3/Core/TargetHudGeometry.cs": "68391e49f577641d7ba542fe4a4e3ef5a31a39c7df43009cbf1b91f7d56c0ed5",
   "native/Unity/Assets/QUB3/Core/TargetPolicy.cs": "d5cab694926627b66296621dac0431b2992c7ec7662e7aeb15f202d25fac5087",
   "native/Unity/Assets/QUB3/Core/ThrottleInput.cs": "5346f7323af0b86675f967438607e731969571975a99024c9dbc61021f457772",
@@ -76,5 +76,7 @@
   "fragment: server frame order": "bdcdd7084171ec32febcdf941957cd7d65c08ca354743f05ddee8c610868165c",
   "fragment: server respawn": "abc01428a97e9938b7c30cb4ad46697298e7bd783d1af1709a1c07e4ec0545ab",
   "fragment: server ticking": "83daaf979656607e007c346f89a4785fb93bf088857cda9a2fada89b78754205",
-  "native/Unity/Assets/QUB3/Core/MiningSmokeAdmission.cs": "382d03110dffc544ae4540b84956f0df57dd52d20a3c4c16fcb5e293f4a70128"
+  "native/Unity/Assets/QUB3/Core/MiningSmokeAdmission.cs": "382d03110dffc544ae4540b84956f0df57dd52d20a3c4c16fcb5e293f4a70128",
+  "native/Unity/Assets/QUB3/Core/FirstOutingGuide.cs": "fa84a86a1f64c1667039a74923651f251236de175542fb47a2fb157b38322e81",
+  "native/Unity/Assets/QUB3/Core/FirstOutingRoute.cs": "bd4d027388191ed514ea184a062e65739ec827c24781595f7eed1c6900c3bce5"
 }

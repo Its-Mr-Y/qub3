@@ -104,6 +104,7 @@ namespace Qub3.UnityClient
         CombatSfxVoice combatSfx;
         public CombatSfxVoice CombatAudio => combatSfx;
         StationUI stationUI;
+        NativeFirstOuting firstOuting;
         SectorRiskPanel riskPanel;
         public SectorRiskPanel Risks => riskPanel;
         public StationUI Services => stationUI;
@@ -162,6 +163,7 @@ namespace Qub3.UnityClient
             sound = gameObject.AddComponent<EngineAudio>();
             metrics = gameObject.AddComponent<NativeMetrics>();
             stationUI = gameObject.AddComponent<StationUI>();
+            firstOuting = gameObject.AddComponent<NativeFirstOuting>();
             settings = new NativeSettingsPanel(view, GetComponent<NativeSoundtrack>());
             hud = gameObject.AddComponent<NativeHUD>();
             accounts.User = user;
@@ -932,10 +934,12 @@ namespace Qub3.UnityClient
                         && pad.dpad.down.wasPressedThisFrame
                     );
                 if (up || down) menuFocusRequested = true;
+                int menuCount = firstOuting != null && firstOuting.WorkshopAction(game) ? 4 : 3;
+                if (selected >= menuCount) selected = 0;
                 if (up)
-                    selected = (selected + 2) % 3;
+                    selected = (selected + menuCount - 1) % menuCount;
                 if (down)
-                    selected = (selected + 1) % 3;
+                    selected = (selected + 1) % menuCount;
                 if (
                     (k?.enterKey.wasPressedThisFrame ?? false)
                     || (pad?.buttonSouth.wasPressedThisFrame ?? false)
@@ -948,6 +952,8 @@ namespace Qub3.UnityClient
                     }
                     else if (selected == 1)
                         Reconnect();
+                    else if (selected == 3)
+                        OpenJourneyWorkshop();
                     else
                     {
                         settings.OpenPanel();
@@ -1461,6 +1467,14 @@ namespace Qub3.UnityClient
             }
         }
 
+        void OpenJourneyWorkshop()
+        {
+            if (firstOuting == null || !firstOuting.WorkshopAction(game) || !FlightControlsReady) return;
+            menu = false;
+            ResetInput();
+            stationUI.ShowPage(2); // Native Workshop page; no transaction or local reward.
+        }
+
         void OnGUI()
         {
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -1607,6 +1621,7 @@ namespace Qub3.UnityClient
                 // heading-only box to 33px after that check. Never drop zero-gate heading.
                 sectorNavigation.Draw(new Rect((float)nav.Bounds.X, (float)nav.Bounds.Y,
                     (float)nav.Bounds.Width, Mathf.Max(48f, (float)nav.Bounds.Height)), navigationVisible);
+            firstOuting?.DrawFlight(this, navigationVisible);
             if (!IsOverlayOpen)
                 view.Labels(game, hud != null ? hud.SelectedProjectedLabelId() : -1);
             if (!string.IsNullOrEmpty(error))
@@ -1644,6 +1659,8 @@ namespace Qub3.UnityClient
                     menuSelectionMeasured = false;
                 }
                 GUILayout.Label(menuMessage, NativeFonts.ForText(small, menuMessage));
+                if (!hostFailed && !game.Fatal)
+                    firstOuting?.DrawMenu(game, session != null && session.Connected);
                 var rimReceipt = !hostFailed && !game.Fatal
                     ? NativeRimLossMenu.For(game, StationUI.Catalog) : null;
                 if (rimReceipt != null)
@@ -1683,6 +1700,9 @@ namespace Qub3.UnityClient
                     }
                     MeasureMenuSelection(2);
                 }
+                if (!game.Fatal && !hostFailed && firstOuting != null
+                    && firstOuting.DrawWorkshopButton(game, selected == 3, OpenJourneyWorkshop))
+                    MeasureMenuSelection(3);
                 if (GUILayout.Button(view.Cockpit ? "CHASE CAMERA" : "COCKPIT CAMERA", button))
                 {
                     settings.SetCockpit(!view.Cockpit);
