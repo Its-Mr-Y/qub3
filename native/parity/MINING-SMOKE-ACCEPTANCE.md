@@ -83,6 +83,9 @@ Haven seed is deterministic, but the fixture never replaces the server's field.
    tools, mining levels, all ore, visual approval or parity. `passed:false`
    includes a fixed refusal reason; do not edit it into a pass.
 
+The normal Hub→Haven gate flight and its initial geometry share the **same 205 s**
+Gate-phase clock. Hub initial readiness stays 70 s; other non-Gate readiness stays
+35 s; neither changes Game input admission, world guards or server authority.
 The maximum wall-clock run is **475 s** (including original Hub→Haven gate and
 reconnect). If native player or world fails, screenshots are absent, or no
 reachable natural ferrite candidate passes all source checks, report the failure

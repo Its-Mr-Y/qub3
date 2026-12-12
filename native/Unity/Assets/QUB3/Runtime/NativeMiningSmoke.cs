@@ -18,7 +18,9 @@ namespace Qub3.UnityClient
     public sealed class NativeMiningSmoke : MonoBehaviour
     {
         enum Phase { Hub, Gate, Select, Approach, Aim, Hold, Receipt, Reconnect, Done }
-        const double Limit = 475;
+        const double Limit = 475, GateLimit = 205;
+        static double ReadinessLimit(Phase current) => current == Phase.Hub ? 70
+            : current == Phase.Gate ? GateLimit : 35;
         readonly List<V3> route = new List<V3>();
         readonly JArray checks = new JArray(), samples = new JArray(), captures = new JArray();
         NativeApp app;
@@ -237,11 +239,23 @@ namespace Qub3.UnityClient
                 ["spawn"] = g.Predictor.Spawn, ["ownShipPresent"] = g.Ships.ContainsKey(g.You),
             };
         }
+        // Passive host presentation diagnostics only; no input permission, fallback or outcome.
+        JObject ObservedScopeFacts(Game g)
+        {
+            var facts = ScopeFacts(g);
+            facts["flightControlsReady"] = app?.FlightControlsReady;
+            facts["visualReady"] = app?.View?.VisualReady;
+            facts["geometryCompleted"] = app?.View?.InitialGeometryCompleted;
+            facts["geometryTotal"] = app?.View?.InitialGeometryTotal;
+            facts["loadingPhase"] = app != null ? app.Loading.Snapshot.Phase.ToString() : null;
+            facts["loadingReady"] = app?.Loading.Snapshot.IsReady;
+            return facts;
+        }
         void Sample(Game g)
         {
             if (Now - sampled < .45 || samples.Count >= 400) return;
             sampled = Now;
-            latestScopeFacts = ScopeFacts(g);
+            latestScopeFacts = ObservedScopeFacts(g);
             samples.Add(new JObject { ["seconds"] = Now - started, ["phase"] = phase.ToString(),
                 ["sector"] = g.Sector, ["generation"] = g.Generation, ["mid"] = g.MatchMid,
                 ["worldEpoch"] = g.WorldEpoch, ["spawn"] = g.Predictor.Spawn,
@@ -268,7 +282,7 @@ namespace Qub3.UnityClient
                     Capture("reconnect"); Finish(true, "accepted-ferrite-vx-profile-cg-ack-reconnect"); return;
                 }
                 if (g == null || !g.Session.Connected || !app.FlightControlsReady || !g.World.Ready)
-                { Require(Now - entered < (phase == Phase.Hub ? 70 : 35), "match-world-or-flight-not-ready"); return; }
+                { Require(Now - entered < ReadinessLimit(phase), "match-world-or-flight-not-ready"); return; }
                 Require(!g.Fatal && g.MiningSupported && g.Session.RequestedMinor == 7 && g.LocalAlive
                     && !app.IsOverlayOpen, "not-negotiated-7-or-not-alive");
                 Subscribe(g); Sample(g);
@@ -289,7 +303,7 @@ namespace Qub3.UnityClient
                 }
                 if (phase == Phase.Gate)
                 {
-                    Require(Now - entered < 205, "ordinary-haven-gate-timeout");
+                    Require(Now - entered < GateLimit, "ordinary-haven-gate-timeout");
                     if (g.Sector == "hub") { Require(g.MatchMid == hubMid, "hub-mid-changed"); return; }
                     Require(g.Sector == "haven" && g.PilotId == pilot && g.MatchMid != hubMid
                         && MiningSmokeAdmission.TryTake(g, out _), "haven-arrival-fit-or-world-refused");
@@ -362,7 +376,7 @@ namespace Qub3.UnityClient
         {
             if (done) return;
             done = true; passed = success && errors == 0; failure = reason;
-            latestScopeFacts = ScopeFacts(app?.CurrentGame);
+            latestScopeFacts = ObservedScopeFacts(app?.CurrentGame);
             try
             {
                 if (!string.IsNullOrEmpty(captureDir))
