@@ -20,6 +20,9 @@ namespace Qub3.Native
     public sealed class RemoteShip
     {
         public int Id, Team; // Exact nonnegative authoritative info.team; never a float/bool cast.
+        // Scoped accepted-data observability only; no wire or actor authority.
+        public long AdmissionOrder { get; internal set; }
+        public long MotionRevision { get; internal set; }
         public bool Hidden; // Enemy cloak: never interpolate blanked wire coordinates.
         public int? SnapshotFlags; // Latest typed row, never delayed pose flags.
         // Bound to the exact admitted actor instance/world and its latest spawn lifecycle.
@@ -170,6 +173,12 @@ namespace Qub3.Native
         // Renderer should update this single cell rather than rebuilding a 100-body sector.
         public event Action<int, int, bool> VoxelChanged;
         readonly List<Command> batch = new List<Command>();
+        long nextAdmissionOrder;
+        // Opt-in targeting executes AFTER the unchanged Step admission gate.
+        public Func<Command, Command> TargetStep;
+        public Func<int> TargetForWire;
+        // Original browser invalidation observation, before a later snapshot can erase it.
+        public event Action<RemoteShip> AdvisoryRemoteEngineOff;
         // A browser frame interpolates remote actors once, BEFORE local fixed steps.
         // Reconciliation inside Pump sees the LAST frame's interpolated actor pose.
         // Capture is explicit: caller invokes it after Pump and before any Step this frame.
@@ -364,6 +373,7 @@ namespace Qub3.Native
 
         static void InvalidateRemoteMotion(RemoteShip ship)
         {
+            ++ship.MotionRevision;
             ship.SnapshotFlags = null;
             foreach (var sample in ship.Samples)
             {
@@ -653,7 +663,11 @@ namespace Qub3.Native
                                 ship.Hidden = true;
                                 continue; // Browser does not buffer the zeroed enemy-cloak pose.
                             }
-                            if (ship.Hidden) ship.Samples.Clear(); // Reappearing actor starts at real pose.
+                            // Browser engine-off clears target/lock immediately for a visible row,
+                            // even when another engine-on snapshot arrives in this same Pump.
+                            if (row[13].Type == JTokenType.Integer && (flags & 4096) != 0)
+                                AdvisoryRemoteEngineOff?.Invoke(ship);
+                            if (ship.Hidden) { ++ship.MotionRevision; ship.Samples.Clear(); } // Reappearing actor starts at real pose.
                             ship.Hidden = false;
                             ship.Add(
                                 new RemoteSample
@@ -926,6 +940,7 @@ namespace Qub3.Native
             var s = new RemoteShip
             {
                 Id = SectorTravelSupported ? WireInteger(j["id"]) : (int)j["id"],
+                AdmissionOrder = ++nextAdmissionOrder,
                 Team = team,
                 Name = (string)j["name"],
                 ScopeGeneration = Generation,
@@ -1006,6 +1021,7 @@ namespace Qub3.Native
         {
             if (!Playing || !Session.Connected || !LocalAlive)
                 return;
+            if (TargetStep != null) command = TargetStep(command); // admitted, source-ordered picker/lead before prediction
             // The ONLY drain: after real Step admission, never before or during Flush.
             command.SkillMask = SkillRequestsSupported ? SkillEdges.Consume(SkillScope) << 2 : 0;
             command.GearDown &= DockingSupported;
@@ -1038,9 +1054,8 @@ namespace Qub3.Native
                     ["c"] = commands,
                 };
             if (!SectorTravelSupported) input.Remove("mid");
-            // No native target picker/lead yet. Explicit 0 clears a prior lock on Node.
-            // Never reuse a stale row-19 target or assume optional row-22 actor data.
-            if (CombatFireSupported) input["tg"] = CombatAim.NoSelectedTarget;
+            // Opt-in same-scope picker only. No row-19 or row-22 target inference.
+            if (CombatFireSupported) input["tg"] = TargetForWire?.Invoke() ?? CombatAim.NoSelectedTarget;
             Session.Send(input);
             batch.Clear();
         }

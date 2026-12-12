@@ -256,3 +256,14 @@ ten original and two extracted gameplay/recovery runs, all-supported-minor Core
 checks, runnable archive, software-GPU profiles and the retained independent
 extracted PCM refusal. Full native parity, real death/respawn and physical/platform
 acceptance remain incomplete; a functional player exit does not pass every gate.
+
+### Opt-in targeting source integration (no new player checkpoint)
+
+Explicit `--native-targeting` requests the existing combat-fire protocol1.4 and
+installs original-browser-local automatic selection, per-step two-slot lead/lock
+assist and post-step target/lead HUD on the current native Game/Runtime paths.
+Default and other non-targeting modes retain `tg:0`; Node still validates targets
+and owns hits/damage. [Targeting contract](parity/TARGETING-CONTRACT.md) and
+[installed all-Core / original-source checks](../tests/TargetChecks/README.md)
+record what was actually verified. No new Unity Editor/player/visual/latency or
+hardware acceptance is implied by this source-only continuation.

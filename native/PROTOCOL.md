@@ -184,10 +184,15 @@ weapons/heat/cooldowns, hits, damage and rewards remain authoritative.
 
 Minor4 `in.tg` admits only a nonnegative safe integer. Zero explicitly clears the
 old requested target; invalid values cannot replace it. The server still validates
-actual lock eligibility. The current native no-target firing lane sends **tg:0**:
-full target acquisition, lead/assist and lock HUD are not yet integrated. Mouse0
-and pad RT>0.35 request primary; Mouse2 and LT>0.35 request secondary. Current native
-nose aims are prediction-based presentation, not a hit/position authority.
+actual lock eligibility. Default and non-targeting lanes send **tg:0**. Explicit
+`--native-targeting` uses the original browser-local picker/lock and source-known
+per-slot lead on admitted fixed steps. Node still validates target IDs and
+owns all hit/lock/damage results.
+See [bounded targeting contract](parity/TARGETING-CONTRACT.md) for supported guns,
+unknown facts, frame ordering and unaccepted real player/latency/visual gates. Mouse0
+and pad RT>0.35 request primary; Mouse2 and LT>0.35 request secondary.
+Without a known selected target, native nose aims remain prediction-based
+presentation, not a hit/position authority.
 
 Accepted self `m.w` displays original seven fields
 `[heat0,heat1,overheatFlags,cd0,cd1,side0,side1]`; malformed values cannot partially

@@ -1,5 +1,6 @@
 using System;
 using Qub3.Native;
+using Qub3.TargetProposal;
 using UnityEngine;
 
 namespace Qub3.UnityClient
@@ -221,6 +222,29 @@ namespace Qub3.UnityClient
             Stroke(new Vector2(cx, cy + 20), new Vector2(cx, cy + 27), Ink);
         }
 
+        // Browser-local advisory only. Never show a fabricated shield, damage percentage,
+        // lock or lead when their accepted/source-local inputs are absent.
+        void TargetReadout(Game game, float scale, float w, float h)
+        {
+            var frame=app.TargetFrame;
+            if(frame == null || !frame.FrameKnown || !(frame.SelectionIdentity is TargetActor actor)
+                || actor.Alive != true || actor.Hidden || !game.Ships.TryGetValue(actor.Id,out var ship)) return;
+            Box(new Rect(w-320, h-268, 300, 56));
+            Label(new Rect(w-311,h-264,282,23), ship.Name ?? "TARGET", text);
+            Label(new Rect(w-311,h-240,282,20),
+                frame.LockInputsKnown ? (frame.LockedId == actor.Id ? "LOCKED" :
+                    "LOCK " + Math.Round(frame.LockProgress*100).ToString() + "%") : "LOCK UNKNOWN", tiny);
+            var cam=app.View?.FlightCamera;
+            if (!cam || !frame.LeadPosition.HasValue) return;
+            var point=cam.WorldToScreenPoint(app.View.Relative(frame.LeadPosition.Value));
+            if(point.z<=0 || point.x<0 || point.x>Screen.width || point.y<0 || point.y>Screen.height) return;
+            var p=new Vector2(point.x/scale,h-point.y/scale);
+            Stroke(p+new Vector2(0,-7),p+new Vector2(7,0),Enemy);
+            Stroke(p+new Vector2(7,0),p+new Vector2(0,7),Enemy);
+            Stroke(p+new Vector2(0,7),p+new Vector2(-7,0),Enemy);
+            Stroke(p+new Vector2(-7,0),p+new Vector2(0,-7),Enemy);
+        }
+
         void Card(Rect rect, string heading, string body)
         {
             Box(rect);
@@ -360,6 +384,7 @@ namespace Qub3.UnityClient
                 cockpit
             );
             Reticle(cx, h * .5f);
+            TargetReadout(game, scale, w, h);
             if (game.LocalAlive)
             {
                 // Source G.cur is local input presentation, not a network-authority field.

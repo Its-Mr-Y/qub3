@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Qub3.Native;
+using Qub3.Native.ProposedTargetAdapter;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -30,6 +31,7 @@ namespace Qub3.UnityClient
         public WorldView View => view;
         public bool SettingsOpen => settings != null && settings.Open;
         public Command LastCommand { get; private set; }
+        public AdvisoryResult TargetFrame => nativeTargetingRequested && !IsOverlayOpen ? targetAdapter?.ReadFrameResult() : null;
         public double FlightCursorX => flightInput.CursorX;
         public double FlightCursorY => flightInput.CursorY;
         public bool SmokeMode;
@@ -62,7 +64,10 @@ namespace Qub3.UnityClient
             hostFailed,
             nativeSectorsRequested,
             nativeCombatRequested,
-            nativeSkillsRequested;
+            nativeSkillsRequested,
+            nativeTargetingRequested;
+        ProposedTargetAdapter targetAdapter;
+        long targetFrameNumber;
         bool skillPadUpConsumed, skillPadLeftConsumed;
         World builtWorld;
         int loadingGeneration = -1;
@@ -150,9 +155,10 @@ namespace Qub3.UnityClient
             int serverArg = Array.IndexOf(args, "--native-server");
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
+            nativeTargetingRequested = Array.IndexOf(args, "--native-targeting") >= 0;
             nativeSkillsRequested = Array.IndexOf(args, "--native-skills") >= 0
                 || Array.IndexOf(args, "--native-skills-smoke") >= 0;
-            nativeCombatRequested = nativeSkillsRequested || Array.IndexOf(args, "--native-combat") >= 0
+            nativeCombatRequested = nativeTargetingRequested || nativeSkillsRequested || Array.IndexOf(args, "--native-combat") >= 0
                 || Array.IndexOf(args, "--native-combat-smoke") >= 0;
             if (nativeCombatRequested) combatSfx = gameObject.AddComponent<CombatSfxVoice>();
             nativeSectorsRequested =
@@ -343,10 +349,14 @@ namespace Qub3.UnityClient
                     error =
                         "Pilot naming is blocked on native protocol 1.2. Use the browser to name this pilot.";
 
+                targetAdapter?.Dispose();
                 game = new Game(session, stationUI.CatalogHash);
                 sourceNotices = new NativeSourceNoticeBridge(game, () => stationUI != null && stationUI.Open);
                 game.NoticeAccepted += OnNoticeAccepted;
                 game.LeftAccepted += OnLeftAccepted;
+                if (nativeTargetingRequested)
+                    targetAdapter = new ProposedTargetAdapter(game, g =>
+                        ProposedBrowserTargetFacts.TryResolve(g, out var facts, out _) ? facts : null);
                 game.WorldLoading += OnWorldLoading;
                 game.MatchAccepted += OnMatchAccepted;
                 game.CombatSoundAccepted += OnCombatSound;
@@ -368,6 +378,8 @@ namespace Qub3.UnityClient
                 if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
                 sourceNotices?.Retire();
                 sourceNotices = null;
+                targetAdapter?.Dispose();
+                targetAdapter = null;
                 game = null;
                 combatSfx?.ResetVoices();
             }
@@ -870,6 +882,7 @@ namespace Qub3.UnityClient
                 engineOff = !engineOff;
             if (!game.Playing || hostFailed)
             {
+                targetAdapter?.Suspend();
                 game.SkillEdges.Clear();
                 ResetInput();
                 accumulator = 0;
@@ -906,6 +919,12 @@ namespace Qub3.UnityClient
                 && !SettingsOpen
                 && !riskInput
                 && (stationUI == null || !stationUI.Open);
+            // Same captured unrounded frame clock as WorldView; interpolation precedes
+            // every admitted Step. Never acquire or send a target through an overlay.
+            if (nativeTargetingRequested && game.CombatFireSupported && enabled)
+                targetAdapter.CaptureAfterPump(++targetFrameNumber, remoteFrameSeconds);
+            else
+                targetAdapter?.Suspend();
             // Free-flight collection only; Game.Step/prediction, positive-seq ACK drain,
             // sector readiness, risk, UI, authority and engine m/s hooks stay unchanged.
             FreeFlightCommandAxes axes = flightInput.Poll(
@@ -921,6 +940,7 @@ namespace Qub3.UnityClient
                 // Browser pointerlockchange releases on a formerly locked exit.
                 menu = true;
                 enabled = false;
+                targetAdapter?.Suspend();
                 axes = default(FreeFlightCommandAxes);
             }
             // The pad View+Up engine chord owns Up; dock services own F/Y. R is
@@ -1068,9 +1088,12 @@ namespace Qub3.UnityClient
                         accumulator -= Flight.Step;
                     }
                 }
+                if (targetAdapter != null && enabled && game.CombatFireSupported)
+                    targetAdapter.CompleteAfterSteps(targetFrameNumber, dt);
             }
             catch (Exception e)
             {
+                targetAdapter?.Suspend();
                 error = e.Message;
                 Reconnect();
             }
@@ -1131,6 +1154,7 @@ namespace Qub3.UnityClient
             error = "";
             OnWorldLoading();
             sourceNotices?.Retire();
+            targetAdapter?.Suspend();
             game?.Reconnect();
             ResetInput();
             engineOff = gearDown = false;
@@ -1525,6 +1549,8 @@ namespace Qub3.UnityClient
             }
             network = null;
             session = null;
+            targetAdapter?.Dispose();
+            targetAdapter = null;
             game = null;
             view.Clear();
             Loading.Clear();
@@ -1550,6 +1576,7 @@ namespace Qub3.UnityClient
             flightInput.Detach();
             if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
+            targetAdapter?.Dispose();
             combatSfx?.ResetVoices();
             session?.Dispose();
         }
