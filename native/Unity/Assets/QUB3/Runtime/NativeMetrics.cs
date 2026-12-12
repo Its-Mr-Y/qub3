@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Profiling;
 
@@ -11,6 +12,8 @@ namespace Qub3.UnityClient
     public sealed class NativeMetrics : MonoBehaviour
     {
         StreamWriter writer;
+        ProfilerRecorder mainThread,
+            renderThread;
         readonly FrameTiming[] timings = new FrameTiming[1];
         long inputStamp,
             received,
@@ -21,6 +24,8 @@ namespace Qub3.UnityClient
         {
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "--profile-native") < 0)
                 return;
+            mainThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread", 1);
+            renderThread = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Render Thread", 1);
             var dir = Path.Combine(Application.persistentDataPath, "profiles");
             Directory.CreateDirectory(dir);
             writer = new StreamWriter(
@@ -37,7 +42,7 @@ namespace Qub3.UnityClient
                     + SystemInfo.graphicsDeviceName
             );
             writer.WriteLine(
-                "elapsed_s,frame_ms,cpu_frame_ms,gpu_frame_ms,unity_allocated_bytes,process_working_set_bytes,received_bytes,sent_bytes,correction_m,sample_to_lateupdate_ms"
+                "elapsed_s,frame_ms,cpu_frame_ms,gpu_frame_ms,unity_allocated_bytes,process_working_set_bytes,received_bytes,sent_bytes,correction_m,sample_to_lateupdate_ms,main_thread_ms,render_thread_ms"
             );
             UnityEngine.Debug.Log(
                 "Native metrics: " + dir + ". No console or hardware latency claim."
@@ -109,7 +114,19 @@ namespace Qub3.UnityClient
                     correction.ToString("F6", CultureInfo.InvariantCulture),
                     double.IsNaN(latency)
                         ? "NA"
-                        : latency.ToString("F4", CultureInfo.InvariantCulture)
+                        : latency.ToString("F4", CultureInfo.InvariantCulture),
+                    mainThread.Valid && mainThread.LastValue > 0
+                        ? (mainThread.LastValue / 1000000.0).ToString(
+                            "F4",
+                            CultureInfo.InvariantCulture
+                        )
+                        : "NA",
+                    renderThread.Valid && renderThread.LastValue > 0
+                        ? (renderThread.LastValue / 1000000.0).ToString(
+                            "F4",
+                            CultureInfo.InvariantCulture
+                        )
+                        : "NA"
                 )
             );
             if (Time.frameCount % 120 == 0)
@@ -119,6 +136,8 @@ namespace Qub3.UnityClient
         void OnDestroy()
         {
             writer?.Dispose();
+            mainThread.Dispose();
+            renderThread.Dispose();
         }
     }
 }

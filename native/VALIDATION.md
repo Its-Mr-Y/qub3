@@ -1,5 +1,9 @@
 # Native validation — December 11, 2026
 
+**Current addendum:** [real Linux Unity build and faithful-art results](evidence/faithful-linux/REPORT.md). The initial validation below is retained as historical evidence: its “no Unity installed/no Linux player” statements were true before the user supplied the licensed Linux Editor. Windows, hardware-performance and full-feature acceptance are still incomplete.
+
+## Initial preview validation (superseded where noted)
+
 ## Delivery classification
 
 **Partial implementation; playable Windows Unity milestone is blocked, not complete.** A real Windows x64 C# console checker was built and executed; this is **not the Unity game**. Unity Runtime/Editor source has been syntax-checked/formatted, but has not been imported/compiled by Unity, rendered, heard, controlled or profiled on physical hardware. No native game executable or desktop/console compatibility certification is claimed.

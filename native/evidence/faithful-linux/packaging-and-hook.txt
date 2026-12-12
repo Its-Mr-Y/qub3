@@ -1,0 +1,63 @@
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+✔ staged checks reject partial formatting/build inputs and preserve unrelated edits (1001.879211ms)
+✔ committed artifact excludes every protected file (9559.540677ms)
+Bundle smoke passed: 931635662c51b26423ed37ecea6e07a903ed81f9, 04bc81370a, 65 files
+✔ committed runtime archive boots with real authentication and matching public assets (24147.235727ms)
+✔ the private probe route resolves only the configured HTTPS hostname (7.936444ms)
+✔ Proxmox transport targets only the explicit container and cleans up host uploads (2.714967ms)
+✔ reject traversal, secret paths, absolute paths and links (10.682161ms)
+✔ approval and runtime drift fail before stopping the service (52.216083ms)
+✔ tampered artifact fails before service operations (9.491724ms)
+✔ transport sidecars cannot authorize protected or traversing archive parents (9.131427ms)
+✔ online players receive warning and countdown before stop; successful deployment preserves data (441.768484ms)
+✔ warning failure and late joins prevent restart (27.19038ms)
+✔ failed startup restores code/removes new files while preserving newer player data (618.223694ms)
+✔ players remaining after warning or joining during backup prevent stopping (62.491789ms)
+✔ protected-file drift and disk exhaustion during countdown abort before backup or stop (69.465135ms)
+✔ unclean shutdown never installs candidate files (39.446067ms)
+✔ protected files and external trees survive installation and failed-health rollback byte for byte (892.067782ms)
+✔ manifests and rollback metadata cannot authorize protected paths (246.611005ms)
+✔ low disk space and unreadable service-user dependencies abort before stop or backup (16.899398ms)
+✔ adapter reports df and runs require three from the live root as qub3 (5.591102ms)
+✔ dependency check runs after installation and before restart; failure restores code (505.589736ms)
+✔ restart loops trigger rollback and failed recovery is recorded (256.064068ms)
+✔ missing monitor filter and protected-directory targets fail closed (7.787589ms)
+✔ failed post-start HTTP health automatically restores and restarts the backup (99.190871ms)
+✔ root-only umask cannot create unreadable runtime files or directories (65.061549ms)
+✔ manual rollback validates backup before stop and preserves current saves (77.617349ms)
+✔ manual rollback rejects unclean shutdown and restores service without overwriting code (39.27023ms)
+✔ successful explicit restart accepts reset historical restart count (38.908548ms)
+✔ a process replacement during verification triggers code recovery (60.14389ms)
+✔ release identity detects modified and missing files without returning filenames (22.53981ms)
+✔ missing release is development; malformed, unsafe and unreadable manifests fail closed (13.908288ms)
+✔ release scans share in-flight work, cache results and refresh after TTL (6.557499ms)
+From /tmp/qub3-main-gate-EhGJ1J/origin
+ * branch            main       -> FETCH_HEAD
+From /tmp/qub3-main-gate-EhGJ1J/origin
+ * branch            main       -> FETCH_HEAD
+From /tmp/qub3-main-gate-EhGJ1J/origin
+ * branch            main       -> FETCH_HEAD
+From /tmp/qub3-main-gate-EhGJ1J/origin
+ * branch            main       -> FETCH_HEAD
+   ce5ab74..42163f7  main       -> origin/main
+✔ release checks refuse files through symlinked directories (4.166824ms)
+✔ main gate rejects missing credentials, stale main, non-main CI and latest failed/pending runs (9.65993ms)
+✔ checkout gate fetches origin and rejects dirty, ahead and behind worktrees (311.210316ms)
+✔ shipping requires exact archive members, matching manifests and a successful preparation receipt (264.530911ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34165.333046

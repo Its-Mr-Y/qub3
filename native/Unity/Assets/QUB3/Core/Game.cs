@@ -15,6 +15,11 @@ namespace Qub3.Native
     public sealed class RemoteShip
     {
         public int Id;
+        public JObject Loadout;
+        public string Npc,
+            Livery;
+        public int Hp,
+            HpMax;
         public string Name,
             Hull;
         public readonly List<RemoteSample> Samples = new List<RemoteSample>();
@@ -75,7 +80,15 @@ namespace Qub3.Native
         public int Hp,
             Shield;
         public double LastMessage;
-        public JArray Whale;
+        double serverTime,
+            serverReceived;
+
+        public double ServerMilliseconds(double now) =>
+            serverTime > 0
+                ? serverTime + (now - serverReceived) * 1000
+                : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        public JObject Whale;
         public event Action WorldChanged;
         readonly List<Command> batch = new List<Command>();
 
@@ -173,7 +186,7 @@ namespace Qub3.Native
                             Predictor.State.Metadata((JObject)m["nativeFlight"]);
                         }
                     }
-                    Whale = m["whale"] as JArray;
+                    Whale = m["whale"] as JObject;
                     break;
                 case "nw":
                     World.Read(m);
@@ -192,11 +205,22 @@ namespace Qub3.Native
                     }
                     break;
                 case "s":
-                    Whale = m["whale"] as JArray;
+                    if (m["ts"] != null)
+                    {
+                        serverTime = (double)m["ts"];
+                        serverReceived = now;
+                    }
+                    Whale = m["whale"] as JObject;
                     foreach (JArray row in (JArray)m["s"])
                     {
                         int id2 = (int)row[0],
                             flags = (int)row[13];
+                        if (Ships.TryGetValue(id2, out var stats))
+                        {
+                            stats.Hp = (int)row[11];
+                            if (stats.HpMax < stats.Hp)
+                                stats.HpMax = stats.Hp;
+                        }
                         if (id2 == You)
                         {
                             Hp = (int)row[11];
@@ -225,6 +249,21 @@ namespace Qub3.Native
                     {
                         if ((string)e[0] == "add")
                             AddShip((JObject)e[1], now);
+                        else if (
+                            (string)e[0] == "lo"
+                            && Ships.TryGetValue((int)e[1], out var updated)
+                        )
+                        {
+                            updated.Loadout = (JObject)e[2];
+                            updated.Hull = (string)e[2]["hull"];
+                        }
+                        else if (
+                            (string)e[0] == "livery"
+                            && Ships.TryGetValue((int)e[1], out var painted)
+                        )
+                        {
+                            painted.Livery = (string)e[2];
+                        }
                         else if ((string)e[0] == "rem")
                             Ships.Remove((int)e[1]);
                         else if ((string)e[0] == "sp" && (int)e[1] == You)
@@ -251,6 +290,9 @@ namespace Qub3.Native
             {
                 Id = (int)j["id"],
                 Name = (string)j["name"],
+                Loadout = (JObject)j["lo"],
+                Npc = (string)j["npc"],
+                Livery = (string)j["livery"],
                 Hull = (string)j["lo"]["hull"],
             };
             s.Add(

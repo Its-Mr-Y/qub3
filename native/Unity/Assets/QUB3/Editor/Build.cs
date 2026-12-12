@@ -29,6 +29,7 @@ namespace Qub3.UnityClient.Editor
 
         static void Run(BuildTarget target, string relative)
         {
+            VisualChecks.Run();
             // No web view, Electron, browser runtime or hosted game page is included.
             PlayerSettings.companyName = "QUB3";
             PlayerSettings.productName = "QUB3 Native Preview";
@@ -37,6 +38,7 @@ namespace Qub3.UnityClient.Editor
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.runInBackground = true;
             PlayerSettings.enableFrameTimingStats = true;
+            PlayerSettings.colorSpace = ColorSpace.Gamma;
             PlayerSettings.SetScriptingBackend(
                 UnityEditor.Build.NamedBuildTarget.Standalone,
                 ScriptingImplementation.Mono2x
@@ -59,12 +61,43 @@ namespace Qub3.UnityClient.Editor
                 AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]
             );
             var always = shaders.FindProperty("m_AlwaysIncludedShaders");
-            var standard = Shader.Find("Standard");
-            if (standard == null)
-                throw new Exception("Built-in Standard shader unavailable");
-            int index = always.arraySize;
-            always.InsertArrayElementAtIndex(index);
-            always.GetArrayElementAtIndex(index).objectReferenceValue = standard;
+            // Do not force all 16k Standard variants into this voxel renderer.
+            for (int i = always.arraySize - 1; i >= 0; i--)
+            {
+                var shader = always.GetArrayElementAtIndex(i).objectReferenceValue as Shader;
+                if (shader && shader.name == "Standard")
+                {
+                    always.DeleteArrayElementAtIndex(i);
+                    if (
+                        i < always.arraySize
+                        && always.GetArrayElementAtIndex(i).objectReferenceValue == null
+                    )
+                        always.DeleteArrayElementAtIndex(i);
+                }
+            }
+            foreach (
+                string name in new[]
+                {
+                    "QUB3/OriginalVertexLit",
+                    "QUB3/OriginalVertexGlow",
+                    "QUB3/OriginalSky",
+                }
+            )
+            {
+                var shader = Shader.Find(name);
+                if (!shader)
+                    throw new Exception("Missing required shader " + name);
+                bool found = false;
+                for (int i = 0; i < always.arraySize; i++)
+                    if (always.GetArrayElementAtIndex(i).objectReferenceValue == shader)
+                        found = true;
+                if (!found)
+                {
+                    int index = always.arraySize;
+                    always.InsertArrayElementAtIndex(index);
+                    always.GetArrayElementAtIndex(index).objectReferenceValue = shader;
+                }
+            }
             shaders.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
             string output =

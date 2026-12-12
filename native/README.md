@@ -1,10 +1,10 @@
 # QUB3 native Unity Hub preview — development only
 
-**Status: implemented Unity source plus a tested Windows-native C# networking/flight core; NOT a verified playable Unity build.** No Unity Editor/Hub or license is available on this workstation. Rendering, audio, physical input, Unity API compilation and real frame profiling remain unverified. `NativeChecks.exe` is a console checker, **not the game**. Do not distribute it as a playable vertical slice.
+**Status: a real Linux Unity development player now builds and passes disposable-server Hub sign-in → rendering → keyboard-event flight → same-pilot reconnect. Full game parity is NOT complete. Windows player build support is not installed.** See [current visual/player evidence](evidence/faithful-linux/REPORT.md), [feature checklist](parity/FEATURE-CHECKLIST.md) and [profiling](PROFILING.md). Earlier Windows C# checker results are not Windows game-build evidence.
 
 - Engine: Unity 6 LTS, project pinned to `6000.0.62f1`, built-in renderer, new Input System. There is no repository evidence to replace Unity with another engine. License/console terms require owner review.
 - Source baseline: reviewed GitHub main `2b67c77bc6be24b82cf0e39433f7974e25cbb277`, fetched December 11 through the workstation's configured Windows Git credentials. Existing dirty development work and launcher were not changed.
-- Branch: `dev/native-unity-slice-20261211`, [draft PR #27](https://github.com/Its-Mr-Y/qub3/pull/27) (do not merge; CI could not start due to account billing/spending restriction). Separate worktree `C:/Users/defyd/.codex/worktrees/qub3-native-unity/qub3`. Git worktree metadata was created under WSL; use WSL Git for this worktree.
+- Current branch: `dev/native-faithful-visuals-20261211`, based on `dev/native-unity-slice-20261211`, [draft PR #27](https://github.com/Its-Mr-Y/qub3/pull/27) (do not merge; CI could not start due to account billing/spending restriction). Separate worktree `C:/Users/defyd/.codex/worktrees/qub3-native-unity/qub3`. Git worktree metadata was created under WSL; use WSL Git for this worktree.
 - Node remains authoritative. No save/account migration, production access, main merge, deployment, Steam upload or console upload.
 - Native connections are intentionally **loopback-only** in `Session.cs`; real auth uses the existing account login/logout API. Native server negotiation is disabled unless `QUB3_NATIVE=1`. Neither of these development guards should be removed as part of packaging.
 
@@ -25,11 +25,44 @@ It stages source in a new OS temporary directory, clears inherited QUB3/mail/Ste
 
 Wait for `DISPOSABLE NATIVE PREVIEW` before connecting. Optional positional port selects a different game port; admin uses port + 1. Occupied ports fail rather than stopping any other process. Ctrl+C stops the helper's server and removes its own temporary files after process exit. Do not point this helper at production data or copy existing saves into it. A crash can leave its temporary directory; inspect/remove only that specific fixture directory after its processes have stopped.
 
-## Build the Unity Windows player (blocked here)
+## Build/run the verified Linux development slice
 
-1. Install Unity Hub and **Unity 6000.0.62f1** with Windows Build Support; activate an appropriate Unity license. This is a local game client, not the Electron launcher. Import `native/Unity`. Review Unity's generated package lock/settings and commit them after a real Editor import; they have not been fabricated here.
+Unity `6000.0.62f1` is installed as `unity-editor`, with Linux build support and an active license. Import and build have actually run. The real package lock, project settings and asset metadata are checked in. Install the pinned Node dependencies first.
+
+```bash
+# Start a NEW disposable server; use another unused port if necessary.
+node native/tools/local-server.cjs 18092
+# In a second shell, from the repository root:
+node native/tools/verify-original-art.cjs
+unity-editor -batchmode -nographics -quit -projectPath "$PWD/native/Unity" \
+  -executeMethod Qub3.UnityClient.Editor.Build.Linux -qub3Profile \
+  -logFile /tmp/qub3-linux-build.log
+native/Unity/Builds/Linux/QUB3-Native --native-server http://127.0.0.1:18092
+```
+
+Sign in with the synthetic fixture below; the client will never connect outside loopback. `-nographics` is for the **Editor build**, not for running the graphical player. This is a real native renderer, not an Electron/WebGL host.
+
+For opt-in development automation (virtual keyboard, **not physical-device acceptance**):
+
+```bash
+QUB3_NATIVE_CAPTURE_DIR="$PWD/native/artifacts/linux-smoke" \
+  native/Unity/Builds/Linux/QUB3-Native --native-server http://127.0.0.1:18092 \
+  --native-smoke --profile-native -screen-width 1280 -screen-height 720 -screen-fullscreen 0
+```
+
+The smoke fails on errors/exceptions, insufficient actual predicted movement/speed, wrong pilot or reconnect failure. It saves screenshots and synthetic state, then exits. Its virtual device explicitly ignores application focus **only in smoke mode**; normal play retains focus-loss braking. Linux player measurements here use llvmpipe software rendering, not a physical graphics card.
+
+### Faithful voxel art
+
+`node native/tools/export-original-art.cjs` deliberately regenerates native binary meshes and independent mesh/color references from the reviewed browser's exact generators. JavaScript executes offline in the export tool only; the player uses native C# geometry/material/shader code. All 16 hull voxel sets, 78 paint definitions, 9 engine colors, 6 Garden skins, capital/whale base models, original panoramas/stars and animated Hub subgraphs are retained. Exporting an asset does **not** mean its gameplay feature is implemented. See remaining visual defects in the report.
+
+`node native/tools/verify-original-art.cjs` rejects source/export drift. Every Unity build runs `VisualChecks.Run`: complete default-hull rendered-triangle positions, 251 source-derived sampled geometry/color cases and a centimeter-scale far-origin check. Reference JSON is under `Editor`, not shipped as game content.
+
+## Build the Unity Windows player (still blocked here)
+
+1. Install Unity Hub and **Unity 6000.0.62f1** with Windows Build Support; activate an appropriate Unity license. This is a local game client, not the Electron launcher. Import `native/Unity`. The Linux Editor-generated package lock/settings are now committed; validate the Windows module independently.
 2. Unity resolves Input System `1.11.2`, Newtonsoft JSON `3.2.1` and built-in modules from `Packages/manifest.json`. No browser runtime is used.
-3. Use **QUB3 → Build Windows native preview**. `Assets/QUB3/Editor/Build.cs` creates an empty bootstrap scene, includes the Standard shader, selects new Input System and builds a windowed Windows x64 Mono player. The bootstrap constructs native geometry/UI/audio at runtime. The first licensed import/build must validate API/package compatibility. This build script has not run here.
+3. Use **QUB3 → Build Windows native preview**. `Assets/QUB3/Editor/Build.cs` creates an empty bootstrap scene, includes the original-art shaders, selects new Input System and builds a windowed Windows x64 Mono player. The bootstrap constructs native geometry/UI/audio at runtime. The Linux build has validated API/package compatibility; Windows execution is still untested.
 4. Equivalent batch command (PowerShell; adjust the installed editor location):
 
 ```powershell
@@ -44,7 +77,7 @@ Sign in with the fixture account above. Expected acceptance path: native sign-in
 
 For a development profiling player, add `-qub3Profile` to the build command and launch the player with `--profile-native`. See [profiling](PROFILING.md).
 
-### Controls implemented in Unity source (not hardware-validated)
+### Controls (native keyboard-event path tested; physical peripherals not validated)
 
 | Keyboard | Controller |
 |---|---|
@@ -56,7 +89,7 @@ For a development profiling player, add `-qub3Profile` to the build command and 
 | O engine toggle | engine toggle not mapped yet |
 | Esc flight menu, R reconnect | Start menu, Back reconnect |
 
-Focus loss and opening the menu send neutral/brake commands; multiplayer simulation is never paused. Pad disconnection clears held throttle. The source implements a dead zone, native sign-in form, HUD, resume/reconnect/sign-out/quit controls and native procedural engine audio. Controller text entry, all-menu navigation, rebinding and accessibility remain incomplete. Current flight art is deliberately simplified; whale/cosmetics/audio soundtrack parity is not implemented.
+Focus loss and opening the menu send neutral/brake commands; multiplayer simulation is never paused. Pad disconnection clears held throttle. The source implements a dead zone, native sign-in form, HUD, resume/reconnect/sign-out/quit controls and native procedural engine audio. Controller text entry, all-menu navigation, rebinding and accessibility remain incomplete. Original voxel hulls, base whale/capital art, Hub and sky are now present. Full cockpit, livery/decal/gear/exhaust/trail/whale-animation/enhanced-VFX and soundtrack parity remain incomplete.
 
 ## Executable checks (available without Unity)
 
@@ -84,7 +117,7 @@ The framework-dependent Windows checker needs the .NET 8 runtime, already instal
 - `../native-protocol.cjs`, small opt-in additions to `../server.js`: version negotiation, authoritative flight metadata and chunked actual world geometry; browser wire behavior unchanged when not negotiated.
 - `Unity/Assets/QUB3/Core`: right-handed double-precision flight, exact Hub solid collision prediction, rewind/replay, real cookie account transport and bounded reconnect.
 - `Unity/Assets/QUB3/Runtime`: Unity renderer, keyboard/gamepad input, native IMGUI UI, AudioSource audio and frame capture.
-- `Unity/Assets/QUB3/Editor/Build.cs`: Windows/macOS/Linux build entry points, **unexecuted** here.
+- `Unity/Assets/QUB3/Editor/Build.cs`: Windows/macOS/Linux build entry points; Linux executed successfully, other targets not built.
 - `fixtures`: sanitized synthetic local WebSocket recording and movement golden data from the current browser `applyCmd` function (source hashes included). No auth cookie, password, pilot bearer token or real player data is recorded.
 - `tests/NativeChecks.csproj`: executable core parity, wire replay and live fixture smoke checks.
 - `tools`: disposable server, golden recording and profile reduction tools.

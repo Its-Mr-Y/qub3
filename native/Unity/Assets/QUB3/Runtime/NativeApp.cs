@@ -8,6 +8,9 @@ namespace Qub3.UnityClient
 {
     public sealed class NativeApp : MonoBehaviour
     {
+        public Game CurrentGame => game;
+        public WorldView View => view;
+        public bool SmokeMode;
         Session session;
         Game game;
         Task network;
@@ -26,7 +29,7 @@ namespace Qub3.UnityClient
         float throttle;
         int selected;
         bool hadPad;
-        Vector3 visual;
+        V3 visual;
         bool visualReady;
         long lastInput;
 
@@ -49,6 +52,23 @@ namespace Qub3.UnityClient
             view = gameObject.AddComponent<WorldView>();
             sound = gameObject.AddComponent<EngineAudio>();
             metrics = gameObject.AddComponent<NativeMetrics>();
+        }
+
+        void Start()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int serverArg = Array.IndexOf(args, "--native-server");
+            if (serverArg >= 0 && serverArg + 1 < args.Length)
+                endpoint = args[serverArg + 1];
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--native-smoke") >= 0)
+            {
+                SmokeMode = true;
+                password = "fixture-native-password";
+                gameObject.AddComponent<NativeSmoke>();
+                SignIn();
+            }
+#endif
         }
 
         async void SignIn()
@@ -156,6 +176,8 @@ namespace Qub3.UnityClient
                 || (pad?.selectButton.wasPressedThisFrame ?? false)
             )
                 Reconnect();
+            if (k?.vKey.wasPressedThisFrame ?? false)
+                view.Cockpit = !view.Cockpit;
             if ((k?.oKey.wasPressedThisFrame ?? false) && !menu)
                 engineOff = !engineOff;
             if ((k?.zKey.wasPressedThisFrame ?? false) && !menu)
@@ -168,7 +190,7 @@ namespace Qub3.UnityClient
                 return;
             }
             float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
-            bool enabled = focused && !menu;
+            bool enabled = (focused || SmokeMode) && !menu;
             float yaw = 0,
                 pitch = 0,
                 roll = 0,
@@ -268,14 +290,14 @@ namespace Qub3.UnityClient
                 Reconnect();
             }
             var state = game.Predictor.State;
-            Vector3 target = WorldView.Position(state.Position);
-            if (!visualReady || (target - visual).sqrMagnitude > 625)
+            V3 target = state.Position;
+            if (!visualReady || (target - visual).Length > 25)
             {
                 visual = target;
                 visualReady = true;
             }
             else
-                visual = Vector3.Lerp(visual, target, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 25));
+                visual += (target - visual) * (1 - Math.Exp(-Time.unscaledDeltaTime * 25));
             view.Draw(game, visual, Time.realtimeSinceStartupAsDouble);
             sound.SetFlight(
                 (float)(state.Velocity.Length / Math.Max(1, state.Speed)),
@@ -304,86 +326,156 @@ namespace Qub3.UnityClient
             }
         }
 
+        GUIStyle label,
+            title,
+            small,
+            button,
+            field;
+        static readonly Color Teal = new Color(.24f, .91f, .82f),
+            Ink = new Color(.025f, .06f, .085f, .94f),
+            Muted = new Color(.52f, .64f, .69f);
+
+        void Panel(Rect rect)
+        {
+            GUI.color = Ink;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Teal;
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        void Bar(Rect rect, float value, Color color)
+        {
+            GUI.color = new Color(.1f, .18f, .22f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = color;
+            GUI.DrawTexture(
+                new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(value), rect.height),
+                Texture2D.whiteTexture
+            );
+            GUI.color = Color.white;
+        }
+
         void OnGUI()
         {
-            GUI.skin.label.fontSize = 18;
-            GUI.skin.button.fontSize = 18;
-            GUI.skin.textField.fontSize = 18;
+            if (label == null)
+            {
+                label = new GUIStyle(GUI.skin.label) { fontSize = 16 };
+                label.normal.textColor = new Color(.87f, .94f, .94f);
+                title = new GUIStyle(label) { fontSize = 32, fontStyle = FontStyle.Bold };
+                small = new GUIStyle(label) { fontSize = 13 };
+                small.normal.textColor = Muted;
+                button = new GUIStyle(GUI.skin.button) { fontSize = 16, fixedHeight = 36 };
+                field = new GUIStyle(GUI.skin.textField) { fontSize = 18, fixedHeight = 34 };
+            }
             if (game == null)
             {
-                GUILayout.BeginArea(new Rect(30, 30, 500, 470), GUI.skin.box);
-                GUILayout.Label("QUB3 · NATIVE HUB PREVIEW");
-                GUILayout.Label("Unity renderer · local disposable server only");
-                GUILayout.Label("Server root");
-                endpoint = GUILayout.TextField(endpoint);
-                GUILayout.Label("Account");
-                user = GUILayout.TextField(user);
-                GUILayout.Label("Password (kept in memory only)");
-                password = GUILayout.PasswordField(password, '*');
+                float x = Screen.width * .5f - 240,
+                    y = Screen.height * .5f - 245;
+                Panel(new Rect(x - 25, y - 20, 530, 510));
+                GUILayout.BeginArea(new Rect(x, y, 480, 470));
+                GUI.color = Teal;
+                GUILayout.Label("Q U B 3", title);
+                GUI.color = Color.white;
+                GUILayout.Label("FLIGHT DECK", label);
+                GUILayout.Space(12);
+                GUILayout.Label("Native client · development branch", small);
+                GUILayout.Label("Server", small);
+                endpoint = GUILayout.TextField(endpoint, field);
+                GUILayout.Label("Pilot account", small);
+                user = GUILayout.TextField(user, field);
+                GUILayout.Label("Password", small);
+                password = GUILayout.PasswordField(password, '*', field);
+                GUILayout.Space(15);
                 GUI.enabled = !busy;
-                if (GUILayout.Button(busy ? "Signing in…" : "Sign in / Enter / A"))
+                if (GUILayout.Button(busy ? "CONNECTING…" : "SIGN IN  →", button))
                     SignIn();
                 GUI.enabled = true;
-                GUILayout.Label(error);
+                GUILayout.Label(error, label);
                 GUILayout.Label(
-                    @"Start native/tools/local-server.cjs first.
-Fixture account: nativefixture
-Fixture password: fixture-native-password"
+                    "Local preview only. Your account and flight outcomes remain server-owned.",
+                    small
                 );
                 GUILayout.EndArea();
                 return;
             }
-            GUILayout.BeginArea(new Rect(20, 20, 650, 230), GUI.skin.box);
-            GUILayout.Label("QUB3 · " + session.Status + " · " + game.Callsign);
-            GUILayout.Label(
-                "Pilot " + game.PilotId + " | hull " + game.Hp + " | shield " + game.Shield
-            );
-            GUILayout.Label(
+            GUI.color = Teal;
+            GUI.Label(new Rect(28, 20, 200, 50), "Q U B 3", title);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(30, 65, 300, 26), "THE HUB  /  " + game.Callsign, label);
+            GUI.Label(new Rect(30, 92, 480, 24), session.Status, small);
+            float y0 = Screen.height - 124;
+            Panel(new Rect(24, y0, 285, 102));
+            GUI.Label(
+                new Rect(38, y0 + 10, 250, 26),
                 string.Format(
-                    "{0:0.0} m/s · throttle {1:0}% · pending {2} · correction {3:0.000} m",
+                    "{0:0} m/s     THR {1:0}%",
                     game.Predictor.State.Velocity.Length,
-                    throttle * 100,
-                    game.Predictor.Pending.Count,
-                    game.Predictor.Correction
-                )
+                    throttle * 100
+                ),
+                label
             );
-            GUILayout.Label(
-                Gamepad.current == null
-                    ? "Keyboard active · controller not detected"
-                    : "Controller: " + Gamepad.current.displayName
+            float hpMax =
+                (float?)
+                    OriginalArt.Catalog["hulls"][
+                        game.Ships.TryGetValue(game.You, out var local) ? local.Hull : "fighter"
+                    ]["hp"] ?? 700;
+            float shieldMax =
+                (float?)OriginalArt.Catalog["hulls"][local?.Hull ?? "fighter"]["sh"] ?? 450;
+            GUI.Label(
+                new Rect(38, y0 + 42, 220, 20),
+                "HULL " + game.Hp + "    SHIELD " + game.Shield,
+                small
             );
-            GUILayout.Label(game.Note);
-            GUILayout.Label(error);
-            GUILayout.EndArea();
-            GUILayout.BeginArea(new Rect(20, Screen.height - 150, 850, 145), GUI.skin.box);
-            GUILayout.Label(
-                @"W/S throttle · arrows pitch/yaw · A/D strafe · Q/E roll · Space/Ctrl lift
-Shift boost · X brake · Z neutral · O engine · Esc pause · R reconnect
-Pad: right stick aim · left stick strafe/lift · triggers throttle · shoulders roll
-A boost · X brake · Y neutral · Start menu · Back reconnect"
+            Bar(new Rect(38, y0 + 67, 120, 5), game.Hp / hpMax, Teal);
+            Bar(new Rect(168, y0 + 67, 120, 5), game.Shield / shieldMax, new Color(.4f, .7f, 1));
+            GUI.Label(
+                new Rect(Screen.width * .5f - 10, Screen.height * .5f - 16, 30, 32),
+                "+",
+                label
             );
-            GUILayout.EndArea();
+            GUI.Label(
+                new Rect(Screen.width - 470, Screen.height - 52, 440, 30),
+                "W/S THROTTLE   ARROWS AIM   X BRAKE   ESC MENU",
+                small
+            );
+            if (!string.IsNullOrEmpty(game.Note))
+                GUI.Label(
+                    new Rect(Screen.width * .5f - 300, Screen.height - 85, 600, 48),
+                    game.Note,
+                    label
+                );
+            view.Labels(game);
+            if (!string.IsNullOrEmpty(error))
+                GUI.Label(new Rect(30, 140, 900, 40), error, label);
             if (menu || game.Fatal)
             {
-                GUILayout.BeginArea(
-                    new Rect(Screen.width / 2 - 200, Screen.height / 2 - 120, 400, 250),
-                    GUI.skin.box
-                );
+                float x = Screen.width * .5f - 220,
+                    y = Screen.height * .5f - 170;
+                Panel(new Rect(x - 20, y - 20, 480, 350));
+                GUILayout.BeginArea(new Rect(x, y, 440, 320));
+                GUILayout.Label(game.Fatal ? "CONNECTION CLOSED" : "FLIGHT MENU", title);
                 GUILayout.Label(
-                    game.Fatal
-                        ? "Sign-in required / preview stopped"
-                        : "Flight menu (server remains authoritative)"
+                    game.Fatal ? game.Note : "Online simulation continues while this menu is open.",
+                    small
                 );
-                if (!game.Fatal && GUILayout.Button((selected == 0 ? "> " : "") + "Resume / B"))
+                if (!game.Fatal && GUILayout.Button("RESUME", button))
                     menu = false;
-                if (
-                    !game.Fatal
-                    && GUILayout.Button((selected == 1 ? "> " : "") + "Reconnect to same pilot")
-                )
+                if (!game.Fatal && GUILayout.Button("RECONNECT TO SAME PILOT", button))
                     Reconnect();
-                if (GUILayout.Button("Sign out"))
+                if (
+                    GUILayout.Button(
+                        view.Cockpit ? "CHASE CAMERA" : "FIRST-PERSON CAMERA (shell not ported)",
+                        button
+                    )
+                )
+                {
+                    view.Cockpit = !view.Cockpit;
+                    menu = false;
+                }
+                if (GUILayout.Button("SIGN OUT", button))
                     SignOut();
-                if (GUILayout.Button("Quit"))
+                if (GUILayout.Button("QUIT", button))
                     Application.Quit();
                 GUILayout.EndArea();
             }

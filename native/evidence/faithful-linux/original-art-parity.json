@@ -1,0 +1,90 @@
+{
+  "unity": "6000.0.62f1",
+  "passed": true,
+  "checks": [
+    {
+      "hull": "interceptor",
+      "vertices": 7908,
+      "maxPositionDifferenceMeters": 2.6656007889869215E-07
+    },
+    {
+      "hull": "recon",
+      "vertices": 8376,
+      "maxPositionDifferenceMeters": 2.384185791015625E-07
+    },
+    {
+      "hull": "fighter",
+      "vertices": 16596,
+      "maxPositionDifferenceMeters": 2.6656007889869215E-07
+    },
+    {
+      "hull": "engineer",
+      "vertices": 11844,
+      "maxPositionDifferenceMeters": 2.6697625798988156E-07
+    },
+    {
+      "hull": "lancer",
+      "vertices": 13224,
+      "maxPositionDifferenceMeters": 9.5599978067184566E-07
+    },
+    {
+      "hull": "frigate",
+      "vertices": 20124,
+      "maxPositionDifferenceMeters": 5.4628560519631719E-07
+    },
+    {
+      "hull": "harpoon",
+      "vertices": 11304,
+      "maxPositionDifferenceMeters": 2.528810796320613E-07
+    },
+    {
+      "hull": "mirage",
+      "vertices": 9144,
+      "maxPositionDifferenceMeters": 2.384185791015625E-07
+    },
+    {
+      "hull": "aegis",
+      "vertices": 19440,
+      "maxPositionDifferenceMeters": 5.4628560519631719E-07
+    },
+    {
+      "hull": "prism",
+      "vertices": 7800,
+      "maxPositionDifferenceMeters": 2.6656007889869215E-07
+    },
+    {
+      "hull": "sapper",
+      "vertices": 12540,
+      "maxPositionDifferenceMeters": 2.6656007889869215E-07
+    },
+    {
+      "hull": "breaker",
+      "vertices": 10656,
+      "maxPositionDifferenceMeters": 2.4620757699267415E-07
+    },
+    {
+      "hull": "breacher",
+      "vertices": 15480,
+      "maxPositionDifferenceMeters": 4.9511334054841427E-07
+    },
+    {
+      "hull": "anchor",
+      "vertices": 7536,
+      "maxPositionDifferenceMeters": 2.6656007889869215E-07
+    },
+    {
+      "hull": "oracle",
+      "vertices": 10896,
+      "maxPositionDifferenceMeters": 2.6697625798988156E-07
+    },
+    {
+      "hull": "furnace",
+      "vertices": 16224,
+      "maxPositionDifferenceMeters": 2.9200194262557488E-07
+    }
+  ],
+  "farOriginCentimeterCheck": true,
+  "sourceSampleCases": 251,
+  "sourceMaxPositionDifferenceMeters": 9.8302496098767733E-07,
+  "sourceMaxColorChannelDifference": 5.9604644775390625E-08
+}
