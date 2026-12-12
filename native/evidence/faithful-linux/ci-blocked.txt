@@ -1,0 +1,14 @@
+Draft PR28: https://github.com/Its-Mr-Y/qub3/pull/28
+Code commit: 03c103e4f3a603ec9dd8c6e2380b78327696c0dc
+Base: dev/native-unity-slice-20261211 (draft PR27). No merge authorized.
+
+https://github.com/Its-Mr-Y/qub3/actions/runs/48925899243
+parity (ubuntu-latest), check/job 150476184783: failure, steps=[]
+https://github.com/Its-Mr-Y/qub3/actions/runs/48925899260
+Checks and unit tests (Node 20), check/job 150476186227: failure, steps=[]
+All reported PR checks failed before test execution.
+
+Both inspected check annotations say:
+"The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings"
+
+Hosted CI is NOT passing. Local checks are documented separately. Do not bypass protections, merge or deploy. Owner must resolve GitHub account billing/spending access before hosted validation can run.

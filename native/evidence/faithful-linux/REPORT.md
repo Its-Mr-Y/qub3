@@ -46,4 +46,10 @@ The subsequent source/browser and native screenshots show substantially matching
 
 [Full feature checklist](../../parity/FEATURE-CHECKLIST.md) is explicitly incomplete. Native actions are still Hub-flight-only; all combat/fishing/economy/station/social/ranked/tutorial/settings/full-HUD/audio flows must be implemented and tested, not merely supplied with assets. Physical input/audio, release-like hardware profiling, loss/jitter/soak/security/full-browser regression remain outstanding. Windows build module is absent; macOS module/hardware are unverified. Xbox/PlayStation/Nintendo SDK access, approval, hardware, identity/platform policy and certification are explicit independent blockers in [roadmap](../../ROADMAP.md). Do not infer console compatibility from this Linux build.
 
+## Backup / packaged-player retest
+
+Code `03c103e4f3a603ec9dd8c6e2380b78327696c0dc` is backed up on the development branch in [draft PR28](https://github.com/Its-Mr-Y/qub3/pull/28), stacked on #27. The Linux game is packaged locally as `output/native-faithful-20261211/QUB3-Native-Linux-x86_64-development.tar.gz` (~38MiB; debug symbol files omitted). The extracted archive was launched independently and **passed again**, **611.220m**, peak **137.854m/s**, same pilot, zero rendering errors ([package receipt/hash](package-acceptance.json)). It contains no server data. Full file hashes and runnable instructions are in that local handoff.
+
+PR28 hosted checks also failed **before any steps ran**, due the verified GitHub account billing/spending restriction ([receipt](ci-blocked.txt)). Local tests are not a substitute for passing hosted checks. No merge is authorized.
+
 No merge to main, deployment, live-service/player-data change or store upload occurred.
