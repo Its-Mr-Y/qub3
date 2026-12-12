@@ -237,6 +237,11 @@ namespace Qub3.UnityClient
                 directionStyle = new GUIStyle(textStyle) { alignment = TextAnchor.MiddleRight };
                 directionStyle.normal.textColor = new Color(.72f, .8f, .83f);
             }
+            // Native-only panel: reserve only rows that fit the existing raw-screen budget.
+            var layout = HudLayoutIntent.Navigation(gates.Count, ArrivalVisible, bounds.height);
+            if (!layout.CanDraw)
+                return;
+            bounds.height = (float)layout.Height;
             Color oldColor = GUI.color;
             Color oldContentColor = GUI.contentColor;
             try
@@ -249,15 +254,14 @@ namespace Qub3.UnityClient
                     GUI.Label(new Rect(10, 5, bounds.width - 20, 23), SectorName(sector), headingStyle);
                     float y = 30;
                     textStyle.normal.textColor = new Color(159f / 255, 216f / 255, 1f);
-                    if (ArrivalVisible && y + 22 <= bounds.height - 5)
+                    if (layout.ShowArrival)
                     {
                         GUI.Label(new Rect(10, y, bounds.width - 20, 22), ArrivalText(sector), textStyle);
                         y += 24;
                     }
-                    foreach (GateInfo gate in gates)
+                    for (int i = 0; i < layout.GateRows; i++)
                     {
-                        if (y + 42 > bounds.height - 5)
-                            break;
+                        GateInfo gate = gates[i];
                         textStyle.normal.textColor = gate.Destination == "rim"
                             ? new Color(1f, 90f / 255, 74f / 255) : new Color(159f / 255, 216f / 255, 1f);
                         GUI.Label(new Rect(10, y, bounds.width - 20, 22), gate.Label, textStyle);

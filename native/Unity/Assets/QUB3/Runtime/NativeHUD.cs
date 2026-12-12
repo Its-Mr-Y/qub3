@@ -340,10 +340,11 @@ namespace Qub3.UnityClient
                     );
                 }
             }
-            // Cargo is browser sector-only; Hub returns from sector and no capacity guess.
+            // Preserve native non-Hub cargo visibility; original CSS also shows Hub
+            // and hides cockpit cargo. This narrow layout fix does not change that policy.
             if (!r.Hub)
             {
-                var cargo = new Rect(cx - 160, 14, 320, 52);
+                var cargo = new Rect(cx - 160, (float)HudLayoutIntent.CargoTop, 320, (float)HudLayoutIntent.CargoHeight);
                 Box(cargo);
                 Label(new Rect(cargo.x + 8, 15, 304, 20), r.Cargo, center);
                 Fill(new Rect(cargo.x + 10, 37, 300, 6), Line);
@@ -399,7 +400,7 @@ namespace Qub3.UnityClient
                 Label(new Rect(cx - 294, h - 190, 588, 25), r.Navigation + " · " + hint, center);
             }
             if (!string.IsNullOrEmpty(game.Note))
-                Label(new Rect(cx - 320, 45, 640, 27), game.Note, center);
+                Label(new Rect(cx - 320, (float)HudLayoutIntent.NoticeTop(!r.Hub), 640, (float)HudLayoutIntent.NoticeHeight), game.Note, center);
             GUI.matrix = old;
         }
     }

@@ -76,3 +76,5 @@ rewritten to claim the later implementation.
 [Remote-motion contract](REMOTE-MOTION-CONTRACT.md) bounds source server-time interpolation, conservative unknown-data handling and prior-frame tether replay; transform checks are not browser pixel parity or full live-owner/latency acceptance.
 
 Received weapon audio remains partial; see [bounded sound contract](COMBAT-AUDIO-CONTRACT.md). Actual source callback PCM is not audible speaker, post-gain or browser-waveform parity evidence. Full feature acceptance is still **NOT COMPLETE**.
+
+Native HUD drawing continuation separates current cargo/notice rectangles and compacts the supplemental navigation panel while preserving old row admission; [contract](HUD-LAYOUT-CONTRACT.md). This is not original center/bignote routing, complete CSS/visibility/wrapping, other world-label/banner overlap, or pixel parity.

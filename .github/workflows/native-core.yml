@@ -118,4 +118,6 @@ jobs:
           node tests/CombatAudioChecks/tools/combat-audio-source-oracle.cjs
           dotnet run --project tests/CombatAudioChecks/CombatAudioEventChecks.csproj
           dotnet run --project tests/CombatAudioChecks/CombatAudioSoundChecks.csproj
+      - name: Native HUD layout budget and viewport geometry
+        run: dotnet run --project tests/HudLayoutChecks/HudLayoutChecks.csproj
       # Licensed editor builds are a separate gate; no desktop or console certification claim.
