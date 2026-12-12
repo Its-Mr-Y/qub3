@@ -242,12 +242,8 @@ namespace Qub3.UnityClient
                     NativeFonts.Face.ChakraSemiBold
                 );
             }
-            var rect = new Rect(
-                Mathf.Max(10, Screen.width * .5f - 260),
-                20,
-                Mathf.Min(520, Screen.width - 20),
-                Mathf.Max(100, Screen.height - 40)
-            );
+            var bounds = NativePanelLayout.Settings(Screen.width, Screen.height);
+            var rect = new Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height);
             // Original _head.html .overlay/.panel colors. No native backdrop blur yet.
             Fill(
                 new Rect(0, 0, Screen.width, Screen.height),

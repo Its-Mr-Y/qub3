@@ -859,6 +859,7 @@ namespace Qub3.UnityClient
             {
                 menu = !menu;
                 menuOpenedThisFrame = menu;
+                if (menuOpenedThisFrame) menuFocusRequested = true;
                 if (menuOpenedThisFrame && !game.LocalAlive)
                     selected = 0;
                 if (!menu)
@@ -887,6 +888,7 @@ namespace Qub3.UnityClient
                         && !pad.selectButton.isPressed
                         && pad.dpad.down.wasPressedThisFrame
                     );
+                if (up || down) menuFocusRequested = true;
                 if (up)
                     selected = (selected + 2) % 3;
                 if (down)
@@ -1379,6 +1381,8 @@ namespace Qub3.UnityClient
 
         Vector2 accountScroll,
             menuScroll;
+        Rect menuSelectionRect, menuContentOrigin;
+        bool menuSelectionMeasured, menuFocusRequested;
         GUIStyle label,
             title,
             small,
@@ -1395,6 +1399,15 @@ namespace Qub3.UnityClient
             GUI.color = Teal;
             GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2), Texture2D.whiteTexture);
             GUI.color = Color.white;
+        }
+
+        void MeasureMenuSelection(int index)
+        {
+            if (selected == index && Event.current.type == EventType.Repaint)
+            {
+                menuSelectionRect = GUILayoutUtility.GetLastRect();
+                menuSelectionMeasured = true;
+            }
         }
 
         void OnGUI()
@@ -1423,7 +1436,7 @@ namespace Qub3.UnityClient
                     new GUIStyle(label) { fontSize = 32 },
                     NativeFonts.Face.OxaniumExtraBold
                 );
-                small = new GUIStyle(label) { fontSize = 13 };
+                small = new GUIStyle(label) { fontSize = 13, wordWrap = true };
                 small.normal.textColor = Muted;
                 button = NativeFonts.Apply(
                     new GUIStyle(GUI.skin.button) { fontSize = 16, fixedHeight = 36 },
@@ -1436,10 +1449,10 @@ namespace Qub3.UnityClient
             }
             if (game == null)
             {
-                float x = Screen.width * .5f - 240,
-                    y = Screen.height * .5f - 295;
-                Panel(new Rect(x - 25, y - 20, 530, 610));
-                GUILayout.BeginArea(new Rect(x, y, 480, 570));
+                var bounds = NativePanelLayout.Account(Screen.width, Screen.height);
+                Panel(new Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height));
+                var content = bounds.Inset(25, 20, 25, 20);
+                GUILayout.BeginArea(new Rect(content.X, content.Y, content.Width, content.Height));
                 GUI.color = Teal;
                 GUILayout.Label("Q U B 3", title);
                 GUI.color = Color.white;
@@ -1553,17 +1566,25 @@ namespace Qub3.UnityClient
             }
             if (menu || game.Fatal || hostFailed)
             {
-                float x = Screen.width * .5f - 220,
-                    y = Screen.height * .5f - 245;
-                Panel(new Rect(x - 20, y - 20, 480, 500));
-                GUILayout.BeginArea(new Rect(x, y, 440, 470));
+                var bounds = NativePanelLayout.Menu(Screen.width, Screen.height);
+                Panel(new Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height));
+                var content = bounds.Inset(20, 20, 20, 10);
+                GUILayout.BeginArea(new Rect(content.X, content.Y, content.Width, content.Height));
                 GUILayout.Label(game.Fatal ? "CONNECTION CLOSED" : "FLIGHT MENU", title);
                 string menuMessage = game.Fatal ? game.Note
                     : sourceNotices?.MenuNotice != null
                         ? sourceNotices.MenuNotice
                         : "Online simulation continues while this menu is open.";
-                GUILayout.Label(menuMessage, NativeFonts.ForText(small, menuMessage));
                 menuScroll = GUILayout.BeginScrollView(menuScroll);
+                // Keep unbounded server text scrollable, rather than letting it consume
+                // the viewport before the Resume/Recovery/Sign-out controls.
+                GUILayoutUtility.GetRect(0, 0, GUILayout.Height(0));
+                if (Event.current.type == EventType.Repaint)
+                {
+                    menuContentOrigin = GUILayoutUtility.GetLastRect();
+                    menuSelectionMeasured = false;
+                }
+                GUILayout.Label(menuMessage, NativeFonts.ForText(small, menuMessage));
                 var rimReceipt = !hostFailed && !game.Fatal
                     ? NativeRimLossMenu.For(game, StationUI.Catalog) : null;
                 if (rimReceipt != null)
@@ -1584,22 +1605,24 @@ namespace Qub3.UnityClient
                     menu = false;
                     ResetInput();
                 }
+                if (!game.Fatal && !hostFailed)
+                    MeasureMenuSelection(0);
                 if (hostFailed || game.Fatal)
                     GUILayout.Label("Session closed. Sign out, then sign in to recover.", small);
-                else if (
-                    GUILayout.Button(
-                        (selected == 1 ? "> " : "") + "RECONNECT TO SAME PILOT",
-                        button
-                    )
-                )
-                    Reconnect();
-                if (
-                    !game.Fatal
-                    && GUILayout.Button((selected == 2 ? "> " : "") + "SETTINGS", button)
-                )
+                else
                 {
-                    settings.OpenPanel();
-                    ResetInput();
+                    if (GUILayout.Button((selected == 1 ? "> " : "") + "RECONNECT TO SAME PILOT", button))
+                        Reconnect();
+                    MeasureMenuSelection(1);
+                }
+                if (!game.Fatal)
+                {
+                    if (GUILayout.Button((selected == 2 ? "> " : "") + "SETTINGS", button))
+                    {
+                        settings.OpenPanel();
+                        ResetInput();
+                    }
+                    MeasureMenuSelection(2);
                 }
                 if (GUILayout.Button(view.Cockpit ? "CHASE CAMERA" : "COCKPIT CAMERA", button))
                 {
@@ -1625,6 +1648,14 @@ namespace Qub3.UnityClient
                 if (GUILayout.Button("QUIT", button))
                     Application.Quit();
                 GUILayout.EndScrollView();
+                if (Event.current.type == EventType.Repaint && menuSelectionMeasured)
+                {
+                    var viewport = GUILayoutUtility.GetLastRect();
+                    menuScroll.y = NativePanelLayout.MenuScroll(menuScroll.y,
+                        menuSelectionRect.yMin - menuContentOrigin.yMin,
+                        menuSelectionRect.yMax - menuContentOrigin.yMin, viewport.height, menuFocusRequested);
+                    menuFocusRequested = false;
+                }
                 GUILayout.EndArea();
             }
         }
