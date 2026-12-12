@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using Qub3.Native;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Qub3.UnityClient
+{
+    // Source _visualfx.js visualShipEffects / visualCombatSync (enhanced combat mode).
+    // Draw only already-admitted visible actors; there is no synthetic hit point or damage.
+    public sealed class ShipShieldView : IDisposable
+    {
+        const int Capacity = 64;
+        readonly Dictionary<int, Slot> slots = new Dictionary<int, Slot>();
+        readonly Mesh sphere;
+        readonly Material material;
+        bool disposed;
+
+        sealed class Slot
+        {
+            public RemoteShip Actor;
+            public int Spawn;
+            public string Geometry;
+            public GameObject Object;
+            public readonly MaterialPropertyBlock Block = new MaterialPropertyBlock();
+            public readonly ShipShieldPulse Pulse = new ShipShieldPulse();
+        }
+
+        public ShipShieldView()
+        {
+            var shader = Resources.Load<Shader>("ShipShieldRipple");
+            if (!shader) throw new InvalidOperationException("Missing source shield ripple shader");
+            material = new Material(shader) { name = "Original enhanced shield impact" };
+            try { sphere = BuildSphere(); }
+            catch { OwnedUnityResources.Release(material); throw; }
+        }
+
+        // Three.SphereGeometry(1,32,20) positions. Source fx.shield is at the
+        // body geometry's local bounding-box center and scale=size*.6.
+        static Mesh BuildSphere()
+        {
+            const int width = 32, height = 20;
+            var vertices = new Vector3[(width + 1) * (height + 1)];
+            var normals = new Vector3[vertices.Length];
+            var indices = new List<int>(width * height * 6);
+            for (int y = 0; y <= height; y++)
+            for (int x = 0; x <= width; x++)
+            {
+                float theta = Mathf.PI * y / height, phi = 2 * Mathf.PI * x / width;
+                // Three's x=-cos(phi)*sin(theta), z=+sin(phi)*sin(theta);
+                // OriginalArt reflects +Z for Unity, preserving the 32x20 seam.
+                var p = new Vector3(-Mathf.Sin(theta) * Mathf.Cos(phi), Mathf.Cos(theta),
+                    -Mathf.Sin(theta) * Mathf.Sin(phi));
+                int i = y * (width + 1) + x;
+                vertices[i] = p;
+                normals[i] = p;
+            }
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                int a = y * (width + 1) + x, b = a + width + 1;
+                if (y != 0) { indices.Add(a); indices.Add(a + 1); indices.Add(b); }
+                if (y != height - 1) { indices.Add(a + 1); indices.Add(b + 1); indices.Add(b); }
+            }
+            var mesh = new Mesh { name = "Shared source 32x20 shield sphere" };
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.SetTriangles(indices, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static bool TryBody(SectorActorVisual visual, out Mesh body)
+        {
+            body = null;
+            if (!visual || !visual.Model) return false;
+            foreach (Transform child in visual.Model.transform)
+            {
+                if (child.name.EndsWith(" body", StringComparison.Ordinal) || child.name == "Original material 0")
+                {
+                    var filter = child.GetComponent<MeshFilter>();
+                    body = filter ? filter.sharedMesh : null;
+                    return body && body.vertexCount != 0;
+                }
+            }
+            return false;
+        }
+
+        public void Draw(int id, RemoteShip actor, SectorActorVisual visual,
+            bool effectsVisible, double now, Camera camera)
+        {
+            if (disposed || actor == null || visual == null || !visual.Model) { Hide(id); return; }
+            Mesh body = null;
+            bool on = effectsVisible && actor.HudShield.HasValue && actor.HudShield.Value >= 0
+                && camera && TryBody(visual, out body)
+                && (visual.transform.position - camera.transform.position).sqrMagnitude < 1440000f;
+            if (!slots.TryGetValue(id, out var slot))
+            {
+                if (!on || slots.Count >= Capacity) return; // browser creates FX only while enabled
+                var bounds = body.bounds;
+                if (bounds.size.x <= 0 || bounds.size.y <= 0 || bounds.size.z <= 0) return;
+                slot = new Slot { Actor = actor, Spawn = actor.ScopeSpawn, Geometry = visual.GeometryKey };
+                var obj = new GameObject("Original shield impact", typeof(MeshFilter), typeof(MeshRenderer));
+                obj.transform.SetParent(visual.Model.transform, false);
+                obj.transform.localPosition = bounds.center;
+                obj.transform.localScale = bounds.size * .6f;
+                obj.GetComponent<MeshFilter>().sharedMesh = sphere;
+                var renderer = obj.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                obj.SetActive(false);
+                slot.Object = obj;
+                slots.Add(id, slot);
+            }
+            else if (!ReferenceEquals(slot.Actor, actor) || slot.Spawn != actor.ScopeSpawn
+                || slot.Geometry != visual.GeometryKey || !slot.Object
+                || slot.Object.transform.parent != visual.Model.transform)
+            {
+                Hide(id); // new life/remesh cannot inherit a prior shield drop
+                Draw(id, actor, visual, effectsVisible, now, camera);
+                return;
+            }
+            // WorldView already gated typed flags/sampled P/Q/V, death, own cockpit,
+            // enemy hidden and cloak. Unknown shield never becomes a fabricated zero.
+            slot.Pulse.Observe(now, actor.HudShield, on);
+            float age = (float)slot.Pulse.Age(now);
+            slot.Object.SetActive(on && age < 1);
+            if (!slot.Object.activeSelf) return;
+            var block = slot.Block;
+            block.SetFloat("_Age", age);
+            block.SetFloat("_Localized", 0); // only source drop, no known hit point
+            slot.Object.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+        }
+
+        public void Hide(int id)
+        {
+            if (!slots.TryGetValue(id, out var slot)) return;
+            slots.Remove(id);
+            if (slot.Object) { slot.Object.SetActive(false); OwnedUnityResources.Release(slot.Object); }
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            foreach (var slot in slots.Values)
+                if (slot.Object) { slot.Object.SetActive(false); OwnedUnityResources.Release(slot.Object); }
+            slots.Clear();
+            OwnedUnityResources.Release(sphere);
+            OwnedUnityResources.Release(material);
+        }
+    }
+}

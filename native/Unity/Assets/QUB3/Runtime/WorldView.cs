@@ -27,6 +27,8 @@ namespace Qub3.UnityClient
         CombatView combatView;
         ShipFxView shipFx;
         ShipSurfaceView shipSurface;
+        ShipShieldView shipShield;
+        ShipLiveryView shipLivery;
         Game trackedGame;
         double remoteFrameSeconds;
         int remoteFrameGeneration, remoteFrameMid, remoteFrameSpawn;
@@ -118,10 +120,15 @@ namespace Qub3.UnityClient
             raceView = null;
             combatView?.Dispose();
             combatView = null;
+            shipShield?.Dispose();
+            shipShield = null;
             shipSurface?.Dispose();
             shipSurface = null;
             shipFx?.Dispose();
             shipFx = null;
+            if (shipRoot) shipRoot.SetActive(false); // old FX teardown precedes root removal
+            shipLivery?.Dispose(); // hide material owners before releasing sector livery clones
+            shipLivery = null;
             whaleView?.Dispose(); // Hide/release owned VFX before Edit-mode parent destruction.
             whaleView = null;
             fixedBodies.Clear();
@@ -252,6 +259,8 @@ namespace Qub3.UnityClient
                 combatView = new CombatView();
                 shipFx = new ShipFxView();
                 shipSurface = new ShipSurfaceView();
+                shipShield = new ShipShieldView();
+                shipLivery = new ShipLiveryView();
             }
             catch
             {
@@ -335,6 +344,7 @@ namespace Qub3.UnityClient
                     combatAudioDrawSpawns.Remove(pair.Key);
                     shipFx?.Hide(pair.Key);
                     shipSurface?.Hide(pair.Key);
+                    shipShield?.Hide(pair.Key);
                     if (ships.TryGetValue(pair.Key, out var concealed))
                         concealed.gameObject.SetActive(false);
                     continue;
@@ -352,6 +362,7 @@ namespace Qub3.UnityClient
                     boundActors.Remove(pair.Key);
                     shipFx?.Hide(pair.Key);
                     shipSurface?.Hide(pair.Key);
+                    shipShield?.Hide(pair.Key);
                 }
                 if (!ships.TryGetValue(pair.Key, out var t))
                 {
@@ -395,8 +406,10 @@ namespace Qub3.UnityClient
                     info.SnapshotFlags, remoteVisible, pose?.Velocity.HasValue == true));
                 if (surfaceReady)
                 {
-                    shipSurface?.Draw(pair.Key, info, actor, ShipSurfacePolicy.CloakBody(
-                        true, isLocal, state.Skill.Cloak, info.SnapshotFlags));
+                    bool cloakedSurface = ShipSurfacePolicy.CloakBody(
+                        true, isLocal, state.Skill.Cloak, info.SnapshotFlags);
+                    shipSurface?.Draw(pair.Key, info, actor, cloakedSurface);
+                    shipShield?.Draw(pair.Key, info, actor, !cloakedSurface, now, FlightCamera);
                     shipFx?.Draw(pair.Key, info, info.ScopeSpawn, actor, t, t.position, t.rotation,
                         FlightCamera, stage, isLocal ? (float)state.Radius :
                         (actor.Capital ? 0 : (float)OriginalArt.Catalog["hulls"][(string)info.Loadout["hull"]]["r"]),
@@ -407,7 +420,7 @@ namespace Qub3.UnityClient
                             ShipFxRules.RemoteCloaked(info.SnapshotFlags),
                         shipFxFrameSeconds);
                 }
-                else { shipSurface?.Hide(pair.Key); shipFx?.Hide(pair.Key); }
+                else { shipSurface?.Hide(pair.Key); shipShield?.Hide(pair.Key); shipFx?.Hide(pair.Key); }
             }
             var removed = new List<int>();
             foreach (var item in ships)
@@ -416,6 +429,7 @@ namespace Qub3.UnityClient
                     item.Value.gameObject.SetActive(false);
                     shipFx?.Hide(item.Key);
                     shipSurface?.Hide(item.Key);
+                    shipShield?.Hide(item.Key);
                     Destroy(item.Value.gameObject);
                     removed.Add(item.Key);
                 }
@@ -537,10 +551,17 @@ namespace Qub3.UnityClient
             return true;
         }
 
-        // Livery stays in actor configuration keys and is forwarded, but decals are not ported.
-        static GameObject BuildActorHull(
+        // Only an authoritative actor's accepted livery ID is passed by Configure.
+        // No local inventory/achievement or loadout mutation is inferred here.
+        GameObject BuildActorHull(
             JObject loadout, int stage, Color teamColor, string livery, Transform parent
-        ) => OriginalArt.Ship(loadout, stage, parent, teamColor);
+        )
+        {
+            var hull = OriginalArt.Ship(loadout, stage, parent, teamColor);
+            try { shipLivery?.Apply(hull, loadout, livery); }
+            catch { hull.SetActive(false); OwnedUnityResources.Release(hull); throw; }
+            return hull;
+        }
 
         // The same host-captured, unrounded pre-Pump clock used by actor meshes.
         // Recheck all scopes on GUI repaint; no receipt-time or new sampling clock.

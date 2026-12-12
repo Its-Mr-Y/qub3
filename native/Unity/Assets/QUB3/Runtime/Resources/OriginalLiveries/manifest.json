@@ -1,0 +1,28 @@
+{
+  "source": "public/_liveries.js",
+  "sourceSha256": "f3278811079df670ecf03efa2eccc9a34f0438e18bdc2352b9392032d6cc7259",
+  "width": 0.96,
+  "files": {
+    "sounding-line.png": "aaa45c040e104d42e227d2e9e27acc6ac1943c577791f31b5cfeab7c68c2b7eb",
+    "redshift.png": "1e20a74f70e3f028238f0b3fb1fbd82b0759927d1eb60a21023a2327d233883d",
+    "night-survey.png": "93fad938a497a9e8621f0b6c531099b0f69491d08f4d2fd8a7bcd763b58eba3f",
+    "event-horizon.png": "ae427a74332c74398d60bfb08f7dbe5044d9a1d9995bb27a94c09741973cd39b",
+    "flight-recorder--interceptor.png": "0f3be9affbc56be17011b33f99668bb1779618750dabea50ffedcab1798202bc",
+    "flight-recorder--recon.png": "de80ee375252548baa85314d8cdabd445e14347c37b3d259703d504ab2f24617",
+    "flight-recorder--fighter.png": "68b53e75903b5a9902c5a54c72bec3bb6d5bf3a113d611ee611f3e5839c1d095",
+    "flight-recorder--engineer.png": "da0a579a70054ad5c9e30ab3ddcefbd258ffa5017d1e23fd6425b30ed4b1691a",
+    "flight-recorder--lancer.png": "3d998a438d99dac8baba1efcaa04233b220a0218bd30de72232b21679a786ab4",
+    "flight-recorder--frigate.png": "e58b5c63d50b46d1f88fac7ee922af5114baea29054de579adf6f37cbe5fbd41",
+    "flight-recorder--harpoon.png": "d65e751a312fdee2d019247c0860147c22a9ba7a7e41cbe964d0c680f661bcab",
+    "flight-recorder--mirage.png": "a13f92a4d539af37370001ae7207f6915126df0922d186bb94be825cc0b840d8",
+    "flight-recorder--aegis.png": "f2a153d6e56ab4c8136a2f2180977ab5ee1d4e9f95e618c881573f816b077f17",
+    "flight-recorder--prism.png": "b673f09cc5e253064a2c4846862e9281e22d2b3734e5dfe29cf8e6694684814f",
+    "flight-recorder--sapper.png": "e8de3c509fa0eb9757e5bc81846e3d7728fffa90a67bb000d3737a50113ab67e",
+    "flight-recorder--breaker.png": "07c7418d88537c10ca526dd5b0f366dd97520effebacaa65ee30c32c82dbce62",
+    "flight-recorder--breacher.png": "9b00bc1f620881dd4f6e3a3f2acf3d2a2f8c6dacac07426640a489217746ab87",
+    "flight-recorder--anchor.png": "ce71eb90b7f0b2ae88edd9169204f9ced062a5dd667c4c11d1be8954a7979d01",
+    "flight-recorder--oracle.png": "5218e7c64dd74f8fe905e80188907971b1157650ba656250699639b098cafcc8",
+    "flight-recorder--furnace.png": "33de5e2ef09ba9e32055632bb405e7b53bea7ce4915cfbe728b279dc54ab295d",
+    "flight-recorder--garden.png": "00d13bbad3487b24df9b073485293cc0988d57c1a4ab3c2f9270e4433ca5feb7"
+  }
+}

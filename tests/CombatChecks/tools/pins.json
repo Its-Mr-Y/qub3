@@ -64,11 +64,11 @@
   "native/Unity/Assets/QUB3/Core/WeaponReadout.cs": "b3c70843237f5d8f54038b44403efcde2bca916e1fe85670a768ed4edaec0987",
   "native/Unity/Assets/QUB3/Core/WheelBurst.cs": "1001843c55caf163d27ecc3a4609cd525cfdaaf5ce567b0065b3e417326bdcd4",
   "native/Unity/Assets/QUB3/Core/World.cs": "a317efffc7145a9230aab993fccf438f7ee5121c7cc7361ab14ae20bfc5b3320",
-  "native/Unity/Assets/QUB3/Editor/Build.cs": "394411a9f06dbb81ea9dc6616bb09047eb83a8c030bbd4dff0a926315cd219f6",
+  "native/Unity/Assets/QUB3/Editor/Build.cs": "5ce5e29fd02cba68d4065fc5c457f0736c3479390b95bf14353efabedef86363",
   "native/Unity/Assets/QUB3/Runtime/CockpitReadoutModel.cs": "6a10c18a3a8de14acbd9f24c798b78a878baf69603e8899d77ca98c39b523697",
   "native/Unity/Assets/QUB3/Runtime/CombatView.cs": "a0501c056236649aee705f4368e7564bcb7030739e60c510d52cbd6005709662",
   "native/Unity/Assets/QUB3/Runtime/Resources/CombatAdditive.shader": "9369b64c401b3cca8897ac07cf461123d2f54f2a8c584f9c76cbe634ed20fddb",
-  "native/Unity/Assets/QUB3/Runtime/WorldView.cs": "005dc83cab3b8c0a61f57ba8fdcf48260afcb2f44d412c0463255b881fac898b",
+  "native/Unity/Assets/QUB3/Runtime/WorldView.cs": "dc5e2a711b3a47900d9c3ff4e16567f7691c0b477c77df0ed3cef12c87fd896c",
   "public/_partA.js": "cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece",
   "public/_partB.js": "dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31",
   "shared.js": "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa",
@@ -86,5 +86,7 @@
   "native/Unity/Assets/QUB3/Core/NativeInputOptions.cs": "b9d59a732b2236d8c327777d04a70cfdefcf02daa861f0b7179a53ede85f27d0",
   "native/Unity/Assets/QUB3/Core/NativeSalvage.cs": "5616cf77fdc24bc16ab5f451e9f66120fdc1b30e94769bc5c8e9c33b0167336c",
   "native/Unity/Assets/QUB3/Core/SourceRace.cs": "d97cd4f4052811ef230b60773fae890d906a4b0cffeee458e6a69811d8da42d7",
-  "native/Unity/Assets/QUB3/Core/NativeMiningApproachPlanner.cs": "9070bfcca270a453ad2c77877799f3465afe8ff392d38801ccb04c6fc956aab6"
+  "native/Unity/Assets/QUB3/Core/NativeMiningApproachPlanner.cs": "9070bfcca270a453ad2c77877799f3465afe8ff392d38801ccb04c6fc956aab6",
+  "native/Unity/Assets/QUB3/Core/ShipLiveryCoordinates.cs": "6c29697bcae72462202f2e3f74803514840d21db692405fa5f73e357243aa328",
+  "native/Unity/Assets/QUB3/Core/ShipShieldPulse.cs": "65d03cb35943013e5051cf29e726fdefb299322f6bb334728d94c55775512b39"
 }

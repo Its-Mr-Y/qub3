@@ -92,3 +92,8 @@ Unity-reference compilation are **not** Editor/player/visual acceptance or
 full notice, death, UI or game parity.
 
 [Wave2 source/player distinction](WAVE2-CHECKPOINT.md): newer source is not silently included in the runnable Linux build. No full-parity percentage or complete-checklist claim follows.
+
+[Ship finish/shield continuation](SHIP-FINISH-CONTRACT.md) adds bounded source-derived
+shield-drop ripple and actor-only original livery mesh/UV/skill/canvas finishes.
+Source-executed/Core and genuine Unity-reference compilation are **not** Editor,
+shader build, GPU image, original localized projectile-hit, Video-toggle or player acceptance.
