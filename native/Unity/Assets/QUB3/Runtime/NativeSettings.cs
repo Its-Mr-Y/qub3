@@ -18,7 +18,8 @@ namespace Qub3.UnityClient
         public bool Fullscreen = true,
             Vsync = true,
             Cockpit,
-            BackgroundMute = true;
+            BackgroundMute = true,
+            EnhancedGraphics = true;
         public int FrameCap = 0,
             Fov = 70;
         public float Master = .8f,
@@ -93,6 +94,7 @@ namespace Qub3.UnityClient
                 FrameCap = ReadInt(store, Prefix + "frameCap", 0),
                 Fov = ReadInt(store, Prefix + "fov", 70),
                 Cockpit = ReadBool(store, Prefix + "cockpit", false),
+                EnhancedGraphics = ReadBool(store, Prefix + "enhancedGraphics", true),
                 Master = ReadFloat(store, AudioPrefix + "master", .8f),
                 Music = ReadFloat(store, AudioPrefix + "music", .65f),
                 Engine = ReadFloat(store, AudioPrefix + "eng", 1f),
@@ -110,6 +112,7 @@ namespace Qub3.UnityClient
             FrameCap = defaults.FrameCap;
             Fov = defaults.Fov;
             Cockpit = defaults.Cockpit;
+            EnhancedGraphics = defaults.EnhancedGraphics;
             Master = defaults.Master;
             Music = defaults.Music;
             Engine = defaults.Engine;
@@ -130,6 +133,7 @@ namespace Qub3.UnityClient
                 Fov.ToString(System.Globalization.CultureInfo.InvariantCulture)
             );
             store.Write(Prefix + "cockpit", Cockpit ? "1" : "0");
+            store.Write(Prefix + "enhancedGraphics", EnhancedGraphics ? "1" : "0");
             store.Write(
                 AudioPrefix + "master",
                 Master.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
@@ -178,6 +182,9 @@ namespace Qub3.UnityClient
                     break;
                 case 8:
                     BackgroundMute = direction > 0;
+                    break;
+                case 9:
+                    EnhancedGraphics = direction > 0;
                     break;
             }
             Clamp();

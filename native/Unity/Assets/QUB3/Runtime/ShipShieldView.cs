@@ -140,6 +140,13 @@ namespace Qub3.UnityClient
             slot.Object.GetComponent<MeshRenderer>().SetPropertyBlock(block);
         }
 
+        // Source setVisualMode discards prior pulses and baselines all current shields.
+        // Hide immediately on toggle; the next typed draw supplies a fresh baseline.
+        public void ModeChanged()
+        {
+            foreach (var id in new List<int>(slots.Keys)) Hide(id);
+        }
+
         public void Hide(int id)
         {
             if (!slots.TryGetValue(id, out var slot)) return;

@@ -21,7 +21,9 @@ function check(w, s) {
       'bool cloakedSurface = ShipSurfacePolicy.CloakBody(\n                        true, isLocal, state.Skill.Cloak, info.SnapshotFlags);',
     ) &&
     w.includes('shipSurface?.Draw(pair.Key, info, actor, cloakedSurface);') &&
-    w.includes('shipShield?.Draw(pair.Key, info, actor, !cloakedSurface, now, FlightCamera);') &&
+    w.includes(
+      'shipShield?.Draw(pair.Key, info, actor, ShipVideoEffects.Combat(enhancedGraphics, !cloakedSurface), now, FlightCamera);',
+    ) &&
     w.includes('combatAudioDrawSpawns[pair.Key] = info.ScopeSpawn;') &&
     w.indexOf('combatAudioDrawSpawns[pair.Key] = info.ScopeSpawn;') < w.indexOf('shipSurface?.Draw(') &&
     w.indexOf('shipSurface?.Draw(') < w.indexOf('shipFx?.Draw(') &&
@@ -45,7 +47,10 @@ for (const [a, b] of [
     'bool surfaceReady = true || (isLocal || ShipFxRules.RemoteReady(',
   ],
   ['state.Skill.Cloak, info.SnapshotFlags', '0, info.SnapshotFlags'],
-  ['shipShield?.Draw(pair.Key, info, actor, !cloakedSurface, now, FlightCamera);', '// omitted shield / cloak gating'],
+  [
+    'shipShield?.Draw(pair.Key, info, actor, ShipVideoEffects.Combat(enhancedGraphics, !cloakedSurface), now, FlightCamera);',
+    '// omitted shield / cloak gating',
+  ],
   ['combatAudioDrawSpawns[pair.Key] = info.ScopeSpawn;', '// removed prior remote sound record'],
 ]) {
   assert(view.includes(a));

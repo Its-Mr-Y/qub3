@@ -24,6 +24,7 @@ namespace Qub3.UnityClient
             NativeSettings.AudioPrefix + "music",
             NativeSettings.AudioPrefix + "eng",
             NativeSettings.AudioPrefix + "bgMute",
+            NativeSettings.Prefix + "enhancedGraphics",
         };
 
         sealed class Prefs : ISettingsStore
@@ -58,7 +59,7 @@ namespace Qub3.UnityClient
             {
                 Exists = PlayerPrefs.HasKey(key);
                 Text =
-                    Array.IndexOf(Keys, key) < 5 && Exists ? PlayerPrefs.GetString(key, "") : null;
+                    (Array.IndexOf(Keys, key) < 5 || key == Keys[9]) && Exists ? PlayerPrefs.GetString(key, "") : null;
                 Float =
                     Array.IndexOf(Keys, key) >= 5 && Array.IndexOf(Keys, key) < 8 && Exists
                         ? PlayerPrefs.GetFloat(key)
@@ -72,6 +73,8 @@ namespace Qub3.UnityClient
                     PlayerPrefs.DeleteKey(key);
                 else if (key == Keys[8])
                     PlayerPrefs.SetInt(key, Int);
+                else if (key == Keys[9])
+                    PlayerPrefs.SetString(key, Text);
                 else if (Array.IndexOf(Keys, key) >= 5)
                     PlayerPrefs.SetFloat(key, Float);
                 else
@@ -109,7 +112,7 @@ namespace Qub3.UnityClient
         string captureDir;
 
         // Each action has a release frame; verifies the frame that actually consumed the InputSystem event.
-        const int Actions = 31;
+        const int Actions = 33;
         const double Timeout = 100;
 
         void Awake()
@@ -232,9 +235,9 @@ namespace Qub3.UnityClient
                 if (now - actionAt < .2)
                     return; // real layout/focus/window change settling
                 // The release event was consumed by NativeApp in this frame.
-                if (step > 0 && step <= 30)
+                if (step > 0 && step <= 32)
                     AssertNeutral();
-                if (step >= 4 && step <= 29 && step != 27 && step != 28 && step != 29)
+                if (step >= 4 && step <= 31 && step != 29 && step != 30 && step != 31)
                 {
                     Check(app.SettingsOpen, "settings stayed open until explicit Back/East");
                     if (!panel.SelectedVisible)
@@ -248,7 +251,7 @@ namespace Qub3.UnityClient
                     Check(panel.SelectedVisible, "measured selection visible after repaint");
                 }
                 if (
-                    step == 23
+                    step == 25
                     && !CaptureReady(
                         "native-settings-reset.png",
                         ref requestedReset,
@@ -258,7 +261,7 @@ namespace Qub3.UnityClient
                 )
                     return;
                 if (
-                    step == 24
+                    step == 26
                     && !CaptureReady(
                         "native-settings-back.png",
                         ref requestedBack,
@@ -295,7 +298,7 @@ namespace Qub3.UnityClient
         // Select + D-pad tests the guarded gear/engine combos while settings owns navigation.
         void Queue(Key key = Key.None, GamepadButton? button = null)
         {
-            bool stress = step <= 30 && ready >= 0;
+            bool stress = step <= 32 && ready >= 0;
             var keys = new List<Key>();
             if (stress)
             {
@@ -332,17 +335,18 @@ namespace Qub3.UnityClient
                 : row == 5 ? m.Master >= 1f
                 : row == 6 ? m.Music >= 1f
                 : row == 7 ? m.Engine >= 1f
-                : m.BackgroundMute;
+                : row == 8 ? m.BackgroundMute
+                : m.EnhancedGraphics;
             return left ? Key.LeftArrow : Key.RightArrow;
         }
 
         Key ActionKey(int n)
         {
-            if (n == 0 || n == 30)
+            if (n == 0 || n == 32)
                 return Key.Escape;
-            if (n == 1 || n == 2 || n == 22 || n == 23 || n == 26)
+            if (n == 1 || n == 2 || n == 22 || n == 24 || n == 25 || n == 28)
                 return Key.DownArrow;
-            if (n == 3 || n == 25 || n == 27 || n == 28)
+            if (n == 3 || n == 27 || n == 29 || n == 30)
                 return Key.Enter;
             if (n == 5)
                 return before.Fullscreen ? Key.LeftArrow : Key.RightArrow; // restore CLI window mode
@@ -350,7 +354,9 @@ namespace Qub3.UnityClient
                 return Direction(0);
             if (n >= 7 && n <= 21 && n % 2 == 1)
                 return Direction((n - 5) / 2);
-            if (n == 24)
+            if (n == 23)
+                return Direction(9);
+            if (n == 26)
                 return Key.UpArrow;
             return Key.None;
         }
@@ -359,7 +365,7 @@ namespace Qub3.UnityClient
         {
             if (n >= 6 && n <= 20 && n % 2 == 0)
                 return GamepadButton.DpadDown;
-            if (n == 29)
+            if (n == 31)
                 return GamepadButton.East;
             return null;
         }
@@ -392,9 +398,9 @@ namespace Qub3.UnityClient
                 Check(!app.SettingsOpen, "pause menu opened");
             if (step == 3)
                 Check(app.SettingsOpen && panel.SelectedIndex == 0, "settings opened from menu");
-            if (step == 4 || (step >= 6 && step <= 21))
+            if (step == 4 || (step >= 6 && step <= 21) || step == 23)
             {
-                int row = step == 4 ? 0 : (step - 4) / 2;
+                int row = step == 4 ? 0 : step == 23 ? 9 : (step - 4) / 2;
                 Check(
                     app.SettingsOpen && panel.SelectedIndex == row,
                     "navigated to preference row " + row
@@ -418,31 +424,33 @@ namespace Qub3.UnityClient
                     $"window mode restored after fullscreen adjustment (actual={panel.Model.Fullscreen}, initial={initialWindow}, before={before.Fullscreen}, focused={Application.isFocused})"
                 );
             if (step == 22)
-                Check(app.SettingsOpen && panel.SelectedIndex == 9, "Reset selected");
-            if (step == 23)
-                Check(app.SettingsOpen && panel.SelectedIndex == 10, "Back selected");
+                Check(app.SettingsOpen && panel.SelectedIndex == 9, "Video selected");
             if (step == 24)
-                Check(app.SettingsOpen && panel.SelectedIndex == 9, "returned to Reset");
+                Check(app.SettingsOpen && panel.SelectedIndex == 10, "Reset selected");
             if (step == 25)
+                Check(app.SettingsOpen && panel.SelectedIndex == 11, "Back selected");
+            if (step == 26)
+                Check(app.SettingsOpen && panel.SelectedIndex == 10, "returned to Reset");
+            if (step == 27)
             {
                 var defaults = new NativeSettings();
                 Check(
                     Same(defaults, panel.Model) && Same(defaults, NativeSettings.Load(prefs)),
-                    "Reset persisted all nine defaults; pure model reload from actual PlayerPrefs"
+                    "Reset persisted all ten defaults; pure model reload from actual PlayerPrefs"
                 );
                 foreach (string key in Keys)
                     Check(PlayerPrefs.HasKey(key), "reset wrote allowlisted key " + key);
             }
-            if (step == 27)
+            if (step == 29)
                 Check(!app.SettingsOpen, "Back closed settings without resuming flight");
-            if (step == 28)
+            if (step == 30)
                 Check(
                     app.SettingsOpen && panel.SelectedIndex == 0,
                     "reopened settings from flight menu"
                 );
-            if (step == 29)
+            if (step == 31)
                 Check(!app.SettingsOpen, "pad East closed settings without resuming flight");
-            if (step == 30)
+            if (step == 32)
                 Check(!app.SettingsOpen, "resume did not reopen settings");
         }
 
@@ -458,6 +466,7 @@ namespace Qub3.UnityClient
                 Music = x.Music,
                 Engine = x.Engine,
                 BackgroundMute = x.BackgroundMute,
+                EnhancedGraphics = x.EnhancedGraphics,
             };
 
         static bool Changed(int row, NativeSettings a, NativeSettings b)
@@ -482,6 +491,8 @@ namespace Qub3.UnityClient
                     return a.Engine != b.Engine;
                 case 8:
                     return a.BackgroundMute != b.BackgroundMute;
+                case 9:
+                    return a.EnhancedGraphics != b.EnhancedGraphics;
                 default:
                     return false;
             }
@@ -498,7 +509,8 @@ namespace Qub3.UnityClient
             && Math.Abs(a.Master - b.Master) < .00001f
             && Math.Abs(a.Music - b.Music) < .00001f
             && Math.Abs(a.Engine - b.Engine) < .00001f
-            && a.BackgroundMute == b.BackgroundMute;
+            && a.BackgroundMute == b.BackgroundMute
+            && a.EnhancedGraphics == b.EnhancedGraphics;
 
         static bool Same(NativeSettings a, NativeSettings b) =>
             a.Fullscreen == b.Fullscreen
@@ -509,7 +521,8 @@ namespace Qub3.UnityClient
             && Math.Abs(a.Master - b.Master) < .00001f
             && Math.Abs(a.Music - b.Music) < .00001f
             && Math.Abs(a.Engine - b.Engine) < .00001f
-            && a.BackgroundMute == b.BackgroundMute;
+            && a.BackgroundMute == b.BackgroundMute
+            && a.EnhancedGraphics == b.EnhancedGraphics;
 
         bool CaptureReady(string filename, ref bool requested, ref bool captured, double now)
         {

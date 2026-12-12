@@ -30,6 +30,17 @@ namespace Qub3.UnityClient
         ShipSurfaceView shipSurface;
         ShipShieldView shipShield;
         ShipLiveryView shipLivery;
+        bool enhancedGraphics = true;
+        public bool EnhancedGraphics
+        {
+            get => enhancedGraphics;
+            set
+            {
+                if (enhancedGraphics == value) return;
+                enhancedGraphics = value;
+                shipShield?.ModeChanged(); // source setVisualMode resets every hit/lastShield
+            }
+        }
         Game trackedGame;
         double remoteFrameSeconds;
         int remoteFrameGeneration, remoteFrameMid, remoteFrameSpawn;
@@ -415,7 +426,7 @@ namespace Qub3.UnityClient
                     bool cloakedSurface = ShipSurfacePolicy.CloakBody(
                         true, isLocal, state.Skill.Cloak, info.SnapshotFlags);
                     shipSurface?.Draw(pair.Key, info, actor, cloakedSurface);
-                    shipShield?.Draw(pair.Key, info, actor, !cloakedSurface, now, FlightCamera);
+                    shipShield?.Draw(pair.Key, info, actor, ShipVideoEffects.Combat(enhancedGraphics, !cloakedSurface), now, FlightCamera);
                     shipFx?.Draw(pair.Key, info, info.ScopeSpawn, actor, t, t.position, t.rotation,
                         FlightCamera, stage, isLocal ? (float)state.Radius :
                         (actor.Capital ? 0 : (float)OriginalArt.Catalog["hulls"][(string)info.Loadout["hull"]]["r"]),

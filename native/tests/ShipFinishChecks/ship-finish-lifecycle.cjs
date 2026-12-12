@@ -52,7 +52,9 @@ function check(w, s, l, b) {
     w.split('shipShield?.Hide(pair.Key);').length === 4 &&
     w.includes('shipShield?.Hide(item.Key);') &&
     w.includes('shipSurface?.Draw(pair.Key, info, actor, cloakedSurface);') &&
-    w.includes('shipShield?.Draw(pair.Key, info, actor, !cloakedSurface, now, FlightCamera);') &&
+    w.includes(
+      'shipShield?.Draw(pair.Key, info, actor, ShipVideoEffects.Combat(enhancedGraphics, !cloakedSurface), now, FlightCamera);',
+    ) &&
     w.includes('bool surfaceReady = t.gameObject.activeSelf && (isLocal || ShipFxRules.RemoteReady(') &&
     w.includes('bool remoteVisible = !isLocal && game.TryRemotePose(pair.Key, now, out pose);') &&
     w.includes('try { shipLivery?.Apply(hull, loadout, livery); }') &&

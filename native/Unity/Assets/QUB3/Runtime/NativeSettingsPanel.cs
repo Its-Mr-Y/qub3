@@ -114,6 +114,7 @@ namespace Qub3.UnityClient
             }
             view.BaseFov = Model.Fov;
             view.Cockpit = Model.Cockpit;
+            view.EnhancedGraphics = Model.EnhancedGraphics;
             if (audio != null)
                 audio.SetPreferences(Model.Master, Model.Music, Model.BackgroundMute);
             if (engine != null)
@@ -176,9 +177,9 @@ namespace Qub3.UnityClient
             bool down =
                 (keyboard?.downArrowKey.wasPressedThisFrame ?? false)
                 || (pad?.dpad.down.wasPressedThisFrame ?? false);
-            int count = 11 + 7 + Bindable.Length * 2 + 1;
-            if (up) { selected = (selected + count - 1) % count; if (selected == 13) selected = 12; }
-            if (down) { selected = (selected + 1) % count; if (selected == 13) selected = 14; }
+            int count = 12 + 7 + Bindable.Length * 2 + 1;
+            if (up) { selected = (selected + count - 1) % count; if (selected == 14) selected = 13; }
+            if (down) { selected = (selected + 1) % count; if (selected == 14) selected = 15; }
             int direction =
                 (
                     (keyboard?.rightArrowKey.wasPressedThisFrame ?? false)
@@ -192,8 +193,8 @@ namespace Qub3.UnityClient
                         ? 1
                         : 0
                 );
-            if (direction != 0 && selected >= 11 && selected < 18) { AdjustInput(selected - 11, direction); return; }
-            if (direction != 0 && selected < 9)
+            if (direction != 0 && selected >= 12 && selected < 19) { AdjustInput(selected - 12, direction); return; }
+            if (direction != 0 && selected < 10)
             {
                 Model.Adjust(selected, direction);
                 Changed(selected == 0, selected == 2);
@@ -203,19 +204,19 @@ namespace Qub3.UnityClient
                 || (pad?.buttonSouth.wasPressedThisFrame ?? false)
             )
             {
-                if (selected < 9)
+                if (selected < 10)
                 {
                     Model.Adjust(selected, ModelValue(selected) ? -1 : 1);
                     Changed(selected == 0, selected == 2);
                 }
-                else if (selected == 9)
+                else if (selected == 10)
                 {
                     Model.Reset();
                     Changed(true, true);
                 }
-                else if (selected == 10) ClosePanel();
-                else if (selected < 18) AdjustInput(selected - 11, 1);
-                else if (selected < 18 + Bindable.Length * 2) StartCapture(Bindable[(selected - 18) / 2], (selected - 18) % 2 != 0, keyboard, pad);
+                else if (selected == 11) ClosePanel();
+                else if (selected < 19) AdjustInput(selected - 12, 1);
+                else if (selected < 19 + Bindable.Length * 2) StartCapture(Bindable[(selected - 19) / 2], (selected - 19) % 2 != 0, keyboard, pad);
                 else { Input.Reset(); bindingMessage = null; SaveInput(); }
             }
             if (
@@ -229,7 +230,8 @@ namespace Qub3.UnityClient
             i == 0 ? Model.Fullscreen
             : i == 1 ? Model.Vsync
             : i == 4 ? Model.Cockpit
-            : i == 8 && Model.BackgroundMute;
+            : i == 8 ? Model.BackgroundMute
+            : i == 9 && Model.EnhancedGraphics;
 
         void SaveInput()
         {
@@ -376,7 +378,7 @@ namespace Qub3.UnityClient
                 text
             );
             GUILayout.Label(
-                "Graphics: basic Hub rendering. Enhanced effects, presets, render scale, dynamic resolution and antialiasing controls are unavailable.",
+                "Enhanced-on shows known shield drops; livery, cloak and basic engine FX stay visible when Off. Bloom, atmosphere, advanced lighting and individual effect controls remain unavailable.",
                 text
             );
             GUILayout.Space(8);
@@ -388,6 +390,7 @@ namespace Qub3.UnityClient
             Row(6, "Music", (int)(Model.Music * 100 + .5f) + "%");
             Row(7, "Engine hum", (int)(Model.Engine * 100 + .5f) + "%");
             Row(8, "Mute when unfocused", Model.BackgroundMute ? "On" : "Off");
+            Row(9, "Enhanced graphics (shield impacts)", Model.EnhancedGraphics ? "On" : "Off");
             GUILayout.Label(
                 "Mixer: local engine hum and music. Combat effects are partially implemented; remote ship audio and speaker fidelity are unverified.",
                 text
@@ -396,20 +399,20 @@ namespace Qub3.UnityClient
             GUILayout.Label("Mouse, keyboard and controller input (local only; no account sync). Only actions wired to the native client are shown.", text);
             var currentPad = Gamepad.current;
             GUILayout.Label(currentPad != null && currentPad.added ? "InputSystem current controller: " + currentPad.displayName : "No active controller reported by InputSystem; connect one to rebind controller buttons.", text);
-            InputRow(11, "Mouse sensitivity", Input.MouseSensitivity.ToString("F2"));
-            InputRow(12, "Invert Y", Input.InvertY ? "On" : "Off");
+            InputRow(12, "Mouse sensitivity", Input.MouseSensitivity.ToString("F2"));
+            InputRow(13, "Invert Y", Input.InvertY ? "On" : "Off");
             GUILayout.Label("Control-hint visibility: not supported in native HUD.", text);
-            InputRow(14, "Stick sensitivity", Input.PadSensitivity.ToString("F1"));
-            InputRow(15, "Stick deadzone", Input.PadDeadzone.ToString("F2"));
-            InputRow(16, "Invert controller pitch", Input.PadInvert ? "On" : "Off");
-            InputRow(17, "Swap sticks", Input.PadSwap ? "On" : "Off");
+            InputRow(15, "Stick sensitivity", Input.PadSensitivity.ToString("F1"));
+            InputRow(16, "Stick deadzone", Input.PadDeadzone.ToString("F2"));
+            InputRow(17, "Invert controller pitch", Input.PadInvert ? "On" : "Off");
+            InputRow(18, "Swap sticks", Input.PadSwap ? "On" : "Off");
             GUILayout.Label("Steer with mouse or aim stick; wheel changes throttle. Rebinding waits for release; Escape or View+B cancels. Move Menu first before reassigning its pad button; controller Menu always stays reachable. Physical Escape is also a safety exit. Docked F/Y service shortcuts remain reserved.", text);
             if (bindingMessage != null) GUILayout.Label(bindingMessage, text);
             for (int row = 0; row < Bindable.Length; row++) {
                 int i = Bindable[row];
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(i == Input.Index("menu") ? "Menu (Esc safe)" : NativeInputOptions.Actions[i], text, GUILayout.Width(110));
-                int kIndex = 18 + row * 2, pIndex = kIndex + 1;
+                int kIndex = 19 + row * 2, pIndex = kIndex + 1;
                 if (GUILayout.Button((selected == kIndex ? "> " : "") + (binding == i && !bindingPad ? "Press key..." : NativeInputOptions.KeyLabel(Input.Key(i))), control)) {
                     selected = kIndex; StartCapture(i, false, Keyboard.current, Gamepad.current);
                 }
@@ -420,18 +423,18 @@ namespace Qub3.UnityClient
                 MeasureSelection(pIndex);
                 GUILayout.EndHorizontal();
             }
-            int resetInputIndex = 18 + Bindable.Length * 2;
+            int resetInputIndex = 19 + Bindable.Length * 2;
             if (GUILayout.Button((selected == resetInputIndex ? "> " : "") + "RESET INPUT BINDINGS AND OPTIONS", control)) { Input.Reset(); bindingMessage = null; SaveInput(); }
             MeasureSelection(resetInputIndex);
-            if (GUILayout.Button((selected == 9 ? "> " : "") + "RESET DISPLAY/AUDIO DEFAULTS", control))
+            if (GUILayout.Button((selected == 10 ? "> " : "") + "RESET DISPLAY/AUDIO DEFAULTS", control))
             {
                 Model.Reset();
                 Changed(true, true);
             }
-            MeasureSelection(9);
-            if (GUILayout.Button((selected == 10 ? "> " : "") + "BACK TO FLIGHT MENU", control))
-                ClosePanel();
             MeasureSelection(10);
+            if (GUILayout.Button((selected == 11 ? "> " : "") + "BACK TO FLIGHT MENU", control))
+                ClosePanel();
+            MeasureSelection(11);
             GUILayout.EndScrollView();
             if (Event.current.type == EventType.Repaint)
             {
@@ -446,8 +449,8 @@ namespace Qub3.UnityClient
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label((selected == index ? "> " : "") + label + ": " + value, text, GUILayout.ExpandWidth(true));
-            if (GUILayout.Button("-", control, GUILayout.Width(34))) { selected = index; AdjustInput(index - 11, -1); }
-            if (GUILayout.Button("+", control, GUILayout.Width(34))) { selected = index; AdjustInput(index - 11, 1); }
+            if (GUILayout.Button("-", control, GUILayout.Width(34))) { selected = index; AdjustInput(index - 12, -1); }
+            if (GUILayout.Button("+", control, GUILayout.Width(34))) { selected = index; AdjustInput(index - 12, 1); }
             GUILayout.EndHorizontal(); MeasureSelection(index);
         }
 

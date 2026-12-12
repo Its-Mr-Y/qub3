@@ -93,7 +93,9 @@ full notice, death, UI or game parity.
 
 [Wave2 source/player distinction](WAVE2-CHECKPOINT.md): newer source is not silently included in the runnable Linux build. No full-parity percentage or complete-checklist claim follows.
 
+[Ship Video continuation](SHIP-VIDEO-CONTRACT.md) adds an explicit local default-on / off shield-impact mode, preserves confirmed livery/cloak/base effects in both modes, and source-executes all six original Garden meshes against shipped binary UV/color projection. Enhanced graphics pipeline and Editor/player acceptance remain open.
+
 [Ship finish/shield continuation](SHIP-FINISH-CONTRACT.md) adds bounded source-derived
 shield-drop ripple and actor-only original livery mesh/UV/skill/canvas finishes.
 Source-executed/Core and genuine Unity-reference compilation are **not** Editor,
-shader build, GPU image, original localized projectile-hit, Video-toggle or player acceptance.
+shader build, GPU image, original localized projectile-hit or actual Video-toggle player acceptance.

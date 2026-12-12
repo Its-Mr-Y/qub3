@@ -39,6 +39,7 @@ class Test
         Eq(s.BackgroundMute, true);
         Eq(s.Vsync, true);
         Eq(s.Cockpit, false);
+        Eq(s.EnhancedGraphics, true);
         foreach (int cap in NativeSettings.FrameCaps)
         {
             s.FrameCap = cap;
@@ -104,9 +105,12 @@ class Test
         Eq(s.Engine, 1f);
         s.Adjust(8, -1);
         Eq(s.BackgroundMute, false);
+        s.Adjust(9, -1);
+        Eq(s.EnhancedGraphics, false);
         s.Save(m);
-        Eq(m.Data.Count, 9);
-        string[] allowed = { "fullscreen", "vsync", "frameCap", "fov", "cockpit" };
+        Eq(NativeSettings.Load(m).EnhancedGraphics, false);
+        Eq(m.Data.Count, 10);
+        string[] allowed = { "fullscreen", "vsync", "frameCap", "fov", "cockpit", "enhancedGraphics" };
         string[] audioAllowed = { "master", "music", "eng", "bgMute" };
         foreach (var key in m.Data.Keys)
         {

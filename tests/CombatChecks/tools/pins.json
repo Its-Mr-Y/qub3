@@ -68,7 +68,7 @@
   "native/Unity/Assets/QUB3/Runtime/CockpitReadoutModel.cs": "6a10c18a3a8de14acbd9f24c798b78a878baf69603e8899d77ca98c39b523697",
   "native/Unity/Assets/QUB3/Runtime/CombatView.cs": "a0501c056236649aee705f4368e7564bcb7030739e60c510d52cbd6005709662",
   "native/Unity/Assets/QUB3/Runtime/Resources/CombatAdditive.shader": "9369b64c401b3cca8897ac07cf461123d2f54f2a8c584f9c76cbe634ed20fddb",
-  "native/Unity/Assets/QUB3/Runtime/WorldView.cs": "b56c5070f0ae92130e6e5a098f87a248a5365f81a2efe8c74c7a1c163981e3f7",
+  "native/Unity/Assets/QUB3/Runtime/WorldView.cs": "8bb360b94dad9dd16c7983cf1ce59ab626f569ae5b72780e614abbd1b9b35176",
   "public/_partA.js": "cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece",
   "public/_partB.js": "dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31",
   "shared.js": "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa",
@@ -90,5 +90,6 @@
   "native/Unity/Assets/QUB3/Core/ShipLiveryCoordinates.cs": "6c29697bcae72462202f2e3f74803514840d21db692405fa5f73e357243aa328",
   "native/Unity/Assets/QUB3/Core/ShipShieldPulse.cs": "65d03cb35943013e5051cf29e726fdefb299322f6bb334728d94c55775512b39",
   "native/Unity/Assets/QUB3/Core/ArenaPresentation.cs": "4223f941b6cbce648141fa1aad03de7cce3e00536039b8d8ebd5b2873cb04eb6",
-  "native/Unity/Assets/QUB3/Core/PhysicalReleaseGate.cs": "9d33c3a6d6dfa7ad8005b8972361b222b69e565b0b10fa3a020e0f478be587c9"
+  "native/Unity/Assets/QUB3/Core/PhysicalReleaseGate.cs": "9d33c3a6d6dfa7ad8005b8972361b222b69e565b0b10fa3a020e0f478be587c9",
+  "native/Unity/Assets/QUB3/Core/ShipVideoEffects.cs": "18902ae16cdcb093dababe1304435d37bcf2297ed18cbfeb873d822bbf3c19f5"
 }
