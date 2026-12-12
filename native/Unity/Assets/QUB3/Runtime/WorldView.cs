@@ -291,7 +291,9 @@ namespace Qub3.UnityClient
             }
             Vector3 local = Relative(visualPosition);
             sectorView?.Tick(p);
-            shipFx?.BeginFrame(Math.Min(.25, Time.unscaledDeltaTime));
+            // Browser RAF dt, distinct from remote extrapolation and host fixed-step input.
+            double shipFxFrameSeconds = ShipFxRules.BrowserFrameSeconds(Time.unscaledDeltaTime);
+            shipFx?.BeginFrame(shipFxFrameSeconds);
             foreach (var pair in game.Ships)
             {
                 var info = pair.Value;
@@ -338,7 +340,7 @@ namespace Qub3.UnityClient
                 if (gear)
                     gear.Show(
                         pair.Key == game.You ? state.GearDown : (info.SnapshotFlags.Value & 8192) != 0,
-                        Time.unscaledDeltaTime
+                        (float)shipFxFrameSeconds
                     );
                 if (pair.Key == game.You)
                 {
@@ -356,6 +358,8 @@ namespace Qub3.UnityClient
                 }
                 // Own double-precision prediction, or Core-admitted scoped sampled P/Q/V.
                 // Never treat a missing remote throttle as zero or derive it from speed.
+                // Own predicted cloak timer and latest typed remote bit128 hide emissions,
+                // including allies whose scoped pose legitimately remains visible.
                 if (t.gameObject.activeSelf && (isLocal || ShipFxRules.RemoteReady(
                     info.SnapshotFlags, remoteVisible, pose?.Velocity.HasValue == true)))
                     shipFx?.Draw(pair.Key, info, info.ScopeSpawn, actor, t, t.position, t.rotation,
@@ -364,7 +368,9 @@ namespace Qub3.UnityClient
                         isLocal ? (double?)state.Throttle : null,
                         isLocal ? state.Boosting : (info.SnapshotFlags.Value & 2) != 0,
                         isLocal ? state.EngineOff : (info.SnapshotFlags.Value & 4096) != 0,
-                        Math.Min(.25, Time.unscaledDeltaTime));
+                        isLocal ? ShipFxRules.OwnCloaked(state.Skill.Cloak) :
+                            ShipFxRules.RemoteCloaked(info.SnapshotFlags),
+                        shipFxFrameSeconds);
                 else shipFx?.Hide(pair.Key);
             }
             var removed = new List<int>();

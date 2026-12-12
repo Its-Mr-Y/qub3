@@ -33,6 +33,25 @@ namespace Qub3.UnityClient
             return true;
         }
 
+        // Source RAF: Math.min(0.05, raw / 1000) || 0.016. Input is
+        // Unity unscaled seconds; zero uses browser's fallback, not a zero tick.
+        public static double BrowserFrameSeconds(double rawSeconds)
+        {
+            double limited = Math.Min(.05, rawSeconds);
+            return limited == 0 || double.IsNaN(limited) ? .016 : limited;
+        }
+
+        // Own source skillTick/useSkill.ckT is locally predicted/reconciled. The
+        // native self snapshot does NOT update SnapshotFlags on the own actor.
+        public static bool OwnCloaked(double predictedCloakSeconds) => predictedCloakSeconds > 0;
+
+        // Enemy cloak already withholds poses in Game.TryRemotePose. Allied cloaks
+        // retain a sampled pose; their latest typed bit128 still hides FX.
+        public static bool RemoteCloaked(int? latestFlags) =>
+            !latestFlags.HasValue || (latestFlags.Value & 128) != 0;
+
+        public static bool EmissionVisible(bool engineOff, bool cloaked) => !engineOff && !cloaked;
+
         // Source shipGeo: standard 'e' voxels after damage cuts; garden: glowing voxels,
         // palette flag and radius scaling. This reproduces sg.ez, not an approximate hull bound.
         public static float EngineSocket(JObject catalog, JObject loadout, int stage)

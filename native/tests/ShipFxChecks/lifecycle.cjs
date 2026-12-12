@@ -4,6 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../../..');
 const world = fs.readFileSync(root + '/native/Unity/Assets/QUB3/Runtime/WorldView.cs', 'utf8');
+const game = fs.readFileSync(root + '/native/Unity/Assets/QUB3/Core/Game.cs', 'utf8');
 const fx = fs.readFileSync(root + '/native/Unity/Assets/QUB3/Runtime/ShipFxView.cs', 'utf8');
 const plume = fs.readFileSync(root + '/native/Unity/Assets/QUB3/Runtime/ShipAchievementPlume.cs', 'utf8');
 const shader = fs.readFileSync(root + '/native/Unity/Assets/QUB3/Runtime/Resources/ShipFxAdditive.shader', 'utf8');
@@ -14,7 +15,15 @@ const near = (src, a, b) => src.includes(a) && src.includes(b) && src.indexOf(a)
 const check = (w, f) =>
   near(w, 'shipFx?.Dispose();', 'shipRoot.SetActive(false)') &&
   near(w, 'shipFx?.Rebase();', 'foreach (var pair in game.Ships)') &&
-  near(w, 'shipFx?.BeginFrame(Math.Min(.25, Time.unscaledDeltaTime));', 'foreach (var pair in game.Ships)') &&
+  near(
+    w,
+    'double shipFxFrameSeconds = ShipFxRules.BrowserFrameSeconds(Time.unscaledDeltaTime);',
+    'shipFx?.BeginFrame(shipFxFrameSeconds);',
+  ) &&
+  near(w, 'shipFx?.BeginFrame(shipFxFrameSeconds);', 'foreach (var pair in game.Ships)') &&
+  w.includes(
+    'gear.Show(\n                        pair.Key == game.You ? state.GearDown : (info.SnapshotFlags.Value & 8192) != 0,\n                        (float)shipFxFrameSeconds',
+  ) &&
   w.includes(
     'if (!isLocal && !remoteVisible)\n                {\n                    combatAudioDrawSpawns.Remove(pair.Key);\n                    shipFx?.Hide(pair.Key);',
   ) &&
@@ -31,17 +40,37 @@ const check = (w, f) =>
   w.includes('isLocal ? (double?)state.Throttle : null') &&
   w.includes('isLocal ? state.EngineOff : (info.SnapshotFlags.Value & 4096) != 0') &&
   w.includes('isLocal ? state.Boosting : (info.SnapshotFlags.Value & 2) != 0') &&
+  w.includes(
+    'isLocal ? ShipFxRules.OwnCloaked(state.Skill.Cloak) :\n                            ShipFxRules.RemoteCloaked(info.SnapshotFlags),\n                        shipFxFrameSeconds);',
+  ) &&
+  game.includes('bool hidden = (flags & 128) != 0') &&
+  game.includes('ship.Team != viewer.Team') &&
+  game.includes('ship.SnapshotFlags = row[13].Type == JTokenType.Integer ? flags : (int?)null;') &&
   f.includes('if (!ReferenceEquals(slot.Actor, actor) || slot.Spawn != spawn || slot.GeometryKey != geometry)') &&
   f.includes('slot.Primed = false;\n                slot.Socket = ShipFxRules.EngineSocket') &&
   f.includes('slot.Trail.SetActive(false);') &&
   f.includes('if (slot == null) return null; // Bound effect pool; do not evict another actor.') &&
   f.includes('new System.Random(unchecked(id * 131 + spawn))') &&
   f.includes('quad.colors = new[] { Color.white, Color.white, Color.white, Color.white };') &&
-  f.includes('plume?.Draw(slot.Index, slot.TrailId, slot.Core, slot.Edge,');
+  f.includes('bool emission = ShipFxRules.EmissionVisible(engineOff, cloaked);') &&
+  f.includes('slot.Trail.SetActive(emission);') &&
+  f.includes('bool flame = emission && throttle.HasValue;') &&
+  near(f, 'if (!flame) return;', 'plume?.Draw(slot.Index, slot.TrailId, slot.Core, slot.Edge,');
 assert(check(world, fx), 'current source lifecycle must retain strict draw order and resets');
 for (const [a, b] of [
   ['shipFx?.Rebase();', '// removed rebase'],
-  ['shipFx?.BeginFrame(Math.Min(.25, Time.unscaledDeltaTime));', '// removed plume clock'],
+  ['shipFx?.BeginFrame(shipFxFrameSeconds);', '// removed plume clock'],
+  [
+    'double shipFxFrameSeconds = ShipFxRules.BrowserFrameSeconds(Time.unscaledDeltaTime);',
+    'double shipFxFrameSeconds = Math.Min(.25, Time.unscaledDeltaTime);',
+  ],
+  ['(float)shipFxFrameSeconds\n                    );', 'Time.unscaledDeltaTime\n                    );'],
+  ['isLocal ? ShipFxRules.OwnCloaked(state.Skill.Cloak) :', 'isLocal ? false :'],
+  ['ShipFxRules.RemoteCloaked(info.SnapshotFlags),', 'false,'],
+  [
+    'ShipFxRules.RemoteCloaked(info.SnapshotFlags),\n                        shipFxFrameSeconds);',
+    'ShipFxRules.RemoteCloaked(info.SnapshotFlags),\n                        Time.unscaledDeltaTime);',
+  ],
   ['combatAudioDrawSpawns[pair.Key] = info.ScopeSpawn;', '// removed preceding draw record'],
   ['isLocal ? (double?)state.Throttle : null', 'isLocal ? (double?)state.Throttle : 0'],
   ['pose?.Velocity.HasValue == true', 'true'],
@@ -52,6 +81,9 @@ for (const [a, b] of [
 }
 for (const [a, b] of [
   ['slot.Spawn != spawn', 'false'],
+  ['bool emission = ShipFxRules.EmissionVisible(engineOff, cloaked);', 'bool emission = !engineOff;'],
+  ['slot.Trail.SetActive(emission);', 'slot.Trail.SetActive(!engineOff);'],
+  ['bool flame = emission && throttle.HasValue;', 'bool flame = !engineOff && throttle.HasValue;'],
   ['quad.colors = new[] { Color.white, Color.white, Color.white, Color.white };', '// missing vertex colors'],
   ['!ReferenceEquals(slot.Actor, actor)', 'false'],
   ['slot.GeometryKey != geometry', 'false'],
@@ -73,4 +105,4 @@ assert(radTex.includes("g.addColorStop(0.25, 'rgba(255,255,255,.5)')"));
 assert(radTex.includes('c.width = c.height = 64'));
 assert(shader.includes('r < .125 ? 1 - 4 * r : max(0, .5 - (r - .125) * (4.0 / 3.0))'));
 assert(!shader.replace('r < .125 ? 1 - 4 * r', 'r < .25 ? 1 - 2 * r').includes('r < .125 ? 1 - 4 * r'));
-console.log('PASS current lifecycle, source radial stops, palette table, 12 semantic wrong-variant controls');
+console.log('PASS current lifecycle, source radial stops, palette table, 21 semantic wrong-variant controls');

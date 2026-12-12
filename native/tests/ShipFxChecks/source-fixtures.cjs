@@ -12,6 +12,7 @@ const catalog = JSON.parse(fs.readFileSync(root + '/native/Unity/Assets/Resource
 const a = fs.readFileSync(root + '/public/_partA.js', 'utf8');
 const w = fs.readFileSync(root + '/public/_world.js', 'utf8');
 const b = fs.readFileSync(root + '/public/_partB.js', 'utf8');
+const c = fs.readFileSync(root + '/public/_partC.js', 'utf8');
 const section = (src, start, end) => {
   const i = src.indexOf(start),
     j = src.indexOf(end, i);
@@ -178,9 +179,83 @@ for (const [trail, def] of Object.entries(S.TRAILS).filter(([, def]) => def.shap
         });
       }
     }
+// Source RAF delta, not the unrelated 250ms remote-extrapolation clamp.
+const frameExpression = 'dt = Math.min(0.05, raw / 1000) || 0.016;';
+assert(c.includes(frameExpression), 'source RAF clock drift');
+const sourceGear = section(b, 'gear.scale.y = lerp(', 'const e = s.mesh.userData.eng;');
+const sourceEmission =
+  section(b, 'e.visible = !s.engineOff', 'e.scale.setScalar(') +
+  section(b, 'tr.l.visible = !s.engineOff', 'tr.t -= dt;');
+const frameClocks = [];
+for (const rawMilliseconds of [0, 10, 50, 80, 250]) {
+  const dt = vm.runInNewContext(`const raw=${rawMilliseconds};let dt;${frameExpression} dt`);
+  const gear = { scale: { y: 0.001 }, visible: false };
+  vm.runInNewContext('if (gear) { ' + sourceGear, { gear, s: { gearDown: true }, dt, Math, lerp: S.lerp });
+  const tr = { t: 0.025, n: 28, pos: new Float32Array(84), l: { geometry: { attributes: { position: {} } } } };
+  vm.runInNewContext(clock, {
+    tr,
+    dt,
+    _v: new T.Vector3(),
+    P: null,
+    s: { r: 3.1, q: new T.Quaternion(), pos: new T.Vector3() },
+    me: { set: { quality: 'high' } },
+  });
+  frameClocks.push({ rawMilliseconds, dt, gearExtension: gear.scale.y, trailClock: tr.t });
+}
+// Actual onSnap allied/enemy cloak branch: same-team cloaks retain pose and
+// set ckT=1; enemies with bit128 blank pose and set hid=true.
+const flagSection = section(b, 'const ck = !!(fl & 128);', 's.sgT = fl & 256 ? 1 : 0;');
+const cloakCases = [];
+for (const team of [7, 8])
+  for (const flags of [1, 129]) {
+    const s = { team, ckT: 0, hid: false, buf: [], engineOff: false };
+    const G = { myTeam: 7 },
+      P = { tgt: null };
+    vm.runInNewContext(`for (const fl of [${flags}]) { ${flagSection} }`, {
+      s,
+      G,
+      P,
+      m: { ts: 1 },
+      a: new Array(23).fill(0),
+    });
+    const e = {},
+      tr = { l: {} };
+    vm.runInNewContext(sourceEmission, { s, e, tr, G, me: { set: { quality: 'high' } } });
+    cloakCases.push({
+      team,
+      flags,
+      hidden: s.hid,
+      cloaked: s.ckT > 0,
+      sampledPose: !s.hid && s.buf.length > 0,
+      velocity: !s.hid && s.buf.length > 0,
+      trailVisible: tr.l.visible,
+      engineVisible: e.visible,
+    });
+  }
+// Own cloak is predicted by original shared.useSkill/skillTick rather than
+// onSnap's own row (which continues before the remote flags branch).
+const own = S.newShip({ lo: S.cleanLo({ hull: 'recon' }) });
+own.alive = true;
+assert.equal(S.useSkill(own, 2), 'cloak');
+for (const seconds of [own.ckT, (S.skillTick(own, 0.05), own.ckT), (S.skillTick(own, 6), own.ckT)]) {
+  const s = { ckT: seconds, engineOff: false, hid: false },
+    G = {},
+    e = {},
+    tr = { l: {} };
+  vm.runInNewContext(sourceEmission, { s, G, e, tr, me: { set: { quality: 'high' } } });
+  cloakCases.push({
+    own: true,
+    cloakSeconds: seconds,
+    cloaked: seconds > 0,
+    trailVisible: tr.l.visible,
+    engineVisible: e.visible,
+  });
+}
 const result = {
   particles,
   colors,
+  frameClocks,
+  cloakCases,
   source: 'public/_partA.js + public/_world.js + public/_partB.js',
   sockets,
   numbers,
@@ -188,5 +263,5 @@ const result = {
 };
 fs.writeFileSync(process.argv[2], JSON.stringify(result));
 console.log(
-  `PASS executed browser shipGeo/gardenGeo ${sockets.length} sockets, ${numbers.length} exhaust scales, ${clocks.length} clocks, ${colors.length} palettes, ${particles.length} particles`,
+  `PASS executed browser shipGeo/gardenGeo ${sockets.length} sockets, ${numbers.length} exhaust scales, ${clocks.length} clocks, ${colors.length} palettes, ${particles.length} particles, ${frameClocks.length} RAF clocks, ${cloakCases.length} cloak cases`,
 );

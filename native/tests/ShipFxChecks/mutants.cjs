@@ -12,6 +12,11 @@ const checks = fs.readFileSync(__dirname + '/Checks.cs', 'utf8');
 const base = fs.readFileSync(__dirname + '/ShipFxChecks.csproj', 'utf8');
 const cases = [
   ['trail-27', 'TrailPoints = 28', 'TrailPoints = 27'],
+  ['clock-250ms', 'Math.Min(.05, rawSeconds)', 'Math.Min(.25, rawSeconds)'],
+  ['clock-zero', '.016 : limited', '0 : limited'],
+  ['allied-cloak', '(latestFlags.Value & 128) != 0', 'false'],
+  ['own-cloak', 'predictedCloakSeconds > 0', 'false'],
+  ['cloak-emission', '!engineOff && !cloaked', '!engineOff'],
   ['boost-weak', '(boosting ? .9 : 0)', '(boosting ? .8 : 0)'],
   [
     'no-hull-scale',
@@ -31,7 +36,9 @@ for (const [name, from, to] of cases) {
   fs.writeFileSync(dir + '/Checks.cs', checks);
   fs.writeFileSync(
     dir + '/ShipFxChecks.csproj',
-    base.replace('../../Unity/Assets/QUB3/Runtime/ShipFxRules.cs', 'ShipFxRules.cs'),
+    base
+      .replace('../../Unity/Assets/QUB3/Runtime/ShipFxRules.cs', 'ShipFxRules.cs')
+      .replace('../../Unity/Assets/QUB3/Core/*.cs', root + '/native/Unity/Assets/QUB3/Core/*.cs'),
   );
   const result = spawnSync(
     process.env.DOTNET,

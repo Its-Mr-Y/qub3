@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="Checks.cs" />
     <Compile Include="../../Unity/Assets/QUB3/Runtime/ShipFxRules.cs" />
+    <Compile Include="../../Unity/Assets/QUB3/Core/*.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

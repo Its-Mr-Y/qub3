@@ -183,7 +183,7 @@ namespace Qub3.UnityClient
 
         public void Draw(int id, RemoteShip actor, int spawn, SectorActorVisual model,
             Transform ship, Vector3 position, Quaternion rotation, Camera camera, int stage,
-            float radius, double? throttle, bool boost, bool engineOff, double dt)
+            float radius, double? throttle, bool boost, bool engineOff, bool cloaked, double dt)
         {
             if (disposed || model.Capital || !ship.gameObject.activeSelf) { Hide(id); return; }
             var slot = Acquire(id, actor, spawn, model.GeometryKey, stage, model.LabelColor);
@@ -202,9 +202,10 @@ namespace Qub3.UnityClient
             slot.Points[0] = position + rotation * new Vector3(0, 0, -radius);
             slot.TrailMesh.vertices = slot.Points;
             slot.TrailMesh.RecalculateBounds();
-            slot.Trail.SetActive(!engineOff);
+            bool emission = ShipFxRules.EmissionVisible(engineOff, cloaked);
+            slot.Trail.SetActive(emission);
             // No typed remote throttle on the 1.2–1.5 wire Core view: no guessed 0/0.8.
-            bool flame = !engineOff && throttle.HasValue;
+            bool flame = emission && throttle.HasValue;
             slot.Sprite.SetActive(flame);
             if (!flame) return;
             float scale = (float)ShipFxRules.EngineWorldScale(radius, throttle.Value, boost, slot.Flicker.NextDouble(), slot.HullSize);
