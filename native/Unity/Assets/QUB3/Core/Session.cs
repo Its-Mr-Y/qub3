@@ -311,6 +311,28 @@ namespace Qub3.Native
             }
         }
 
+        // An explicit 1.6 request may not silently downgrade to 1.5 or accept
+        // a fake fishing flag. The current Game parser still rejects 1.6 until
+        // the separately reviewed fishing runtime installs its welcome path.
+        internal static bool FishingWelcome(JObject frame)
+        {
+            var protocol = frame?["protocol"] as JObject;
+            var features = protocol?["features"] as JArray;
+            if ((string)protocol?["name"] != "qub3-native"
+                || protocol["major"]?.Type != JTokenType.Integer
+                || protocol["minor"]?.Type != JTokenType.Integer
+                || (int)protocol["major"] != 1 || (int)protocol["minor"] != 6
+                || features == null) return false;
+            foreach (var feature in new[] { "sector-travel", "combat-fire", "skill-requests", "fishing-intent" })
+            {
+                bool found = false;
+                foreach (var token in features)
+                    if (token.Type == JTokenType.String && (string)token == feature) found = true;
+                if (!found) return false;
+            }
+            return true;
+        }
+
         async Task Read(ClientWebSocket ws, int generation, CancellationToken token)
         {
             byte[] buffer = new byte[16384];
@@ -356,7 +378,17 @@ namespace Qub3.Native
                             DateParseHandling = DateParseHandling.None,
                         }
                     )
-                        Incoming.Enqueue(new InboundFrame(generation, JObject.Load(jr)));
+                    {
+                        var frame = JObject.Load(jr);
+                        if (RequestedMinor == 6 && (string)frame["t"] == "welcome"
+                            && !FishingWelcome(frame))
+                        {
+                            Status = "Unsupported native 1.6 welcome";
+                            life.Cancel(); // Stop transport; never hand a downgraded world to Game.
+                            return;
+                        }
+                        Incoming.Enqueue(new InboundFrame(generation, frame));
+                    }
                 }
             }
         }
