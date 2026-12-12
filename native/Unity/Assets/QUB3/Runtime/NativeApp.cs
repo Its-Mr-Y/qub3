@@ -155,6 +155,9 @@ namespace Qub3.UnityClient
                 || Array.IndexOf(args, "--native-sectors") >= 0
                 || Array.IndexOf(args, "--native-sector-smoke") >= 0;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+            // Passive acceptance only: combat smoke retains all driving, reconnect and quit ownership.
+            if (Array.IndexOf(args, "--native-remote-check") >= 0)
+                gameObject.AddComponent<NativeRemoteAcceptance>();
             if (Array.IndexOf(args, "--native-skills-smoke") >= 0)
             {
                 SmokeMode = true;
@@ -624,15 +627,22 @@ namespace Qub3.UnityClient
                         SignIn();
                 return;
             }
+            // Capture monotonic frame time before Pump and fixed input steps. The existing
+            // clock observes snapshots in Pump; rendering later reuses this same frame time.
+            double remoteFrameSeconds = Time.realtimeSinceStartupAsDouble;
             try
             {
                 if (!hostFailed)
-                    game.Pump(Time.realtimeSinceStartupAsDouble);
+                    game.Pump(remoteFrameSeconds);
             }
             catch (Exception e)
             {
                 FailHost("Protocol or world presentation error: " + e.Message);
             }
+            // Browser interpolation precedes all local fixed steps. Pump reconciliation
+            // intentionally used the prior frame's captured owner pose; refresh only now.
+            if (!hostFailed)
+                game.CaptureTetherOwnerFrame(remoteFrameSeconds);
             if (game.Playing && !hostFailed)
                 SyncControlEpoch();
             ReportLoading();
@@ -1007,7 +1017,7 @@ namespace Qub3.UnityClient
             try
             {
                 // Continue scheduling geometry before readiness; the draw also binds cockpit screens.
-                view.Draw(game, visual, Time.realtimeSinceStartupAsDouble);
+                view.Draw(game, visual, remoteFrameSeconds); // Core uses unrounded srvNow()-130, not ShotMilliseconds.
                 if (view.Cockpit && !cockpitInstruments)
                 {
                     cockpitInstruments = gameObject.AddComponent<CockpitInstruments>();

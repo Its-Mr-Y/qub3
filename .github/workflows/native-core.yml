@@ -108,4 +108,9 @@ jobs:
           node tests/FitChecks/tools/fit-profile-oracle.cjs
           dotnet build tests/FitChecks/FitChecks.csproj -t:Rebuild
           dotnet tests/FitChecks/bin/Debug/net8.0/FitChecks.dll native/fixtures/fit-profile.json
+      - name: Remote motion and scoped tether prediction (actual Core)
+        run: |
+          node tests/RemoteMotionChecks/tools/remote-motion-oracle.cjs
+          dotnet build tests/RemoteMotionChecks/RemoteMotionCoreCompile.csproj
+          dotnet run --project tests/RemoteMotionChecks/RemoteMotionChecks.csproj
       # Licensed editor builds are a separate gate; no desktop or console certification claim.

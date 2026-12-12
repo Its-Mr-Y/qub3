@@ -300,6 +300,14 @@ namespace Qub3.Native
             LastAck;
         public int Spawn;
         public double Correction;
+        // Presentation-only, injected by Game. Evaluated before EVERY forward/replayed
+        // command, including the first command after Authoritative clears the pose.
+        public Func<FlightSkillState, V3?> TetherOwnerPose;
+
+        void BindTetherOwner()
+        {
+            State.Skill.TetherOwnerPosition = TetherOwnerPose?.Invoke(State.Skill);
+        }
 
         public void Reset(int spawn)
         {
@@ -316,6 +324,7 @@ namespace Qub3.Native
                 );
             c.Seq = ++Sequence;
             Pending.Add(c);
+            BindTetherOwner();
             Flight.Advance(State, c);
             World?.Collide(State);
             State.Skill.Tick(Flight.Step);
@@ -343,6 +352,7 @@ namespace Qub3.Native
             Pending.RemoveAll(c => c.Seq <= ack);
             foreach (var c in Pending)
             {
+                BindTetherOwner();
                 Flight.Advance(State, c);
                 World?.Collide(State);
                 State.Skill.Tick(Flight.Step);

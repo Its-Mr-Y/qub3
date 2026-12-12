@@ -28,8 +28,31 @@ namespace Qub3.UnityClient.Editor
                 if (!SectorActorVisual.IsCapital((string)c["npc"]) && (string)c["teamColor"] == "#3ee8d2")
                     OrdinaryLifetime(c, EnemyCase(reference, (string)c["lo"]["hull"]));
             RunNegativeControls();
+            RemoteRotationComparison();
             WorldViewDispatch(reference);
             Debug.Log("PASS integrated actor cache/config/lifecycle: 6 ordinary hulls, both teams; 5 independent negative controls rejected. No Editor/player FX acceptance implied.");
+        }
+
+        // Wire q4 rounding does not preserve unit length. Unity normalizes the
+        // assigned Transform; Angle(raw) would falsely report a direction error.
+        static void RemoteRotationComparison()
+        {
+            var owner = new GameObject("Remote rotation comparison Editor check");
+            try
+            {
+                var source = new Q4(.12, .34, .56, .74);
+                var raw = WorldView.Rotation(source);
+                owner.transform.rotation = raw;
+                Require(Quaternion.Angle(owner.transform.rotation, raw) > .2f,
+                    "raw-quaternion comparison negative control did not distinguish normalization");
+                Require(NativeRemoteAcceptance.RotationErrorDegrees(owner.transform.rotation, source) <= .2f,
+                    "normalized wire rotation falsely differs from assigned Transform");
+                owner.transform.rotation = Quaternion.AngleAxis(2, Vector3.up) * raw.normalized;
+                Require(NativeRemoteAcceptance.RotationErrorDegrees(owner.transform.rotation, source) > 1,
+                    "normalized comparison accepted a genuinely wrong rotation");
+                Debug.Log("PASS actual Transform remote quaternion comparison: raw-magnitude negative and wrong-direction negative rejected");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(owner); }
         }
 
         // Synthetic presentation fixture using real Game/WorldView/OriginalArt types only.
@@ -51,24 +74,16 @@ namespace Qub3.UnityClient.Editor
                 view = owner.AddComponent<WorldView>();
                 view.InitializeForEditorChecks();
                 var world = new World { Ready = true, Sector = "hub" };
-                var game = new Game(null) { World = world, You = 41, Playing = true };
-                game.Predictor.World = world;
-                foreach (int id in new[] { 41, 42, 43 })
+                using var session = EditorRemoteFixture.Session();
+                var game = EditorRemoteFixture.Admit(session, world, new JArray
                 {
-                    var info = new RemoteShip { Id = id, Team = id == 43 ? 108 : 107,
-                        Name = "Actor dispatch " + id, Loadout = (JObject)allyCase["lo"].DeepClone(),
-                        Hull = "fighter", Hp = -1, HpMax = 100, AppearanceHpMax = 100 };
-                    info.Add(new RemoteSample { Received = 1, P = new V3(id, 0, 0), Q = Q4.Identity, Alive = true });
-                    game.Ships.Add(id, info);
-                }
-                void SetLocalAlive(bool alive)
-                {
-                    // Drive the private-set alive property through its real snapshot ingress.
-                    // Full original22-column snapshot includes authoritative respawn countdown at15.
-                    var row = new JArray(41,0,0,0,0,0,0,1,0,0,0,100,0,alive ? 1 : 0,0,0,0,0,0,0,0,0);
-                    game.Accept(new JObject { ["t"]="s", ["s"]=new JArray { row } }, 1);
-                }
-                SetLocalAlive(true);
+                    EditorRemoteFixture.Info(41, 107, "Actor dispatch 41", (JObject)allyCase["lo"], new V3(41, 0, 0)),
+                    EditorRemoteFixture.Info(42, 107, "Actor dispatch 42", (JObject)allyCase["lo"], new V3(42, 0, 0)),
+                    EditorRemoteFixture.Info(43, 108, "Actor dispatch 43", (JObject)allyCase["lo"], new V3(43, 0, 0)),
+                });
+                // Preserve original unknown-HP initial mesh case after the admitted snapshot.
+                foreach (var ship in game.Ships.Values) ship.Hp = -1;
+                void SetLocalAlive(bool alive) => EditorRemoteFixture.Snapshot(game, 2, alive);
                 view.Build(world);
                 view.Draw(game, new V3(), 2);
                 var root = GameObject.Find("Replicated voxel ships");
@@ -81,7 +96,8 @@ namespace Qub3.UnityClient.Editor
                 SectorActorChecks.CheckGeometry(actors[41], allyCase);
                 SectorActorChecks.CheckGeometry(actors[42], allyCase);
                 SectorActorChecks.CheckGeometry(actors[43], enemyCase);
-                Require(actors[41].gameObject.activeSelf, "alive own actor unexpectedly hidden");
+                Require(actors[41].gameObject.activeSelf && actors[42].gameObject.activeSelf
+                    && actors[43].gameObject.activeSelf, "admitted typed remote actors were hidden at first draw");
                 SetLocalAlive(false); view.Draw(game, new V3(), 2.1);
                 Require(!actors[41].gameObject.activeSelf, "own mesh ignored authoritative dead flag");
                 SetLocalAlive(true); view.Cockpit = true; view.Draw(game, new V3(), 2.2);
@@ -90,6 +106,12 @@ namespace Qub3.UnityClient.Editor
                 Require(actors[41].gameObject.activeSelf && !actors[43].gameObject.activeSelf
                     && actors[42].gameObject.activeSelf, "cloak visibility affected wrong actor");
                 game.Ships[43].Hidden = false; game.Ships[43].Team = 107; view.Draw(game, new V3(), 2.4);
+                // Current typed death wins over the delayed previously alive pose.
+                EditorRemoteFixture.Snapshot(game, 2.41, true, false); view.Draw(game, new V3(), 2.42);
+                Require(!actors[43].gameObject.activeSelf && actors[42].gameObject.activeSelf,
+                    "latest dead remote flags did not hide the previously visible actor");
+                EditorRemoteFixture.Snapshot(game, 2.43, true); view.Draw(game, new V3(), 2.44);
+                Require(actors[43].gameObject.activeSelf, "fresh alive row did not restore remote actor");
                 SectorActorChecks.CheckGeometry(actors[43], allyCase);
                 var model = actors[42].Model;
                 game.Ships[42].Hp = 75; view.Draw(game, new V3(), 2.5);
@@ -105,7 +127,7 @@ namespace Qub3.UnityClient.Editor
                     "pirate browser damage stage silently used authoritative readout max");
                 Require((view.FlightCamera.cullingMask & ((1 << 28) | (1 << 29))) == 0,
                     "actor dispatch exposed collection/cockpit offscreen layers");
-                Debug.Log("PASS actual WorldView actor dispatch: both teams, unknown/exact75/below75 health, own dead/cockpit hide, remote cloak, team change, BOTH28+29 excluded; synthetic Editor fixture, not network/player acceptance.");
+                Debug.Log("PASS actual WorldView actor dispatch: both teams, unknown/exact75/below75 health, own dead/cockpit hide, remote cloak/death, team change, BOTH28+29 excluded; synthetic Editor fixture, not network/player acceptance.");
             }
             finally
             {

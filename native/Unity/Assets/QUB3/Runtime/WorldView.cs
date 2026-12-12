@@ -18,11 +18,16 @@ namespace Qub3.UnityClient
 
         CockpitView cockpitView;
         readonly Dictionary<int, Transform> ships = new Dictionary<int, Transform>();
+        readonly Dictionary<int, RemoteShip> boundActors = new Dictionary<int, RemoteShip>();
         SectorSky sky;
         SectorClouds cloudView;
         SectorGateVisual gateView;
         CombatView combatView;
         Game trackedGame;
+        double remoteFrameSeconds;
+        int remoteFrameGeneration, remoteFrameMid, remoteFrameSpawn;
+        long remoteFrameEpoch;
+        bool remoteFrameReady;
         readonly Dictionary<Transform, V3> fixedBodies = new Dictionary<Transform, V3>();
         Transform whale;
         Transform[] hubMotion;
@@ -122,11 +127,13 @@ namespace Qub3.UnityClient
             }
             root = shipRoot = station = null;
             ships.Clear();
+            boundActors.Clear();
             whale = null;
             hubMotion = null;
             motion = null;
             sectorView = null;
             cameraReady = false;
+            remoteFrameReady = false;
             OriginX = OriginY = OriginZ = 0;
         }
 
@@ -246,6 +253,12 @@ namespace Qub3.UnityClient
             if (!root)
                 return;
             var state = game.Predictor.State;
+            remoteFrameSeconds = now; // Captured in NativeApp before Pump/fixed steps.
+            remoteFrameGeneration = game.Generation;
+            remoteFrameEpoch = game.WorldEpoch;
+            remoteFrameMid = game.MatchMid;
+            remoteFrameSpawn = game.Predictor.Spawn;
+            remoteFrameReady = true;
             sky.Tick(Time.realtimeSinceStartupAsDouble);
             if (trackedGame != game)
             {
@@ -274,9 +287,28 @@ namespace Qub3.UnityClient
             foreach (var pair in game.Ships)
             {
                 var info = pair.Value;
-                // Unknown sample is presentation state, not an alteration of source threshold math.
+                // Hidden/unknown remote actors must not allocate a mesh or show stale geometry.
+                bool isLocal = pair.Key == game.You;
+                RemoteSample pose = null;
+                bool remoteVisible = !isLocal && game.TryRemotePose(pair.Key, now, out pose);
+                if (!isLocal && !remoteVisible)
+                {
+                    if (ships.TryGetValue(pair.Key, out var concealed))
+                        concealed.gameObject.SetActive(false);
+                    continue;
+                }
                 int stage = info.Hp < 0 ? 0 : SectorActorVisual.DamageStage(info.Hp, info.AppearanceHpMax);
                 Color teamColor = SectorActorVisual.TeamColor(info.Team, game.Ships[game.You].Team);
+                // Numeric id reuse is not actor identity: discard the detached old mesh.
+                if (ships.TryGetValue(pair.Key, out var oldTransform)
+                    && (!boundActors.TryGetValue(pair.Key, out var oldActor)
+                        || !ReferenceEquals(oldActor, info)))
+                {
+                    oldTransform.gameObject.SetActive(false);
+                    Destroy(oldTransform.gameObject);
+                    ships.Remove(pair.Key);
+                    boundActors.Remove(pair.Key);
+                }
                 if (!ships.TryGetValue(pair.Key, out var t))
                 {
                     var created = SectorActorVisual.Create(
@@ -285,12 +317,12 @@ namespace Qub3.UnityClient
                     );
                     t = created.transform;
                     ships[pair.Key] = t;
+                    boundActors[pair.Key] = info;
                 }
                 var actor = t.GetComponent<SectorActorVisual>();
                 actor.Configure(
                     info.Npc, info.Name, info.Loadout, stage, teamColor, info.Livery, BuildActorHull
                 );
-                var pose = info.Pose(now);
                 var gear = actor.Gear;
                 if (gear)
                     gear.Show(
@@ -303,9 +335,10 @@ namespace Qub3.UnityClient
                     t.position = local;
                     t.rotation = Rotation(state.Rotation);
                 }
-                else if (pose != null)
+                else if (remoteVisible)
                 {
-                    t.gameObject.SetActive(pose.Alive && !info.Hidden);
+                    // Latest typed flags, world and actor identity were checked in Core.
+                    t.gameObject.SetActive(true);
                     t.position = Relative(pose.P);
                     t.rotation = Rotation(pose.Q);
                 }
@@ -321,6 +354,7 @@ namespace Qub3.UnityClient
             foreach (int id in removed)
             {
                 ships.Remove(id);
+                boundActors.Remove(id);
             }
             var rotation = Rotation(state.Rotation);
             if (!cameraReady)
@@ -394,15 +428,17 @@ namespace Qub3.UnityClient
 
         public void Labels(Game game)
         {
-            if (!FlightCamera || !game.Playing)
+            if (!FlightCamera || !game.Playing || !remoteFrameReady
+                || !ReferenceEquals(trackedGame, game)
+                || remoteFrameGeneration != game.Generation || remoteFrameEpoch != game.WorldEpoch
+                || remoteFrameMid != game.MatchMid || remoteFrameSpawn != game.Predictor.Spawn)
                 return;
             var occupied = new List<Rect>();
             foreach (var pair in game.Ships)
             {
                 if (pair.Key == game.You)
                     continue;
-                var s = pair.Value.Pose(Time.realtimeSinceStartupAsDouble);
-                if (s == null || !s.Alive || pair.Value.Hidden)
+                if (!game.TryRemotePose(pair.Key, remoteFrameSeconds, out var s))
                     continue;
                 double distance = (s.P - game.Predictor.State.Position).Length;
                 if (distance > 3500)

@@ -7,6 +7,10 @@ namespace Qub3.Native
     public sealed class RemoteSample
     {
         public double Received;
+        // Real wire metadata only; never derive from receipt time or a prior sample.
+        public double? ServerMilliseconds;
+        public V3? Velocity;
+        public int ScopeSpawn; // Scope at ingestion, NOT a per-snapshot wire field.
         public V3 P;
         public Q4 Q;
         public bool Alive,
@@ -17,6 +21,10 @@ namespace Qub3.Native
     {
         public int Id, Team; // Exact nonnegative authoritative info.team; never a float/bool cast.
         public bool Hidden; // Enemy cloak: never interpolate blanked wire coordinates.
+        public int? SnapshotFlags; // Latest typed row, never delayed pose flags.
+        // Bound to the exact admitted actor instance/world and its latest spawn lifecycle.
+        public int ScopeGeneration, ScopeMid, ScopeSpawn;
+        public long ScopeWorldEpoch;
         public JObject Loadout;
         public string Npc,
             Livery;
@@ -152,11 +160,68 @@ namespace Qub3.Native
         // Renderer should update this single cell rather than rebuilding a 100-body sector.
         public event Action<int, int, bool> VoxelChanged;
         readonly List<Command> batch = new List<Command>();
+        // A browser frame interpolates remote actors once, BEFORE local fixed steps.
+        // Reconciliation inside Pump sees the LAST frame's interpolated actor pose.
+        // Capture is explicit: caller invokes it after Pump and before any Step this frame.
+        sealed class TetherFramePose
+        {
+            public RemoteShip Actor;
+            public RemoteSample Anchor; // Detect buffer clearing / motion invalidation.
+            public int Spawn;
+            public V3 Position; // V3 is a value, never a mutable actor/sample alias.
+        }
+        readonly Dictionary<int, TetherFramePose> tetherFrame = new Dictionary<int, TetherFramePose>();
+        int tetherGeneration, tetherMid, tetherSpawn;
+        long tetherWorldEpoch;
+        RemoteShip tetherSelf;
+        double tetherFrameSeconds;
+        bool tetherFrameValid;
+
+        public void CaptureTetherOwnerFrame(double localSeconds)
+        {
+            tetherFrameValid = false;
+            tetherFrame.Clear();
+            if (!Playing || !Session.Connected || !World.Ready || Generation != Session.Generation
+                || !LocalAlive || !Ships.TryGetValue(You, out tetherSelf)) return;
+            tetherGeneration = Generation;
+            tetherMid = MatchMid;
+            tetherWorldEpoch = WorldEpoch;
+            tetherSpawn = Predictor.Spawn;
+            tetherFrameSeconds = localSeconds;
+            foreach (var pair in Ships)
+                if (pair.Key != You && TryRemotePose(pair.Key, localSeconds, out var pose))
+                    tetherFrame.Add(pair.Key, new TetherFramePose { Actor = pair.Value, Anchor = pair.Value.Samples[pair.Value.Samples.Count - 1], Spawn = pair.Value.ScopeSpawn, Position = pose.P });
+            tetherFrameValid = true;
+        }
+
+        V3? TetherOwnerPose(FlightSkillState skill)
+        {
+            // Browser byId lookup for self resolves to P; its own position minus itself
+            // is always zero. No foreign pose, origin fallback or self-history estimate.
+            if (skill == null || skill.Tethered <= 0 || !skill.OwnerKnown
+                || skill.TetherOwnerId <= 0 || skill.TetherOwnerId == You
+                || skill.TetherOwnerId > int.MaxValue || !tetherFrameValid
+                || !Playing || !LocalAlive || !Session.Connected || !World.Ready
+                || Generation != Session.Generation || tetherGeneration != Generation
+                || tetherMid != MatchMid || tetherWorldEpoch != WorldEpoch
+                || tetherSpawn != Predictor.Spawn
+                || !Ships.TryGetValue(You, out var self) || !ReferenceEquals(self, tetherSelf)) return null;
+            int id = (int)skill.TetherOwnerId;
+            if (!tetherFrame.TryGetValue(id, out var frame) || !Ships.TryGetValue(id, out var actor)
+                || !ReferenceEquals(actor, frame.Actor) || actor.ScopeSpawn != frame.Spawn
+                || !frame.Anchor.ServerMilliseconds.HasValue || !actor.Samples.Contains(frame.Anchor)
+                // Revalidate CURRENT life/hidden/metadata/scope after a Pump, but keep
+                // the position sampled at frame capture (never resample a new s row).
+                || !TryRemotePose(id, tetherFrameSeconds, out _)) return null;
+            return frame.Position;
+        }
+
 
         public Game(Session session, string expectedCatalogHash = null)
         {
             Session = session;
             serviceCatalogHash = expectedCatalogHash;
+            Predictor.TetherOwnerPose = TetherOwnerPose;
         }
 
         void ResetConnection(int generation)
@@ -188,6 +253,7 @@ namespace Qub3.Native
             matchMid = -1;
             hasAuthoritativePosition = false;
             batch.Clear();
+            InvalidateRemoteMotion();
             Ships.Clear();
             Whale = null;
             Hp = Shield = 0;
@@ -264,6 +330,54 @@ namespace Qub3.Native
             if (double.IsNaN(n) || double.IsInfinity(n) || n < 0 || (hull && n == 0) || n > int.MaxValue)
                 throw new InvalidOperationException("Invalid authoritative ship maximum");
             return n;
+        }
+
+        // Optional metadata is never an admission rule and never changes legacy Pose().
+        static double? MotionNumber(JToken token)
+        {
+            if (token == null || (token.Type != JTokenType.Integer && token.Type != JTokenType.Float)) return null;
+            double value = (double)token;
+            return double.IsNaN(value) || double.IsInfinity(value) ? (double?)null : value;
+        }
+
+        static V3? MotionVector(JToken token, int offset = 0)
+        {
+            if (!(token is JArray values) || values.Count < offset + 3) return null;
+            double? x = MotionNumber(values[offset]), y = MotionNumber(values[offset + 1]),
+                z = MotionNumber(values[offset + 2]);
+            return x.HasValue && y.HasValue && z.HasValue
+                ? new V3(x.Value, y.Value, z.Value) : (V3?)null;
+        }
+
+        static void InvalidateRemoteMotion(RemoteShip ship)
+        {
+            ship.SnapshotFlags = null;
+            foreach (var sample in ship.Samples)
+            {
+                sample.ServerMilliseconds = null;
+                sample.Velocity = null;
+            }
+        }
+
+        void InvalidateRemoteMotion()
+        {
+            foreach (var ship in Ships.Values) InvalidateRemoteMotion(ship);
+        }
+
+        // Presentation only: no local state mutation, target selection, or server authority.
+        // Call once after Pump with the monotonic local timestamp used by this frame.
+        public bool TryRemotePose(int id, double localSeconds, out RemoteSample pose)
+        {
+            pose = null;
+            if (!Playing || !Session.Connected || !World.Ready || Generation != Session.Generation
+                || MatchMid < 0 || id == You || !Ships.TryGetValue(id, out var ship)
+                || ship.Id != id || ship.ScopeGeneration != Generation
+                || ship.ScopeWorldEpoch != WorldEpoch || ship.ScopeMid != MatchMid
+                || ship.ScopeSpawn < 0 || ship.Samples.Count == 0
+                || ship.Samples[ship.Samples.Count - 1].ScopeSpawn != ship.ScopeSpawn
+                || ship.Hidden || !ship.SnapshotFlags.HasValue || (ship.SnapshotFlags.Value & 1) == 0
+                || !combatClock.TryRenderMilliseconds(localSeconds, out double rt)) return false;
+            return RemoteMotionSampler.TrySample(ship, rt, out pose);
         }
 
         static void ReadShipLimits(RemoteShip ship, JToken value, bool browserOverride = true)
@@ -395,6 +509,7 @@ namespace Qub3.Native
                         initialMined = null;
                     }
                     You = SectorTravelSupported ? WireInteger(m["you"]) : (int)m["you"];
+                    InvalidateRemoteMotion();
                     Ships.Clear();
                     bool foundOwnShip = false;
                     foreach (JObject ship in (JArray)m["ships"])
@@ -514,6 +629,7 @@ namespace Qub3.Native
                                 && (!Ships.TryGetValue(You, out var viewer) || ship.Team != viewer.Team);
                             if (hidden)
                             {
+                                ship.SnapshotFlags = row[13].Type == JTokenType.Integer ? flags : (int?)null;
                                 ship.Hidden = true;
                                 continue; // Browser does not buffer the zeroed enemy-cloak pose.
                             }
@@ -523,6 +639,9 @@ namespace Qub3.Native
                                 new RemoteSample
                                 {
                                     Received = now,
+                                    ServerMilliseconds = MotionNumber(m["ts"]),
+                                    Velocity = MotionVector(row, 8),
+                                    ScopeSpawn = ship.ScopeSpawn,
                                     P = new V3((double)row[1], (double)row[2], (double)row[3]),
                                     Q = new Q4(
                                         (double)row[4],
@@ -534,6 +653,7 @@ namespace Qub3.Native
                                     GearDown = (flags & 8192) != 0,
                                 }
                             );
+                            ship.SnapshotFlags = row[13].Type == JTokenType.Integer ? flags : (int?)null;
                         }
                     }
                     break;
@@ -546,7 +666,15 @@ namespace Qub3.Native
                             Combat.Accept(e, now, Ships, You, Predictor.State.Rotation);
                         // All respawns invalidate the old HP sample, without changing local death/input handling.
                         if ((string)e[0] == "sp" && Ships.TryGetValue((int)e[1], out var respawned))
+                        {
                             respawned.Hp = -1;
+                            InvalidateRemoteMotion(respawned);
+                            // This event is the only remote spawn identity supplied by the wire.
+                            if (e.Count > 9 && e[9].Type == JTokenType.Integer)
+                                respawned.ScopeSpawn = Math.Max(-1, (int)e[9]);
+                        }
+                        if ((string)e[0] == "k" && Ships.TryGetValue((int)e[2], out var killed))
+                            InvalidateRemoteMotion(killed);
                         if ((string)e[0] == "add")
                         {
                             AddShip((JObject)e[1], now);
@@ -563,6 +691,7 @@ namespace Qub3.Native
                             updated.Hp = -1;
                             updated.HpMax = updated.ShieldMax = updated.AppearanceHpMax = 0;
                             if (e.Count > 5) ReadShipLimits(updated, e[5]);
+                            InvalidateRemoteMotion(updated); // Native conservative unknown-data boundary.
                             if ((int)e[1] == You) { if (previousHull != updated.Hull) Skills.Reset(updated.Hull, LocalAlive);
                                 SkillEdges.Clear(); Predictor.State.Skill.Hull = updated.Hull; }
                         }
@@ -592,6 +721,7 @@ namespace Qub3.Native
                                 batch.Clear();
                             }
                             Death.Removed((int)e[1]);
+                            if (Ships.TryGetValue((int)e[1], out var removed)) InvalidateRemoteMotion(removed);
                             Ships.Remove((int)e[1]);
                         }
                         else if ((string)e[0] == "k")
@@ -677,6 +807,7 @@ namespace Qub3.Native
                     Note = (string)m["msg"];
                     break;
                 case "left":
+                    InvalidateRemoteMotion();
                     if (Welcomed) AcceptFullProfileFit(m["prof"], null);
                     Skills.Reset(null, false);
                     SkillEdges.Clear();
@@ -739,6 +870,10 @@ namespace Qub3.Native
                 Id = SectorTravelSupported ? WireInteger(j["id"]) : (int)j["id"],
                 Team = team,
                 Name = (string)j["name"],
+                ScopeGeneration = Generation,
+                ScopeWorldEpoch = WorldEpoch,
+                ScopeMid = MatchMid,
+                ScopeSpawn = (int?)j["sp"] ?? -1,
                 Loadout = (JObject)j["lo"],
                 Npc = (string)j["npc"],
                 Livery = (string)j["livery"],
@@ -750,12 +885,15 @@ namespace Qub3.Native
                 new RemoteSample
                 {
                     Received = now,
+                    Velocity = MotionVector(j["v"]), // info has no server timestamp.
+                    ScopeSpawn = s.ScopeSpawn,
                     P = FlightState.Vector(j["p"]),
                     Q = FlightState.Quaternion(j["q"]),
                     Alive = (bool)j["alive"],
                     GearDown = (bool?)j["gd"] ?? false,
                 }
             );
+            if (Ships.TryGetValue(s.Id, out var replaced)) InvalidateRemoteMotion(replaced);
             Ships[s.Id] = s;
             if (s.Id == You) { Skills.Reset(s.Hull, LocalAlive); SkillEdges.Clear(); }
         }
@@ -873,6 +1011,7 @@ namespace Qub3.Native
 
         public void Reconnect()
         {
+            InvalidateRemoteMotion();
             Playing = ConfirmedDock = false;
             ClearRimWarning();
             Station.Reset();

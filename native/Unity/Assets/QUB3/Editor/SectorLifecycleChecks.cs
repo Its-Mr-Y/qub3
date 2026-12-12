@@ -224,28 +224,16 @@ namespace Qub3.UnityClient.Editor
 
         static JArray Vector(V3 p) => new JArray(p.X, p.Y, p.Z);
 
-        static Game Game(Fixtures data, World world, V3 position)
+        static Game Game(Fixtures data, World world, V3 position, Session session)
         {
-            // Draw only reads public state; no Session is needed or contacted. No reflection setup.
-            var game = new Game(null) { World = world, You = 41, Playing = true };
-            game.Predictor.World = world;
+            var infos = new JArray();
+            foreach (var actor in new[] { (41, ""), (42, "guardian"), (43, "dreadnought") })
+                infos.Add(EditorRemoteFixture.Info(actor.Item1, 0, "Lifecycle " + actor.Item1,
+                    data.Loadout, position + new V3((actor.Item1 - 41) * .01, .02, .03),
+                    actor.Item2));
+            var game = EditorRemoteFixture.Admit(session, world, infos);
             game.Predictor.State.Position = position;
             game.Predictor.State.Radius = 3;
-            foreach (var actor in new[] { (41, ""), (42, "guardian"), (43, "dreadnought") })
-            {
-                var ship = new RemoteShip
-                {
-                    Id = actor.Item1, Npc = actor.Item2, Name = "Lifecycle " + actor.Item1,
-                    Hull = (string)data.Loadout["hull"], Loadout = (JObject)data.Loadout.DeepClone(),
-                    Hp = 100, HpMax = 100,
-                };
-                ship.Add(new RemoteSample
-                {
-                    Received = 1, P = position + new V3((actor.Item1 - 41) * .01, .02, .03),
-                    Q = Q4.Identity, Alive = true,
-                });
-                game.Ships.Add(ship.Id, ship);
-            }
             game.Whale = new JObject
             {
                 ["p"] = Vector(position + new V3(.04, .05, .06)),
@@ -299,8 +287,9 @@ namespace Qub3.UnityClient.Editor
             foreach (Transform actor in root.transform)
             {
                 var filters = actor.GetComponentsInChildren<MeshFilter>(true);
-                Require(filters.Length > 0 && filters.All(f => f.sharedMesh && f.sharedMesh.vertexCount > 0),
-                    sector + " actual actor has missing/destroyed cached mesh: " + actor.name);
+                Require(actor.gameObject.activeSelf && filters.Length > 0
+                    && filters.All(f => f.sharedMesh && f.sharedMesh.vertexCount > 0),
+                    sector + " admitted actor hidden or missing/destroyed cached mesh: " + actor.name);
             }
             foreach (string capital in new[] { "guardian", "dreadnought" })
                 Require(root.GetComponentsInChildren<Transform>(true).Count(t => t.name == capital) == 1,
@@ -340,6 +329,7 @@ namespace Qub3.UnityClient.Editor
         {
             WorldView view = null;
             GameObject clone = null, secondClone = null;
+            using var session = EditorRemoteFixture.Session(); // Offline scaffold shared by all 16 cycles.
             try
             {
                 clone = OriginalArt.Ship(data.Loadout, 0, null);
@@ -355,7 +345,7 @@ namespace Qub3.UnityClient.Editor
                 foreach (string sector in Sectors)
                 {
                     var world = data.World(sector);
-                    var game = Game(data, world, world.Bodies[0].Position);
+                    var game = Game(data, world, world.Bodies[0].Position, session);
                     view.Build(world);
                     DrawReady(view, game);
                     AssertActors(game, sector);
@@ -375,7 +365,7 @@ namespace Qub3.UnityClient.Editor
                     var beforeTextures = new HashSet<Texture>(Registry<Texture>());
                     var beforeObjects = new HashSet<GameObject>(SceneObjects());
                     var world = data.World(sector);
-                    var game = Game(data, world, world.Bodies[0].Position);
+                    var game = Game(data, world, world.Bodies[0].Position, session);
                     view.Build(world);
                     DrawReady(view, game);
                     AssertActors(game, sector);
@@ -416,7 +406,7 @@ namespace Qub3.UnityClient.Editor
                 var lastObjects = new HashSet<GameObject>(SceneObjects());
                 var lastWorld = data.World("rim");
                 view.Build(lastWorld);
-                DrawReady(view, Game(data, lastWorld, lastWorld.Bodies[0].Position));
+                DrawReady(view, Game(data, lastWorld, lastWorld.Bodies[0].Position, session));
                 var lastUnique = Registry<Mesh>().Where(m => !lastMeshes.Contains(m)).Cast<Object>()
                     .Concat(Registry<Material>().Where(m => !lastMaterials.Contains(m)))
                     .Concat(Registry<Texture>().Where(t => !lastTextures.Contains(t)))
@@ -623,6 +613,7 @@ namespace Qub3.UnityClient.Editor
 
         static JObject FarOrigin(Fixtures data)
         {
+            using var session = EditorRemoteFixture.Session();
             WorldView view = null;
             try
             {
@@ -631,7 +622,7 @@ namespace Qub3.UnityClient.Editor
                 foreach (var origin in origins)
                 {
                     var world = data.World("haven", origin);
-                    var game = Game(data, world, origin);
+                    var game = Game(data, world, origin, session);
                     view.Build(world);
                     DrawReady(view, game);
                     Close(view.Relative(origin + new V3(.0123, .0456, .0789)),
@@ -656,6 +647,7 @@ namespace Qub3.UnityClient.Editor
                     Require(actorRoot, "missing actual far-origin actor root");
                     var capital = actorRoot.GetComponentsInChildren<Transform>(true)
                         .Single(t => t.name == "guardian");
+                    Require(capital.gameObject.activeSelf, "far-origin admitted capital hidden");
                     Close(capital.position, new Vector3(.01f, .02f, -.03f), "actual remote actor");
                     Require(view.FlightCamera.transform.position.magnitude < 100,
                         "actual camera was not rebased with actors");

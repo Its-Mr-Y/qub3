@@ -25,13 +25,15 @@ only inside movement/replay. HUD/cockpit timers remain **received** telemetry;
 local prediction does not author damage, healing, protection, deployment or a
 Recall teleport. Recall's second request is not vetoed by a READY display.
 
-**Tether pull is not fully integrated.** Original browser reconciliation binds
-`thBy` through its current `G.byId` remote actor pose. No new wire owner-position
-field is needed or invented. Native runtime still lacks this scoped interpolated
-owner binding. Unknown owner is not a position at(0,0,0), and old owner positions
-are cleared instead of silently reused. Six controlled oracle frames remain
-explicitly blocked, not claimed as six parity matches. A known stationary-owner
-pure test is not live moving-owner acceptance.
+**Tether pull was incomplete at the skill-flight checkpoint.** Original browser
+reconciliation binds `thBy` through its current `G.byId` remote actor pose. The
+[remote-flight continuation](REMOTE-MOTION-CONTRACT.md) now adds scoped,
+interpolated prior-frame owner binding before each forward/replayed command; it
+needs no new owner-position wire field. Unknown owner is not a position at(0,0,0).
+Six old controlled oracle frames still lack eligible scoped owner snapshots and
+remain explicitly blocked, not retroactively claimed as six parity matches.
+Separate source-executed moving-owner/capture/replay checks do not establish a
+live received tether, latency or all ability-outcome acceptance.
 
 ## Native presentation
 
