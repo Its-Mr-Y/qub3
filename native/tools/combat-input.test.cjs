@@ -9,7 +9,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const root = process.env.QUB3_REVIEW_SOURCE || path.resolve(__dirname, '../..');
 const hashes = {
-  'native-protocol.cjs': '953eafa70e56ae5ea854efe203616d6edc97bdd625d328943681e604810b2314',
+  'native-protocol.cjs': '4aecdedf6ee8c56b68151b3519986b0ed60793c9e1f1d19372cb2c494b74da2d',
   'server.js': '2ed160c4cfb9e0ce3ffd5dcd2583480dd2c400d663156d9382969564831eeb62',
   'shared.js': '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa',
 };
