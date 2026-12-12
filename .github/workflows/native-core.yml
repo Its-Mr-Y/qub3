@@ -1,0 +1,31 @@
+name: Native core (not Unity build)
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: pnpm install --frozen-lockfile
+      - run: node native/tools/verify-fixtures.cjs
+      - run: node --test native/tools/summarize-profile.test.cjs
+      - run: node test-support/run.cjs --suite=native-protocol
+      - run: dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/movement.json
+      - run: dotnet run --project native/tests/NativeChecks.csproj -- --recorded native/fixtures/recorded-session.json
+      # Licensed editor builds are a separate gate; no desktop or console certification claim.

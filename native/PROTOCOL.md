@@ -1,0 +1,48 @@
+# QUB3 native Hub protocol 1.0
+
+This is an **additive, opt-in contract** over the reviewed browser protocol, not a replacement production protocol. The server is still authoritative at 30 Hz; input/prediction use shared `STEP = 1/60`; snapshots/self-state are emitted every two ticks (~15 Hz). JSON WebSocket at `/ws`, UTF-8 text. Meters, seconds, radians; right-handed coordinates, +Y up and local -Z forward. Quaternions `[x,y,z,w]`, local intrinsic XYZ Euler increments post-multiply the orientation. Renderer reflection is `(x,y,-z)` and quaternion `(-x,-y,z,w)`; do not change network coordinates to Unity coordinates.
+
+## Authentication and compatibility
+
+1. Native `POST /api/account/login` with JSON `{user,pass}` uses the **unchanged** account API and its existing rate limits, tester access validation, disable checks and salted password storage. Capture its HttpOnly account session cookie in an in-memory `CookieContainer`. Never store/replay a pilot token as an account credential. No API key or auth bypass was added. Account creation for testing is performed only by the disposable helper.
+2. Pass that cookie on the WebSocket upgrade. Unauthenticated upgrades still receive the existing refusal. Send:
+   ```json
+   {"t":"hello","protocol":{"name":"qub3-native","major":1,"minor":0}}
+   ```
+3. Preview must be enabled server-side with `QUB3_NATIVE=1`. Unsupported or malformed versions receive `{t:"refused",kind:"protocol",msg:...}` and close 4003. Native negotiation additionally requires a real account, even if guest testing is allowed. Existing account/pilot selection, bans, session revocation and replacement-window handling remain authoritative.
+4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; v1 server currently chooses 0. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
+5. Native checks returned name/major/minor before entering. `pid` is retained in memory: a different pilot after reconnect stops the client rather than silently starting a new pilot. Session expiry/refusal stops retries and returns control to sign-in. Passwords are not retained for automatic re-login. Native HTTP/WebSocket are restricted to loopback in this development slice. Future production enablement requires HTTPS/WSS, endpoint allow-list/review and separate authorization.
+
+## Enter and reconnect
+
+`{t:"sector",s:"hub"}` requests normal sector entry; the server chooses the actual sector. The preview refuses a pilot whose saved location is outside Hub rather than clearing that location or inventing a migration. Unnamed accounts must finish name selection in the browser first. Native allowed post-hello operations are `ping`, `sector`, `in`, `leave` only; other operations get a note. Hub reconnect uses the same cookie/account/pilot, opens a new socket, repeats negotiation/sector entry and resets sequence/prediction/world queues. The existing server normally removes/re-spawns a Hub ship. Same pilot/progression, **not** same Hub position/ship ID, is the guarantee.
+
+- `ping:{t:"ping",c:<monotonic client ms>}` → `pong:{t:"pong",c:...}`. Native sends every 3 s; no server data for 12 s aborts a half-open connection. Connect timeout 10 s. Retries back off 1/2/4/8 s (8 s cap). UI can force a reconnect.
+- `match` retains `mid,mode,seed,you,ships,...`. Each ship has `id,name,lo,sp,p,q,v,thr,alive,...`. New `nativeFlight` supplies authoritative `speed,turn,radius,handling:{brake,turn},hub,boosting` for the local ship. It reflects the actual loadout/upgrade/mount/cargo rules; these are not client-chosen stats.
+- New `nw` messages follow `match` in reliable socket order:
+  - begin: `{t:"nw",begin:true,mid,mode,bound,voxelSize,torus:{R,r},gates:[{p,to}]}`;
+  - body descriptor: `{t:"nw",mid,body:{id,kind,p,r,half?}}`; kinds `voxels`, `box`, `core`, `ring`, `halo`, `sphere`;
+  - zero/more voxel chunks: `{t:"nw",mid,id,offset,vox:[x,y,z,material,...]}` with at most 4096 integers/frame; concatenate by exact offset. `voxelSize` scales integer voxel centers/edge size. No seed generator is reimplemented in C#;
+  - end: `{t:"nw",mid,end:true}`. Do not predict until the complete world and a self-state arrive. Bodies preserve server collision order; core/ring are the existing revolved station profiles, halo the server torus, boxes use exact half extents. Client bounds/body/voxel/frame limits fail closed on malformed worlds.
+
+## Flight input
+
+```json
+{"t":"in","sp":1,"c":[[1,0,0,0,0,0,0.6,false,512],[2,0,0,0,0,0,0.6,false,512]]}
+```
+
+Array indexes: `0 seq`, `1 yaw`, `2 pitch`, `3 roll`, `4 strafe`, `5 lift`, `6 throttle`, `7 boost`, `8 flags`. Native sends two fixed 60 Hz commands in each ~30 Hz packet. Seq starts at 1 per spawn/connection and strictly increases. Angles/thrust axes clamp [-1,1], throttle clamps [-0.35,1]. Hub preview masks flags to **64 brake, 128 engine-off, 512 neutral-stop**; gear, weapons, tools and skills cannot be requested through the negotiated preview. Max inbound server payload remains 16 KiB, first 40 commands/packet only, 90 queued max; server real-time input budget and flood control are unchanged. Spoofed positions, credits, inventory/results fields have no authority.
+
+`m` is the existing full-precision local authoritative state: `ack,sp,p,q,v,av,be,bcd,thr,eo,gd,park,w,sk,...`, plus native-only `nativeFlight`. Accept only current/new spawn and plausible monotonic ack; discard acknowledged commands, restore server state and replay remaining fixed inputs with world collision. Unacknowledged native input is capped at 120 (two seconds); exceeding it forces reconnect, never catch-up speed. Visual correction smoothing cannot modify the server state. Collision damage, HP/shields, progression and persistence are never inferred from predicted contact.
+
+## Other displayed state
+
+`s` snapshots retain existing rows:
+`[id,px,py,pz,qx,qy,qz,qw,vx,vy,vz,hp,shield,flags,thr,respawn,kills,assists,deaths,target,captures,carry]`.
+Alive bit 1, boost bit 2, cloak bit 128, engine-off bit 4096, gear bit 8192. Local HP/shield and remote alive/transform come from these rows; remote position/quaternion interpolation is delayed 130 ms with a 16-sample cap. No remote combat/catch/item outcome is simulated. Other rows/fields are not a client authority surface.
+
+`e` contains existing array events; preview handles `add` with ship info, `rem` with ID, and local `sp` with spawn epoch (index 9). A new local spawn flushes pending commands. `note`, `left`, `refused` display status or stop flight. Unknown features remain unsupported; browser remains the full-feature client.
+
+## Regression contract
+
+`tests/protocol/native-protocol.test.cjs` runs through the real-auth isolated runner: failed sign-in, unauthenticated refusal, bad-version refusal, v1 negotiation/world, movement/ack, forged position rejection, stale spawn/seq rejection, same-pilot reconnection, credits/upgrades retention, preview action restriction, legacy shape and logout revocation. Unit tests cover negotiation disabled/default/version boundaries and exact bounded world chunks. C# checker replays a sanitized actual local session and golden current-browser prediction for 8,400 steps, including actual station/halo/box/voxel collision corrections. Golden fixture provenance uses source hashes; regeneration is deliberate, never an automatic update that can conceal a failed comparison.

@@ -1,0 +1,26 @@
+PASS browser movement parity: straight / 600 steps
+PASS browser movement parity: turns / 600 steps
+PASS browser movement parity: boost / 600 steps
+PASS browser movement parity: brake / 600 steps
+PASS browser movement parity: reverse / 600 steps
+PASS browser movement parity: engineoff / 600 steps
+PASS browser movement parity: neutral / 600 steps
+PASS browser movement parity: corecollision / 600 steps
+PASS browser movement parity: halocollision / 600 steps
+PASS browser movement parity: boxcollision / 600 steps
+PASS browser movement parity: voxelcollision / 600 steps
+PASS browser movement parity: boundary / 600 steps
+PASS browser movement parity: collision / 600 steps
+PASS browser movement parity: loaded / 600 steps
+{
+  "kind": "C# core parity (NOT a Unity build or frame profile)",
+  "steps": 8400,
+  "checkpoints": 280,
+  "maxPositionErrorMeters": 7.46036036412459E-13,
+  "maxVelocityError": 2.5224267119483557E-13,
+  "maxAngularError": 0.0,
+  "maxQuaternionDotError": 2.220446049250313E-16,
+  "ackReplay": true,
+  "sourceCommit": "2b67c77bc6be24b82cf0e39433f7974e25cbb277",
+  "browserApplySha256": "1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c"
+}

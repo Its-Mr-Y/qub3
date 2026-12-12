@@ -1,0 +1,4 @@
+  Determining projects to restore...
+  Restored /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/tests/NativeChecks.csproj (in 478 ms).
+  NativeChecks -> /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/tests/bin/Release/net8.0/win-x64/NativeChecks.dll
+  NativeChecks -> /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/artifacts/NativeChecks-Windows/

@@ -21,3 +21,6 @@ testers.json
 tester-live.json
 qub3.json
 qub3.json.*
+
+# Local dependency links are files rather than directories on WSL.
+/node_modules

@@ -72,3 +72,10 @@ deferred. Earlier build `65eeefa9da` is retained in the release history.
 ## Publication status
 
 Private developer-review repository: [Its-Mr-Y/qub3](https://github.com/Its-Mr-Y/qub3). Public visibility and licensing remain undecided. Asset attribution and redistribution terms need the owner's confirmation before public publication. No deployment or production account data is needed for review.
+
+## Native client development preview
+
+A separate [Unity native Hub preview](native/README.md) is under development. The
+Windows C# protocol/flight core is tested; the Unity game build and native graphics
+profiling remain blocked on Editor/license tooling. This is not the Electron
+launcher, a released native game, or a console compatibility claim.

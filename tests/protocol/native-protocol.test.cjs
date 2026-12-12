@@ -1,0 +1,202 @@
+// Run through test-support/run.cjs --suite=native-protocol (real account auth, disposable data).
+const fs = require('node:fs'),
+  path = require('node:path'),
+  os = require('node:os'),
+  net = require('node:net'),
+  assert = require('node:assert/strict');
+const { spawn } = require('node:child_process'),
+  WebSocket = require('ws'),
+  N = require('./native-protocol.cjs');
+const sleep = ms => new Promise(r => setTimeout(r, ms)),
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-native-protocol-'));
+let server,
+  log = '',
+  port,
+  base;
+const sockets = [],
+  trace = [];
+const env = {
+  ...process.env,
+  HOST: '127.0.0.1',
+  QUB3_DATA: path.join(dir, 'qub3.json'),
+  QUB3_LEDGER: path.join(dir, 'ledger.jsonl'),
+  QUB3_ACCOUNTS: 'on',
+  QUB3_NATIVE: '1',
+  QUB3_TEST: '0',
+  QUB3_ALLOW_FRESH: '1',
+  QUB3_PLAY_PASS: 'native-disposable-only',
+  STEAM_KEY: '',
+  REQUIRE_STEAM: '',
+  QUB3_MONITOR_USERS: '',
+  QUB3_SMTP_HOST: '',
+};
+async function free() {
+  const s = net.createServer();
+  await new Promise(r => s.listen(0, '127.0.0.1', r));
+  const p = s.address().port;
+  await new Promise(r => s.close(r));
+  return p;
+}
+async function until(fn, ms = 10000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const v = fn();
+    if (v) return v;
+    await sleep(15);
+  }
+  throw Error('Timed out: ' + log.slice(-2000));
+}
+async function api(op, body, cookie) {
+  const r = await fetch(base + '/api/account/' + op, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify(body),
+  });
+  return { status: r.status, cookie: r.headers.get('set-cookie')?.split(';')[0], body: await r.json() };
+}
+async function socket(cookie, hello) {
+  const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: cookie ? { cookie } : {} }),
+    o = {
+      ws,
+      m: [],
+      trace: [],
+      send: m => {
+        o.trace.push({ direction: 'client', message: m });
+        ws.send(JSON.stringify(m));
+      },
+    };
+  sockets.push(ws);
+  ws.on('message', b => {
+    const m = JSON.parse(b);
+    o.m.push(m);
+    if (['welcome', 'match', 'nw', 'm', 's', 'e', 'refused'].includes(m.t)) {
+      const message =
+        m.t === 'welcome' ? { t: 'welcome', protocol: m.protocol, pid: m.pid, prof: { callsign: m.prof.callsign } } : m;
+      o.trace.push({ direction: 'server', message });
+    }
+  });
+  ws.on('error', () => {});
+  await until(() => ws.readyState === 1);
+  if (hello) o.send(hello);
+  return o;
+}
+async function stop() {
+  for (const ws of sockets) ws.terminate();
+  if (server && server.exitCode === null) {
+    const done = new Promise(r => server.once('exit', r));
+    server.kill();
+    await done;
+  }
+}
+(async () => {
+  try {
+    assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
+    assert.ok(N.negotiate({ name: 'qub3-native', major: 1, minor: 0 }, false).error);
+    for (const p of [
+      null,
+      {},
+      '1',
+      { name: 'qub3-native', major: 2, minor: 0 },
+      { name: 'qub3-native', major: 1, minor: -1 },
+    ])
+      assert.ok(N.negotiate(p, true).error);
+    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 0);
+    port = await free();
+    base = 'http://127.0.0.1:' + port;
+    env.PORT = String(port);
+    env.ADMIN_PORT = String(await free());
+    server = spawn(process.execPath, ['server.js'], { cwd: __dirname, env, windowsHide: true });
+    server.stdout.on('data', b => (log += b));
+    server.stderr.on('data', b => (log += b));
+    await until(() => log.includes('QUB3 server on'));
+    const unauth = await socket(null, { t: 'hello', protocol: { name: 'qub3-native', major: 1, minor: 0 } });
+    await until(() => unauth.m.some(m => m.t === 'refused'));
+    assert.ok(!unauth.m.some(m => m.t === 'welcome'));
+    assert.equal((await api('login', { user: 'missing', pass: 'not-valid' })).status, 401);
+    const signup = await api('signup', {
+      user: 'nativefixture',
+      name: 'Native Fixture',
+      pass: 'fixture-native-password',
+      invite: env.QUB3_PLAY_PASS,
+    });
+    assert.equal(signup.status, 200, JSON.stringify(signup.body));
+    const login = await api('login', { user: 'nativefixture', pass: 'fixture-native-password' });
+    assert.equal(login.status, 200);
+    const cookie = login.cookie;
+    const incompatible = await socket(cookie, { t: 'hello', protocol: { name: 'qub3-native', major: 99, minor: 0 } });
+    const rejected = await until(() => incompatible.m.find(m => m.t === 'refused'));
+    assert.equal(rejected.kind, 'protocol');
+    assert.ok(!incompatible.m.some(m => m.t === 'welcome'));
+    const hello = { t: 'hello', protocol: { name: 'qub3-native', major: 1, minor: 0 } },
+      a = await socket(cookie, hello);
+    const welcome = await until(() => a.m.find(m => m.t === 'welcome'));
+    assert.equal(welcome.protocol.major, 1);
+    assert.equal(welcome.token, null);
+    a.send({ t: 'sector', s: 'hub' });
+    const match = await until(() => a.m.find(m => m.t === 'match'));
+    assert.equal(match.mode, 'hub');
+    assert.ok(match.nativeFlight.speed > 0);
+    await until(() => a.m.some(m => m.t === 'nw' && m.end));
+    const chunks = a.m.filter(m => m.t === 'nw');
+    assert.ok(chunks.some(m => m.body?.kind === 'core'));
+    assert.ok(chunks.some(m => m.vox?.length));
+    assert.ok(chunks.every(m => Buffer.byteLength(JSON.stringify(m)) < 262144));
+    let self = await until(() => a.m.find(m => m.t === 'm'));
+    const initial = self.p;
+    let seq = 0;
+    for (let i = 0; i < 60; i++) {
+      a.send({ t: 'in', sp: self.sp, c: [[++seq, 0, 0, 0, 0, 0, 0.8, false, 0]], p: [1e9, 1e9, 1e9], credits: 1e9 });
+      await sleep(17);
+    }
+    self = await until(() => [...a.m].reverse().find(m => m.t === 'm' && m.ack >= 50));
+    assert.ok(Math.hypot(...self.p.map((x, i) => x - initial[i])) > 10);
+    assert.ok(Math.hypot(...self.p) < 10000);
+    const before = self;
+    a.send({ t: 'in', sp: before.sp - 1, c: [[999, 0, 0, 0, 0, 0, 1, true, 0]] });
+    a.send({ t: 'in', sp: before.sp, c: [[1, 0, 0, 0, 0, 0, 1, true, 0]] });
+    await sleep(140);
+    assert.ok(a.m.filter(m => m.t === 'm').every(m => m.ack < 999));
+    a.send({ t: 'upgrade', k: 'engine' });
+    await until(() => a.m.some(m => m.t === 'note' && m.msg.includes('Hub flight only')));
+    // Reconnect signs in to the same account; no bearer pilot token is persisted or accepted.
+    a.ws.terminate();
+    await sleep(150);
+    const again = await api('login', { user: 'nativefixture', pass: 'fixture-native-password' });
+    const b = await socket(again.cookie, hello);
+    const w2 = await until(() => b.m.find(m => m.t === 'welcome'));
+    assert.equal(w2.pid, welcome.pid);
+    assert.deepEqual(w2.prof.up, welcome.prof.up);
+    assert.equal(w2.prof.credits, welcome.prof.credits);
+    b.send({ t: 'sector', s: 'hub' });
+    await until(() => b.m.some(m => m.t === 'm'));
+    b.ws.terminate();
+    await sleep(120);
+    const legacy = await socket(again.cookie, { t: 'hello' });
+    const wl = await until(() => legacy.m.find(m => m.t === 'welcome'));
+    assert.ok(!Object.hasOwn(wl, 'protocol'));
+    legacy.send({ t: 'sector', s: 'hub' });
+    const ml = await until(() => legacy.m.find(m => m.t === 'match'));
+    assert.ok(!Object.hasOwn(ml, 'nativeFlight'));
+    const sl = await until(() => legacy.m.find(m => m.t === 'm'));
+    assert.ok(!Object.hasOwn(sl, 'nativeFlight'));
+    assert.ok(!legacy.m.some(m => m.t === 'nw'));
+    await api('logout', {}, again.cookie);
+    await sleep(500);
+    const expired = await socket(again.cookie, hello);
+    await until(() => expired.m.some(m => m.t === 'refused'));
+    assert.ok(!expired.m.some(m => m.t === 'welcome'));
+    // Sanitized synthetic transcript: no passwords, account session cookies, guest tokens or player records.
+    trace.push(...a.trace);
+    fs.mkdirSync('test-results', { recursive: true });
+    fs.writeFileSync('test-results/native-session.json', JSON.stringify({ synthetic: true, trace }));
+    console.log(
+      'PASS native v1 negotiation, real sign-in, Hub world/movement, stale spawn/sequence rejection, authoritative position, same-pilot reconnect, unchanged progression, legacy compatibility, logout revocation',
+    );
+  } finally {
+    await stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+})().catch(e => {
+  console.error(e.stack);
+  process.exitCode = 1;
+});

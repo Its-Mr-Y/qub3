@@ -1,0 +1,306 @@
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.WebSockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Qub3.Native
+{
+    // Desktop transport only. Console networking/identity requires platform-specific adapters and approval.
+    public static class Clock
+    {
+        static readonly System.Diagnostics.Stopwatch Watch =
+            System.Diagnostics.Stopwatch.StartNew();
+        public static long Milliseconds => Watch.ElapsedMilliseconds;
+    }
+
+    public sealed class Session : IDisposable
+    {
+        public readonly ConcurrentQueue<JObject> Incoming = new ConcurrentQueue<JObject>();
+        readonly ConcurrentQueue<string> outgoing = new ConcurrentQueue<string>();
+        readonly CancellationTokenSource life = new CancellationTokenSource();
+        readonly CookieContainer cookies = new CookieContainer();
+        readonly HttpClient http;
+        readonly Uri endpoint;
+        ClientWebSocket socket;
+        public volatile string Status = "Signed out";
+        public volatile bool Connected;
+        public int Generation;
+        public long BytesReceived,
+            BytesSent;
+
+        public Session(string address)
+        {
+            endpoint = new Uri(address);
+            if (
+                !endpoint.IsLoopback
+                || !(endpoint.Scheme == "http" || endpoint.Scheme == "https")
+                || endpoint.AbsolutePath != "/"
+                || !string.IsNullOrEmpty(endpoint.Query)
+                || !string.IsNullOrEmpty(endpoint.UserInfo)
+            )
+                throw new ArgumentException(
+                    "This development slice connects only to a loopback HTTP(S) server root."
+                );
+            http = new HttpClient(
+                new HttpClientHandler
+                {
+                    CookieContainer = cookies,
+                    AllowAutoRedirect = false,
+                    UseProxy = false,
+                }
+            )
+            {
+                Timeout = TimeSpan.FromSeconds(12),
+            };
+        }
+
+        public async Task SignIn(string user, string password)
+        {
+            Status = "Signing in";
+            using (
+                var content = new StringContent(
+                    new JObject { ["user"] = user, ["pass"] = password }.ToString(Formatting.None),
+                    Encoding.UTF8,
+                    "application/json"
+                )
+            )
+            using (
+                var response = await http.PostAsync(
+                    new Uri(endpoint, "api/account/login"),
+                    content,
+                    life.Token
+                )
+            )
+            {
+                if (!response.IsSuccessStatusCode)
+                {
+                    Status = "Sign-in refused (" + (int)response.StatusCode + ")";
+                    throw new InvalidOperationException(Status);
+                }
+            }
+            Status = "Signed in";
+        }
+
+        public void Send(JObject value)
+        {
+            if (!Connected)
+                return;
+            if (outgoing.Count >= 120)
+            {
+                Reconnect();
+                throw new InvalidOperationException("Outbound queue exceeded preview limit");
+            }
+            outgoing.Enqueue(value.ToString(Formatting.None));
+        }
+
+        public async Task SignOut()
+        {
+            try
+            {
+                using (var content = new StringContent("{}", Encoding.UTF8, "application/json"))
+                using (
+                    var response = await http.PostAsync(
+                        new Uri(endpoint, "api/account/logout"),
+                        content
+                    )
+                )
+                {
+                    response.EnsureSuccessStatusCode();
+                }
+            }
+            finally
+            {
+                Dispose();
+            }
+        }
+
+        public void Reconnect()
+        {
+            try
+            {
+                socket?.Abort();
+            }
+            catch (ObjectDisposedException) { }
+        }
+
+        public async Task Run()
+        {
+            int failures = 0;
+            while (!life.IsCancellationRequested)
+            {
+                ClientWebSocket ws = null;
+                try
+                {
+                    while (outgoing.TryDequeue(out _)) { }
+                    ;
+                    while (Incoming.TryDequeue(out _)) { }
+                    ;
+                    Status = "Connecting";
+                    ws = new ClientWebSocket();
+                    socket = ws;
+                    ws.Options.Cookies = cookies;
+                    ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(10);
+                    using (
+                        var deadline = CancellationTokenSource.CreateLinkedTokenSource(life.Token)
+                    )
+                    {
+                        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+                        var builder = new UriBuilder(endpoint)
+                        {
+                            Scheme = endpoint.Scheme == "https" ? "wss" : "ws",
+                            Path = "/ws",
+                        };
+                        await ws.ConnectAsync(builder.Uri, deadline.Token);
+                    }
+                    Interlocked.Increment(ref Generation);
+                    Connected = true;
+                    Status = "Negotiating";
+                    var hello = new JObject
+                    {
+                        ["t"] = "hello",
+                        ["protocol"] = new JObject
+                        {
+                            ["name"] = "qub3-native",
+                            ["major"] = 1,
+                            ["minor"] = 0,
+                        },
+                    };
+                    await Write(ws, hello.ToString(Formatting.None), life.Token);
+                    using (
+                        var connection = CancellationTokenSource.CreateLinkedTokenSource(life.Token)
+                    )
+                    {
+                        var reader = Read(ws, connection.Token);
+                        var writer = WriteLoop(ws, connection.Token);
+                        await Task.WhenAny(reader, writer);
+                        connection.Cancel();
+                        ws.Abort();
+                        try
+                        {
+                            await Task.WhenAll(reader, writer);
+                        }
+                        catch (OperationCanceledException) { }
+                        ;
+                    }
+                    failures = 0;
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    if (!life.IsCancellationRequested)
+                        Status = "Disconnected (" + e.GetType().Name + ")";
+                }
+                finally
+                {
+                    Connected = false;
+                    socket = null;
+                    ws?.Dispose();
+                }
+                if (life.IsCancellationRequested)
+                    break;
+                // Cookie expiration/protocol refusal is handled by Game; it stops retries rather than minting a new pilot.
+                try
+                {
+                    await Task.Delay(
+                        Math.Min(8000, 1000 * (1 << Math.Min(failures++, 3))),
+                        life.Token
+                    );
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+            }
+        }
+
+        async Task Write(ClientWebSocket ws, string text, CancellationToken token)
+        {
+            byte[] b = Encoding.UTF8.GetBytes(text);
+            await ws.SendAsync(new ArraySegment<byte>(b), WebSocketMessageType.Text, true, token);
+            Interlocked.Add(ref BytesSent, b.Length);
+        }
+
+        async Task WriteLoop(ClientWebSocket ws, CancellationToken token)
+        {
+            long last = Clock.Milliseconds;
+            while (!token.IsCancellationRequested)
+            {
+                while (outgoing.TryDequeue(out string text))
+                    await Write(ws, text, token);
+                if (Clock.Milliseconds - last > 3000)
+                {
+                    last = Clock.Milliseconds;
+                    await Write(
+                        ws,
+                        new JObject { ["t"] = "ping", ["c"] = last }.ToString(Formatting.None),
+                        token
+                    );
+                }
+                await Task.Delay(8, token);
+            }
+        }
+
+        async Task Read(ClientWebSocket ws, CancellationToken token)
+        {
+            byte[] buffer = new byte[16384];
+            while (ws.State == WebSocketState.Open && !token.IsCancellationRequested)
+            {
+                using (var message = new MemoryStream())
+                {
+                    WebSocketReceiveResult r;
+                    do
+                    {
+                        // Application-level heartbeat timeout also bounds a half-open socket/handshake.
+                        using (
+                            var deadline = CancellationTokenSource.CreateLinkedTokenSource(token)
+                        )
+                        {
+                            deadline.CancelAfter(TimeSpan.FromSeconds(12));
+                            r = await ws.ReceiveAsync(
+                                new ArraySegment<byte>(buffer),
+                                deadline.Token
+                            );
+                        }
+                        if (r.MessageType == WebSocketMessageType.Close)
+                            return;
+                        if (r.MessageType != WebSocketMessageType.Text)
+                            throw new InvalidDataException("Expected JSON text");
+                        if (message.Length + r.Count > 262144)
+                            throw new InvalidDataException("Protocol frame exceeds 256 KiB");
+                        message.Write(buffer, 0, r.Count);
+                        Interlocked.Add(ref BytesReceived, r.Count);
+                    } while (!r.EndOfMessage);
+                    if (Incoming.Count >= 2048)
+                        throw new InvalidDataException("Inbound queue exceeded limit");
+                    using (
+                        var sr = new StreamReader(
+                            new MemoryStream(message.ToArray()),
+                            Encoding.UTF8
+                        )
+                    )
+                    using (
+                        var jr = new JsonTextReader(sr)
+                        {
+                            MaxDepth = 32,
+                            DateParseHandling = DateParseHandling.None,
+                        }
+                    )
+                        Incoming.Enqueue(JObject.Load(jr));
+                }
+            }
+        }
+
+        public void Dispose()
+        {
+            life.Cancel();
+            Reconnect();
+            http.Dispose();
+        }
+    }
+}

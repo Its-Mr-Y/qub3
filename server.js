@@ -11,6 +11,7 @@ const S = require('./shared.js')(T),
 const { createStore, StoreRefusal } = require('./store.js');
 const { startWhale, stepWhale, whaleContact, whaleSnapshot } = require('./hub-whale.js');
 const MILESTONES = require('./milestones.js');
+const NATIVE = require('./native-protocol.cjs');
 const PROG = require('./progression.js')(S),
   PROJECT_REWARDS = process.env.QUB3_PROJECT_REWARDS !== 'off';
 const PORT = +process.env.PORT || 8080,
@@ -1011,6 +1012,7 @@ class Match {
       }, 50);
     send(c, {
       t: 'match',
+      nativeFlight: c.native ? NATIVE.flight(S, c.ship) : undefined,
       mid: this.id,
       mode: this.mode,
       practice: this.practice,
@@ -1035,6 +1037,7 @@ class Match {
         ? this.wrecks.concat((this.conts || []).filter(k => wN(k))).map(w => wkEv(w).slice(1))
         : undefined,
     });
+    if (c.native) for (const message of NATIVE.world(S, this)) send(c, message);
   }
   bc() {
     return this.beacons.map(b => [b.own, r2(b.prog), b.st || 0]);
@@ -3732,6 +3735,7 @@ class Match {
         if (s.human && s.alive)
           send(s.human, {
             t: 'm',
+            nativeFlight: s.human.native ? NATIVE.flight(S, s) : undefined,
             ack: s.ack || 0,
             sp: s.spawnN,
             p: [s.pos.x, s.pos.y, s.pos.z],
@@ -4360,6 +4364,11 @@ function reconcileTesterLiveries(a) {
 }
 
 async function hello(c, m) {
+  const negotiation = NATIVE.negotiate(m.protocol, process.env.QUB3_NATIVE === '1');
+  if (negotiation.error) return refuse(c, negotiation.error, null, 'protocol');
+  // Native preview uses the real account path; guest/tester tokens are not a native credential.
+  if (negotiation.protocol && !c.acct) return refuse(c, 'Sign in to play.', null, 'signin');
+  c.native = negotiation.protocol || null;
   let sid = null,
     sname = null,
     serr = null,
@@ -4445,6 +4454,7 @@ async function hello(c, m) {
   c.steam = sid;
   send(c, {
     t: 'welcome',
+    protocol: c.native || undefined,
     chatDisabled: !chatAllowed(c),
     token: A ? null : tok,
     acct: A ? ACC.pub(A) : null,
@@ -4552,6 +4562,9 @@ function handle(c, m) {
     return;
   }
   if (!c.prof) return;
+  // This negotiated preview supports Hub flight only. Do not expose unfinished gameplay controls.
+  if (c.native && !['ping', 'sector', 'in', 'leave'].includes(m.t))
+    return send(c, { t: 'note', msg: 'This native preview supports Hub flight only.' });
   const p = c.prof,
     prof = () => send(c, { t: 'prof', prof: pubProf(p) });
   // every sign-in path chooses a pilot name with the account path's validation
@@ -4875,6 +4888,8 @@ function handle(c, m) {
   if (m.t === 'queue') return queue(c, m.mode);
   if (m.t === 'sector') {
     if (c.match) return;
+    if (c.native && p.loc && p.loc.s !== 'hub')
+      return send(c, { t: 'note', msg: 'This pilot is outside the Hub. Return using the browser client first.' });
     ready(c); // a ranked search keeps running while you fly
     const L = p.loc && own(S.SECTORS, p.loc.s) ? p.loc : null;
     delete p.loc; // left the Drift or Black Rim without the gate last time: back to that spot (or to the ship, if it's still in space)
@@ -5117,7 +5132,7 @@ function handle(c, m) {
     for (const c of m.c.slice(0, 40)) {
       if (!Array.isArray(c) || !num(c[0]) || c[0] <= (s.inLast || 0)) continue;
       s.inLast = c[0];
-      const fb = num(c[8]) ? c[8] & (511 | S.THROTTLE_STOP_FLAG) : 0,
+      const fb = num(c[8]) ? c[8] & (s.human.native ? 64 | 128 | S.THROTTLE_STOP_FLAG : 511 | S.THROTTLE_STOP_FLAG) : 0,
         cmd = [
           c[0],
           cl(c[1]),

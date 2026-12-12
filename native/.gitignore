@@ -1,0 +1,11 @@
+Unity/Library/
+Unity/Temp/
+Unity/Logs/
+Unity/Obj/
+Unity/UserSettings/
+Unity/Builds/
+Unity/*.csproj
+Unity/*.sln*
+**/bin/
+**/obj/
+artifacts/

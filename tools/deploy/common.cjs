@@ -11,6 +11,7 @@ const TOP = new Set([
   'guidance.js',
   'hub-whale.js',
   'milestones.js',
+  'native-protocol.cjs',
   'monitor.js',
   'progression.js',
   'trading.js',

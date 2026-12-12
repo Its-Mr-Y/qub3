@@ -55,6 +55,7 @@ const jobs = [
       'hub-first-flight.test.cjs',
       'hub-whale.test.cjs',
       'store.test.cjs',
+      'native-contract.test.cjs',
       'trading.test.cjs',
       'flight-qol.test.cjs',
       'engine-stealth.test.cjs',
@@ -62,6 +63,7 @@ const jobs = [
       'balance-hitreg.test.cjs',
     ],
   },
+  { name: 'native-protocol', args: ['native-protocol.test.cjs'], auth: true, ports: [] },
   { name: 'save-safety', args: ['--test', 'safety-fixes.test.cjs'], ports: [] },
   { name: 'creature-art', args: ['--test', 'fishvox.test.cjs'] },
   { name: 'creature-browser', args: ['creature-browser.cjs'], debug: true, ports: [8300, 8301] },
@@ -127,6 +129,7 @@ let chosen = selected
 const hash = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const protectedFiles = [
   'server.js',
+  'native-protocol.cjs',
   'hub-whale.js',
   'milestones.js',
   'release-info.cjs',

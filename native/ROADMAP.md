@@ -1,0 +1,52 @@
+# Native feature parity and platform gates
+
+## Milestone 0 — unblock the playable Windows slice (NOT COMPLETE)
+
+- [x] Separate branch from fetched reviewed main; preserve browser/server/account/store data formats.
+- [x] Opt-in native v1, existing real account sign-in/logout, authoritative world/flight metadata, bounded reconnect, legacy regression tests.
+- [x] Native C# core tested on Linux and Windows, recorded protocol replay and current-browser movement/collision parity.
+- [x] Unity source: renderer, ship/actual nearby geometry, keyboard/gamepad controls, native UI/audio, build entry points and capture instrumentation.
+- [ ] Install/activate licensed pinned Unity Editor + Windows module; review license/console eligibility with owner.
+- [ ] Import project, resolve and commit real package lock/settings; compile all Runtime/Editor code and fix engine API/import issues. Source syntax/core checks are not an Editor build.
+- [ ] Build/run a windowed Windows player and manually sign in, see ship/station/traffic/hulks, fly with keyboard and physical controller, disconnect/reconnect to the same pilot. Validate focus loss, unplug/replug, HTTP error/ban/logout/expired cookie, two concurrent clients and crash/restart. Verify scene/mesh/audio resource cleanup.
+- [ ] Add Unity EditMode/PlayMode tests for native input bindings, handedness, camera/mesh winding, world construction, audio lifecycle and UI events; automated player smoke. Current tests do not cover Unity graphics or hardware.
+- [ ] Capture cold/warm loading, frame/CPU/GPU/memory and genuine input latency. No performance acceptance until real data exists.
+
+## Full game parity — remain on authoritative Node server
+
+1. **Account/service hardening:** account creation/recovery/name flows in native UI; approved production endpoint/HTTPS/WSS and trust policy, durable session handling through each platform's secure credential storage (never plaintext cookies/passwords), force sign-out and ban coverage, account/pilot linking/recovery, protocol migration and rollout/rollback compatibility. No existing player migration should occur before recovery tests and separate authorization.
+2. **Flight/render/asset parity:** all hull geometry, paints/cosmetics/gear, cockpit/chase/freecam, ship fit/skills, docking/repairs, station spindles, whale, lighting/sky panoramas/effects, collision/scene streaming/LOD and quality tiers. Current simplified ship/gate art is not browser visual parity. Resolve asset attribution/redistribution and audio license provenance before publishing.
+3. **Sectors and traversal:** Haven/Drift/Black Rim/gas clouds, mines, hulks, salvage, gates/warps, region streaming, ship losses/ghost/reconnect rules. Preview currently refuses saved outside-Hub locations instead of overwriting them. Extend contract with recorded traces and C# parity before enabling any sector.
+4. **Combat:** weapons, aim/lead, skill state, lock/rewind display and replicated effects, missiles/turrets/bots, cloak visibility, damage/death/respawn, teams, tutorial/practice/ranked/duels/parties. Server remains sole hit/damage/reward authority; prediction is presentation only. Add hostile/forged/reordered/flood/latency tests.
+5. **Persistence/economy/station:** cargo/fit/mining/refining/crafting/Exchange/order book/bait/cosmetics/achievements/quests, transactions and offline-save behavior. Keep `store.js` and authoritative ledgers; test reconnection at each transaction boundary and byte-for-byte no-loss recovery with synthetic data, never a copy of live pilots.
+6. **Fishing:** authoritative phases/rope/wrapping/strain, creature art/collection, bait, tension/audio/UI. Reuse current protocol recordings and server outcomes; client must not decide bites/catches/loot.
+7. **UI/input/audio:** full account/menu/HUD/station/workshop/fishing/chat/tutorial/settings flows, gamepad text entry and all-menu navigation, rebinding/deadzones/inversion/sensitivity, hotplug, accessibility/readability/localization, pause/focus/session policy and native music/SFX mix with licenses. The current procedural engine tone is only a slice placeholder.
+8. **Release gate:** full regression + browser coexistence, native player integration/performance/soak/security tests, code signing/installer/auto-update/crash diagnostics, save/session recovery and migration rehearsal on disposable data, staged compatibility rollout under separate authorization. Keep browser service available until native parity/recovery passes.
+
+## Desktop builds
+
+| Target | Current evidence | Required gates |
+|---|---|---|
+| Windows x64 | Native .NET core checker built/run; Unity game source only | Licensed Editor/module, real player build/run, D3D11/12 GPU/peripheral testing, installer/signing/update and real performance capture |
+| macOS Intel/Apple Silicon | No native Unity build or hardware run | Mac Editor/module, Metal, ARM64/Intel builds as supported, keychain, controller/input/audio/window/fullscreen tests, signing + notarization + entitlements on an actual Mac |
+| Linux x64 | C# core checker run under WSL; **not** native Linux graphics validation | Linux Unity module/player, Vulkan/OpenGL as supported, actual X11/Wayland/PipeWire/PulseAudio/peripherals, distro/dependency/packaging matrix and GPU performance |
+
+`Build.Windows`, `Build.Mac`, `Build.Linux` are source entry points, not proof any game target has built. IL2CPP/AOT/stripping and transport/JSON compatibility need separate verification; the initial desktop script uses Mono. Console backend/build settings will differ.
+
+## Console access/certification — explicit blockers
+
+No platform access, SDK, devkit, native build, performance evidence or certification is available/claimed for any console.
+
+| Gate | Xbox | PlayStation | Nintendo |
+|---|---|---|---|
+| Developer/publisher approval | Not verified; apply through Xbox onboarding/ID@Xbox | Not verified; PlayStation Partners approval | Not verified; Nintendo Developer Portal approval |
+| Exact target | Owner must select hardware/generation | Owner must select PS target | **Switch and Switch 2 are separate access/target decisions** |
+| NDA SDK + matching Unity platform module/license | Unavailable/unverified | Unavailable/unverified | Unavailable/unverified |
+| Devkit/test hardware | Unavailable | Unavailable | Unavailable |
+| Platform identity, account linking, network sessions/crossplay privileges | Not implemented | Not implemented | Not implemented |
+| Suspend/resume, user changes, disconnects, saves, safety/privacy/commerce | Not tested | Not tested | Not tested |
+| Certification + store package/signing | Not started | Not started | Not started |
+
+Read official partner/Unity console documentation after access; do not guess proprietary APIs or compliance details. Platform-neutral `Session`/input/UI abstractions are a starting point only, not a platform networking implementation. Required work includes platform transports and identity adapters, native account linking that preserves the server pilot, privilege/age/privacy rules, platform text entry and controller glyphs, suspend/resume and user switching, approved persistence/session behavior, crash/telemetry rules, performance/memory/thermal budgets on devkits, test-lab passes, store metadata/ratings and formal certification. Unity desktop Mono and `ClientWebSocket` are not a promise of console support.
+
+All merges, service deployment, public distribution and Steam/console store uploads require separate authorization. Draft branch review is not release approval.

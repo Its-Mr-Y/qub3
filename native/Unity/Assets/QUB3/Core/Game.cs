@@ -1,0 +1,302 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+
+namespace Qub3.Native
+{
+    public sealed class RemoteSample
+    {
+        public double Received;
+        public V3 P;
+        public Q4 Q;
+        public bool Alive;
+    }
+
+    public sealed class RemoteShip
+    {
+        public int Id;
+        public string Name,
+            Hull;
+        public readonly List<RemoteSample> Samples = new List<RemoteSample>();
+
+        public void Add(RemoteSample sample)
+        {
+            Samples.Add(sample);
+            if (Samples.Count > 16)
+                Samples.RemoveAt(0);
+        }
+
+        public RemoteSample Pose(double now)
+        {
+            if (Samples.Count == 0)
+                return null;
+            double t = now - .13;
+            RemoteSample a = Samples[0],
+                b = a;
+            foreach (var s in Samples)
+            {
+                if (s.Received <= t)
+                    a = s;
+                if (s.Received > t)
+                {
+                    b = s;
+                    break;
+                }
+                b = s;
+            }
+            double f =
+                b.Received > a.Received
+                    ? Math.Max(0, Math.Min(1, (t - a.Received) / (b.Received - a.Received)))
+                    : 0;
+            // Both transforms use the browser's 130 ms interpolation delay.
+            return new RemoteSample
+            {
+                P = a.P + (b.P - a.P) * f,
+                Q = Q4.Slerp(a.Q, b.Q, f),
+                Alive = b.Alive,
+            };
+        }
+    }
+
+    public sealed class Game
+    {
+        public readonly Session Session;
+        public readonly Predictor Predictor = new Predictor();
+        public World World = new World();
+        public readonly Dictionary<int, RemoteShip> Ships = new Dictionary<int, RemoteShip>();
+        public bool Playing,
+            Welcomed,
+            Fatal;
+        public string PilotId,
+            Note = "",
+            Callsign = "";
+        public int You,
+            Generation = -1;
+        public int Hp,
+            Shield;
+        public double LastMessage;
+        public JArray Whale;
+        public event Action WorldChanged;
+        readonly List<Command> batch = new List<Command>();
+
+        public Game(Session session)
+        {
+            Session = session;
+        }
+
+        public void Pump(double now)
+        {
+            if (Generation != Session.Generation)
+            {
+                Generation = Session.Generation;
+                Playing = Welcomed = false;
+                batch.Clear();
+                Ships.Clear();
+                World = new World();
+                Predictor.World = World;
+                Predictor.Reset(0);
+            }
+            if (!Session.Connected)
+            {
+                Playing = false;
+                batch.Clear();
+            }
+            int count = 0;
+            while (count++ < 2048 && Session.Incoming.TryDequeue(out JObject m))
+            {
+                LastMessage = now;
+                Accept(m, now);
+            }
+        }
+
+        public void Accept(JObject m, double now)
+        {
+            switch ((string)m["t"])
+            {
+                case "refused":
+                    Fatal = true;
+                    Note = (string)m["msg"];
+                    Session.Dispose();
+                    Playing = false;
+                    break;
+                case "welcome":
+                    var p = m["protocol"];
+                    if (
+                        p == null
+                        || (string)p["name"] != "qub3-native"
+                        || (int)p["major"] != 1
+                        || (int)p["minor"] != 0
+                    )
+                    {
+                        Fatal = true;
+                        Note = "Unsupported server protocol";
+                        Session.Dispose();
+                        return;
+                    }
+                    string id = (string)m["pid"];
+                    if (PilotId != null && PilotId != id)
+                    {
+                        Fatal = true;
+                        Note = "Pilot changed on reconnect; stopped";
+                        Session.Dispose();
+                        return;
+                    }
+                    PilotId = id;
+                    Callsign = (string)m["prof"]["callsign"];
+                    Welcomed = true;
+                    Session.Status = "Entering Hub";
+                    Session.Send(new JObject { ["t"] = "sector", ["s"] = "hub" });
+                    break;
+                case "match":
+                    if ((string)m["mode"] != "hub")
+                    {
+                        Fatal = true;
+                        Note = "This slice supports Hub only";
+                        Session.Dispose();
+                        return;
+                    }
+                    You = (int)m["you"];
+                    Ships.Clear();
+                    foreach (JObject ship in (JArray)m["ships"])
+                    {
+                        AddShip(ship, now);
+                        if ((int)ship["id"] == You)
+                        {
+                            Predictor.Reset((int)ship["sp"]);
+                            Predictor.State = new FlightState
+                            {
+                                Position = FlightState.Vector(ship["p"]),
+                                Velocity = FlightState.Vector(ship["v"]),
+                                Rotation = FlightState.Quaternion(ship["q"]),
+                                Throttle = (double)ship["thr"],
+                            };
+                            Predictor.State.Metadata((JObject)m["nativeFlight"]);
+                        }
+                    }
+                    Whale = m["whale"] as JArray;
+                    break;
+                case "nw":
+                    World.Read(m);
+                    if ((bool?)m["end"] == true)
+                    {
+                        Predictor.World = World;
+                        WorldChanged?.Invoke();
+                        Session.Status = "Hub · waiting for authoritative state";
+                    }
+                    break;
+                case "m":
+                    if (World.Ready && Predictor.Reconcile(m))
+                    {
+                        Playing = true;
+                        Session.Status = "Hub · online";
+                    }
+                    break;
+                case "s":
+                    Whale = m["whale"] as JArray;
+                    foreach (JArray row in (JArray)m["s"])
+                    {
+                        int id2 = (int)row[0],
+                            flags = (int)row[13];
+                        if (id2 == You)
+                        {
+                            Hp = (int)row[11];
+                            Shield = (int)row[12];
+                            continue;
+                        }
+                        if (Ships.TryGetValue(id2, out RemoteShip ship))
+                            ship.Add(
+                                new RemoteSample
+                                {
+                                    Received = now,
+                                    P = new V3((double)row[1], (double)row[2], (double)row[3]),
+                                    Q = new Q4(
+                                        (double)row[4],
+                                        (double)row[5],
+                                        (double)row[6],
+                                        (double)row[7]
+                                    ),
+                                    Alive = (flags & 1) != 0 && (flags & 128) == 0,
+                                }
+                            );
+                    }
+                    break;
+                case "e":
+                    foreach (JArray e in (JArray)m["e"])
+                    {
+                        if ((string)e[0] == "add")
+                            AddShip((JObject)e[1], now);
+                        else if ((string)e[0] == "rem")
+                            Ships.Remove((int)e[1]);
+                        else if ((string)e[0] == "sp" && (int)e[1] == You)
+                        {
+                            Predictor.Reset((int)e[9]);
+                            batch.Clear();
+                            Playing = false;
+                        }
+                    }
+                    break;
+                case "note":
+                    Note = (string)m["msg"];
+                    break;
+                case "left":
+                    Playing = false;
+                    Note = "Left flight";
+                    break;
+            }
+        }
+
+        void AddShip(JObject j, double now)
+        {
+            var s = new RemoteShip
+            {
+                Id = (int)j["id"],
+                Name = (string)j["name"],
+                Hull = (string)j["lo"]["hull"],
+            };
+            s.Add(
+                new RemoteSample
+                {
+                    Received = now,
+                    P = FlightState.Vector(j["p"]),
+                    Q = FlightState.Quaternion(j["q"]),
+                    Alive = (bool)j["alive"],
+                }
+            );
+            Ships[s.Id] = s;
+        }
+
+        public void Step(Command command)
+        {
+            if (!Playing || !Session.Connected)
+                return;
+            batch.Add(Predictor.Predict(command));
+            if (batch.Count >= 2)
+                Flush();
+        }
+
+        public void Flush()
+        {
+            if (batch.Count == 0)
+                return;
+            var commands = new JArray();
+            foreach (var c in batch)
+                commands.Add(c.Wire());
+            Session.Send(
+                new JObject
+                {
+                    ["t"] = "in",
+                    ["sp"] = Predictor.Spawn,
+                    ["c"] = commands,
+                }
+            );
+            batch.Clear();
+        }
+
+        public void Reconnect()
+        {
+            Playing = false;
+            batch.Clear();
+            Session.Reconnect();
+        }
+    }
+}
