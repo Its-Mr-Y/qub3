@@ -9,6 +9,12 @@ if (!out || !path.isAbsolute(out) || !out.includes('native-parallel-20261212/min
   throw Error('own absolute output folder required');
 const cases = [
   [
+    'Game.cs',
+    '(Sector == "haven" || Sector == "drift" || Sector == "rim")',
+    '(Sector == "haven" || Sector == "drift" || Sector == "rim" || Sector == "hub")',
+    'Hub wrongly admitted to fishing',
+  ],
+  [
     'NativeFishingState.cs',
     'FirstCatchHelp = Flag(m["firstCatchHelp"])\n                        // Original Object.assign',
     'FirstCatchHelp = Flag(m["firstCatchHelp"]), Tension = Phase.Snapshot.Tension\n                        // Original Object.assign',

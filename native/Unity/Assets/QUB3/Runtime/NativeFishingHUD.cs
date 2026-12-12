@@ -18,6 +18,9 @@ namespace Qub3.UnityClient
         double cardUntil;
         GUIStyle label, catchStyle, button;
         public void Attach(NativeApp host) { app = host; }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public bool CatchCardVisibleForSmoke => card != null && Time.realtimeSinceStartupAsDouble < cardUntil;
+#endif
         bool Current(Game g) => g != null && g.FishingScopeCurrent() && g.Generation == generation
             && g.WorldEpoch == epoch && g.MatchMid == mid && g.Predictor.Spawn == spawn
             && ReferenceEquals(g.World, world);

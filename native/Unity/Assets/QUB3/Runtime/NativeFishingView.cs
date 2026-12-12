@@ -99,6 +99,21 @@ namespace Qub3.UnityClient
             housingMaterial = Material("QUB3/FishingLit", KnownRopePresentation.WinchColor);
             glowMaterial = Material("QUB3/FishingBasic", KnownRopePresentation.HookLightColor);
         }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // Read-only receipt AFTER Draw: Unity Renderer.enabled + active object, NOT GPU pixels.
+        public int EnabledRouteRendererCountForSmoke
+        {
+            get
+            {
+                int n = 0;
+                foreach (var v in active.Values)
+                    if (v.Group && v.Group.activeSelf && v.RouteRenderer && v.RouteRenderer.enabled) n++;
+                return n;
+            }
+        }
+        public bool OwnRouteRendererEnabledForSmoke(int id) => active.TryGetValue(id, out var v)
+            && v.Group && v.Group.activeSelf && v.RouteRenderer && v.RouteRenderer.enabled;
+#endif
         Visual Create(NativeFishingState.Line line)
         {
             var f = new Visual { Line = line };

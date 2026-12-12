@@ -104,12 +104,12 @@ static class FishingRuntimeChecks
             var match = Message("match");
             int you = (int)match["you"];
             match["ships"] = new JArray(((JArray)match["ships"]).First(x => (int)x["id"] == you).DeepClone());
-            match["mid"] = 77; match["mode"] = match["sector"] = "haven";
+            match["mid"] = 77; match["mode"] = match["sector"] = "drift";
             match["nativeFlight"]["hub"] = false; match["nativeFlight"]["free"] = 0;
             game.Accept(match, 1.01);
             Assert(!game.FishingInputAllowed && !game.Playing, "match without world and ACK cannot send tool32");
             var begin = Message("nw");
-            begin["mid"] = 77; begin["mode"] = begin["sector"] = "haven";
+            begin["mid"] = 77; begin["mode"] = begin["sector"] = "drift";
             begin["clouds"] = new JArray(); begin["gates"] = new JArray();
             begin["bodyCount"] = 0; begin["voxelIntegers"] = 0;
             game.Accept(begin, 1.02);
@@ -121,6 +121,9 @@ static class FishingRuntimeChecks
             game.Accept(own, 1.04);
             Assert(game.Playing && game.LocalAlive && game.FishingScopeCurrent() && game.FishingInputAllowed,
                 "real Game match/world/ACK/fit/life admit tool");
+            Assert(game.Sector == "drift" && game.Generation == session.Generation
+                && game.FishingScopeCurrent() && game.FishingInputAllowed,
+                "actual accepted Drift/owner/world admits smoke arm after ordinary gate");
             var pressed = new Command { FishingTool = true, FirePrimary = true, FireSecondary = true,
                 FireTimeMs = 1000, FireAimPrimary = new V3(0, 0, -1), FireAimSecondary = new V3(0, 0, -1) };
             game.Step(pressed);
@@ -159,7 +162,13 @@ static class FishingRuntimeChecks
             game.Sector = "hub";
             Assert(!game.FishingScopeCurrent() && !game.FishingInputAllowed
                 && !game.FishingRequest("fishx"), "source Hub has no fishing intent even with fitted rig");
+            var deniedHub = NativeFishingState.ModeCommand(new Command { FirePrimary = true, FireSecondary = true },
+                true, game.FishingInputAllowed);
+            Assert((deniedHub.Flags & 35) == 0,
+                "Hub scope refuses tool and both guns; smoke must travel before arm");
             game.Sector = acceptedSector;
+            Assert(game.Sector == "drift" && game.FishingScopeCurrent() && game.FishingInputAllowed,
+                "restored accepted Drift scope admits source rig, unlike Hub");
             var originalWorld = game.World;
             game.World = new World();
             Assert(!game.FishingScopeCurrent() && !game.FishingInputAllowed

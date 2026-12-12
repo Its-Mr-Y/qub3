@@ -174,6 +174,9 @@ namespace Qub3.UnityClient
             nativeTargetingRequested = Array.IndexOf(args, "--native-targeting") >= 0;
             nativeMiningRequested = Array.IndexOf(args, "--native-mining") >= 0;
             nativeFishingRequested = nativeMiningRequested || Array.IndexOf(args, "--native-fishing") >= 0;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            nativeFishingRequested |= Array.IndexOf(args, "--native-fishing-smoke") >= 0;
+#endif
             if (nativeFishingRequested) fishingView = gameObject.AddComponent<NativeFishingView>();
             if (nativeFishingRequested) gameObject.AddComponent<NativeFishingHUD>().Attach(this);
             if (nativeMiningRequested) miningView = gameObject.AddComponent<MiningView>();
@@ -206,6 +209,14 @@ namespace Qub3.UnityClient
                 SmokeMode = true;
                 password = "fixture-native-password";
                 gameObject.AddComponent<NativeDeathSmoke>();
+                SignIn();
+                return;
+            }
+            if (Array.IndexOf(args, "--native-fishing-smoke") >= 0)
+            {
+                SmokeMode = true;
+                password = "fixture-native-password";
+                gameObject.AddComponent<NativeFishingSmoke>();
                 SignIn();
                 return;
             }
@@ -307,6 +318,13 @@ namespace Qub3.UnityClient
         }
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public void ReconnectForFishingSmoke()
+        {
+            if (!SmokeMode || !nativeFishingRequested)
+                throw new InvalidOperationException("Fishing smoke recovery requires explicit 1.6 smoke mode");
+            Reconnect(); // ordinary same-pilot socket recovery, not a synthetic match or respawn
+        }
+
         public void ReconnectForSkillsSmoke()
         {
             if (!SmokeMode || !nativeSkillsRequested)
@@ -1149,6 +1167,10 @@ namespace Qub3.UnityClient
             var combatSmoke = GetComponent<NativeCombatSmoke>();
             if (combatSmoke && enabled)
                 cmd = combatSmoke.Drive(cmd);
+
+            var fishingSmoke = GetComponent<NativeFishingSmoke>();
+            if (fishingSmoke && enabled)
+                cmd = fishingSmoke.Drive(cmd);
 #endif
             // Intent only. Node owns weapon eligibility, heat, lock, hit and damage.
             var mouse = Mouse.current;
