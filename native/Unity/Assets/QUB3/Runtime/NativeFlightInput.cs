@@ -7,14 +7,16 @@ namespace Qub3.UnityClient
 {
     // InputSystem host for the no-target browser free-flight command map. The caller owns
     // gameplay authority, throttle integration, menu state and fixed-step scheduling.
-    // Construct once per NativeApp; Poll reads devices without allocating per frame.
+    // Construct once per NativeApp; Poll reads devices. Profile allocations on hardware.
     public sealed class NativeFlightInput
     {
         readonly ControllerCommandMap map = new ControllerCommandMap();
+        public NativeInputOptions Options { get; set; } = new NativeInputOptions();
         Mouse lastMouse;
         float lastX,
             lastY;
         bool mousePositionKnown;
+        bool awaitRelease, padAwaitRelease;
         bool lockKnown,
             wasLocked;
 
@@ -100,6 +102,7 @@ namespace Qub3.UnityClient
         public void Reset()
         {
             map.Reset();
+            awaitRelease = true;
             mousePositionKnown = false;
             lastMouse = null;
             WheelEvent = false;
@@ -108,12 +111,13 @@ namespace Qub3.UnityClient
             PointerLockReleased = false;
             wheelBurst.Reset();
             wheelActivity = false;
+            previousButtons = frameButtons = null; buttonsFrame = -1;
+            padAwaitRelease = false;
         }
 
         // On a pad removal do NOT reset the cursor: browser pollPad clears pad activity,
         // but preserves G.cur. The NativeApp separately resets its throttle on removal.
-        // Browser settings for mouse/controller are not implemented in native settings;
-        // only the actual source defaults are exposed here.
+        // Input options are local and applied to the same ordinary flight sampler.
         public FreeFlightCommandAxes Poll(
             bool flying,
             bool overlay,
@@ -139,23 +143,33 @@ namespace Qub3.UnityClient
                 f.AnyKeyDown = k.anyKey.wasPressedThisFrame;
                 f.Keyboard = new KeyboardFlightInput
                 {
-                    W = k.wKey.isPressed,
-                    S = k.sKey.isPressed,
-                    WPressed = k.wKey.wasPressedThisFrame,
-                    SPressed = k.sKey.wasPressedThisFrame,
-                    Q = k.qKey.isPressed,
-                    E = k.eKey.isPressed,
-                    A = k.aKey.isPressed,
-                    D = k.dKey.isPressed,
-                    Space = k.spaceKey.isPressed,
-                    Ctrl = k.leftCtrlKey.isPressed,
-                    Shift = k.leftShiftKey.isPressed,
-                    X = k.xKey.isPressed,
+                    W = Held("thrUp", k, Mouse.current),
+                    S = Held("thrDown", k, Mouse.current),
+                    WPressed = Pressed("thrUp", k, Mouse.current),
+                    SPressed = Pressed("thrDown", k, Mouse.current),
+                    Q = Held("rollL", k, Mouse.current),
+                    E = Held("rollR", k, Mouse.current),
+                    A = Held("strafeL", k, Mouse.current),
+                    D = Held("strafeR", k, Mouse.current),
+                    Space = Held("up", k, Mouse.current),
+                    Ctrl = Held("down", k, Mouse.current),
+                    Shift = Held("boost", k, Mouse.current),
+                    X = Held("brake", k, Mouse.current),
                     // Browser arrow keys are UI/navigation, not flight steering.
                 };
             }
             Gamepad p = Gamepad.current;
-            if (p != null)
+            if (padAwaitRelease) {
+                bool physicalHeld = false;
+                var buttons = PadButtons(p);
+                if (buttons != null) foreach (bool pressed in buttons) physicalHeld |= pressed;
+                if (p != null) {
+                    var lx = p.leftStick.ReadUnprocessedValue(); var rx = p.rightStick.ReadUnprocessedValue();
+                    physicalHeld |= Math.Abs(lx.x) > .05f || Math.Abs(lx.y) > .05f || Math.Abs(rx.x) > .05f || Math.Abs(rx.y) > .05f;
+                }
+                if (!physicalHeld) padAwaitRelease = false;
+            }
+            if (p != null && !padAwaitRelease)
             {
                 // Browser axes are raw; avoid Unity stickDeadzone BEFORE the two source stages.
                 var left = p.leftStick.ReadUnprocessedValue();
@@ -167,25 +181,28 @@ namespace Qub3.UnityClient
                     LeftY = -left.y,
                     RightX = right.x,
                     RightY = -right.y,
-                    South = p.buttonSouth.isPressed,
-                    East = p.buttonEast.isPressed,
-                    West = p.buttonWest.isPressed,
-                    LeftShoulder = p.leftShoulder.isPressed,
-                    RightShoulder = p.rightShoulder.isPressed,
-                    LeftStickClick = p.leftStickButton.isPressed,
+                    South = PadHeld("up", p),
+                    East = PadHeld("down", p),
+                    West = PadHeld("brake", p),
+                    LeftShoulder = PadHeld("rollL", p),
+                    RightShoulder = PadHeld("rollR", p),
+                    LeftStickClick = PadHeld("boost", p),
                 };
-                // pollPad considers every pressed button, not just flight bindings.
-                f.AnyPadButton =
-                    p.buttonNorth.isPressed
-                    || p.startButton.isPressed
-                    || p.selectButton.isPressed
-                    || p.rightStickButton.isPressed
-                    || p.dpad.up.isPressed
-                    || p.dpad.down.isPressed
-                    || p.dpad.left.isPressed
-                    || p.dpad.right.isPressed
-                    || p.leftTrigger.ReadValue() > .35f
-                    || p.rightTrigger.ReadValue() > .35f;
+                // Browser act(action) includes custom pad buttons even for digital
+                // throttle and strafe; analog stick contribution stays in f.Pad.
+                var keys = f.Keyboard;
+                keys.W |= PadHeld("thrUp", p);
+                keys.S |= PadHeld("thrDown", p);
+                keys.WPressed |= PadPressed("thrUp", p);
+                keys.SPressed |= PadPressed("thrDown", p);
+                keys.A |= PadHeld("strafeL", p);
+                keys.D |= PadHeld("strafeR", p);
+                f.Keyboard = keys;
+                // Browser PAD.active is earned by ANY reported physical button,
+                // including unbound/remapped A/B/X/LB/RB/L3; presence alone is not activity.
+                var physicalButtons = frameButtons ?? PadButtons(p);
+                if (physicalButtons != null)
+                    foreach (bool down in physicalButtons) f.AnyPadButton |= down;
             }
             // Never synthesize an absolute (0,0) mousemove on the first poll.
             // The first device sample establishes a baseline; later position changes
@@ -219,10 +236,109 @@ namespace Qub3.UnityClient
                 lastMouse = null;
                 mousePositionKnown = false;
             }
+            if (awaitRelease)
+            {
+                bool held = (k?.anyKey.isPressed ?? false);
+                if (m != null) held |= m.leftButton.isPressed || m.rightButton.isPressed || m.middleButton.isPressed || m.backButton.isPressed || m.forwardButton.isPressed;
+                var padButtons = PadButtons(p);
+                if (padButtons != null) foreach (bool b in padButtons) held |= b;
+                bool released = !held;
+                // One neutral frame after physical release. Never forward a retained
+                // binding from the overlay/capture generation to flight.
+                f.Overlay = true;
+                var neutral = Step(f);
+                if (released) awaitRelease = false;
+                PointerLockReleased = f.PointerLockLost;
+                return neutral;
+            }
             var axes = Step(f);
             PointerLockReleased = f.PointerLockLost;
             return axes;
         }
+
+        static readonly UnityEngine.InputSystem.Key[] Letters = {
+            UnityEngine.InputSystem.Key.A, UnityEngine.InputSystem.Key.B, UnityEngine.InputSystem.Key.C,
+            UnityEngine.InputSystem.Key.D, UnityEngine.InputSystem.Key.E, UnityEngine.InputSystem.Key.F,
+            UnityEngine.InputSystem.Key.G, UnityEngine.InputSystem.Key.H, UnityEngine.InputSystem.Key.I,
+            UnityEngine.InputSystem.Key.J, UnityEngine.InputSystem.Key.K, UnityEngine.InputSystem.Key.L,
+            UnityEngine.InputSystem.Key.M, UnityEngine.InputSystem.Key.N, UnityEngine.InputSystem.Key.O,
+            UnityEngine.InputSystem.Key.P, UnityEngine.InputSystem.Key.Q, UnityEngine.InputSystem.Key.R,
+            UnityEngine.InputSystem.Key.S, UnityEngine.InputSystem.Key.T, UnityEngine.InputSystem.Key.U,
+            UnityEngine.InputSystem.Key.V, UnityEngine.InputSystem.Key.W, UnityEngine.InputSystem.Key.X,
+            UnityEngine.InputSystem.Key.Y, UnityEngine.InputSystem.Key.Z
+        };
+        public static bool ReadKey(string code, Keyboard k, Mouse m, bool edge = false)
+        {
+            if (code.StartsWith("Mouse", StringComparison.Ordinal))
+            {
+                if (m == null) return false;
+                var button = int.Parse(code.Substring(5)) == 0 ? m.leftButton :
+                    int.Parse(code.Substring(5)) == 1 ? m.middleButton :
+                    int.Parse(code.Substring(5)) == 2 ? m.rightButton :
+                    int.Parse(code.Substring(5)) == 3 ? m.backButton : m.forwardButton;
+                return edge ? button.wasPressedThisFrame : button.isPressed;
+            }
+            if (k == null) return false;
+            UnityEngine.InputSystem.Key key;
+            if (code.Length == 4 && code.StartsWith("Key", StringComparison.Ordinal)) key = Letters[code[3] - 'A'];
+            else if (code.Length == 6 && code.StartsWith("Digit", StringComparison.Ordinal)) key =
+                (UnityEngine.InputSystem.Key)((int)UnityEngine.InputSystem.Key.Digit0 + code[5] - '0');
+            else key = code == "Space" ? UnityEngine.InputSystem.Key.Space :
+                code == "ControlLeft" ? UnityEngine.InputSystem.Key.LeftCtrl :
+                code == "ControlRight" ? UnityEngine.InputSystem.Key.RightCtrl :
+                code == "ShiftLeft" ? UnityEngine.InputSystem.Key.LeftShift :
+                code == "ShiftRight" ? UnityEngine.InputSystem.Key.RightShift :
+                code == "AltLeft" ? UnityEngine.InputSystem.Key.LeftAlt :
+                code == "AltRight" ? UnityEngine.InputSystem.Key.RightAlt :
+                code == "Enter" ? UnityEngine.InputSystem.Key.Enter :
+                code == "Escape" ? UnityEngine.InputSystem.Key.Escape :
+                code == "Tab" ? UnityEngine.InputSystem.Key.Tab :
+                code == "Backquote" ? UnityEngine.InputSystem.Key.Backquote :
+                code == "ArrowUp" ? UnityEngine.InputSystem.Key.UpArrow :
+                code == "ArrowDown" ? UnityEngine.InputSystem.Key.DownArrow :
+                code == "ArrowLeft" ? UnityEngine.InputSystem.Key.LeftArrow :
+                UnityEngine.InputSystem.Key.RightArrow;
+            var control = k[key];
+            return edge ? control.wasPressedThisFrame : control.isPressed;
+        }
+        public bool Held(string action, Keyboard k, Mouse m) => KeyAction(action, k, m, false);
+        public bool Pressed(string action, Keyboard k, Mouse m) => KeyAction(action, k, m, true);
+        bool KeyAction(string action, Keyboard keyboard, Mouse mouse, bool edge)
+        {
+            if (awaitRelease) return false;
+            int i = Options.Index(action);
+            if (i < 0) return false;
+            string code = Options.Key(i);
+            return code.Length > 0 && ReadKey(code, keyboard, mouse, edge);
+        }
+        public static bool[] PadButtons(Gamepad p)
+        {
+            if (p == null) return null;
+            return new[] { p.buttonSouth.isPressed, p.buttonEast.isPressed, p.buttonWest.isPressed,
+                p.buttonNorth.isPressed, p.leftShoulder.isPressed, p.rightShoulder.isPressed,
+                p.leftTrigger.ReadValue() > .35f, p.rightTrigger.ReadValue() > .35f,
+                p.selectButton.isPressed, p.startButton.isPressed, p.leftStickButton.isPressed,
+                p.rightStickButton.isPressed, p.dpad.up.isPressed, p.dpad.down.isPressed,
+                p.dpad.left.isPressed, p.dpad.right.isPressed, false };
+        }
+        bool[] previousButtons;
+        bool[] frameButtons;
+        int buttonsFrame = -1;
+        // New/current physical devices are neutral until all held buttons/sticks
+        // release; no inferred controller label is treated as input evidence.
+        public void PadChanged() { padAwaitRelease = true; }
+        public void ObserveActionFrame(Gamepad pad, int frame)
+        {
+            if (buttonsFrame == frame) return;
+            previousButtons = frameButtons;
+            frameButtons = PadButtons(pad);
+            Options.UpdatePadButtons(frameButtons);
+            buttonsFrame = frame;
+        }
+        public bool PadHeld(string action, Gamepad p) => !awaitRelease && !padAwaitRelease && Options.PadHeld(Options.Index(action), p == null ? null : frameButtons ?? PadButtons(p));
+        public bool PadPressed(string action, Gamepad p) =>
+            !awaitRelease && !padAwaitRelease && p != null && Options.PadHeld(Options.Index(action), frameButtons) &&
+            !Options.PadHeld(Options.Index(action), previousButtons);
 
         // Track an already-held native lock; we never acquire one. A formerly
         // locked exit is a release/menu action, not merely a cursor recenter.
@@ -267,8 +383,8 @@ namespace Qub3.UnityClient
                     default(GamepadFlightInput),
                     false,
                     false,
-                    ControllerPreferences.BrowserDefaults,
-                    false
+                    Options.Controller,
+                    Options.InvertY
                 );
             }
             map.SetViewport(f.Width, f.Height);
@@ -291,15 +407,15 @@ namespace Qub3.UnityClient
                     f.DeltaY,
                     f.Width,
                     f.Height,
-                    1,
+                    Options.MouseSensitivity,
                     f.RelativePointer
                 );
             return map.Step(
                 f.Pad,
                 f.HasPad,
                 true,
-                ControllerPreferences.BrowserDefaults,
-                false,
+                Options.Controller,
+                Options.InvertY,
                 f.Keyboard,
                 f.AnyPadButton
             );

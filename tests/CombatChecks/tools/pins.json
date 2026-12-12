@@ -82,5 +82,6 @@
   "native/Unity/Assets/QUB3/Core/FirstOutingGuide.cs": "fa84a86a1f64c1667039a74923651f251236de175542fb47a2fb157b38322e81",
   "native/Unity/Assets/QUB3/Core/FirstOutingRoute.cs": "bd4d027388191ed514ea184a062e65739ec827c24781595f7eed1c6900c3bce5",
   "native/Unity/Assets/QUB3/Core/FishingDrawSubmissionReceipt.cs": "cb782656455a4974dae43c9017d13d95cda634e2935b16095e044f8936cbbb83",
-  "native/Unity/Assets/QUB3/Core/NativeFishingSceneCache.cs": "8acdb65dab449e0d7bc07ac92ea90e222e1e5c739385569c8a7e1e74f7f0e95c"
+  "native/Unity/Assets/QUB3/Core/NativeFishingSceneCache.cs": "8acdb65dab449e0d7bc07ac92ea90e222e1e5c739385569c8a7e1e74f7f0e95c",
+  "native/Unity/Assets/QUB3/Core/NativeInputOptions.cs": "b9d59a732b2236d8c327777d04a70cfdefcf02daa861f0b7179a53ede85f27d0"
 }

@@ -41,6 +41,16 @@ namespace Qub3.UnityClient
         public string MiningReadout => miningView != null && !IsOverlayOpen ? miningView.Readout : null;
         public string MiningReadoutColor => miningView != null && !IsOverlayOpen ? miningView.ReadoutColor : null;
         public bool SettingsOpen => settings != null && settings.Open;
+        // PAD.active is earned by actual InputSystem button/stick activity in Poll,
+        // not merely by a paired controller. Keyboard/mouse activity clears it.
+        public string InputCardHint(string action)
+        {
+            if (settings == null) return "UNBOUND";
+            var current = Gamepad.current;
+            bool padWasUsed = current != null && current.added && flightInput.PadActive;
+            return settings.Input.BindingHint(action, padWasUsed);
+        }
+
         public Command LastCommand { get; private set; }
         public AdvisoryResult TargetFrame => nativeTargetingRequested && !IsOverlayOpen ? targetAdapter?.ReadFrameResult() : null;
         public double FlightCursorX => flightInput.CursorX;
@@ -94,7 +104,6 @@ namespace Qub3.UnityClient
             toolMode;
         ProposedTargetAdapter targetAdapter;
         long targetFrameNumber;
-        bool skillPadUpConsumed, skillPadLeftConsumed;
         World builtWorld;
         int loadingGeneration = -1;
         long loadingWorldEpoch = -1,
@@ -173,6 +182,8 @@ namespace Qub3.UnityClient
             stationUI = gameObject.AddComponent<StationUI>();
             firstOuting = gameObject.AddComponent<NativeFirstOuting>();
             settings = new NativeSettingsPanel(view, GetComponent<NativeSoundtrack>());
+            flightInput.Options = settings.Input;
+            settings.OnInputChanged = ResetInput;
             hud = gameObject.AddComponent<NativeHUD>();
             accounts.User = user;
             riskPanel = gameObject.AddComponent<SectorRiskPanel>();
@@ -774,17 +785,18 @@ namespace Qub3.UnityClient
                 menu || servicesAtFrameStart || settingsAtFrameStart || riskAtFrameStart;
             var k = Keyboard.current;
             var pad = Gamepad.current;
+            if (previousPad != pad) flightInput.PadChanged();
             if (previousPad != null && previousPad != pad)
             {
                 // Browser pollPad removes pad axes but retains the cursor;
                 // host safety reset on overlays/focus loss is intentionally separate.
                 throttleInput.Reset();
                 game?.SkillEdges.Clear();
-                skillPadUpConsumed = skillPadLeftConsumed = false;
                 throttle = 0;
                 // Pad removal never toggles the persistent engine state.
             }
             previousPad = pad;
+            flightInput.ObserveActionFrame(pad, Time.frameCount);
             if (settingsAtFrameStart)
             {
                 if (focused || settingsSmokeMode)
@@ -920,8 +932,9 @@ namespace Qub3.UnityClient
                 && !settingsAtFrameStart
                 && !riskInput
                 && (
-                    (k?.escapeKey.wasPressedThisFrame ?? false)
-                    || (pad?.startButton.wasPressedThisFrame ?? false)
+                    (k?.escapeKey.wasPressedThisFrame ?? false) // reserved physical safety exit
+                    || flightInput.Pressed("menu", k, Mouse.current)
+                    || flightInput.PadPressed("menu", pad)
                     || (!game.LocalAlive && (pad?.buttonEast.wasPressedThisFrame ?? false))
                 )
             )
@@ -991,7 +1004,8 @@ namespace Qub3.UnityClient
                 }
             }
             if (!game.SkillRequestsSupported && !settingsAtFrameStart && !riskInput
-                && (k?.rKey.wasPressedThisFrame ?? false))
+                && (k?.rKey.wasPressedThisFrame ?? false)
+                && !settings.Input.KeyOwnedByOtherAction("KeyR", "repair"))
                 Reconnect();
             if (
                 !settingsAtFrameStart
@@ -999,18 +1013,14 @@ namespace Qub3.UnityClient
                 && !servicesAtFrameStart
                 && !menu
                 && (
-                    (k?.vKey.wasPressedThisFrame ?? false)
-                    || (pad?.rightStickButton.wasPressedThisFrame ?? false)
+                    (flightInput.Pressed("pov", k, Mouse.current))
+                    || (flightInput.PadPressed("pov", pad))
                 )
             )
                 settings.SetCockpit(!view.Cockpit);
             if (
                 (
-                    FlightInputMap.EngineToggle(
-                        k?.yKey.wasPressedThisFrame ?? false,
-                        pad?.selectButton.isPressed ?? false,
-                        pad?.dpad.up.wasPressedThisFrame ?? false
-                    )
+                    flightInput.Pressed("engine", k, Mouse.current) || flightInput.PadPressed("engine", pad)
                 )
                 && !menu
                 && !menuAtFrameStart
@@ -1039,12 +1049,9 @@ namespace Qub3.UnityClient
                 && game.LocalAlive
                 && !appPaused
                 && (
-                    FlightInputMap.GearToggle(
-                        (k?.nKey.wasPressedThisFrame ?? false)
-                            || (SmokeMode && (k?.gKey.wasPressedThisFrame ?? false)),
-                        pad?.selectButton.isPressed ?? false,
-                        pad?.dpad.down.wasPressedThisFrame ?? false
-                    )
+                    flightInput.Pressed("gear", k, Mouse.current) || flightInput.PadPressed("gear", pad)
+                        || (SmokeMode && (k?.gKey.wasPressedThisFrame ?? false)
+                            && !settings.Input.KeyOwnedByOtherAction("KeyG", "invite"))
                 )
             )
                 gearDown = !gearDown;
@@ -1073,8 +1080,8 @@ namespace Qub3.UnityClient
                 targetAdapter?.Suspend();
             // Source KeyT / pad mode intent; overlays and loss of admission never toggle.
             if (nativeMiningRequested && enabled && game.MiningSupported
-                && ((k?.tKey.wasPressedThisFrame ?? false)
-                    || (pad != null && !pad.selectButton.isPressed && pad.dpad.right.wasPressedThisFrame)))
+                && ((flightInput.Pressed("mode", k, Mouse.current))
+                    || (flightInput.PadPressed("mode", pad))))
             {
                 toolMode = !toolMode;
                 miningView?.Retire();
@@ -1097,25 +1104,14 @@ namespace Qub3.UnityClient
                 targetAdapter?.Suspend();
                 axes = default(FreeFlightCommandAxes);
             }
-            // The pad View+Up engine chord owns Up; dock services own F/Y. R is
-            // repair only after explicit skill negotiation; menu retains reconnect.
-            bool upHeld = pad?.dpad.up.ReadValue() > .35f;
-            bool leftHeld = pad?.dpad.left.ReadValue() > .35f;
-            if (!upHeld) skillPadUpConsumed = false;
-            if (!leftHeld) skillPadLeftConsumed = false;
-            if (pad?.selectButton.isPressed == true)
-            {
-                if (upHeld) skillPadUpConsumed = true;
-                if (leftHeld) skillPadLeftConsumed = true;
-            }
-            bool padUp = upHeld && !skillPadUpConsumed;
-            bool padLeft = leftHeld && !skillPadLeftConsumed;
-            int skillHeld = (k?.fKey.isPressed == true || pad?.buttonNorth.isPressed == true ? 1 : 0)
-                | (k?.rKey.isPressed == true || padUp ? 2 : 0)
-                | (k?.cKey.isPressed == true || padLeft ? 4 : 0);
-            int skillPress = (k?.fKey.wasPressedThisFrame == true || pad?.buttonNorth.wasPressedThisFrame == true ? 1 : 0)
-                | (k?.rKey.wasPressedThisFrame == true || (padUp && pad?.dpad.up.wasPressedThisFrame == true) ? 2 : 0)
-                | (k?.cKey.wasPressedThisFrame == true || (padLeft && pad?.dpad.left.wasPressedThisFrame == true) ? 4 : 0);
+            // NativeInputOptions consumes every mapped chord component through its
+            // physical release. Docked F/Y remain reserved service shortcuts.
+            int skillHeld = (flightInput.Held("flare", k, Mouse.current) || flightInput.PadHeld("flare", pad) ? 1 : 0)
+                | (flightInput.Held("repair", k, Mouse.current) || flightInput.PadHeld("repair", pad) ? 2 : 0)
+                | (flightInput.Held("skill", k, Mouse.current) || flightInput.PadHeld("skill", pad) ? 4 : 0);
+            int skillPress = (flightInput.Pressed("flare", k, Mouse.current) || flightInput.PadPressed("flare", pad) ? 1 : 0)
+                | (flightInput.Pressed("repair", k, Mouse.current) || flightInput.PadPressed("repair", pad) ? 2 : 0)
+                | (flightInput.Pressed("skill", k, Mouse.current) || flightInput.PadPressed("skill", pad) ? 4 : 0);
             game.SkillEdges.Observe(game.SkillScope,
                 enabled && game.SkillRequestsSupported && !servicesAtFrameStart
                 && !menuOpenedThisFrame && !hostFailed && !game.Fatal,
@@ -1123,8 +1119,8 @@ namespace Qub3.UnityClient
             // Source KeyT / unchorded D-pad Right. D-pad Up repair remains 1.5's
             // existing shortcut and the source repair default even in opt-in6.
             if (nativeFishingRequested && enabled && game.FishingScopeCurrent()
-                && ((k?.tKey.wasPressedThisFrame ?? false)
-                    || (pad != null && !pad.selectButton.isPressed && pad.dpad.right.wasPressedThisFrame)))
+                && ((flightInput.Pressed("mode", k, Mouse.current))
+                    || (flightInput.PadPressed("mode", pad))))
             {
                 fishingToolMode = !fishingToolMode;
                 if (!fishingToolMode) game.FishingRequest("fishx");
@@ -1132,8 +1128,8 @@ namespace Qub3.UnityClient
             // Source Hack action on H / D-pad Down first resolves a Peachskip
             // offer, then a discovered pocket. These remain Node requests only.
             if (nativeFishingRequested && enabled && game.FishingScopeCurrent()
-                && ((k?.hKey.wasPressedThisFrame ?? false)
-                    || (pad != null && !pad.selectButton.isPressed && pad.dpad.down.wasPressedThisFrame)))
+                && ((flightInput.Pressed("hack", k, Mouse.current))
+                    || (flightInput.PadPressed("hack", pad))))
             {
                 if (game.Fishing.OfferedTag.HasValue)
                     game.FishingRequest("fishTag", game.Fishing.OfferedTag.Value);
@@ -1169,7 +1165,8 @@ namespace Qub3.UnityClient
                 engineOff,
                 brake
             );
-            if (enabled && (k?.zKey.wasPressedThisFrame ?? false))
+            if (enabled && (k?.zKey.wasPressedThisFrame ?? false)
+                && !settings.Input.KeyOwnedByOtherAction("KeyZ"))
             {
                 ResetInput(); // Native-only neutral shortcut; not a browser default binding.
                 stop = false;
@@ -1236,10 +1233,10 @@ namespace Qub3.UnityClient
             var fire = FireInput.Sample(
                 new FireButtons
                 {
-                    MousePrimary = mouse?.leftButton.isPressed ?? false,
-                    MouseSecondary = mouse?.rightButton.isPressed ?? false,
-                    PadPrimary = pad?.rightTrigger.ReadValue() > .35f,
-                    PadSecondary = pad?.leftTrigger.ReadValue() > .35f,
+                    MousePrimary = flightInput.Held("fire1", k, mouse),
+                    MouseSecondary = flightInput.Held("fire2", k, mouse),
+                    PadPrimary = flightInput.PadHeld("fire1", pad),
+                    PadSecondary = flightInput.PadHeld("fire2", pad),
                 },
                 enabled && game.CombatFireSupported,
                 predicted.Rotation,

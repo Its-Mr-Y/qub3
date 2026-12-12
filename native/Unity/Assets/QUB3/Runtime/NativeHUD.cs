@@ -686,11 +686,14 @@ namespace Qub3.UnityClient
                 Label(new Rect(x + 14, 154 + (knownShield ? 20 : 0), 230, 19), targetTextThrough, targetSmall);
         }
 
-        void Card(Rect rect, string heading, string body)
+        void Card(Rect rect, string heading, string body, string binding = null)
         {
             Box(rect);
             Label(new Rect(rect.x + 8, rect.y + 5, rect.width - 16, 20), heading, center);
-            Label(new Rect(rect.x + 8, rect.y + 26, rect.width - 16, rect.height - 30), body, tiny);
+            if (binding != null)
+                Label(new Rect(rect.x + 8, rect.y + 24, rect.width - 16, 14), binding, tiny);
+            Label(new Rect(rect.x + 8, rect.y + (binding == null ? 26 : 39),
+                rect.width - 16, rect.height - (binding == null ? 30 : 40)), body, tiny);
         }
 
         // _partB.js hudDOM: the original three glyphs are binding text in <b>,
@@ -748,9 +751,9 @@ namespace Qub3.UnityClient
                 Label(new Rect(x + 144, y + 102, 140, 20), r.Throttle, dim);
                 float right = w - 20;
                 float skillY = (float)FlightHudGeometry.SkillTop(h, r.Hub);
-                SkillCard(new Rect(right - 346, skillY, 110, (float)FlightHudGeometry.SkillHeight), game.Skills.Get(0), game.SkillRequestsSupported ? "F / Y" : "READ ONLY");
-                SkillCard(new Rect(right - 228, skillY, 110, (float)FlightHudGeometry.SkillHeight), game.Skills.Get(1), game.SkillRequestsSupported ? "R / UP" : "READ ONLY");
-                SkillCard(new Rect(right - 110, skillY, 110, (float)FlightHudGeometry.SkillHeight), game.Skills.Get(2), game.SkillRequestsSupported ? "C / LEFT" : "READ ONLY");
+                SkillCard(new Rect(right - 346, skillY, 110, (float)FlightHudGeometry.SkillHeight), game.Skills.Get(0), game.SkillRequestsSupported ? app.InputCardHint("flare") : "READ ONLY");
+                SkillCard(new Rect(right - 228, skillY, 110, (float)FlightHudGeometry.SkillHeight), game.Skills.Get(1), game.SkillRequestsSupported ? app.InputCardHint("repair") : "READ ONLY");
+                SkillCard(new Rect(right - 110, skillY, 110, (float)FlightHudGeometry.SkillHeight), game.Skills.Get(2), game.SkillRequestsSupported ? app.InputCardHint("skill") : "READ ONLY");
                 // Safe Hub CSS hides .wrow. Names from the negotiated exact source catalog; no guessed heat.
                 if (!r.Hub)
                 {
@@ -791,7 +794,8 @@ namespace Qub3.UnityClient
                             (float)FlightHudGeometry.WeaponHeight
                         ),
                         primary,
-                        "RMB " + secondary
+                        secondary,
+                        app.InputCardHint("fire1") + " / " + app.InputCardHint("fire2")
                     );
                     Card(
                         new Rect(

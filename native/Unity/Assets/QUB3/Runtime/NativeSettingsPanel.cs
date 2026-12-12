@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Qub3.Native;
+using System;
 
 namespace Qub3.UnityClient
 {
@@ -42,6 +44,13 @@ namespace Qub3.UnityClient
         NativeSoundtrack audio;
         EngineAudio engine;
         public readonly NativeSettings Model;
+        public readonly NativeInputOptions Input = new NativeInputOptions();
+        public Action OnInputChanged;
+        static readonly int[] Bindable = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21, 22, 25 };
+        int binding = -1;
+        string bindingMessage;
+        bool bindingPad, waitRelease;
+        bool[] initialButtons, capturedButtons;
         GUIStyle text,
             heading,
             control;
@@ -65,6 +74,7 @@ namespace Qub3.UnityClient
             view = world;
             audio = soundtrack;
             Model = NativeSettings.Load(store);
+            Input.Load(store.Read);
             // Leave command-line -screen-fullscreen and test window mode untouched on first run.
             string window = store.Read(NativeSettings.Prefix + "fullscreen");
             windowChoiceMade = window == "0" || window == "1";
@@ -139,6 +149,8 @@ namespace Qub3.UnityClient
             Model.Engine = fresh.Engine;
             Model.BackgroundMute = fresh.BackgroundMute;
             Open = true;
+            CancelCapture();
+            bindingMessage = null;
             selected = 0;
             scroll = Vector2.zero;
             selectedRect = contentOrigin = viewport = default;
@@ -148,6 +160,7 @@ namespace Qub3.UnityClient
         public void ClosePanel()
         {
             Open = false;
+            CancelCapture();
             measuredSelection = measuredViewport = SelectedVisible = false;
         }
 
@@ -156,16 +169,16 @@ namespace Qub3.UnityClient
         {
             if (!Open)
                 return;
+            if (binding >= 0) { Capture(keyboard, pad); return; }
             bool up =
                 (keyboard?.upArrowKey.wasPressedThisFrame ?? false)
                 || (pad?.dpad.up.wasPressedThisFrame ?? false);
             bool down =
                 (keyboard?.downArrowKey.wasPressedThisFrame ?? false)
                 || (pad?.dpad.down.wasPressedThisFrame ?? false);
-            if (up)
-                selected = (selected + 10) % 11;
-            if (down)
-                selected = (selected + 1) % 11;
+            int count = 11 + 7 + Bindable.Length * 2 + 1;
+            if (up) { selected = (selected + count - 1) % count; if (selected == 13) selected = 12; }
+            if (down) { selected = (selected + 1) % count; if (selected == 13) selected = 14; }
             int direction =
                 (
                     (keyboard?.rightArrowKey.wasPressedThisFrame ?? false)
@@ -179,6 +192,7 @@ namespace Qub3.UnityClient
                         ? 1
                         : 0
                 );
+            if (direction != 0 && selected >= 11 && selected < 18) { AdjustInput(selected - 11, direction); return; }
             if (direction != 0 && selected < 9)
             {
                 Model.Adjust(selected, direction);
@@ -199,8 +213,10 @@ namespace Qub3.UnityClient
                     Model.Reset();
                     Changed(true, true);
                 }
-                else
-                    ClosePanel();
+                else if (selected == 10) ClosePanel();
+                else if (selected < 18) AdjustInput(selected - 11, 1);
+                else if (selected < 18 + Bindable.Length * 2) StartCapture(Bindable[(selected - 18) / 2], (selected - 18) % 2 != 0, keyboard, pad);
+                else { Input.Reset(); bindingMessage = null; SaveInput(); }
             }
             if (
                 (keyboard?.escapeKey.wasPressedThisFrame ?? false)
@@ -214,6 +230,93 @@ namespace Qub3.UnityClient
             : i == 1 ? Model.Vsync
             : i == 4 ? Model.Cockpit
             : i == 8 && Model.BackgroundMute;
+
+        void SaveInput()
+        {
+            Input.Save(store.Write);
+            PlayerPrefs.Save();
+            OnInputChanged?.Invoke();
+        }
+
+        void AdjustInput(int row, int direction)
+        {
+            switch (row) {
+                case 0: Input.MouseSensitivity += direction * .05; break;
+                case 1: Input.InvertY = direction > 0; break;
+                case 2: Input.ShowControls = direction > 0; break;
+                case 3: Input.PadSensitivity += direction * .1; break;
+                case 4: Input.PadDeadzone += direction * .01; break;
+                case 5: Input.PadInvert = direction > 0; break;
+                case 6: Input.PadSwap = direction > 0; break;
+            }
+            Input.Clamp(); SaveInput();
+        }
+
+        void CancelCapture() { binding = -1; initialButtons = capturedButtons = null; waitRelease = false; }
+        void StartCapture(int row, bool pad, Keyboard keyboard, Gamepad gamepad)
+        {
+            if (pad && gamepad == null) { CancelCapture(); return; }
+            bindingMessage = null;
+            binding = row; bindingPad = pad; waitRelease = true;
+            initialButtons = NativeFlightInput.PadButtons(gamepad);
+            capturedButtons = new bool[17];
+            // A button used to enter capture cannot be rebound until it is released.
+
+        }
+        void Capture(Keyboard keyboard, Gamepad pad)
+        {
+            if (keyboard?.escapeKey.wasPressedThisFrame == true || (pad?.selectButton.isPressed == true && pad?.buttonEast.wasPressedThisFrame == true)) { CancelCapture(); return; }
+            if (bindingPad) {
+                var buttons = NativeFlightInput.PadButtons(pad);
+                if (buttons == null) { CancelCapture(); return; }
+                if (waitRelease) {
+                    bool held = false;
+                    for (int i = 0; i < buttons.Length; i++) held |= buttons[i] && (initialButtons?[i] ?? false);
+                    if (held) return;
+                    waitRelease = false;
+                }
+                bool any = false, now = false;
+                for (int i = 0; i < buttons.Length; i++) { if (buttons[i]) { capturedButtons[i] = true; now = true; } any |= capturedButtons[i]; }
+                if (any && !now) {
+                    string value = "";
+                    for (int i = 0; i < capturedButtons.Length; i++) if (capturedButtons[i]) value += (value.Length > 0 ? "+" : "") + i;
+                    if (Input.PadMenuReserved(binding, value)) {
+                        bindingMessage = "Move the Menu controller binding first, then reassign its former button.";
+                        CancelCapture(); return;
+                    }
+                    Input.SetPad(binding, value); bindingMessage = null; CancelCapture(); SaveInput();
+                }
+                return;
+            }
+            if (waitRelease) {
+                if (keyboard?.anyKey.isPressed == true || Mouse.current?.leftButton.isPressed == true || Mouse.current?.rightButton.isPressed == true) return;
+                waitRelease = false; return;
+            }
+            // Physical key codes (not localized character labels). Escape or View+B cancels.
+            if (keyboard != null) {
+                foreach (var key in keyboard.allKeys) {
+                    if (!key.wasPressedThisFrame) continue;
+                    string code = key.keyCode >= Key.A && key.keyCode <= Key.Z ? "Key" + key.keyCode :
+                        key.keyCode >= Key.Digit0 && key.keyCode <= Key.Digit9 ? "Digit" + ((int)key.keyCode - (int)Key.Digit0) :
+                        key.keyCode == Key.Space ? "Space" : key.keyCode == Key.LeftCtrl ? "ControlLeft" :
+                        key.keyCode == Key.RightCtrl ? "ControlRight" : key.keyCode == Key.LeftShift ? "ShiftLeft" :
+                        key.keyCode == Key.RightShift ? "ShiftRight" : key.keyCode == Key.LeftAlt ? "AltLeft" :
+                        key.keyCode == Key.RightAlt ? "AltRight" : key.keyCode == Key.Enter ? "Enter" :
+                        key.keyCode == Key.Tab ? "Tab" : key.keyCode == Key.Backquote ? "Backquote" :
+                        key.keyCode == Key.UpArrow ? "ArrowUp" : key.keyCode == Key.DownArrow ? "ArrowDown" :
+                        key.keyCode == Key.LeftArrow ? "ArrowLeft" : key.keyCode == Key.RightArrow ? "ArrowRight" : "";
+                    if (!NativeInputOptions.ValidKey(code) || code == "") continue;
+                    Input.SetKey(binding, code); CancelCapture(); SaveInput(); return;
+                }
+            }
+            var mouse = Mouse.current;
+            if (mouse != null) {
+                var buttons = new[] { mouse.leftButton, mouse.middleButton, mouse.rightButton, mouse.backButton, mouse.forwardButton };
+                for (int i = 0; i < buttons.Length; i++) if (buttons[i].wasPressedThisFrame) {
+                    Input.SetKey(binding, "Mouse" + i); CancelCapture(); SaveInput(); return;
+                }
+            }
+        }
 
         public void SetCockpit(bool cockpit)
         {
@@ -263,7 +366,7 @@ namespace Qub3.UnityClient
                 contentOrigin = GUILayoutUtility.GetLastRect();
                 measuredSelection = false;
             }
-            GUILayout.Label("Client-only preferences - flight continues while paused", text);
+            GUILayout.Label("Client-only preferences; flight input is neutral while paused", text);
             GUILayout.Space(10);
             Row(0, "Fullscreen window", Model.Fullscreen ? "On" : "Windowed");
             Row(1, "VSync", Model.Vsync ? "On" : "Off");
@@ -286,15 +389,41 @@ namespace Qub3.UnityClient
             Row(7, "Engine hum", (int)(Model.Engine * 100 + .5f) + "%");
             Row(8, "Mute when unfocused", Model.BackgroundMute ? "On" : "Off");
             GUILayout.Label(
-                "Mixer: local engine hum and music only. Effects and remote ship audio are not implemented.",
+                "Mixer: local engine hum and music. Combat effects are partially implemented; remote ship audio and speaker fidelity are unverified.",
                 text
             );
             GUILayout.Space(8);
-            GUILayout.Label(
-                "Controller: default mapping only. Deadzone, sensitivity, invert, remapping and mouse steering are not yet available.",
-                text
-            );
-            if (GUILayout.Button((selected == 9 ? "> " : "") + "RESET DEFAULTS", control))
+            GUILayout.Label("Mouse, keyboard and controller input (local only; no account sync). Only actions wired to the native client are shown.", text);
+            var currentPad = Gamepad.current;
+            GUILayout.Label(currentPad != null && currentPad.added ? "InputSystem current controller: " + currentPad.displayName : "No active controller reported by InputSystem; connect one to rebind controller buttons.", text);
+            InputRow(11, "Mouse sensitivity", Input.MouseSensitivity.ToString("F2"));
+            InputRow(12, "Invert Y", Input.InvertY ? "On" : "Off");
+            GUILayout.Label("Control-hint visibility: not supported in native HUD.", text);
+            InputRow(14, "Stick sensitivity", Input.PadSensitivity.ToString("F1"));
+            InputRow(15, "Stick deadzone", Input.PadDeadzone.ToString("F2"));
+            InputRow(16, "Invert controller pitch", Input.PadInvert ? "On" : "Off");
+            InputRow(17, "Swap sticks", Input.PadSwap ? "On" : "Off");
+            GUILayout.Label("Steer with mouse or aim stick; wheel changes throttle. Rebinding waits for release; Escape or View+B cancels. Move Menu first before reassigning its pad button; controller Menu always stays reachable. Physical Escape is also a safety exit. Docked F/Y service shortcuts remain reserved.", text);
+            if (bindingMessage != null) GUILayout.Label(bindingMessage, text);
+            for (int row = 0; row < Bindable.Length; row++) {
+                int i = Bindable[row];
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(i == Input.Index("menu") ? "Menu (Esc safe)" : NativeInputOptions.Actions[i], text, GUILayout.Width(110));
+                int kIndex = 18 + row * 2, pIndex = kIndex + 1;
+                if (GUILayout.Button((selected == kIndex ? "> " : "") + (binding == i && !bindingPad ? "Press key..." : NativeInputOptions.KeyLabel(Input.Key(i))), control)) {
+                    selected = kIndex; StartCapture(i, false, Keyboard.current, Gamepad.current);
+                }
+                MeasureSelection(kIndex);
+                if (GUILayout.Button((selected == pIndex ? "> " : "") + (binding == i && bindingPad ? "Press, release..." : NativeInputOptions.PadLabel(Input.Pad(i))), control)) {
+                    selected = pIndex; StartCapture(i, true, Keyboard.current, Gamepad.current);
+                }
+                MeasureSelection(pIndex);
+                GUILayout.EndHorizontal();
+            }
+            int resetInputIndex = 18 + Bindable.Length * 2;
+            if (GUILayout.Button((selected == resetInputIndex ? "> " : "") + "RESET INPUT BINDINGS AND OPTIONS", control)) { Input.Reset(); bindingMessage = null; SaveInput(); }
+            MeasureSelection(resetInputIndex);
+            if (GUILayout.Button((selected == 9 ? "> " : "") + "RESET DISPLAY/AUDIO DEFAULTS", control))
             {
                 Model.Reset();
                 Changed(true, true);
@@ -311,6 +440,15 @@ namespace Qub3.UnityClient
                 KeepSelectionVisible();
             }
             GUILayout.EndArea();
+        }
+
+        void InputRow(int index, string label, string value)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label((selected == index ? "> " : "") + label + ": " + value, text, GUILayout.ExpandWidth(true));
+            if (GUILayout.Button("-", control, GUILayout.Width(34))) { selected = index; AdjustInput(index - 11, -1); }
+            if (GUILayout.Button("+", control, GUILayout.Width(34))) { selected = index; AdjustInput(index - 11, 1); }
+            GUILayout.EndHorizontal(); MeasureSelection(index);
         }
 
         void Row(int index, string label, string value)
