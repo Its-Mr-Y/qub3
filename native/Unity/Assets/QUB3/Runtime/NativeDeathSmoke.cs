@@ -39,6 +39,8 @@ namespace Qub3.UnityClient
             rimSpawn,
             hubShip,
             hubSpawn;
+        int deadCaptureFrame = -1;
+        bool nextDeathFrameCaptured;
         long hubEpoch,
             rimEpoch,
             hubReturnEpoch,
@@ -553,7 +555,9 @@ namespace Qub3.UnityClient
                                 "k name matched a visible hostile; s separately proves death/countdown; raw actor identity needs server trace",
                         }
                     );
+                    deadCaptureFrame = Time.frameCount;
                     Capture("dead-countdown");
+                    Event("dead-capture-queued", new JObject { ["unityFrame"] = deadCaptureFrame });
                     Set(Stage.Dead);
                 }
                 if (stage == Stage.Dead)
@@ -562,6 +566,15 @@ namespace Qub3.UnityClient
                         !g.LocalAlive && g.Death.Show && g.Death.HasCountdown && !g.Death.Alive,
                         "death overlay/countdown ended without authoritative Hub return"
                     );
+                    // ScreenCapture queues work until the frame finishes. Never queue both
+                    // the first and the follow-up death screenshot during one GUI frame.
+                    if (!nextDeathFrameCaptured && Time.frameCount > deadCaptureFrame)
+                    {
+                        Capture("dead-countdown-next-frame");
+                        nextDeathFrameCaptured = true;
+                        Event("dead-followup-capture-queued",
+                            new JObject { ["unityFrame"] = Time.frameCount });
+                    }
                     if (g.Death.Seconds < lastCountdown - .02)
                     {
                         countdownDecreased = true;
@@ -771,6 +784,7 @@ namespace Qub3.UnityClient
                 passed = false;
                 Debug.LogError("death smoke evidence: " + ex.Message);
             }
+            app?.FinishNoticeDiagnostics();
             Debug.Log("QUB3 native death smoke " + (passed ? "PASS" : "FAIL") + ": " + reason);
             Invoke(nameof(Quit), .8f); // screenshot/render work may report deferred errors
         }

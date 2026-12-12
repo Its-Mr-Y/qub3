@@ -14,11 +14,17 @@ namespace Qub3.UnityClient
     {
         readonly ScopedSourceNotices notices;
         GUIStyle? big, small, warning;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public bool DiagnosticCenterLabelSubmitted { get; private set; }
+#endif
         public ProposedSourceNoticeView(ScopedSourceNotices currentNotices)
         { notices = currentNotices ?? throw new ArgumentNullException(nameof(currentNotices)); }
 
         public void DrawKnown(bool sourceHudOn, float viewportWidth, float viewportHeight)
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            DiagnosticCenterLabelSubmitted = false;
+#endif
             if (!notices.TrySnapshot(out var snapshot)) return;
             if (!sourceHudOn || Event.current == null || Event.current.type != EventType.Repaint) return;
             if (float.IsNaN(viewportWidth) || float.IsInfinity(viewportWidth) || viewportWidth < 40 ||
@@ -42,7 +48,14 @@ namespace Qub3.UnityClient
                 // Logical viewport is explicit; do not inherit caller transforms/tint.
                 GUI.matrix = Matrix4x4.identity; GUI.color = Color.white;
                 GUI.contentColor = Color.white; GUI.backgroundColor = Color.white; GUI.enabled = true;
-                if (cb.Length != 0) GUI.Label(Rect(layout.CenterBig), cb, cbStyle);
+                if (cb.Length != 0)
+                {
+                    GUI.Label(Rect(layout.CenterBig), cb, cbStyle);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                    // Submitted on Repaint; this does not prove that pixels reached the screen.
+                    DiagnosticCenterLabelSubmitted = true;
+#endif
+                }
                 if (snapshot.CenterHasSmall) GUI.Label(Rect(layout.CenterSmall), cs, csStyle);
                 // :empty is raw DOM emptiness, not whitespace-trimmed emptiness.
                 if (snapshot.BigText.Length != 0)

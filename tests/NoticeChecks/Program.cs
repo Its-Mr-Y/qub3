@@ -106,8 +106,102 @@ static class Program
             Need(Math.Abs(center.Snapshot.CenterSeconds - (double)row["seconds"]) < 1e-12, "source callback lifetime " + sector);
         }
     }
+    // Actual installed parser, Core and bridge. No Unity/player/process or network.
+    static void DiagnosticOrder()
+    {
+        using var f = new Fixture();
+        var b = new NativeSourceNoticeBridge(f.Game, () => false);
+        var d = new NativeNoticeDiagnostics(f.Game, b, null);
+        f.Game.WorldLoading += () => { d.WorldLoading(); b.Retire(); };
+        f.Game.MatchAccepted += () => { b.Match(10); d.MatchAccepted(); };
+        f.Game.WorldDownloadCompleted += d.WorldReady;
+        f.Game.NoticeIngressAccepted += d.Ingress;
+        d.BeforePump(1, 10, false, false, false, false, false);
+        f.Match(4, false);
+        Need(b.DiagnosticFacts().Current && b.HasCurrentNotice && !f.Game.World.Ready,
+            "diagnostic owner persists before world-ready; no invented Playing guard");
+        f.World();
+        f.Self(4, 0);
+        d.BeforePump(2, 10.02, false, false, true, false, false);
+        f.Events(new JArray("k", 2, 1));
+        d.BeforePump(3, 10.025, false, false, true, false, false);
+        f.Snapshot(false);
+        d.AfterPump();
+        b.Frame(10.03);
+        d.AfterFrame();
+        Need(b.DiagnosticFacts().Current && b.DiagnosticFacts().DeathWriterAdmitted,
+            "actual accepted killer/countdown admits source death writer");
+        d.GuiEnter(3, 10.04, false, false, true, false, false);
+        d.GuiResult(3, 10.04, true, true, false, true);
+        d.GuiEnter(3, 10.05, false, false, true, false, false); // duplicate Repaint in same frame must not duplicate
+        d.GuiEnter(4, 10.06, true, false, false, false, false);
+        // A label submitted in the previous Repaint cannot be claimed when no draw
+        // was invoked this frame. The stub exposes only this GUI boundary.
+        var view = (ProposedSourceNoticeView)typeof(NativeSourceNoticeBridge)
+            .GetField("view", System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.NonPublic).GetValue(b);
+        view.DiagnosticCenterLabelSubmitted = true;
+        d.GuiResult(4, 10.06, false, true, false, false);
+        var events = (JArray)d.Report()["events"];
+        int Index(string name)
+        {
+            for (int i = 0; i < events.Count; i++)
+                if ((string)events[i]["stage"] == name) return i;
+            throw new Exception("missing diagnostic milestone: " + name);
+        }
+        Need(Index("world-loading-before-retire") < Index("match-accepted-after-bridge-match"),
+            "real match lifecycle order");
+        Need(Index("match-accepted-after-bridge-match") < Index("nw-world-download-completed")
+            && Index("nw-world-download-completed") < Index("first-accepted-own-m")
+            && Index("first-accepted-own-m") < Index("first-own-k")
+            && Index("first-own-k") < Index("first-own-dead-s")
+            && Index("first-own-dead-s") < Index("after-first-dead-s-pump-before-frame")
+            && Index("after-first-dead-s-pump-before-frame") < Index("after-bridge-frame-dead"),
+            "accepted ingress and pre/post Frame order");
+        Need((bool)events[Index("before-dead-s-pump")]["killerFactKnown"]
+            && !(bool)events[Index("before-dead-s-pump")]["localAlive"]
+            && !(bool)events[Index("before-dead-s-pump")]["hasCountdown"],
+            "pre-pump witness has real k facts but no invented countdown");
+        Need((bool)events[Index("first-own-dead-s")]["killerFactKnown"]
+            && (bool)events[Index("after-bridge-frame-dead")]["sourceCenterDestroyed"],
+            "diagnostic records distinct known killer and admitted center facts");
+        Need((bool)events[Index("dead-gui-repaint-result")]["sourceDrawAllowed"]
+            && (bool)events[Index("dead-gui-repaint-result")]["sourceCenterDrawnArgument"]
+            && !(bool)events[Index("dead-gui-repaint-result")]["fallbackSelected"],
+            "GUI result records exact source/fallback selection, not pixels");
+        int enter = 0, result = 0;
+        foreach (JObject e in events)
+        {
+            if ((string)e["stage"] == "dead-gui-repaint-enter") enter++;
+            if ((string)e["stage"] == "dead-gui-repaint-result") result++;
+            Need(e["prof"] == null && e["token"] == null && e["wire"] == null,
+                "no raw packet, token or profile fields");
+        }
+        Need(enter == 2 && result == 2, "first and later distinct GUI frames, no duplicate Repaint");
+        int later = 0;
+        foreach (JObject e in events)
+            if ((string)e["stage"] == "dead-gui-repaint-enter" && (int)e["unityFrame"] == 4
+                && (bool)e["menu"] && !(bool)e["flightControlsReady"]) later++;
+        Need(later == 1, "later Repaint captures its own menu/readiness facts, not pre-Pump facts");
+        int suppressedLabel = 0;
+        foreach (JObject e in events)
+            if ((string)e["stage"] == "dead-gui-repaint-result" && (int)e["unityFrame"] == 4
+                && !(bool)e["sourceDrawInvoked"] && !(bool)e["sourceCenterLabelSubmitted"])
+                suppressedLabel++;
+        Need(suppressedLabel == 1, "no stale label submission from an earlier GUI frame");
+        // Spawn changes are NOT actor replacement: Current intentionally survives while
+        // delayed arrivals remain pinned to their former spawn witness.
+        f.Spawn(1, 5);
+        f.Self(5, 0);
+        Need(b.DiagnosticFacts().Current && b.DiagnosticFacts().BoundSpawn != f.Game.Predictor.Spawn,
+            "spawn differs while current notice owner persists as designed");
+        b.Retire();
+        Need(!b.DiagnosticFacts().Bound && !b.DiagnosticFacts().Current,
+            "retired bridge cannot be reported current");
+    }
     static void Main()
     {
+        DiagnosticOrder();
         CompareOriginalWriters();
         CompareOriginalArrival();
         // Actual installed Game parser, all installed Core and actual runtime bridge.

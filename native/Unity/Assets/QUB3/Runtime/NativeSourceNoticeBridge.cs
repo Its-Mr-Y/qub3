@@ -29,6 +29,28 @@ namespace Qub3.UnityClient
         bool deathCenterAdmitted;
         public bool DeathCenterAdmitted => deathCenterAdmitted && Current();
         public bool HasCurrentNotice => Current();
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // Pure fact comparison: never invoke scoped TrySnapshot (which can retire an owner).
+        public NativeNoticeBridgeFacts DiagnosticFacts()
+        {
+            var live = game.Ships.TryGetValue(game.You, out var ship) ? ship : null;
+            var snapshot = notices?.DiagnosticSnapshot;
+            return new NativeNoticeBridgeFacts(
+                notices != null, notices?.IsRetired ?? false, generation, mid, epoch, spawn,
+                actor?.ScopeSpawn ?? -1, game.Session.Connected, !game.Fatal,
+                game.Generation == generation, game.Session.Generation == generation,
+                game.MatchMid == mid, game.WorldEpoch == epoch,
+                world != null && ReferenceEquals(game.World, world),
+                actor != null && game.You == actor.Id,
+                actor != null && actor.ScopeGeneration == generation && actor.ScopeMid == mid
+                    && actor.ScopeWorldEpoch == epoch,
+                actor != null && ReferenceEquals(live, actor),
+                deathCenterAdmitted,
+                snapshot != null && snapshot.CenterBig.Length != 0,
+                snapshot != null && snapshot.CenterBig == "Destroyed");
+        }
+        public bool DiagnosticCenterLabelSubmitted => view?.DiagnosticCenterLabelSubmitted ?? false;
+#endif
         public string? MenuNotice => menuNoteOwned && game.Welcomed && game.Session.Connected && !game.Fatal
             ? menuNotices.Snapshot.MenuText : null;
         public string? StationNotice => Current() && stationNoteOwned && notices!.TrySnapshot(out var snap)

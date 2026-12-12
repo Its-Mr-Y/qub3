@@ -4,6 +4,9 @@ using Newtonsoft.Json.Linq;
 
 namespace Qub3.Native
 {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+    public enum NoticeIngress { OwnReconciled, OwnKill, DeadSnapshot }
+#endif
     public sealed class RemoteSample
     {
         public double Received;
@@ -228,6 +231,16 @@ namespace Qub3.Native
         public event Action WorldLoading;
         // Measurement notifications occur only AFTER the corresponding frame is accepted.
         public event Action MatchAccepted;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // Accepted parser milestones only. Null unless an explicitly enabled observer subscribes.
+        public event Action<NoticeIngress> NoticeIngressAccepted;
+        void PublishNoticeIngress(NoticeIngress ingress)
+        {
+            // A diagnostic subscriber must never fault accepted gameplay parsing.
+            try { NoticeIngressAccepted?.Invoke(ingress); }
+            catch (Exception) { }
+        }
+#endif
         public event Action WorldDownloadStarted;
         public event Action WorldDownloadCompleted;
         public event Action WorldChanged;
@@ -714,6 +727,9 @@ namespace Qub3.Native
                             Station.LeaveDock();
                         Playing = true;
                         Session.Status = Sector + " · online";
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                        PublishNoticeIngress(NoticeIngress.OwnReconciled);
+#endif
                     }
                     break;
                 case "s":
@@ -742,6 +758,10 @@ namespace Qub3.Native
                         {
                             LocalAlive = (flags & 1) != 0;
                             Death.Snapshot(id2, LocalAlive, (double)row[15], (int)row[11], (int)row[12], now);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                            if (!LocalAlive && Death.HasCountdown)
+                                PublishNoticeIngress(NoticeIngress.DeadSnapshot);
+#endif
                             if (LocalAlive) Death.Spawned(You, Predictor.Spawn);
                             if (!LocalAlive) { batch.Clear(); Weapons.Reset(); SkillEdges.Clear(); }
                             Hp = (int)row[11];
@@ -902,6 +922,9 @@ namespace Qub3.Native
                                 Skills.Destroyed();
                                 SkillEdges.Clear();
                                 batch.Clear();
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                                PublishNoticeIngress(NoticeIngress.OwnKill);
+#endif
                             }
                         }
                         else if ((string)e[0] == "gh" && Ships.TryGetValue((int)e[1], out var ghost))

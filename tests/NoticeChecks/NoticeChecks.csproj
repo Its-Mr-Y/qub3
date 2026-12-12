@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>DEVELOPMENT_BUILD</DefineConstants></PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" /><Compile Include="ViewStub.cs" />
     <Compile Include="../OwnSpawnChecks/Fixture.cs" />
     <Compile Include="../../native/Unity/Assets/QUB3/Core/*.cs" />
     <Compile Include="../../native/Unity/Assets/QUB3/Runtime/NativeSourceNoticeBridge.cs" />
+    <Compile Include="../../native/Unity/Assets/QUB3/Runtime/NativeNoticeDiagnostics.cs" />
     <Compile Include="../../native/Unity/Assets/QUB3/Runtime/SectorNavigation.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>

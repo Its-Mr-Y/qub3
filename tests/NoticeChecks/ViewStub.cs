@@ -6,5 +6,8 @@ namespace Qub3.UnityClient
     {
         public ProposedSourceNoticeView(Qub3.Native.NoticeAssist.ScopedSourceNotices state) { }
         public void DrawKnown(bool on, float width, float height) { }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public bool DiagnosticCenterLabelSubmitted { get; set; }
+#endif
     }
 }

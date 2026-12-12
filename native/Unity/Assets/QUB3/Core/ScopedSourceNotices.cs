@@ -13,6 +13,10 @@ namespace Qub3.Native.NoticeAssist
         readonly SourceNoticeState state;
         bool retired;
         public bool IsRetired => retired;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // Pure read: unlike TrySnapshot, never calls Current or retires an owner.
+        public SourceNoticeSnapshot DiagnosticSnapshot => state.Snapshot;
+#endif
         public ScopedSourceNotices(SourceNoticeSnapshot knownInitialState, Func<bool> currentOwner)
         {
             ownerIsCurrent = currentOwner ?? throw new ArgumentNullException(nameof(currentOwner));

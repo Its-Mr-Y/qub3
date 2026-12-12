@@ -39,6 +39,9 @@ namespace Qub3.UnityClient
         public double FlightCursorY => flightInput.CursorY;
         public bool SmokeMode;
         bool settingsSmokeMode;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        bool noticeDiagnosticsRequested;
+#endif
         readonly NativeAccountUI accounts = new NativeAccountUI();
         public SectorLoadingOverlay Loading { get; } = new SectorLoadingOverlay();
         public bool FlightControlsReady =>
@@ -63,6 +66,10 @@ namespace Qub3.UnityClient
         readonly SectorNavigation sectorNavigation = new SectorNavigation();
         readonly NativeDeathOverlay deathOverlay = new NativeDeathOverlay();
         NativeSourceNoticeBridge sourceNotices;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        NativeNoticeDiagnostics noticeDiagnostics;
+        public void FinishNoticeDiagnostics() => noticeDiagnostics?.Finish();
+#endif
         bool worldBuilt,
             hostFailed,
             nativeSectorsRequested,
@@ -182,6 +189,9 @@ namespace Qub3.UnityClient
                 || Array.IndexOf(args, "--native-sector-smoke") >= 0
                 || Array.IndexOf(args, "--native-death-smoke") >= 0;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (Array.IndexOf(args, "--native-death-smoke") >= 0
+                || Array.IndexOf(args, "--native-notice-check") >= 0)
+                noticeDiagnosticsRequested = true;
             // Passive acceptance only: combat smoke retains all driving, reconnect and quit ownership.
             if (Array.IndexOf(args, "--native-remote-check") >= 0)
                 gameObject.AddComponent<NativeRemoteAcceptance>();
@@ -370,6 +380,14 @@ namespace Qub3.UnityClient
                 targetAdapter?.Dispose();
                 game = new Game(session, stationUI.CatalogHash);
                 sourceNotices = new NativeSourceNoticeBridge(game, () => stationUI != null && stationUI.Open);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                noticeDiagnostics?.Finish();
+                noticeDiagnostics = noticeDiagnosticsRequested
+                    ? new NativeNoticeDiagnostics(game, sourceNotices,
+                        Environment.GetEnvironmentVariable("QUB3_NATIVE_CAPTURE_DIR")) : null;
+                if (noticeDiagnostics != null)
+                    game.NoticeIngressAccepted += noticeDiagnostics.Ingress;
+#endif
                 game.NoticeAccepted += OnNoticeAccepted;
                 game.LeftAccepted += OnLeftAccepted;
                 if (nativeTargetingRequested)
@@ -412,6 +430,9 @@ namespace Qub3.UnityClient
 
         void OnWorldLoading()
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            noticeDiagnostics?.WorldLoading();
+#endif
             sourceNotices?.Retire();
             combatSfx?.ResetVoices();
             combatAudioWasAlive = false;
@@ -446,6 +467,9 @@ namespace Qub3.UnityClient
             combatAudioWasAlive = game.LocalAlive;
             sourceNotices?.Match(sourceNoticeFrameSeconds);
             fishingToolMode = nativeFishingRequested && game.Sector == "haven"; // source default
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            noticeDiagnostics?.MatchAccepted();
+#endif
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             GetComponent<NativeSectorSmoke>()?.ObserveAcceptedMatch(game);
             GetComponent<NativeDeathSmoke>()?.ObserveAcceptedMatch(game);
@@ -502,6 +526,9 @@ namespace Qub3.UnityClient
 
         void OnDownloadCompleted()
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            noticeDiagnostics?.WorldReady();
+#endif
             if (!LoadingIdentityCurrent)
                 return;
             // Packed voxel integers are not network bytes. Unavailable bytes remain null.
@@ -728,6 +755,11 @@ namespace Qub3.UnityClient
             // clock observes snapshots in Pump; rendering later reuses this same frame time.
             double remoteFrameSeconds = Time.realtimeSinceStartupAsDouble;
             sourceNoticeFrameSeconds = remoteFrameSeconds;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            noticeDiagnostics?.BeforePump(Time.frameCount, remoteFrameSeconds,
+                menu, SettingsOpen, FlightControlsReady, hostFailed, stationUI != null && stationUI.Open,
+                riskPanel != null && riskPanel.OwnsInput);
+#endif
             try
             {
                 if (!hostFailed)
@@ -741,8 +773,14 @@ namespace Qub3.UnityClient
             // intentionally used the prior frame's captured owner pose; refresh only now.
             if (!hostFailed)
                 game.CaptureTetherOwnerFrame(remoteFrameSeconds);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            noticeDiagnostics?.AfterPump();
+#endif
             if (!hostFailed)
                 sourceNotices?.Frame(remoteFrameSeconds);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            noticeDiagnostics?.AfterFrame();
+#endif
             if (combatAudioWasAlive && !game.LocalAlive) combatSfx?.ResetVoices();
             combatAudioWasAlive = game.LocalAlive;
             if (game.Playing && !hostFailed)
@@ -1361,6 +1399,12 @@ namespace Qub3.UnityClient
 
         void OnGUI()
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+                noticeDiagnostics?.GuiEnter(Time.frameCount, Time.realtimeSinceStartupAsDouble,
+                    menu, SettingsOpen, FlightControlsReady, hostFailed,
+                    stationUI != null && stationUI.Open, riskPanel != null && riskPanel.OwnsInput);
+#endif
             // Risk owns all UI while open; keep station/HUD/menu buttons from taking its inputs.
             if (riskPanel != null && riskPanel.OwnsInput)
                 return;
@@ -1451,24 +1495,35 @@ namespace Qub3.UnityClient
                 return;
             }
             // Automatic server respawn only: there is no native respawn request.
+            bool sourceCenterDrawn = sourceNotices != null && sourceNotices.DeathCenterAdmitted;
+            bool deathMenuOpen = menu || SettingsOpen || game.Fatal || hostFailed;
             deathOverlay.Draw(
                 game.Death,
-                menu || SettingsOpen || game.Fatal || hostFailed,
+                deathMenuOpen,
                 Time.realtimeSinceStartupAsDouble,
                 () =>
                 {
                     menu = true;
                     ResetInput();
                 },
-                sourceNotices != null && sourceNotices.DeathCenterAdmitted
+                sourceCenterDrawn
             );
             // Source center and warning use raw viewport pixels, never HUD scaled matrix.
-            if (!menu && !SettingsOpen && !game.Fatal && !hostFailed && FlightControlsReady)
+            bool sourceDrawAllowed = !menu && !SettingsOpen && !game.Fatal && !hostFailed
+                && FlightControlsReady;
+            if (sourceDrawAllowed)
             {
                 int priorDepth = GUI.depth;
                 try { GUI.depth = -95; sourceNotices?.Draw(true, Screen.width, Screen.height); }
                 finally { GUI.depth = priorDepth; }
             }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+                noticeDiagnostics?.GuiResult(Time.frameCount, Time.realtimeSinceStartupAsDouble,
+                    sourceDrawAllowed, sourceCenterDrawn,
+                    game.Death.HasShip && game.Death.Show && !deathMenuOpen && !sourceCenterDrawn,
+                    sourceDrawAllowed && sourceNotices != null);
+#endif
             // NativeHUD owns flight readouts; WorldView owns labels, SectorNavigation owns gate cues.
             bool navigationVisible = FlightControlsReady && game.Hp > 0 && !IsOverlayOpen;
             sectorNavigation.Update(
@@ -1687,6 +1742,9 @@ namespace Qub3.UnityClient
 
         void OnDestroy()
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            noticeDiagnostics?.Finish();
+#endif
             flightInput.Detach();
             if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
