@@ -111,6 +111,21 @@ namespace Qub3.Native
         public SkillRequestEdges.Scope SkillScope => new SkillRequestEdges.Scope(
             Generation, WorldEpoch, MatchMid, You, Predictor.Spawn);
         public string Sector = "hub";
+        // Accepted loss receipt, retained across same-pilot sectors, not across reconnects.
+        RimLossReceipt lastRimLoss;
+        string lossPilotId;
+        int lossGeneration;
+        public RimLossReceipt CurrentRimLoss => Welcomed && Session.Connected && !Fatal
+            && Sector == "hub" && Generation == Session.Generation
+            && PilotId != null && PilotId == lossPilotId && Generation == lossGeneration
+                ? lastRimLoss : null;
+        void AcceptProfileLoss(JToken profile)
+        {
+            if (!(profile is JObject obj) || !obj.TryGetValue("lastRimLoss", out JToken token)) return;
+            lastRimLoss = RimLossReceipt.TryRead(token);
+            lossPilotId = PilotId;
+            lossGeneration = Generation;
+        }
         JObject rimWarning, warningView;
         // Stable presentation identity across frames; detached from private server-authored payload.
         public JObject PendingRimWarning => warningView;
@@ -270,6 +285,8 @@ namespace Qub3.Native
                 ServerGearDown =
                     false;
             Station.Reset();
+            lastRimLoss = null;
+            lossPilotId = null;
             SectorTravelSupported = false;
             CombatFireSupported = false;
             SkillRequestsSupported = false;
@@ -497,6 +514,8 @@ namespace Qub3.Native
                     AcceptFullProfileFit(m["prof"], (JObject)p);
                     ConfirmedDock = false;
                     PilotId = id;
+                    lastRimLoss = null; // new welcome replaces even a same-pilot cached profile
+                    AcceptProfileLoss(m["prof"]);
                     Callsign = (string)m["prof"]["callsign"];
                     Welcomed = true;
                     Session.Status = SectorTravelSupported ? "Resuming authoritative sector" : "Entering Hub";
@@ -900,7 +919,7 @@ namespace Qub3.Native
                     break;
                 case "prof":
                     Station.Accept(m);
-                    if (Welcomed) AcceptFullProfileFit(m["prof"], null);
+                    if (Welcomed) { AcceptFullProfileFit(m["prof"], null); AcceptProfileLoss(m["prof"]); }
                     break;
                 case "pname":
                 case "tutdone":
@@ -922,6 +941,14 @@ namespace Qub3.Native
                         && (loss.Type != JTokenType.String || ((string)loss).Length != 0)
                         && (loss.Type != JTokenType.Integer && loss.Type != JTokenType.Float
                             || (double)loss != 0);
+                    if (hasLoss)
+                    {
+                        // The original note writer replaces me.lastRimLoss, even for a repeated
+                        // message. An unsafe/non-object loss cannot retain an old receipt.
+                        lastRimLoss = RimLossReceipt.TryRead(loss);
+                        lossPilotId = PilotId;
+                        lossGeneration = Generation;
+                    }
                     if (hasLoss || m["msg"] != null && (m["msg"].Type == JTokenType.Null
                         || m["msg"].Type == JTokenType.String))
                         NoticeAccepted?.Invoke(Note, hasLoss,
@@ -930,7 +957,7 @@ namespace Qub3.Native
                 case "left":
                     sourceNoticeMatch = false;
                     InvalidateRemoteMotion();
-                    if (Welcomed) AcceptFullProfileFit(m["prof"], null);
+                    if (Welcomed) { AcceptFullProfileFit(m["prof"], null); AcceptProfileLoss(m["prof"]); }
                     Skills.Reset(null, false);
                     SkillEdges.Clear();
                     Death.Reset();
@@ -1208,6 +1235,8 @@ namespace Qub3.Native
 
         public void Reconnect()
         {
+            lastRimLoss = null;
+            lossPilotId = null;
             sourceNoticeMatch = false;
             InvalidateRemoteMotion();
             Playing = ConfirmedDock = false;

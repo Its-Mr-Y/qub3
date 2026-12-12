@@ -467,8 +467,8 @@ namespace Qub3.UnityClient
             var route = sourceNotices?.Accepted(message, loss, match, frameSeconds);
             if (route == Qub3.Native.NoticeAssist.SourceNoticeRoute.LossIntent)
             {
-                // Original opens the menu with a loss receipt. Native has no receipt
-                // renderer yet: show the menu, never synthesize a ledger or restore cargo.
+                // Original opens the menu after accepting the server loss. The menu
+                // draws only CurrentRimLoss, never a reconstructed cargo ledger.
                 stationUI?.Close();
                 menu = true;
                 ResetInput();
@@ -1468,6 +1468,16 @@ namespace Qub3.UnityClient
                         : "Online simulation continues while this menu is open.";
                 GUILayout.Label(menuMessage, NativeFonts.ForText(small, menuMessage));
                 menuScroll = GUILayout.BeginScrollView(menuScroll);
+                var rimReceipt = !hostFailed && !game.Fatal
+                    ? NativeRimLossMenu.For(game, StationUI.Catalog) : null;
+                if (rimReceipt != null)
+                {
+                    GUILayout.Label(NativeRimLossMenu.Heading, title);
+                    GUILayout.Label(NativeRimLossMenu.DroppedLabel, small);
+                    GUILayout.Label(rimReceipt.Dropped, NativeFonts.ForText(small, rimReceipt.Dropped));
+                    GUILayout.Label(NativeRimLossMenu.KeptLabel, small);
+                    GUILayout.Label(rimReceipt.Kept, NativeFonts.ForText(small, rimReceipt.Kept));
+                }
                 if (
                     !game.Fatal
                     && !hostFailed

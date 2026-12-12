@@ -9,9 +9,9 @@ are not guessed into a known string. Original note routing priority is loss,
 match big-pattern, station, match center, then menu. Station accepted-note text
 owns the station notice label; station service diagnostics remain fallback.
 An accepted server `left` opens the native menu before subsequent menu notes;
-new matches close the old menu. Loss also opens the native menu (no receipt
-format or ledger interpretation has been ported); Node remains sole
-cargo/inventory authority.
+new matches close the old menu. Loss also opens the native menu with a
+bounded accepted Black Rim receipt (see [receipt contract](RIM-LOSS-CONTRACT.md));
+Node remains sole cargo/inventory authority.
 
 The three FINAL reviewed source packages were installed in order: notice layout,
 scoped state and display; arrival plan/one-shot shell; death writer extension
@@ -52,8 +52,8 @@ respawn request, death state, Step, replay, ACK or server data ownership changes
 The source death center replaces only the old native death *panel* when its
 writer is actually admitted; feed and damage feedback remain.
 
-**Not accepted:** native menu has no original rim-loss receipt renderer; old DOM
-content across matches is not migrated; source HUD contains many other center
+**Not accepted:** native rim-loss receipt has not had real Unity/player or cargo
+acceptance; old DOM content across matches is not migrated; source HUD contains many other center
 writers (kill, rank, objectives, click, launching, etc.); original keyboard
 rebinding, exact DOM/CSS typography/shadows, all message/window layouts and
 original event order across transient world-download races remain incomplete.
