@@ -1,0 +1,7 @@
+Draft PR30, source9ac3bf9. Both workflows failed BEFORE any job step ran.
+- Existing CI: https://github.com/Its-Mr-Y/qub3/actions/runs/48935733043
+- Native core: https://github.com/Its-Mr-Y/qub3/actions/runs/48935733020
+- Inspected native job150508477463 and Node20 job150508477519: conclusion=failure,steps=[]
+- Independently fetched check-run annotations for both:
+  "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings"
+This is NOT green CI and not an assertion that workflow steps passed. Local test/build/player receipts are separate. No bypass, merge or deploy.
