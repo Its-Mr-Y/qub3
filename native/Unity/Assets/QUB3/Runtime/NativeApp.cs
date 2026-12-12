@@ -156,7 +156,8 @@ namespace Qub3.UnityClient
             nativeSectorsRequested =
                 nativeCombatRequested
                 || Array.IndexOf(args, "--native-sectors") >= 0
-                || Array.IndexOf(args, "--native-sector-smoke") >= 0;
+                || Array.IndexOf(args, "--native-sector-smoke") >= 0
+                || Array.IndexOf(args, "--native-death-smoke") >= 0;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             // Passive acceptance only: combat smoke retains all driving, reconnect and quit ownership.
             if (Array.IndexOf(args, "--native-remote-check") >= 0)
@@ -165,6 +166,14 @@ namespace Qub3.UnityClient
             if (nativeCombatRequested && Array.IndexOf(args, "--native-combat-smoke") >= 0
                 && Array.IndexOf(args, "--native-combat-audio-acceptance") >= 0)
                 gameObject.AddComponent<NativeCombatAudioAcceptance>();
+            if (Array.IndexOf(args, "--native-death-smoke") >= 0)
+            {
+                SmokeMode = true;
+                password = "fixture-native-password";
+                gameObject.AddComponent<NativeDeathSmoke>();
+                SignIn();
+                return;
+            }
             if (Array.IndexOf(args, "--native-skills-smoke") >= 0)
             {
                 SmokeMode = true;
@@ -393,6 +402,7 @@ namespace Qub3.UnityClient
             combatAudioWasAlive = game.LocalAlive;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             GetComponent<NativeSectorSmoke>()?.ObserveAcceptedMatch(game);
+            GetComponent<NativeDeathSmoke>()?.ObserveAcceptedMatch(game);
 #endif
             loadingGeneration = game.Generation;
             loadingWorldEpoch = game.WorldEpoch;
@@ -691,6 +701,8 @@ namespace Qub3.UnityClient
                 ResetInput();
             }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+            GetComponent<NativeDeathSmoke>()?.Observe(game, game.PendingRimWarning,
+                Risks.ActivateForSmoke, remoteFrameSeconds);
             var sectorAcceptance = GetComponent<NativeSectorSmoke>();
             if (sectorAcceptance)
                 sectorAcceptance.ObserveSector(
@@ -971,6 +983,10 @@ namespace Qub3.UnityClient
             var sectorSmoke = GetComponent<NativeSectorSmoke>();
             if (sectorSmoke && enabled)
                 cmd = sectorSmoke.Drive(cmd);
+
+            var deathSmoke = GetComponent<NativeDeathSmoke>();
+            if (deathSmoke && enabled)
+                cmd = deathSmoke.Drive(cmd);
 
             var combatSmoke = GetComponent<NativeCombatSmoke>();
             if (combatSmoke && enabled)
