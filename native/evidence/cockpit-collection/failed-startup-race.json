@@ -1,0 +1,12 @@
+{
+  "passed": false,
+  "renderedForms": [
+    "SignIn",
+    "Signup",
+    "Recovery"
+  ],
+  "serverValidationField": "",
+  "secretsCleared": true,
+  "physicalTextEntryTested": false,
+  "accountCreated": false
+}

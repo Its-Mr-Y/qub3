@@ -1,3 +1,7 @@
+# Latest native cockpit profile — scoped software capture
+
+[Build4 actual profile and raw data](evidence/cockpit-collection/REPORT.md):12471 frames during300s cockpit flight/idle/reconnect,1280×720 llvmpipe software renderer; frame p50/p95/p99=24.6323/28.6884/32.3478ms. GPU/render thread unavailable; main includes waits. Software input sample→LateUpdate is not physical input-to-photon. No controlled A/B, real hardware, shipping or console inference. Older measurements below retain their original scope/date.
+
 # Native profiling and acceptance
 
 ## Station services continuation

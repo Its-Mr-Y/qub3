@@ -1,0 +1,29 @@
+(node:148762) [THREE_CJS_DEPRECATED] DeprecationWarning: `require("three")` is deprecated and will be removed.
+Replace `const THREE = require("three")` with `import * as THREE from "three"`.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ cockpit frozen original constructor/export parity and full canopy coverage (128.200647ms)
+✔ export verifier rejects altered geometry, colors, winding, screen dimensions and source provenance (532.791145ms)
+source SHA256 native-protocol=e925eea3844c82ae6b58bb39a6d85f948387f7819c580f2e43f2c5a0d0c87589
+source SHA256 server=9689cb3fa0e0070f2f4d1f4ede3970c001136ca58c5465adf739c274d51abb9d patched=true
+✔ legacy and disabled negotiation; malformed JSON protocol versions fail closed (1.671129ms)
+✔ features and masks follow negotiated minor, not requested feature list (0.269626ms)
+✔ flight metadata comes from server-provided loadout and not client input (0.231509ms)
+✔ world frames preserve body order, integer quadruples and exact chunk boundaries (3.269751ms)
+✔ actual shared Hub geometry emits 32 boxes, halo, core and ring in collision order (4.670202ms)
+✔ source-derived input strips forged state, masks actions, bounds packets and rejects stale spawn/seq (0.900225ms)
+✔ fractional and huge native sequences cannot poison the next legitimate ack (0.155712ms)
+✔ authoritative -0.45 reverse is preserved and native controls use the full range (13.787076ms)
+✔ native boost requires boolean true; browser coercion stays unchanged (0.254367ms)
+✔ fractional native flags are rejected instead of truncated into docking/gear (0.190663ms)
+✔ negative native flags cannot become all valid actions (0.109272ms)
+PASS extracted server spawn resets only native counters; browser counters retained (synthetic ships)
+✔ native/tools/native-spawn.test.cjs (43.406804ms)
+✔ synthetic profile reduction preserves missing GPU and percentile units (0.828268ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 950.085071

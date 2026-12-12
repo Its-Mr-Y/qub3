@@ -1,0 +1,1365 @@
+{
+  "scope": "Actual source/assets/settings byte freeze before final build4 player acceptance; metadata whitespace may be normalized separately only after tests.",
+  "files": [
+    {
+      "path": "native/Unity/Assets/QUB3/Core/AccountApi.cs",
+      "sha256": "55fd6e86c0af29d120b46b8a2ba9014c2515fd193fdcfa752b5007b9752491c3"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/AccountApi.cs.meta",
+      "sha256": "1ea5b46f377bc156fe386abbae92e9dcfa1db7f8cafef28017fbf8c9eb28b3f4"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/Flight.cs",
+      "sha256": "05aa1c0645ca9cd67aa4a543fc825db079f8857e10cc59055afab68b3a655504"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/Flight.cs.meta",
+      "sha256": "3694ef4e2f8e0c860e6c7ee7def79c4b55c3f06b0adc74b3a1d7c04d14a97244"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/Game.cs",
+      "sha256": "9536c6964b1bef74e67452cdad994201095e4a63797b86d87912ee29b9f0cd57"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/Game.cs.meta",
+      "sha256": "9112989e9b4e82a040298781a88ebe3b0657a508a35f455465a73755dbf2e4ea"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/HudReadout.cs",
+      "sha256": "14cbc6c0261c37aee533620b66d805771bdfc924cc8704536367f70abc74413f"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/HudReadout.cs.meta",
+      "sha256": "f4fd791e28962c1ea2fdf44da6eab892b6d54a4ff5a49049ccd363039d0e7d68"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/MathD.cs",
+      "sha256": "04cf4fa7b12872d51c501a76b25add7441aa8942cb33d4afd268e166581e43b7"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/MathD.cs.meta",
+      "sha256": "5efaec54c5f47c71d5f029bd96b33181156618c84786fcc4aae776a9c6b8898a"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/MusicSelector.cs",
+      "sha256": "218d625db8df3e061c51eb62ba43e8c19a3a1c635bcc979ab45930cd5cce2e87"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/MusicSelector.cs.meta",
+      "sha256": "e4189a01ec6fce795bb3fc5b5ac219febc6d532ed8d9ca9a8233c57edf059c1c"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/Session.cs",
+      "sha256": "32224391b04b5e031494cbd5e975bc29077dade6dd3e65bbf38b04c51ae43f3e"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/Session.cs.meta",
+      "sha256": "ce8443377b9bc12448661948a6c80b5062abc0d0f667aac15585fa7c755db9c0"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/Station.cs",
+      "sha256": "491397a511a97e1cab4b7bd49eee7e37339f10d48e920dce95d03367a498891b"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/Station.cs.meta",
+      "sha256": "bccf413f1d77fd960e95e2da266dd0b92dad57e1e753de3d73dca91eec9b0c2c"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/ThrottleInput.cs",
+      "sha256": "d501db82e1a54090642b9dbd113b51d3cb0c9edee4ac7de3342ee4319fee0898"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/ThrottleInput.cs.meta",
+      "sha256": "850d5db668aeb48a03c571fdf05dbafc6ceffa821a864504630e3f82a1ed7fd3"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/World.cs",
+      "sha256": "7ff2a269173c1fcc3e85c93cc4538abedb53b865e2a26781d376d75bba96fc2e"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core/World.cs.meta",
+      "sha256": "6c9edefa36790d2d59f04a0f14c26f11eb34c6a2b6c9c8e64284b544a28e7eab"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Core.meta",
+      "sha256": "ff4d2396811eddbd07c844088747e22955f137729198c7abf427ba61d91c176b"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/AudioImport.cs",
+      "sha256": "7652ff6ad236d41e3f7a8d1b15ffba39c938377131ff4a9bbf2f50ff162ba1fa"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/AudioImport.cs.meta",
+      "sha256": "b163b3518441a1082b3e972e8317b8fd35ffa1fb2b0cc1bf1411e6cc84bb5348"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/Build.cs",
+      "sha256": "0c3ee1f8fc44c29ee2e08db38ae29c64d681c3728e6c72e6cb01ea4c69f0596e"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/Build.cs.meta",
+      "sha256": "ca2de51b623988830305585f5064979a632836a1b1847c7cc0ba7450c58e7307"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/CockpitChecks.cs",
+      "sha256": "819f928714c4479bfbf4d940d06f18fb645cc6f123e08b1a1d2ef9c0ea434e15"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/CockpitChecks.cs.meta",
+      "sha256": "1e6622baf0cd01cf168f36292b34e73ca4180261ca28951e4f4bbd11cd301c0f"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/ProjectionChecks.cs",
+      "sha256": "19f45b3662ad1685a932a78d1551b6dbbee46a2239ae9000fbb1d19cfb5cd5bf"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/ProjectionChecks.cs.meta",
+      "sha256": "4285fbb51d01ac8a475a53869d24bd1543c2d1e5f9c17f03797ed7a71e90fbd6"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/RenderLifetimeChecks.cs",
+      "sha256": "ce66c7d088245f823484b8f2106cd28523079f78855d968055a42490001d48c6"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/RenderLifetimeChecks.cs.meta",
+      "sha256": "1e171c1bc020cefefcf9be86ebcd83f3e513cf24e08169104bdd8e6d5e87ab7e"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/SoundtrackBuild.cs",
+      "sha256": "55bb82684ae3ff29f4ddb4ff358c396b80d07bcf031bb9cd68c4581498d192b2"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/SoundtrackBuild.cs.meta",
+      "sha256": "0ff2cc7303ffd595dd195fc269ee68de12fc7e6dce60729ad596cbb0160414d5"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/SoundtrackChecks.cs",
+      "sha256": "182f75555fea41f4f70eecd0aa53a4646baa33233b7cf89c45d1aa2d2c9f2649"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/SoundtrackChecks.cs.meta",
+      "sha256": "603bd8538e41ae44866706de226d399e259028b044d446276208ee3a99ac9987"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/VisualChecks.cs",
+      "sha256": "5496e9992fc254c799a3d6df6bf1a0d41565c99e168c9f8a7b98b2e89315289d"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/VisualChecks.cs.meta",
+      "sha256": "26619d96c92deeb9ccdbf739e3fa1a44d0faf00a709c5f08d64d8c78928e7f4d"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/VisualReference.json",
+      "sha256": "0398c913798f0be6466181d7f12bb0212d369d2e923fffff0dee96b643edd60f"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor/VisualReference.json.meta",
+      "sha256": "84b4e15dc4139f799082d3281487f771f704fb1109dd055246713a65999be6d8"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Editor.meta",
+      "sha256": "74b5ab42c0738a51a604d0f936b6e05e8f5270c892f031c4ecf42f780bafe241"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CockpitInstruments.cs",
+      "sha256": "110a39ed6a61ece65033a3139780b2166df24ea9a3806a8bc51c4c3931947f08"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CockpitInstruments.cs.meta",
+      "sha256": "05c98339c6af0c3865218d6e5a04b7bdc26404cd4ca7a0b7a963d266b3d3c8cc"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CockpitReadoutModel.cs",
+      "sha256": "5121a300d100751e3b8d486f19f062c63371099a40a240ab59883cf962f2d693"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CockpitReadoutModel.cs.meta",
+      "sha256": "219688ef636252af35c14140cb4cf610d021305e38d89076d662ed27334d808f"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CockpitView.cs",
+      "sha256": "e5fb74d8c16e2c5fb70717bd39bfb4d1445963314a83aa665027d3cb5c4584cf"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CockpitView.cs.meta",
+      "sha256": "c9c4f1a56fe443ad51337477cd86e785ef66fd59cfeea1f93ae2ed225ca43623"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CreatureArt.cs",
+      "sha256": "acdb26ea2e196f731a69de28228e9895eb709b7f19c06dff2d2f736944cf8bf0"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CreatureArt.cs.meta",
+      "sha256": "400877fb8d710f9bd67bfd80f7d9157e086368587a9cadc0cf7403acdc54a379"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CreatureArtGallery.cs",
+      "sha256": "faedbff5086c4d974b783111e90eb87a8db0dbce851ebc709a17cb3bfa3eb319"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CreatureArtGallery.cs.meta",
+      "sha256": "cef766619bbe98b3825f2458a0da9adcefcd5d93016d1fea15f8eb25dfe81ea2"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CreatureArtLifetime.cs",
+      "sha256": "7f6f20d427861139717fc1e8d6f826c81cc99a2f742363db9275b32f3222c193"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CreatureArtLifetime.cs.meta",
+      "sha256": "ce0c64e16a2dcf4cab0a93317784b63ad9f03bcd2bd11ccf784fd200859526f0"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CreatureCollectionPreview.cs",
+      "sha256": "59c2d8e3231a80e10c66194d031c087ceff2876462f4810e4cb4b0b4ae2dd3f0"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/CreatureCollectionPreview.cs.meta",
+      "sha256": "e18cb07a0ec50b79c584c848e1bc13508a415499870936a905c7bafad3949187"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/EngineAudio.cs",
+      "sha256": "d41725534ec99676cfc69d8b2c23272e358b37d5ab5e1d6a50f69f2645e6d304"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/EngineAudio.cs.meta",
+      "sha256": "7d2c73d77352964cdbdf42c80a47bdaec6194cef351a797aba49c8579cd28cd1"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/LandingGear.cs",
+      "sha256": "b4d153f4ff55328642dd941a5d870a32951cadc397335242e88d7b13bc09dd47"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/LandingGear.cs.meta",
+      "sha256": "1152f7606a99c8d5cc9a913c40b79a712b3a5b0b96ce802238c9fcc8f45aded1"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeAccountUI.cs",
+      "sha256": "35805c7fab9272bb463afbdba35cfd0cad17e3fff3c8ea2bec5ce3ce3e45b140"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeAccountUI.cs.meta",
+      "sha256": "f8fd0d13136a0ae5ad6ace0686c21a18713c3b2782ae3d71910ca8b2b077ab96"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeAccountUiSmoke.cs",
+      "sha256": "9bb0fe8dc95daa7a65cbf223335e7fdea885ff9fd1909d3ced867fe128335956"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeAccountUiSmoke.cs.meta",
+      "sha256": "ed4a6549cf97bb6a5fe9a075d42d92e5cd27b623a7430394351711475a52ef39"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeApp.cs",
+      "sha256": "0db3601987cee276f554102ce4f003051e7b8e8d67c91349bc2d72b7bd0229c8"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeApp.cs.meta",
+      "sha256": "e65ed84a54aaef09ab2613ac4a56d5d1eac96fa249d4ef7d17d284b7005bc1bc"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeCockpitAcceptance.cs",
+      "sha256": "495248acc6690e5c74994389075da0d43edc86e9f7698ef6145b53b46e7b94f5"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeCockpitAcceptance.cs.meta",
+      "sha256": "ac9d1e7af8193d2968b77151dc1b8a9f8468865f0641bdc5ac38d8c7910d6882"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeDockingSmoke.cs",
+      "sha256": "9041857ba5eeade3e6cf14507997c873e2cbf586877795a0f861171d3c1e118e"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeDockingSmoke.cs.meta",
+      "sha256": "6348f2817e3492ecb40c1e0be6a5636121071ddc2ff3a456fd2c4b41f6f59868"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeHUD.cs",
+      "sha256": "348b88da6b24e431e1200c1387aa0621aed659efd9055710483c4a1909042cd8"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeHUD.cs.meta",
+      "sha256": "b7fdbb26068c56e4ed2bb1c2e1a292e8b4c1373f7198f5182a3871e583f75005"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeMetrics.cs",
+      "sha256": "5ae8a95138ec1346936b3ce7adbc737fbff43ae75381c28d0769526bde83932c"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeMetrics.cs.meta",
+      "sha256": "333101a5c25918f90d1391488f02c2355afe950983bce9deba21e18a294e28fa"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeSmoke.cs",
+      "sha256": "f84f10022bf371f6756a8bd1f6cf983aba81292cc8957c288ff8601951d50180"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeSmoke.cs.meta",
+      "sha256": "0958793d560be32fe264a39f352c5a4ae844d948f242e1161736631edcb78c50"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeSoundtrack.cs",
+      "sha256": "c618ae508d1cad39f59762dd05a3fc70f191135b7fb653bb386be3d5b1628404"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeSoundtrack.cs.meta",
+      "sha256": "7de29a6d590581641d7909c30873883c25d7be507387de1c41f5268bd72cb958"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeSoundtrackDockingCheck.cs",
+      "sha256": "c7419b6e0b6a2c2af190ed5e7268d6e99aa8ec76f6e63d9250dd4b8bb0ed5a48"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeSoundtrackDockingCheck.cs.meta",
+      "sha256": "68ca92f7891e7d1cf2de672baa680efac443deb7405d95e4f6ef34175deb34a0"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeSoundtrackSmoke.cs",
+      "sha256": "803b855a6dad43652fda265e871842073cd0533435d8475da444b2aaae8a60a0"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeSoundtrackSmoke.cs.meta",
+      "sha256": "27d33278d3b5b92b734e66e5c171023edef313402c53d9015b1ad8a4be302c81"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeStationSmoke.cs",
+      "sha256": "2fa44e15d9286a6b9d657afffe8e5adbcf07f31022a062e7463d5eea45f13490"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/NativeStationSmoke.cs.meta",
+      "sha256": "3f0ea04efe8c7c7d75fe9bcde6d1e58585d9d0b1d9138719f8a3eb459b25f7ab"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/OriginalArt.cs",
+      "sha256": "f7c549e8a5a362464c554a387b12866f74ca765bea5a34abc4c3806dcd38595b"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/OriginalArt.cs.meta",
+      "sha256": "bf9d7d9c1196b9ff1bfbcd86cd46cbd4ed546eb2170fb433b60817d32d9fc91b"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/OwnedUnityResources.cs",
+      "sha256": "6493eac889318e7439ec0415c7c2f9bf067687bd95c8e9a6e4e0147e162176c5"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/OwnedUnityResources.cs.meta",
+      "sha256": "23bde330cc66f2adc87cc6de5d3143942e3553aa864b9df20b48ff31e878b9a9"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/StationUI.cs",
+      "sha256": "8dc4286d3dd4d46ffb4ff7dff9b5c5caaaa7d4a7866ebd9e79b831fc5921d7a2"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/StationUI.cs.meta",
+      "sha256": "6046ae79f07edd1602a0df6132bbd84e021c8696250eb95f829e1a3e6424bf59"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/WorldView.cs",
+      "sha256": "75000486a2495d878603d9faf21610494d3764dc99f658fde50a3978a31280b9"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime/WorldView.cs.meta",
+      "sha256": "e6bd1e8b69b1ef51bdd66ff960b94265ce37f6a2141619ea2709132e36e27e72"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Runtime.meta",
+      "sha256": "10b427a9d0f2707d294686659e9185db6be29113bd11aa1f8edcf3d0d7641df4"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Scenes/Bootstrap.unity",
+      "sha256": "ac5f980d3515e5d2d8870c51a7d76fb61c554ec772f65cf429f2486b190a307e"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Scenes/Bootstrap.unity.meta",
+      "sha256": "ad1a88576e3a718bdd01535a7817c933151aef7cbdf1d047cd385b15dc3fd4da"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3/Scenes.meta",
+      "sha256": "18e0b4ddb474e90ec7e92c4d03467cec817d0e8dd9c4c8b24255e4ddc068f984"
+    },
+    {
+      "path": "native/Unity/Assets/QUB3.meta",
+      "sha256": "a2c75886a7366b8a2cfe9df2f23566b10664b3b159f451a4cb0076706adaa1e8"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/aegis.bytes",
+      "sha256": "c43fcd2b7a7408a34cdb1c8925b66a89807031285c7dc37426ce348b866d435f"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/aegis.bytes.meta",
+      "sha256": "42e7e1a8f15348f10ba9547a0c8094664b46745a82983c4a1708dfb94ed915ee"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/anchor.bytes",
+      "sha256": "de75d2644ee34451748c13829bfe6b302fe48bbdee244517a2f40a15206f4d63"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/anchor.bytes.meta",
+      "sha256": "909d5dbf91138a896b91eb334e37b5a8303f591ff453762f50302e4a7abdd42b"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/breacher.bytes",
+      "sha256": "d6b62c0e3f178b0063864458858e19ec28d745a80fa11369ec50fd2609ca1130"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/breacher.bytes.meta",
+      "sha256": "aedabb6f99c8e0522f351033c0f94f2f35b64e8b33598fc8d179877bffc32184"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/breaker.bytes",
+      "sha256": "c6ed996b542a58df807493b398d56469ce39c08934d9c95a6e412627120f0b23"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/breaker.bytes.meta",
+      "sha256": "10ca1928f77a41fa8fb0a93f36d16a1c7c89c68e3dddd795b16ca8f19dd29177"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/catalog.json",
+      "sha256": "5b86291687308c33abd005a12a7ccdfe4de9f102fc6237f27cc745177f08ccc0"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/catalog.json.meta",
+      "sha256": "10ebde4e020de8ee3346c4c77a460dbaee8910e0ea5e218a5601ab909d2e5125"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/dreadnought.bytes",
+      "sha256": "981bedec3dc3e61f7599d758c70a7aaed8a54f814ed4a4651623efa65513d345"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/dreadnought.bytes.meta",
+      "sha256": "a61d1bc46f2ec19e77dbe5e7015c2c1c1327307b10678af9bde2924a22549bc5"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/drift-sky.jpg",
+      "sha256": "d2532edb7d2ffd0019ac0cbe639bc142ad7d2af520507f84bb9696ec345f33f7"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/drift-sky.jpg.meta",
+      "sha256": "b2ba3b5005297e6d4c8cfff8c2a6155df433762531056abb5928907351280ad1"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/engineer.bytes",
+      "sha256": "8c72b3db1c9cb451e612756786bde1a2160862d37058abed8e64176b57ffe957"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/engineer.bytes.meta",
+      "sha256": "367cf92fc16cd6816b0f398c9ed09d4258e082c58e54cbc12d1c3fefd134ce4e"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--bee.bytes",
+      "sha256": "e7285ad53d807e67051588d29b8cd292a48c239b06ec96c18e4b2d4fedc62424"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--bee.bytes.meta",
+      "sha256": "85253c2f1077b00a74fc7a0855ea8bc503fb959bccf37e5163b06f28180896b7"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--carrot.bytes",
+      "sha256": "5f5f81a63cbf59d8789837e4cf296f19d71fe51effdb46072fc9c78c7e5d1573"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--carrot.bytes.meta",
+      "sha256": "f9e9288c4b8d2770536bea306d2ab955e6b4e6489ad3361032e15e52bcad60b9"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--eggplant.bytes",
+      "sha256": "80b5aade9236a3ec0d3e7e9b91de90dd850fc29aa36783068dde6fa92689b583"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--eggplant.bytes.meta",
+      "sha256": "dc85fd6623439ebbd26e1097345a95665f39e93170602443b714dfad6090f2eb"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--frog.bytes",
+      "sha256": "87e10ea7609514427bbb46a9a69a2679b2dddc2392b842a6bc498861df3f87fb"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--frog.bytes.meta",
+      "sha256": "820a9bd02355a7c4ed46f37f84f0c6974e62f7404a787c93a8cf42346780f26b"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--pea-pod.bytes",
+      "sha256": "650132e380292dad8b594ee849e381c3c3564c0c0f9454f52fdd147f2c5b7e08"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--pea-pod.bytes.meta",
+      "sha256": "d470b10f8cb05f1204a533bab555ddaeaab0ab6a539db6433f2cbf561ca1c73d"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--strawberry.bytes",
+      "sha256": "13ba26af01a167d8ed0f7eb22df0e3763d1588a6a5ee091d6be7bfd20c12b27b"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter--strawberry.bytes.meta",
+      "sha256": "8a325246061c2a1adb79fdc5b8437458725e080d83a7fc1d664d056daebaed3c"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter.bytes",
+      "sha256": "d025847a0b9a63626e52836f4b5e524e7e212beeb0e800d207781a3e07357176"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/fighter.bytes.meta",
+      "sha256": "e1282e29fb72751ce98519bb8c06b9844f8b865c377d2f68ebc2425bafd1ddee"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/frigate.bytes",
+      "sha256": "9d3a6c4ea4ab847755dae119b02bc89647ec6b3e6d12aa098fc5322156ec7ccc"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/frigate.bytes.meta",
+      "sha256": "1956b7e4200b5505b434abd65039bbc419619d9fe970ca51c33032ca4b9d7858"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/furnace.bytes",
+      "sha256": "9df595921a8a7467032399c97c7bde6f561038a61008d8cc2015910e7d26ed48"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/furnace.bytes.meta",
+      "sha256": "34e79ef4f4f84b00d99e6c9f9949b5a5f86f90b1a03f1e930a27c7665a6ee164"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/guardian.bytes",
+      "sha256": "5b3ceb06397f550b4341067ac56682ff07621743ec04f653fa83376c906f1fba"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/guardian.bytes.meta",
+      "sha256": "66cc0251f1eb6aeb9b6db559ea14cc636d00e3bff12a5d02df80521fd9bf2534"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/harpoon.bytes",
+      "sha256": "36fdf057eaa7c816cc87c741f9e995245ca3218adbdaf30b3f47e1d0efa30926"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/harpoon.bytes.meta",
+      "sha256": "b00b30c9a30a11903d67ffc98ee3bd78a85dbfdf591d52fc8a4c8a5e38797aef"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/haven-sky.jpg",
+      "sha256": "642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/haven-sky.jpg.meta",
+      "sha256": "9c22137a067d855343ec708105494799afa2c0d90d90fc638bd947d68f05a54c"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-0.bytes",
+      "sha256": "f923a82b1ce16e4c0d34597fd7366054c48bdd3954b1f171ee2930885895fdcf"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-0.bytes.meta",
+      "sha256": "32a40f00776c1f4ce2d5df4ca0f48fbebf89aabe6a31ba412b1fd2d5e22af005"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-1.bytes",
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-1.bytes.meta",
+      "sha256": "bb5b497a955235a35ce78dcf9b13fbae93e2415589c5881ebfd39da12847e523"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-10.bytes",
+      "sha256": "6b0db00c78e272abac2057cc6a11804066870ed18f640dd1bbbc380d77c32666"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-10.bytes.meta",
+      "sha256": "725d6c126db6a9e06075427489adb2712c2324a8521a751325ac694a1e78e1d4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-2.bytes",
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-2.bytes.meta",
+      "sha256": "2f9fd8e7265451fe4ed56ef9f441c93f6049fb243f0dd700d699f273bdfbd36e"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-3.bytes",
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-3.bytes.meta",
+      "sha256": "26dc4f3e547b88d88cd102b99e0737fa7600d981c759b9cc89712a3e13750338"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-4.bytes",
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-4.bytes.meta",
+      "sha256": "6109ed1af81bca5d9ebdfc9176006f5641f1676c0dfb3f4f9ccec3e1fb06daa5"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-5.bytes",
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-5.bytes.meta",
+      "sha256": "c4c6cd6c5fc5676d08dc40ab60de245a86c75b575127cc8c1a978c39651e09f4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-6.bytes",
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-6.bytes.meta",
+      "sha256": "39d6a28213e9189c4138fdffe466c5f71f6d5cd6d1aee43196dd2543e50e6155"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-7.bytes",
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-7.bytes.meta",
+      "sha256": "bd2787c46acb309c1f9298421cc4bbd300223610831beb1bdf3531c3a1289caf"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-8.bytes",
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-8.bytes.meta",
+      "sha256": "688184a25b48095eeb4d8a291df9d25ec49e3175888523bcee44832952f53cec"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-9.bytes",
+      "sha256": "0ef5971b027f6d0b5e2e82d28f28dba52506e9e88b4c17e4e0b38cf715c03763"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-motion-9.bytes.meta",
+      "sha256": "fe185eeffd7493184fd866367bc78ec9d08d45193fd3544d253455304acefbb4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-sky.jpg",
+      "sha256": "6e8099b127ddc34ce76bbadaa3d78d43daeefc4b75e35097afccf0869c069e3f"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub-sky.jpg.meta",
+      "sha256": "bf29f4b2d44f00f89b4b2c542ffacd191be85ecb0b713210ede3cad238b4b364"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub.bytes",
+      "sha256": "c72684a5acfdaa25ebf16589d88b6aebe07f96c0976340876fe06cdc9f2235bb"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/hub.bytes.meta",
+      "sha256": "5d3c133cf4382a83086b04013eb80d41b31aa52f64d2f9a44b0a71039f75df59"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/interceptor.bytes",
+      "sha256": "f5af49ce2f3c7278d284bc59179b91ead92a4456c49a97fb90ac2b41527eb49f"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/interceptor.bytes.meta",
+      "sha256": "4e0c524b630866d9dbdc1ff13fbb58fec8bb769be10b93d0549ce967a5549e1b"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/lancer.bytes",
+      "sha256": "de86a65e0d5503f1e0c627d407121754f6c6838572fc49dcdfa6ef742a7dfcca"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/lancer.bytes.meta",
+      "sha256": "05d4a6764a930c687e914ab7359110ab5779fba547e908161254b8deff9dd205"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/landing-gear.json",
+      "sha256": "d0e36d9bbe1e2f671042d6fdd061f5aea5676dccfd6ed404edc1be1677357243"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/landing-gear.json.meta",
+      "sha256": "b8dfb8185b2c8d43524413e385e27e91c853508fa2ad7fe0905e235b1f5d8278"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/manifest.json",
+      "sha256": "5e626f784839d56734d315e727dc9da1b37a7f2312715f389e262fd59d3cc93a"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/manifest.json.meta",
+      "sha256": "af49df885e9d44399ad32ed4ecfd3b03a85c2b3f3cf901497929f6d176f54744"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/mirage.bytes",
+      "sha256": "0a5dc1ca87ac6eedf445dbb51b3cceecc0ba7706ac7cf3a79ca952604d7a03b4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/mirage.bytes.meta",
+      "sha256": "0e06fd0f5874d618a25b59ecd5b34b06b13642d518fb6a699c08db235bd32e0d"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/oracle.bytes",
+      "sha256": "d417a3931dbceeec9713411de9e2a20c29f5945377a93a8d641654632199e534"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/oracle.bytes.meta",
+      "sha256": "a1e927ac5c5785c059d4b37df3914d16bb934f98ea15ae2ca0fb3cd4e838a4ce"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/prism.bytes",
+      "sha256": "9568e4c63b24000741fe8e04b5716a8260b861cb82d5b5f5a5e326b82a5a6521"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/prism.bytes.meta",
+      "sha256": "e54e60f20002df22f97a5f1c201d405960f55353d4f2bb1c22f0b21da38c0a2e"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/recon.bytes",
+      "sha256": "e0ac485c22f4c54b536cb58709031c8a01e3666a8778c85256a9be81ec49b7d1"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/recon.bytes.meta",
+      "sha256": "759d93e7bd89199a665f80997e0c26cbdb900f88cbf30f93d0ba43e3b0d8a5ee"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/rim-sky.jpg",
+      "sha256": "39697fceb76ae49de02e3ef675710dcc15d56377bfec2e788456d6bd47d1ed2d"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/rim-sky.jpg.meta",
+      "sha256": "7c922cccce1b741697971a3960cea83a470ef03832f7ffa14238173b9266c693"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/sapper.bytes",
+      "sha256": "815c433a67de21c2f22b5f77d7eb7ff2f7f5e9a13f7c17f1e1df621bc0f20b0f"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/sapper.bytes.meta",
+      "sha256": "777fd196811daeff26945c46494c4485ecadeee0686b4ff3358ec561f9f624b1"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/stars.png",
+      "sha256": "75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/stars.png.meta",
+      "sha256": "d65340fb1114dcd3045bbfe743325ba5353cb7b4774f04c56273a60d1465b0da"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/whale.bytes",
+      "sha256": "0fc600537ddddb45a5165cbaac6ef0aab4a9910e601ec5a99fd6693457b9ae0c"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt/whale.bytes.meta",
+      "sha256": "e4d67375e50c1a032f1375dca2186275243d6c9907cdc203ea307c9053ee5f63"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalArt.meta",
+      "sha256": "20dbf95979c0ee8a5f3073c78eb28a79831f63d0a42a5f3cabc9b4c2ae6d2196"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/adrift.mp3",
+      "sha256": "7121164b7acc0ed30733bfaf96dbb7a61b20804376060777f91fb02349287a42"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/adrift.mp3.meta",
+      "sha256": "fb2e1d1ef617cc8ee3af373f98d8c0c955c3ca131af1619d0259ed12e5d7e2e2"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/catalog.json",
+      "sha256": "48a38d25de48d451213b57e8128c347a6373a4a0121b649bffd4ff6cb90b267f"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/catalog.json.meta",
+      "sha256": "897d4c232d03043c13c6bb00b793bbed2c6eb535e060b5fb574a616f4525ba1e"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/docked.mp3",
+      "sha256": "1abfca2db07135b77d13e7cd163f39262bc29ba154af100e01c924fcbf0a27f4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/docked.mp3.meta",
+      "sha256": "e610af0169a60772e726cbb7eddc0f7c05b0e75c9a0594dd4d1b67f10bf66e94"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/enigma.wav",
+      "sha256": "7656270e0d6fd63fea3cf07f87561501c804add97d7675236045e03e4b2f67d0"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/enigma.wav.meta",
+      "sha256": "4323ebcf7aea61e2d4c40cfc70ae06315f27e3bc40176dc0bab693fe9b59788a"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/fling.mp3",
+      "sha256": "37d0c8778069d0ae284ac8093376b619aa76a6b477875067fdf85552d050c911"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/fling.mp3.meta",
+      "sha256": "81e90c66b0f702fa7ff3fd43f826bf029bf40d321b0adfa2abcd1f6463f88a38"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/stalled.wav",
+      "sha256": "18a178ef437e6e1c46891e4268fb6774bdbef54cfe9bcb9172a2923c6ceebe02"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio/stalled.wav.meta",
+      "sha256": "83af60df0bbad7b074bb924dc73abc29db1e0a1cdd439d5f1a81f044d811a9d8"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalAudio.meta",
+      "sha256": "ba12baf77d201ece570575fc9af7f4a79b1de47379950bbc678b12938bec618f"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCockpit/cockpit.json",
+      "sha256": "bdd81ea8b8f17a86ac39b762843b24bd272ef5eae075f5a38948cfabbdc39302"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCockpit/cockpit.json.meta",
+      "sha256": "53c626d9c7a882f1407290d4f2f5361d806fbce6584ee4eec9d91efed9569c53"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCockpit.meta",
+      "sha256": "33fa9ec262b5b35be7153ea1ebf888d95521c107393574fd1b2dbc298fb96ef2"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/catalog.json",
+      "sha256": "01604086fb4c2945e669638a4f8cdbf4c9e5cd6bb2d96dee1b13cb0fbe3fa285"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/catalog.json.meta",
+      "sha256": "249e80fedef194d021ebc25988c0e3c5f033f33665d82d47fcc88ffedb808a02"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_chimneyfrond.bytes",
+      "sha256": "80257add0179274155431aaffb0d9f355e9cc86f53d07155bd91dcd3395bbfa3"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_chimneyfrond.bytes.meta",
+      "sha256": "ce77f2ef4febbd21ba133f98548924ae56e0f9750a8025679936de51bb057ff7"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_crookmantle.bytes",
+      "sha256": "12f9291b7698a766f43d99e72e78a3d654f0f7e55023ad54a7043f8dfd713ae7"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_crookmantle.bytes.meta",
+      "sha256": "efc5c01466bd20f5bb0a9357e24af11663d8f060018c8e20f3f5341e50954611"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_gasketcoil.bytes",
+      "sha256": "caa6e598e4e648191f457f2922df545746617de763ec6b5a8e906996a2a3f6e5"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_gasketcoil.bytes.meta",
+      "sha256": "43b0cfd0f8b1f6b27b647f35defa36fe3cdb36098d0c0324493faa2c20f0b6dc"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_keelwander.bytes",
+      "sha256": "dd94b062409e88942407d77b0b68c9a3bc0c4102966310446cacdfe747102616"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_keelwander.bytes.meta",
+      "sha256": "e8dbe4c1882c299a3337cc3b79f3ffb1adb3ddec742ef68b8c32b7762a280c0f"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_latchling.bytes",
+      "sha256": "54b20319aa6c05eb764734b8c4fc4d74f238846093d6839b41f8e7873bfbd661"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_latchling.bytes.meta",
+      "sha256": "7b48bc3244fc94401527d0b3a118bee761edcef5cec433ab8369196f0148c054"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_mottlefork.bytes",
+      "sha256": "7b8166ef3d3de71161dc95aa7dceb4a1d7a6fa7b3b95469ac2fa14883adb8a39"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_mottlefork.bytes.meta",
+      "sha256": "bded5a6d28d1153aa42d1190c515e314b181ea47d0d27cd82525a6a2f15e8ddc"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_offsetdrum.bytes",
+      "sha256": "1648adbb170fd11ac53ebce7f917dc05ba2726441718ffd9d6aee65f4ad0b39a"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_offsetdrum.bytes.meta",
+      "sha256": "7f277f8806f07cbcb1db5d608333736595908c45501d17e6404480c302d6f2c6"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_pleatstalker.bytes",
+      "sha256": "18d90fd518c034af9e4a6bc00395886d65821d290ef80417d8c932b71bb40f43"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_pleatstalker.bytes.meta",
+      "sha256": "3ec4092eaa209dc0ed20caa8e3b2d4926af8b5091710824689d6b3a7a15a8446"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_rivetgill.bytes",
+      "sha256": "94632930985914c5aede7c956e13b77d3cd0729ee3d900f410cb87b1610bdc91"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_rivetgill.bytes.meta",
+      "sha256": "715737a20b3a3464cda970033c6599930be1a4e3edcb75052f151174731676e7"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_shimgrazer.bytes",
+      "sha256": "09fb82ce37768406e2e3227a7acfc83bdf29faa44966badb76d34cf463c18ed4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_shimgrazer.bytes.meta",
+      "sha256": "dfbecdacf2df2c0deefb9cc5c34f7f290ddfee17b9f1e1b250d5a040e7b34320"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_sootspindle.bytes",
+      "sha256": "58b843ce92fcf96ca7053fc7a5825525f3215e880ce6004d803c2a9ee31c3a48"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_sootspindle.bytes.meta",
+      "sha256": "88a3331439df382192505fc498766349ad71c7e3579680b02bd180c66dddd665"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_tarnishsail.bytes",
+      "sha256": "d5bbd8d5d9bad0abeced1041945cabd85df8c8bf39eef81191a6ce56ccf40ca0"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/drift_tarnishsail.bytes.meta",
+      "sha256": "0e13afaa6c817ef9ba5316681c49d092bae3d9516269a22739df0a067c3c9768"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_apronwing.bytes",
+      "sha256": "13713f8d5cb5beacb17ac108b8ae1194c3bf552d3d32b9bd281d412e82ecdf19"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_apronwing.bytes.meta",
+      "sha256": "c241fa990529276024c8f3654966d55a6782316d1bd24a059ef9b12c02c30336"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_buttonwhorl.bytes",
+      "sha256": "0470d27760790300cd6dce6dd71b45e2f629defdcbb7eb778319950e26be3243"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_buttonwhorl.bytes.meta",
+      "sha256": "18480335f66cec561f3f01f5066c8c8d268f76d1078673f8535db7356571d833"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_crumbpod.bytes",
+      "sha256": "33b22da70712e5c58d0d29d212fa723a612624a034d760d121c58fc5cbc7276f"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_crumbpod.bytes.meta",
+      "sha256": "9a70bc5167941da6ecd37178402e9898921eb584bca0d4125a9dedf7607e3c00"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_lanternloaf.bytes",
+      "sha256": "5cf51c41dedd58aa7206ac9d08e6cb7f1e4bb43bcf99c23e0bc5e38a6ca27bd5"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_lanternloaf.bytes.meta",
+      "sha256": "d2fc6c69e209d906228bb71de72731e14c6e83b02d352e851b4d46e007727ed3"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_lintbell.bytes",
+      "sha256": "f205c7912f3fe9c59a72705f9a2dc44b48a7d21a73ba63f31ba3ae8e7b4ead31"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_lintbell.bytes.meta",
+      "sha256": "aea53c1898f831cc7fe1e3b02c519f8e435c87865fb2ba5c1dbaa46056cc78a1"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_mittenray.bytes",
+      "sha256": "5e9be743214adf5f38dedc900494eaa2c49c9a4c1d56be364831ef5178eff2bc"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_mittenray.bytes.meta",
+      "sha256": "8a2e1b1585f0161ca5d342ffcc677a9c2c0349834e1b76f1b92c63ff0c203412"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_nubbock.bytes",
+      "sha256": "2600c33fc9c57c4d81c7491d136f6d7b051c6490ad7b5d297c3458ea217b27b7"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_nubbock.bytes.meta",
+      "sha256": "6ea2a0d076953d198a22c8cc4f052478e9a1b80564bbc7bb6e43873fd7293880"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_peachskip.bytes",
+      "sha256": "27ca32438884850bcd256352261a3ac72f37c269e6c57543952ae847d2366c3a"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_peachskip.bytes.meta",
+      "sha256": "f3845dd13ec6df481ada9bd78b36c5e32f204f906802e082579ba21770ecdc0e"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_pillowfin.bytes",
+      "sha256": "c63b8615c7a00beb65d68e97a908d2053935dbf9f2b62fe12e921abd750eb7df"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_pillowfin.bytes.meta",
+      "sha256": "58fc2e148543b4140f361aadb462fced60d3e7f79877812ac97f58674503fe5e"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_porchback.bytes",
+      "sha256": "65e65f02db7df1566200deb9db272469737cd02b2db913d3ccbca60628c3e4f4"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_porchback.bytes.meta",
+      "sha256": "40d0e836db69bb0cb194d67b0ce183bbc083005e76ef0030f08d2ebfc337db84"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_teacrest.bytes",
+      "sha256": "9e2c80fc9d369529c6688472b03614148da29676cf8fb335e6f8a75a49199a59"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_teacrest.bytes.meta",
+      "sha256": "b520dd4fd0c07808df72170f7b29056a87d37e46bafdc6d0b87a9dd52a280dfc"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_velvetknuckle.bytes",
+      "sha256": "f2f111b90a02e9bcb2fd6c77aa3735fc77cd402ccf0a43697be03873d15352e8"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/haven_velvetknuckle.bytes.meta",
+      "sha256": "563952057fbcb3fb3fb1e52657f948e3fa2c42187f820e66563a5384bb59cac9"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_bent_clip.bytes",
+      "sha256": "2aa8c53f71eeb345eb61d35eb6cc6a9cae5b07e49da0d156a621f95529b43b8a"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_bent_clip.bytes.meta",
+      "sha256": "56ebdee5836019e4e6f5a6472eb5d4f2b613290ea490d8908b767e83067a1122"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_blank_marker.bytes",
+      "sha256": "30ccb536579093c36b9930923e0d2b8c8d5a419e8859bb05b94c10f67bd1ea9d"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_blank_marker.bytes.meta",
+      "sha256": "b4d0b5554567edc64630a62eea502f214cea8e48c79e510a003e48dd30a03bc5"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_blind_gauge.bytes",
+      "sha256": "a653ea8f97e0feb99ea0ef6ff792120af984c58ec5bf81bd331c9f157c29371b"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_blind_gauge.bytes.meta",
+      "sha256": "a45146836c0671eb313753ed9a8a04a304cbc64200330835040f54f1b6288967"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_cargo_tab.bytes",
+      "sha256": "b2fcf500623b64fbb1452967f46944c10fdaad0376451f2241ab68abf1f35826"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_cargo_tab.bytes.meta",
+      "sha256": "3077a03b8cfa2b7fb761774b83c4be5fd03998bb31411abc4d09e8eadb4167d5"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_empty_mount.bytes",
+      "sha256": "2cca6657863a80c0119d8821b109419eefa3b303e3d3dcd4e6048bcb0f882449"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_empty_mount.bytes.meta",
+      "sha256": "3aa3a8c213460c6fd317051727faa4718dfbde8b76ff81ea21c46776ea53f026"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_frayed_sleeve.bytes",
+      "sha256": "b410a5dbac0d3da83cec15949a3708d4ebe7341ca0b3dca80bc2ad15d30ba689"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_frayed_sleeve.bytes.meta",
+      "sha256": "ca6805f5126614cdad2b7cbdfc37e27a1a98eb9c48e906e8977e168b1b5da597"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_loose_spacer.bytes",
+      "sha256": "e058a5f7f57ad52d2d6770ce6ca45fe3811cade37ddb8028b52c5512e09bb8df"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_loose_spacer.bytes.meta",
+      "sha256": "940d3fb2acf259388ac4d72f33886e239851eabd417875128fabe067bf75566d"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_packing_block.bytes",
+      "sha256": "70aa5e6a69fb9d5ffb6163eac95c5db52c8e43517193183b608794c2952df2ca"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_packing_block.bytes.meta",
+      "sha256": "beb51fa7651d1243f8a8d578e9c696d8e6688da58ebcc4147dc585a066610833"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_split_shroud.bytes",
+      "sha256": "1b3f12b505855a4c0ee87dfcf6d917b881dc7fd4bcda703d9313121aa0004dd9"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/junk_split_shroud.bytes.meta",
+      "sha256": "f1b709cf9c4694d050b8722be1bd7275f17e49e9a0fed20d3339eff7e5a7d15c"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_farwake.bytes",
+      "sha256": "5d148ba22bb3b83bf5a28c40de66b2f8d8978b028a9f900d2bedd17005ef7b89"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_farwake.bytes.meta",
+      "sha256": "4e3d157c7cd9bc2fda01654c74af72155e537e03860d2a736b3c8d2816cb4a6c"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_foldmorrow.bytes",
+      "sha256": "ee99b9dfb577c1a19c79cfaa4ee2d038610c3085970b8f4ddc79e0056c28e52f"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_foldmorrow.bytes.meta",
+      "sha256": "42cefac08ecb0ce9176bdff81b6374c2d715a13a3e7e500e30a12352c7384db2"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_hollowbead.bytes",
+      "sha256": "5a8fafb8f85382744b9983cbb400b8a878db3198ef7bf4ccde1a4522f4137505"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_hollowbead.bytes.meta",
+      "sha256": "ec245d2f743f7340e06fb5cbf2b032be4b0548dd9a21e485ae8ab7be42eddc53"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_hushkite.bytes",
+      "sha256": "e0956356e9e634fb1f5193cdc038eb56c77c8e15073225fcc4d3d35f33499da9"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_hushkite.bytes.meta",
+      "sha256": "87af38d19515e5afa818a5c646962a2b449a0a8b78f49b1d816024796b3cb41d"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_needlechoir.bytes",
+      "sha256": "4f5af2e5a23baef2ed40e46a7e5be259f15b8e0612b090c51a5cf5f8a1aa6c11"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_needlechoir.bytes.meta",
+      "sha256": "7f864912d653d9bdfb01d50933e872d8efd6adfed0d9734697e5dc6dca0a71ef"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_palesocket.bytes",
+      "sha256": "55376aa5fde192ee04a377d99407c58be2586d052b1ef26f86ab258470599768"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_palesocket.bytes.meta",
+      "sha256": "2a4cd08e71a9422b0c17e1e1de620c0013fdadb57a106a7e95ff59e2bca157db"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_rednotch.bytes",
+      "sha256": "383c3724eadd5b9858c2b4fa2fb399e58cb4261123248ccaa906461ab8e13645"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_rednotch.bytes.meta",
+      "sha256": "55be8b0132b06359c8e6caff7e0acbe03fd383079948f33be88c8bfc2238dad3"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_siltprism.bytes",
+      "sha256": "6d580a533d5152fcb96dcb2c3f9eac5c39c9c1c806975ee9b58fe0a7e0209a19"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_siltprism.bytes.meta",
+      "sha256": "39ee1c11172f4fca9ad7f3188783066b43962e177b9ef8756e496abea30913f9"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_stillcairn.bytes",
+      "sha256": "d71abbdad6f3f94b0c274a682c6e74e441edd23f0e07d29e3df0e09a5bed2a44"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_stillcairn.bytes.meta",
+      "sha256": "f4c5d4f7ecc3e2eb498e996d08f5b9179cc18f740728f55dda35e862ab2ba050"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_umberscreen.bytes",
+      "sha256": "f889727bffd821c4ffcba040cc6756b58629d820b90533c25fc62d0b50e2fc03"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_umberscreen.bytes.meta",
+      "sha256": "9e75b9684f1beb6d6d107e8e9922ac64c8282036434266e1cb11be4120fd0417"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_veilcomb.bytes",
+      "sha256": "e0031981a9b22c5cb66c3a605eeafca05656a0d400dbe8d6e0e315d520ffc28d"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_veilcomb.bytes.meta",
+      "sha256": "8ea1fe026dbe9ecc6339ed271e24ec6a3f9eba6af2a0fb9f45901ad08cc93d79"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_vesperglass.bytes",
+      "sha256": "1d0c7bf3228759a32d1ee70bacc5f8eb19d9c928c6c68deb1b8ffc12d4d060cb"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures/rim_vesperglass.bytes.meta",
+      "sha256": "7fb66b11db59f98c6cd9e4f4ccda230944b4f3dbff34f06555a8d8e566802c91"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/OriginalCreatures.meta",
+      "sha256": "8c7cd6fd05cdb080af823d87d99505d24a9ce9f5169133516e8d29fd041ab285"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CockpitFlat.shader",
+      "sha256": "409f264a4f84fe4b67eb97dc281f54189622f0333595a3bd3b7bf64b5162d195"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CockpitFlat.shader.meta",
+      "sha256": "30a07a16fe6bdf72230d157f75dd516f6b81eeb80a8301a745f7e78a6312ac83"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CreatureGlow.shader",
+      "sha256": "00929afb57d87ba1aa47ca66b78ed8bedec8ce14925c0824ddf6e4b9bf97f862"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CreatureGlow.shader.meta",
+      "sha256": "3cc64215e1b807b71834b9ea626485c02ecf0c2e442242e081d77262a95c8bf8"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CreatureHalo.shader",
+      "sha256": "7a9be3bd901b676967c9f057100b5876481656696971c6220963f2b289e2bc1b"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CreatureHalo.shader.meta",
+      "sha256": "59ea375da2b590e1fc3a40f7e819cd577582a31f214d9dcdb2ac744893b36916"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CreatureLit.shader",
+      "sha256": "a073502d26822992d8c74cf3cf6b469e6ff9269e495fdbbc90421e1d38547b21"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CreatureLit.shader.meta",
+      "sha256": "e6898153cc16a81646a85ae4a279ac25ffb855c9d8d26b11f43c66009ecc6539"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CreatureTransparent.shader",
+      "sha256": "31985a0e85b8e68ed515635bd05dc923a75ef3b84406f77f75e5a77a44357f72"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/CreatureTransparent.shader.meta",
+      "sha256": "b9040a730f74da60228b99f79e4f2ad2ee64c99db28f471fa216c3485d17f9c2"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/OriginalCockpit.shader",
+      "sha256": "e01492d8df7c28661b5156f0f063fa8f3cb177da3136245167c4b53530d75c0d"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/OriginalCockpit.shader.meta",
+      "sha256": "788826d7f46c3165689d2d0393465a7a06a5e18d3fa4db12f03df1a33e818bd6"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/OriginalSky.shader",
+      "sha256": "54082027b5e52438e6c4e8547a9b74ee5a8ed884ab842abf9cc21e13d7c7b631"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/OriginalSky.shader.meta",
+      "sha256": "7b0fed0fe73025cfb258cd43fb3c5ee78529567b3fa3829054a65e86140e8837"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/VoxelGlow.shader",
+      "sha256": "1786cff90ed7b2e061235f4792b69aab988fc3494a124d82ee0d77d04bde02ec"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/VoxelGlow.shader.meta",
+      "sha256": "aa0246018212b42b5dcd82a9f21f139875ff7dcbd30a1675accb1ac492cf7451"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/VoxelLit.shader",
+      "sha256": "34d45c22f20d4f6fcba5418c986a97c687440d9c6da72b4ddb4f1f9f742f0d22"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders/VoxelLit.shader.meta",
+      "sha256": "25b9117053af7a53f9a928eb36a64b54396bd72a9285ab3d9295e7fc0a1abb17"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/Shaders.meta",
+      "sha256": "83a772f57828cb72572e3e6b5fd4ceb90249f5844ad168fa95658009ca6b238d"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/service-catalog.json",
+      "sha256": "65f6fca21254b3f757888601917351fda60e29fbe9c804e5dc77582a8e0f30b5"
+    },
+    {
+      "path": "native/Unity/Assets/Resources/service-catalog.json.meta",
+      "sha256": "1bba4967d578753e751fd9c77ff61d26e8a065fc35f772d6243390377bc85759"
+    },
+    {
+      "path": "native/Unity/Assets/Resources.meta",
+      "sha256": "dfad4a1e69681c03e63aed217ea709f0c9e2dc2f2e3dcf097a4249dc11717d32"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/AudioManager.asset",
+      "sha256": "d3d6833ca0ca418a8e72caaf55316bb5bbe79b75a167d4197a88c70b92320269"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/ClusterInputManager.asset",
+      "sha256": "40e65dd214bf254955d2c8829ca8ce2130fd3510485560ce012e9a1ddd93e623"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/DynamicsManager.asset",
+      "sha256": "e969495f95f50d2e7396224384bd70c9d5d35eb8dad7cd51ab059d0703802d3e"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/EditorBuildSettings.asset",
+      "sha256": "41bc588f6ecc03944687d496f024917cabb061e21c148a6471b74581df14f908"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/EditorSettings.asset",
+      "sha256": "1c73b550dbdc0867ab0b89c8a692f4bada04fe7b5ca2ee14efd39fcee1705d06"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/GraphicsSettings.asset",
+      "sha256": "7f4190cfa408e9310a1c4d7265d8f1832e2364a171431721b67bdbe035c9f073"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/InputManager.asset",
+      "sha256": "94b92bd15daf7453e4692ecd69bc2c6cefb7545822eb6466af78f4ab3fb34faa"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/MemorySettings.asset",
+      "sha256": "1e8379a461b10ae09f3f696911088c16875d63e87ed5f2d95df9e1892703f9fd"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/MultiplayerManager.asset",
+      "sha256": "aba89fd1a1ddad182727ad82727e536d27372e90328a8196da2a4560398983dd"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/NavMeshAreas.asset",
+      "sha256": "d3eb7e72cf17be039780311b8a361cd5ee8408da828ece4551f8a0de446985da"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/Physics2DSettings.asset",
+      "sha256": "9b78fdd0bac0f486c052ca65ddc0e5022d322b12874931a49456d407c5bbfc00"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/PresetManager.asset",
+      "sha256": "29c125923fe6e29f90190d4fce1c82d660e7051546e2c9d02908d18c9cf2436c"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/ProjectSettings.asset",
+      "sha256": "c6ebaf2a3cf229873b58de30d8da28e9c37de12afa7c54c22149d9cdb5f2e7bd"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/ProjectVersion.txt",
+      "sha256": "f55357417191efac9dcba2068adf2a05ab76ec0de30eae3402c257669e98b75e"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/QualitySettings.asset",
+      "sha256": "bbc1846ac2fa9fdaa62fb1d1425c30ae0a30a98972eb158e8f0bcd9f862f70c4"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/SceneTemplateSettings.json",
+      "sha256": "bb9098b3bfcde78d93e264b96f7b77b5430e64e8c57a7aad7f5a5d9c3945e16a"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/TagManager.asset",
+      "sha256": "0a61082afba2a5e8bbb48ea85716597ab62af959e5cb4929d7a7ee7a899f36b0"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/TimeManager.asset",
+      "sha256": "3396f52fdc16d445024e01d7a2d99db6f0a37569d1d73c0302e9ffb857d90287"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/UnityConnectSettings.asset",
+      "sha256": "93e2918d697d31420699dfd883ea383f79257bdab24a124cd22427d63b117b15"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/VFXManager.asset",
+      "sha256": "bdf54c7b99d58311abdbce90852652227c3610f2fbb44ac60baae3f1768a3b74"
+    },
+    {
+      "path": "native/Unity/ProjectSettings/VersionControlSettings.asset",
+      "sha256": "e199cdfa6a8f2bf33cfd47e549198f13e3eb2a5099e908fdb4e0f14d939ccc6b"
+    },
+    {
+      "path": "native/Unity/Packages/manifest.json",
+      "sha256": "27913acc4c400372a544f527ae46d5bc010bfd4b004327215ad7ebcc2dda320d"
+    },
+    {
+      "path": "native/Unity/Packages/packages-lock.json",
+      "sha256": "dc7caf7a2bb1d01471147958ee211f2d825e28f771a86a1daffad0acbc6cea0f"
+    }
+  ]
+}

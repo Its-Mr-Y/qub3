@@ -1,0 +1,6 @@
+PASS golden current-source hashes and sanitized synthetic recording
+Verified 156 recorded synthetic station frames and exact source hashes; no account credential fields
+PASS original art source/binary hashes, 16 hulls, 78 paints, 9 engines, 6 skins, 11 animated Hub nodes, 251 source-derived appearance cases
+PASS original browser gear geometry: 448 hull/skin/damage cases and 79 paints
+OriginalAudio verify: 5 catalog tracks, 2 route aliases, source and native SHA-256 OK
+Verified source-derived station catalog: 166 items, 56 recipes, hash 5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa

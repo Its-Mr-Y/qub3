@@ -1,0 +1,451 @@
+PASS browser movement parity: straight / 600 steps
+PASS browser movement parity: turns / 600 steps
+PASS browser movement parity: boost / 600 steps
+PASS browser movement parity: brake / 600 steps
+PASS browser movement parity: reverse / 600 steps
+PASS browser movement parity: engineoff / 600 steps
+PASS browser movement parity: neutral / 600 steps
+PASS browser movement parity: corecollision / 600 steps
+PASS browser movement parity: halocollision / 600 steps
+PASS browser movement parity: boxcollision / 600 steps
+PASS browser movement parity: voxelcollision / 600 steps
+PASS browser movement parity: boundary / 600 steps
+PASS browser movement parity: collision / 600 steps
+PASS browser movement parity: loaded / 600 steps
+PASS native docking confirmation is server-only, ack-guarded and cleared on reconnect
+PASS transport generation envelopes reject stale connection messages
+{
+  "kind": "C# core parity (NOT a Unity build or frame profile)",
+  "steps": 8400,
+  "checkpoints": 280,
+  "maxPositionErrorMeters": 7.46036036412459E-13,
+  "maxVelocityError": 2.5224267119483557E-13,
+  "maxAngularError": 0.0,
+  "maxQuaternionDotError": 2.220446049250313E-16,
+  "ackReplay": true,
+  "sourceCommit": "2b67c77bc6be24b82cf0e39433f7974e25cbb277",
+  "browserApplySha256": "1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c"
+}
+PASS browser movement parity: settle/interceptor/ / 600 steps
+PASS browser movement parity: settle/interceptor/frog / 600 steps
+PASS browser movement parity: settle/interceptor/bee / 600 steps
+PASS browser movement parity: settle/interceptor/strawberry / 600 steps
+PASS browser movement parity: settle/interceptor/carrot / 600 steps
+PASS browser movement parity: settle/interceptor/eggplant / 600 steps
+PASS browser movement parity: settle/interceptor/pea-pod / 600 steps
+PASS browser movement parity: settle/recon/ / 600 steps
+PASS browser movement parity: settle/recon/frog / 600 steps
+PASS browser movement parity: settle/recon/bee / 600 steps
+PASS browser movement parity: settle/recon/strawberry / 600 steps
+PASS browser movement parity: settle/recon/carrot / 600 steps
+PASS browser movement parity: settle/recon/eggplant / 600 steps
+PASS browser movement parity: settle/recon/pea-pod / 600 steps
+PASS browser movement parity: settle/fighter/ / 600 steps
+PASS browser movement parity: settle/fighter/frog / 600 steps
+PASS browser movement parity: settle/fighter/bee / 600 steps
+PASS browser movement parity: settle/fighter/strawberry / 600 steps
+PASS browser movement parity: settle/fighter/carrot / 600 steps
+PASS browser movement parity: settle/fighter/eggplant / 600 steps
+PASS browser movement parity: settle/fighter/pea-pod / 600 steps
+PASS browser movement parity: settle/engineer/ / 600 steps
+PASS browser movement parity: settle/engineer/frog / 600 steps
+PASS browser movement parity: settle/engineer/bee / 600 steps
+PASS browser movement parity: settle/engineer/strawberry / 600 steps
+PASS browser movement parity: settle/engineer/carrot / 600 steps
+PASS browser movement parity: settle/engineer/eggplant / 600 steps
+PASS browser movement parity: settle/engineer/pea-pod / 600 steps
+PASS browser movement parity: settle/lancer/ / 600 steps
+PASS browser movement parity: settle/lancer/frog / 600 steps
+PASS browser movement parity: settle/lancer/bee / 600 steps
+PASS browser movement parity: settle/lancer/strawberry / 600 steps
+PASS browser movement parity: settle/lancer/carrot / 600 steps
+PASS browser movement parity: settle/lancer/eggplant / 600 steps
+PASS browser movement parity: settle/lancer/pea-pod / 600 steps
+PASS browser movement parity: settle/frigate/ / 600 steps
+PASS browser movement parity: settle/frigate/frog / 600 steps
+PASS browser movement parity: settle/frigate/bee / 600 steps
+PASS browser movement parity: settle/frigate/strawberry / 600 steps
+PASS browser movement parity: settle/frigate/carrot / 600 steps
+PASS browser movement parity: settle/frigate/eggplant / 600 steps
+PASS browser movement parity: settle/frigate/pea-pod / 600 steps
+PASS browser movement parity: settle/harpoon/ / 600 steps
+PASS browser movement parity: settle/harpoon/frog / 600 steps
+PASS browser movement parity: settle/harpoon/bee / 600 steps
+PASS browser movement parity: settle/harpoon/strawberry / 600 steps
+PASS browser movement parity: settle/harpoon/carrot / 600 steps
+PASS browser movement parity: settle/harpoon/eggplant / 600 steps
+PASS browser movement parity: settle/harpoon/pea-pod / 600 steps
+PASS browser movement parity: settle/mirage/ / 600 steps
+PASS browser movement parity: settle/mirage/frog / 600 steps
+PASS browser movement parity: settle/mirage/bee / 600 steps
+PASS browser movement parity: settle/mirage/strawberry / 600 steps
+PASS browser movement parity: settle/mirage/carrot / 600 steps
+PASS browser movement parity: settle/mirage/eggplant / 600 steps
+PASS browser movement parity: settle/mirage/pea-pod / 600 steps
+PASS browser movement parity: settle/aegis/ / 600 steps
+PASS browser movement parity: settle/aegis/frog / 600 steps
+PASS browser movement parity: settle/aegis/bee / 600 steps
+PASS browser movement parity: settle/aegis/strawberry / 600 steps
+PASS browser movement parity: settle/aegis/carrot / 600 steps
+PASS browser movement parity: settle/aegis/eggplant / 600 steps
+PASS browser movement parity: settle/aegis/pea-pod / 600 steps
+PASS browser movement parity: settle/prism/ / 600 steps
+PASS browser movement parity: settle/prism/frog / 600 steps
+PASS browser movement parity: settle/prism/bee / 600 steps
+PASS browser movement parity: settle/prism/strawberry / 600 steps
+PASS browser movement parity: settle/prism/carrot / 600 steps
+PASS browser movement parity: settle/prism/eggplant / 600 steps
+PASS browser movement parity: settle/prism/pea-pod / 600 steps
+PASS browser movement parity: settle/sapper/ / 600 steps
+PASS browser movement parity: settle/sapper/frog / 600 steps
+PASS browser movement parity: settle/sapper/bee / 600 steps
+PASS browser movement parity: settle/sapper/strawberry / 600 steps
+PASS browser movement parity: settle/sapper/carrot / 600 steps
+PASS browser movement parity: settle/sapper/eggplant / 600 steps
+PASS browser movement parity: settle/sapper/pea-pod / 600 steps
+PASS browser movement parity: settle/breaker/ / 600 steps
+PASS browser movement parity: settle/breaker/frog / 600 steps
+PASS browser movement parity: settle/breaker/bee / 600 steps
+PASS browser movement parity: settle/breaker/strawberry / 600 steps
+PASS browser movement parity: settle/breaker/carrot / 600 steps
+PASS browser movement parity: settle/breaker/eggplant / 600 steps
+PASS browser movement parity: settle/breaker/pea-pod / 600 steps
+PASS browser movement parity: settle/breacher/ / 600 steps
+PASS browser movement parity: settle/breacher/frog / 600 steps
+PASS browser movement parity: settle/breacher/bee / 600 steps
+PASS browser movement parity: settle/breacher/strawberry / 600 steps
+PASS browser movement parity: settle/breacher/carrot / 600 steps
+PASS browser movement parity: settle/breacher/eggplant / 600 steps
+PASS browser movement parity: settle/breacher/pea-pod / 600 steps
+PASS browser movement parity: settle/anchor/ / 600 steps
+PASS browser movement parity: settle/anchor/frog / 600 steps
+PASS browser movement parity: settle/anchor/bee / 600 steps
+PASS browser movement parity: settle/anchor/strawberry / 600 steps
+PASS browser movement parity: settle/anchor/carrot / 600 steps
+PASS browser movement parity: settle/anchor/eggplant / 600 steps
+PASS browser movement parity: settle/anchor/pea-pod / 600 steps
+PASS browser movement parity: settle/oracle/ / 600 steps
+PASS browser movement parity: settle/oracle/frog / 600 steps
+PASS browser movement parity: settle/oracle/bee / 600 steps
+PASS browser movement parity: settle/oracle/strawberry / 600 steps
+PASS browser movement parity: settle/oracle/carrot / 600 steps
+PASS browser movement parity: settle/oracle/eggplant / 600 steps
+PASS browser movement parity: settle/oracle/pea-pod / 600 steps
+PASS browser movement parity: settle/furnace/ / 600 steps
+PASS browser movement parity: settle/furnace/frog / 600 steps
+PASS browser movement parity: settle/furnace/bee / 600 steps
+PASS browser movement parity: settle/furnace/strawberry / 600 steps
+PASS browser movement parity: settle/furnace/carrot / 600 steps
+PASS browser movement parity: settle/furnace/eggplant / 600 steps
+PASS browser movement parity: settle/furnace/pea-pod / 600 steps
+PASS browser movement parity: tilted / 600 steps
+PASS browser movement parity: fast / 600 steps
+PASS browser movement parity: inner / 600 steps
+PASS browser movement parity: outer / 600 steps
+PASS browser movement parity: ceiling / 600 steps
+PASS browser movement parity: below / 600 steps
+PASS browser movement parity: takeoff / 600 steps
+PASS browser movement parity: engineoff / 600 steps
+PASS browser movement parity: coast-release / 600 steps
+PASS native docking confirmation is server-only, ack-guarded and cleared on reconnect
+PASS transport generation envelopes reject stale connection messages
+{
+  "kind": "C# core parity (NOT a Unity build or frame profile)",
+  "steps": 72600,
+  "checkpoints": 2420,
+  "maxPositionErrorMeters": 0.0,
+  "maxVelocityError": 0.0,
+  "maxAngularError": 0.0,
+  "maxQuaternionDotError": 2.220446049250313E-16,
+  "ackReplay": true,
+  "sourceCommit": "e639e81d188210a33cd1aabfb690d3dd32f9abf2",
+  "browserApplySha256": "1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c"
+}
+PASS browser movement parity: reverse-limit / 600 steps
+PASS native docking confirmation is server-only, ack-guarded and cleared on reconnect
+PASS transport generation envelopes reject stale connection messages
+{
+  "kind": "C# core parity (NOT a Unity build or frame profile)",
+  "steps": 600,
+  "checkpoints": 20,
+  "maxPositionErrorMeters": 0.0,
+  "maxVelocityError": 0.0,
+  "maxAngularError": 0.0,
+  "maxQuaternionDotError": 0.0,
+  "ackReplay": true,
+  "sourceCommit": "e639e81d188210a33cd1aabfb690d3dd32f9abf2",
+  "browserApplySha256": "1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c"
+}
+PASS recorded protocol replay: 102 server frames / 60 inputs / ack 60
+PASS deterministic replay/ack property seed 0x314159 case 0
+PASS future ack leaves prediction unchanged case 0
+PASS deterministic replay/ack property seed 0x314159 case 1
+PASS future ack leaves prediction unchanged case 1
+PASS deterministic replay/ack property seed 0x314159 case 2
+PASS future ack leaves prediction unchanged case 2
+PASS deterministic replay/ack property seed 0x314159 case 3
+PASS future ack leaves prediction unchanged case 3
+PASS deterministic replay/ack property seed 0x314159 case 4
+PASS future ack leaves prediction unchanged case 4
+PASS deterministic replay/ack property seed 0x314159 case 5
+PASS future ack leaves prediction unchanged case 5
+PASS deterministic replay/ack property seed 0x314159 case 6
+PASS future ack leaves prediction unchanged case 6
+PASS deterministic replay/ack property seed 0x314159 case 7
+PASS future ack leaves prediction unchanged case 7
+PASS deterministic replay/ack property seed 0x314159 case 8
+PASS future ack leaves prediction unchanged case 8
+PASS deterministic replay/ack property seed 0x314159 case 9
+PASS future ack leaves prediction unchanged case 9
+PASS deterministic replay/ack property seed 0x314159 case 10
+PASS future ack leaves prediction unchanged case 10
+PASS deterministic replay/ack property seed 0x314159 case 11
+PASS future ack leaves prediction unchanged case 11
+PASS deterministic replay/ack property seed 0x314159 case 12
+PASS future ack leaves prediction unchanged case 12
+PASS deterministic replay/ack property seed 0x314159 case 13
+PASS future ack leaves prediction unchanged case 13
+PASS deterministic replay/ack property seed 0x314159 case 14
+PASS future ack leaves prediction unchanged case 14
+PASS deterministic replay/ack property seed 0x314159 case 15
+PASS future ack leaves prediction unchanged case 15
+PASS deterministic replay/ack property seed 0x314159 case 16
+PASS future ack leaves prediction unchanged case 16
+PASS deterministic replay/ack property seed 0x314159 case 17
+PASS future ack leaves prediction unchanged case 17
+PASS deterministic replay/ack property seed 0x314159 case 18
+PASS future ack leaves prediction unchanged case 18
+PASS deterministic replay/ack property seed 0x314159 case 19
+PASS future ack leaves prediction unchanged case 19
+PASS deterministic replay/ack property seed 0x314159 case 20
+PASS future ack leaves prediction unchanged case 20
+PASS deterministic replay/ack property seed 0x314159 case 21
+PASS future ack leaves prediction unchanged case 21
+PASS deterministic replay/ack property seed 0x314159 case 22
+PASS future ack leaves prediction unchanged case 22
+PASS deterministic replay/ack property seed 0x314159 case 23
+PASS future ack leaves prediction unchanged case 23
+PASS deterministic replay/ack property seed 0x314159 case 24
+PASS future ack leaves prediction unchanged case 24
+PASS deterministic replay/ack property seed 0x314159 case 25
+PASS future ack leaves prediction unchanged case 25
+PASS deterministic replay/ack property seed 0x314159 case 26
+PASS future ack leaves prediction unchanged case 26
+PASS deterministic replay/ack property seed 0x314159 case 27
+PASS future ack leaves prediction unchanged case 27
+PASS deterministic replay/ack property seed 0x314159 case 28
+PASS future ack leaves prediction unchanged case 28
+PASS deterministic replay/ack property seed 0x314159 case 29
+PASS future ack leaves prediction unchanged case 29
+PASS deterministic replay/ack property seed 0x314159 case 30
+PASS future ack leaves prediction unchanged case 30
+PASS deterministic replay/ack property seed 0x314159 case 31
+PASS future ack leaves prediction unchanged case 31
+PASS deterministic replay/ack property seed 0x314159 case 32
+PASS future ack leaves prediction unchanged case 32
+PASS deterministic replay/ack property seed 0x314159 case 33
+PASS future ack leaves prediction unchanged case 33
+PASS deterministic replay/ack property seed 0x314159 case 34
+PASS future ack leaves prediction unchanged case 34
+PASS deterministic replay/ack property seed 0x314159 case 35
+PASS future ack leaves prediction unchanged case 35
+PASS deterministic replay/ack property seed 0x314159 case 36
+PASS future ack leaves prediction unchanged case 36
+PASS deterministic replay/ack property seed 0x314159 case 37
+PASS future ack leaves prediction unchanged case 37
+PASS deterministic replay/ack property seed 0x314159 case 38
+PASS future ack leaves prediction unchanged case 38
+PASS deterministic replay/ack property seed 0x314159 case 39
+PASS future ack leaves prediction unchanged case 39
+PASS deterministic replay/ack property seed 0x314159 case 40
+PASS future ack leaves prediction unchanged case 40
+PASS deterministic replay/ack property seed 0x314159 case 41
+PASS future ack leaves prediction unchanged case 41
+PASS deterministic replay/ack property seed 0x314159 case 42
+PASS future ack leaves prediction unchanged case 42
+PASS deterministic replay/ack property seed 0x314159 case 43
+PASS future ack leaves prediction unchanged case 43
+PASS deterministic replay/ack property seed 0x314159 case 44
+PASS future ack leaves prediction unchanged case 44
+PASS deterministic replay/ack property seed 0x314159 case 45
+PASS future ack leaves prediction unchanged case 45
+PASS deterministic replay/ack property seed 0x314159 case 46
+PASS future ack leaves prediction unchanged case 46
+PASS deterministic replay/ack property seed 0x314159 case 47
+PASS future ack leaves prediction unchanged case 47
+PASS deterministic replay/ack property seed 0x314159 case 48
+PASS future ack leaves prediction unchanged case 48
+PASS deterministic replay/ack property seed 0x314159 case 49
+PASS future ack leaves prediction unchanged case 49
+PASS deterministic replay/ack property seed 0x314159 case 50
+PASS future ack leaves prediction unchanged case 50
+PASS deterministic replay/ack property seed 0x314159 case 51
+PASS future ack leaves prediction unchanged case 51
+PASS deterministic replay/ack property seed 0x314159 case 52
+PASS future ack leaves prediction unchanged case 52
+PASS deterministic replay/ack property seed 0x314159 case 53
+PASS future ack leaves prediction unchanged case 53
+PASS deterministic replay/ack property seed 0x314159 case 54
+PASS future ack leaves prediction unchanged case 54
+PASS deterministic replay/ack property seed 0x314159 case 55
+PASS future ack leaves prediction unchanged case 55
+PASS deterministic replay/ack property seed 0x314159 case 56
+PASS future ack leaves prediction unchanged case 56
+PASS deterministic replay/ack property seed 0x314159 case 57
+PASS future ack leaves prediction unchanged case 57
+PASS deterministic replay/ack property seed 0x314159 case 58
+PASS future ack leaves prediction unchanged case 58
+PASS deterministic replay/ack property seed 0x314159 case 59
+PASS future ack leaves prediction unchanged case 59
+PASS deterministic replay/ack property seed 0x314159 case 60
+PASS future ack leaves prediction unchanged case 60
+PASS deterministic replay/ack property seed 0x314159 case 61
+PASS future ack leaves prediction unchanged case 61
+PASS deterministic replay/ack property seed 0x314159 case 62
+PASS future ack leaves prediction unchanged case 62
+PASS deterministic replay/ack property seed 0x314159 case 63
+PASS future ack leaves prediction unchanged case 63
+PASS deterministic replay/ack property seed 0x314159 case 64
+PASS future ack leaves prediction unchanged case 64
+PASS deterministic replay/ack property seed 0x314159 case 65
+PASS future ack leaves prediction unchanged case 65
+PASS deterministic replay/ack property seed 0x314159 case 66
+PASS future ack leaves prediction unchanged case 66
+PASS deterministic replay/ack property seed 0x314159 case 67
+PASS future ack leaves prediction unchanged case 67
+PASS deterministic replay/ack property seed 0x314159 case 68
+PASS future ack leaves prediction unchanged case 68
+PASS deterministic replay/ack property seed 0x314159 case 69
+PASS future ack leaves prediction unchanged case 69
+PASS deterministic replay/ack property seed 0x314159 case 70
+PASS future ack leaves prediction unchanged case 70
+PASS deterministic replay/ack property seed 0x314159 case 71
+PASS future ack leaves prediction unchanged case 71
+PASS deterministic replay/ack property seed 0x314159 case 72
+PASS future ack leaves prediction unchanged case 72
+PASS deterministic replay/ack property seed 0x314159 case 73
+PASS future ack leaves prediction unchanged case 73
+PASS deterministic replay/ack property seed 0x314159 case 74
+PASS future ack leaves prediction unchanged case 74
+PASS deterministic replay/ack property seed 0x314159 case 75
+PASS future ack leaves prediction unchanged case 75
+PASS deterministic replay/ack property seed 0x314159 case 76
+PASS future ack leaves prediction unchanged case 76
+PASS deterministic replay/ack property seed 0x314159 case 77
+PASS future ack leaves prediction unchanged case 77
+PASS deterministic replay/ack property seed 0x314159 case 78
+PASS future ack leaves prediction unchanged case 78
+PASS deterministic replay/ack property seed 0x314159 case 79
+PASS future ack leaves prediction unchanged case 79
+PASS deterministic replay/ack property seed 0x314159 case 80
+PASS future ack leaves prediction unchanged case 80
+PASS deterministic replay/ack property seed 0x314159 case 81
+PASS future ack leaves prediction unchanged case 81
+PASS deterministic replay/ack property seed 0x314159 case 82
+PASS future ack leaves prediction unchanged case 82
+PASS deterministic replay/ack property seed 0x314159 case 83
+PASS future ack leaves prediction unchanged case 83
+PASS deterministic replay/ack property seed 0x314159 case 84
+PASS future ack leaves prediction unchanged case 84
+PASS deterministic replay/ack property seed 0x314159 case 85
+PASS future ack leaves prediction unchanged case 85
+PASS deterministic replay/ack property seed 0x314159 case 86
+PASS future ack leaves prediction unchanged case 86
+PASS deterministic replay/ack property seed 0x314159 case 87
+PASS future ack leaves prediction unchanged case 87
+PASS deterministic replay/ack property seed 0x314159 case 88
+PASS future ack leaves prediction unchanged case 88
+PASS deterministic replay/ack property seed 0x314159 case 89
+PASS future ack leaves prediction unchanged case 89
+PASS deterministic replay/ack property seed 0x314159 case 90
+PASS future ack leaves prediction unchanged case 90
+PASS deterministic replay/ack property seed 0x314159 case 91
+PASS future ack leaves prediction unchanged case 91
+PASS deterministic replay/ack property seed 0x314159 case 92
+PASS future ack leaves prediction unchanged case 92
+PASS deterministic replay/ack property seed 0x314159 case 93
+PASS future ack leaves prediction unchanged case 93
+PASS deterministic replay/ack property seed 0x314159 case 94
+PASS future ack leaves prediction unchanged case 94
+PASS deterministic replay/ack property seed 0x314159 case 95
+PASS future ack leaves prediction unchanged case 95
+PASS deterministic replay/ack property seed 0x314159 case 96
+PASS future ack leaves prediction unchanged case 96
+PASS deterministic replay/ack property seed 0x314159 case 97
+PASS future ack leaves prediction unchanged case 97
+PASS deterministic replay/ack property seed 0x314159 case 98
+PASS future ack leaves prediction unchanged case 98
+PASS deterministic replay/ack property seed 0x314159 case 99
+PASS future ack leaves prediction unchanged case 99
+PASS deterministic replay/ack property seed 0x314159 case 100
+PASS future ack leaves prediction unchanged case 100
+PASS deterministic replay/ack property seed 0x314159 case 101
+PASS future ack leaves prediction unchanged case 101
+PASS deterministic replay/ack property seed 0x314159 case 102
+PASS future ack leaves prediction unchanged case 102
+PASS deterministic replay/ack property seed 0x314159 case 103
+PASS future ack leaves prediction unchanged case 103
+PASS deterministic replay/ack property seed 0x314159 case 104
+PASS future ack leaves prediction unchanged case 104
+PASS deterministic replay/ack property seed 0x314159 case 105
+PASS future ack leaves prediction unchanged case 105
+PASS deterministic replay/ack property seed 0x314159 case 106
+PASS future ack leaves prediction unchanged case 106
+PASS deterministic replay/ack property seed 0x314159 case 107
+PASS future ack leaves prediction unchanged case 107
+PASS deterministic replay/ack property seed 0x314159 case 108
+PASS future ack leaves prediction unchanged case 108
+PASS deterministic replay/ack property seed 0x314159 case 109
+PASS future ack leaves prediction unchanged case 109
+PASS deterministic replay/ack property seed 0x314159 case 110
+PASS future ack leaves prediction unchanged case 110
+PASS deterministic replay/ack property seed 0x314159 case 111
+PASS future ack leaves prediction unchanged case 111
+PASS deterministic replay/ack property seed 0x314159 case 112
+PASS future ack leaves prediction unchanged case 112
+PASS deterministic replay/ack property seed 0x314159 case 113
+PASS future ack leaves prediction unchanged case 113
+PASS deterministic replay/ack property seed 0x314159 case 114
+PASS future ack leaves prediction unchanged case 114
+PASS deterministic replay/ack property seed 0x314159 case 115
+PASS future ack leaves prediction unchanged case 115
+PASS deterministic replay/ack property seed 0x314159 case 116
+PASS future ack leaves prediction unchanged case 116
+PASS deterministic replay/ack property seed 0x314159 case 117
+PASS future ack leaves prediction unchanged case 117
+PASS deterministic replay/ack property seed 0x314159 case 118
+PASS future ack leaves prediction unchanged case 118
+PASS deterministic replay/ack property seed 0x314159 case 119
+PASS future ack leaves prediction unchanged case 119
+PASS deterministic replay/ack property seed 0x314159 case 120
+PASS future ack leaves prediction unchanged case 120
+PASS deterministic replay/ack property seed 0x314159 case 121
+PASS future ack leaves prediction unchanged case 121
+PASS deterministic replay/ack property seed 0x314159 case 122
+PASS future ack leaves prediction unchanged case 122
+PASS deterministic replay/ack property seed 0x314159 case 123
+PASS future ack leaves prediction unchanged case 123
+PASS deterministic replay/ack property seed 0x314159 case 124
+PASS future ack leaves prediction unchanged case 124
+PASS deterministic replay/ack property seed 0x314159 case 125
+PASS future ack leaves prediction unchanged case 125
+PASS deterministic replay/ack property seed 0x314159 case 126
+PASS future ack leaves prediction unchanged case 126
+PASS deterministic replay/ack property seed 0x314159 case 127
+PASS future ack leaves prediction unchanged case 127
+PASS rejected negative ack in future spawn cannot erase pending replay
+PASS orphan world end cannot enable prediction
+PASS duplicate voxel offset rejected atomically
+PASS wrong match cannot finish world
+PASS valid complete world accepted
+PASS post-end body cannot corrupt complete world
+PASS truncated spawn event fails closed instead of escaping Unity update
+PASS first-spawn ack accepted
+PASS respawn flushes prediction and waits for state
+PASS respawn initial state must resume flight; persisted server ack deadlocks
+PASS total 266 source-derived adversarial assertions; no Unity/hardware claim
+PASS 28 native station assertions (synthetic presentation/security cases, not player acceptance)
+PASS recorded station replay: 90 server frames, 1 receipts, 11 books, 4 service clients
+PASS 1000 original JS samples, mappings and lifecycle resets
+HUD readout/heading/gauge checks passed (pure core, not a rendered player test).
+16 source-executed browser cases + 8 unknown-state controls; mismatches=0

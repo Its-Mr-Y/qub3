@@ -1,5 +1,7 @@
 # Current native validation continuation — December12
 
+[Cockpit/account/collection build4 evidence](evidence/cockpit-collection/REPORT.md): original124-mesh cockpit/five native projections, actual signup-to-WebSocket, server-log-gated Journey previews,300s cockpit/reconnect, all45 voxel art models, all5 PCM tracks and extracted Linux package tested. Source `d3bde63`, draft PR31; still not full game/visual/hardware/Windows/console acceptance. Source-only checks are distinguished from actual player results in the report.
+
 [Station services report](evidence/station-services/REPORT.md) supersedes the older blockers below for Linux Editor/player availability, Hub station transactions and default keyboard/controller mapping. Protocol1.2, source-derived service catalog, actual disposable economic transactions,156-frame recording and native screen/button/reconnect acceptance are now implemented/tested. Full feature/UI/art parity, real peripherals/hardware GPU/latency, Windows player and consoles are NOT accepted. The historical measurements and failed attempts below retain their original date/scope; do not read their old “no Linux build” wording as current status.
 
 # Native validation — December 11, 2026
