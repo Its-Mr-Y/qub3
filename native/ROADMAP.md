@@ -21,6 +21,8 @@ Protocol 1.1 now supports server-validated gear/docking/takeoff; 1.0 and legacy 
 
 Current actor source `8de5b47` ([report](evidence/actor-fidelity/REPORT.md), draft PR36) preserves the prior input/settings/cockpit/station checkpoints. Actual Linux build, original-source actor all14/zero skips, seven Hub player regressions and fresh Haven roundtrip/recovery passed; frame/profile receipts identify software rendering and hardware limits. These passes do not check off all features below. Windows module and physical platform gates remain open.
 
+Current combat source `18bc287` ([report](evidence/combat/REPORT.md), draft PR37) adds explicit1.4 native fire intent, received pooled weapon visuals, accepted weapon telemetry and server-countdown overlay. Actual Linux15-phase mouse/trigger input→ACK→ordinary Drift flight→own server laser/kinetic emission→same-pilot reconnect and all seven Hub regressions passed, with471 frozen Unity inputs unchanged. This is not hit/damage/death/all-weapon/target/skills/SFX or full combat acceptance.
+
 ## Full game parity — remain on authoritative Node server
 
 1. **Account/service hardening:** account creation/recovery/name flows in native UI; approved production endpoint/HTTPS/WSS and trust policy, durable session handling through each platform's secure credential storage (never plaintext cookies/passwords), force sign-out and ban coverage, account/pilot linking/recovery, protocol migration and rollout/rollback compatibility. No existing player migration should occur before recovery tests and separate authorization.
