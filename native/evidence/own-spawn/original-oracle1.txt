@@ -1,0 +1,12 @@
+PASS exact original addShip uses info.sp (shared.newShip and real Three math)
+PASS original addShip missing sp defaults 0, not invented native provenance
+PASS original higher-sp m is rejected until sp sets P.spawnN
+PASS original same-sp m accepted; dead or non-match m rejected
+PASS original stale and duplicate own sp unconditionally resets pending/out and regresses spawn
+PASS original matching-sp negative ACK still applies pose (native guard intentionally differs)
+PASS original onSnap no spawn field; own row leaves spawn and pose unchanged
+PASS current native protocol 1.3 flight includes free; actorSnapshot appends maxima not spawn
+SUMMARY 8 original-source tests passed; art/DOM noops, no browser, replay not exercised
+(node:543814) [THREE_CJS_DEPRECATED] DeprecationWarning: `require("three")` is deprecated and will be removed.
+Replace `const THREE = require("three")` with `import * as THREE from "three"`.
+(Use `node --trace-deprecation ...` to show where the warning was created)

@@ -250,3 +250,9 @@ actor identity without letting stale spawn events regress it. See the
 [bounded lifecycle contract](parity/OWN-SPAWN-CONTRACT.md). This is metadata-only:
 it does not enable targeting, change Node authority, resurrect pilots, or prove
 actual death/respawn or full feature parity.
+
+[Own-spawn Linux checkpoint](evidence/own-spawn/REPORT.md) records the actual build,
+ten original and two extracted gameplay/recovery runs, all-supported-minor Core
+checks, runnable archive, software-GPU profiles and the retained independent
+extracted PCM refusal. Full native parity, real death/respawn and physical/platform
+acceptance remain incomplete; a functional player exit does not pass every gate.

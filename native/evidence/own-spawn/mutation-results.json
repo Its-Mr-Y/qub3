@@ -1,0 +1,61 @@
+{
+  "scope": "Copied output-only current all27Core and shipping test sources, no actual-source changes; compiled semantic controls, not Unity player acceptance",
+  "variants": [
+    {
+      "variant": "baseline",
+      "compileExitCode": 0,
+      "runtimeExitCode": 1,
+      "expectedRuntimeExitCode": 1,
+      "gameSha256": "cdf4a5243cc4ea42cc65deb8318fe3a350836262face3a678ec0d78a8bf17661"
+    },
+    {
+      "variant": "omit-self-m-bind",
+      "compileExitCode": 0,
+      "runtimeExitCode": 1,
+      "expectedRuntimeExitCode": 1,
+      "gameSha256": "bc4ade1c2238a635f5cbbfab7b24b6757992bb5de97fe6975268e97f5efcee7f"
+    },
+    {
+      "variant": "early-own-event-scope",
+      "compileExitCode": 0,
+      "runtimeExitCode": 1,
+      "expectedRuntimeExitCode": 1,
+      "gameSha256": "5c917c99134a2a5bd44d374c6b7e2ca6e06b8cf9b2d5a1c7017a6500051579b0"
+    },
+    {
+      "variant": "bypass-actor-reference",
+      "compileExitCode": 0,
+      "runtimeExitCode": 1,
+      "expectedRuntimeExitCode": 1,
+      "gameSha256": "9d816b0715df9fed29a45a07c080c2574198cb743c089f99da8ce69542b637b1"
+    },
+    {
+      "variant": "bypass-world-reference",
+      "compileExitCode": 0,
+      "runtimeExitCode": 1,
+      "expectedRuntimeExitCode": 1,
+      "gameSha256": "446a5c158e77f6dd2504b30db54a547c7c9ae492cd4c32131ef54e9b25b93965"
+    },
+    {
+      "variant": "omit-rem-registration-clear",
+      "compileExitCode": 0,
+      "runtimeExitCode": 1,
+      "expectedRuntimeExitCode": 1,
+      "gameSha256": "02373a442989ae7b595be6ef4014a19dc2b3ef6c7dce90fe9c96ebe538700b66"
+    },
+    {
+      "variant": "omit-own-event-bind",
+      "compileExitCode": 0,
+      "runtimeExitCode": 1,
+      "expectedRuntimeExitCode": 1,
+      "gameSha256": "0022aafbdaa59d4e68e02bb558e6f4d1eab4d5528e16acf1b3183677e51fa3ee"
+    },
+    {
+      "variant": "final-positive",
+      "compileExitCode": 0,
+      "runtimeExitCode": 0,
+      "expectedRuntimeExitCode": 0,
+      "gameSha256": "bf8a4e187723f64aa72379408358f80a3db1c05e18d9c1e354bcf5162ad0c7c0"
+    }
+  ]
+}

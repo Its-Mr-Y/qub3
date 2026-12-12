@@ -1,0 +1,2 @@
+PASS OwnSpawnChecks: 18451 assertions, 100 scenarios, 1776 admitted steps, 1776 serialized inputs
+Actual installed all-Core sources; controlled offline frames, not Unity/server/browser/player acceptance.

@@ -1,0 +1,25 @@
+{
+  "compiledRuntimeSourceCommit": "2ae2ab0a22f991977680dabb5349cc9a37279e13",
+  "expandedTestCommit": "aeb3a76ca05632db5820505d6777a7a29756f57b",
+  "draftPR": 43,
+  "fullParity": false,
+  "runtimeGameSha256": "bf8a4e187723f64aa72379408358f80a3db1c05e18d9c1e354bcf5162ad0c7c0",
+  "directCoreChecks": 18451,
+  "offlineCases": 100,
+  "admittedSteps": 1776,
+  "serializedInputs": 1776,
+  "supportedMinors": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "originalPlayerRunsPassed": 10,
+  "extractedGameplayPlayerRunsPassed": 2,
+  "originalIndependentPcmPassed": true,
+  "extractedIndependentPcmPassed": false,
+  "noAudioGuardChange": true,
+  "all499UnityInputsUnchanged": true,
+  "physicalAcceptance": false,
+  "consolesAccepted": false
+}

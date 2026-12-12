@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "reason": "own received laser and kinetic yielded isolated Unity source callback PCM",
+  "source": "combat-only AudioSource child OnAudioFilterRead, gain stage unspecified",
+  "ownReceivedBeam": 6,
+  "ownReceivedBolt": 1,
+  "ownStartedBeam": 6,
+  "ownStartedBolt": 1,
+  "pristineLaserSources": 6,
+  "pristineKineticSources": 1,
+  "laser": {
+    "starts": 6,
+    "callbackBlocks": 110,
+    "frames": 112640,
+    "nonzeroFrames": 37428,
+    "nonfiniteFrames": 0,
+    "meanAbsFilterInput": 0.000766862588778409
+  },
+  "kinetic": {
+    "starts": 1,
+    "callbackBlocks": 3,
+    "frames": 3072,
+    "nonzeroFrames": 3068,
+    "nonfiniteFrames": 0,
+    "meanAbsFilterInput": 0.022587857747395832
+  },
+  "unity": "6000.0.62f1",
+  "outputSampleRate": 48000,
+  "sourceVolumeOrBusGainMeasured": false,
+  "audioListenerMixerSpeakerMeasured": false,
+  "browserBitIdentical": false
+}
