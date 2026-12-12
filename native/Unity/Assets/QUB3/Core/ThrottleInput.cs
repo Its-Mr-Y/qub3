@@ -24,6 +24,38 @@ namespace Qub3.Native
             StopUntilMs = 0;
         }
 
+        // Original _partC wheel listener: one step per delivered wheel event, not
+        // proportional to delta magnitude. Host passes match/P/!released eligibility;
+        // an overlay alone is not a browser wheel gate. This does not cancel a hold.
+        // NaN follows JS Math.sign/clamp and remains NaN until Update or Reset.
+        public void AdjustWheel(double deltaY, bool match, bool hasPlayer, bool released)
+        {
+            if (!match || !hasPlayer || released)
+                return;
+            double sign =
+                double.IsNaN(deltaY) ? double.NaN
+                : deltaY > 0 ? 1
+                : deltaY < 0 ? -1
+                : 0;
+            Throttle = Clamp(Throttle - sign * .1, -.45, 1);
+        }
+
+        // Only the wheel composer may replace throttle; never touch hold timers or direction.
+        internal void ApplyWheelTranslation(
+            int steps,
+            double lower,
+            double upper,
+            bool constantMap,
+            double value,
+            bool isNaN
+        )
+        {
+            Throttle =
+                double.IsNaN(Throttle) || isNaN ? double.NaN
+                : constantMap ? value
+                : Clamp(Throttle + steps * .1, lower, upper);
+        }
+
         public bool Update(
             double dtSeconds,
             double nowMs,
@@ -90,7 +122,7 @@ namespace Qub3.Native
 
     // Source default bindings in public/_partC.js:ACTIONS. These plain records are
     // deliberately independent of Unity so keyboard and gamepad can be tested separately.
-    // Peripheral rebinding, padSwap and padInv are not yet implemented.
+    // Peripheral rebinding is not implemented; controller preferences use the overload below.
     public struct KeyboardFlightInput
     {
         public bool W,
@@ -144,6 +176,38 @@ namespace Qub3.Native
             Brake;
     }
 
+    // Optional local controller preferences. Construct at the local input boundary, never
+    // from untrusted flight/network payloads. Values match the browser settings sliders.
+    public readonly struct ControllerPreferences
+    {
+        public double Deadzone { get; }
+        public double Sensitivity { get; }
+        public bool InvertPitch { get; }
+        public bool SwapSticks { get; }
+
+        public ControllerPreferences(
+            double deadzone,
+            double sensitivity,
+            bool invertPitch = false,
+            bool swapSticks = false
+        )
+        {
+            Deadzone = Bound(deadzone, .05, .35, .15);
+            Sensitivity = Bound(sensitivity, .4, 2, 1);
+            InvertPitch = invertPitch;
+            SwapSticks = swapSticks;
+        }
+
+        // default(ControllerPreferences) is intentionally not an opt-in: the original
+        // Gamepad(p) remains the default path. Use BrowserDefaults when opting in.
+        public static ControllerPreferences BrowserDefaults => new ControllerPreferences(.15, 1);
+
+        private static double Bound(double value, double min, double max, double fallback) =>
+            double.IsNaN(value) || double.IsInfinity(value)
+                ? fallback
+                : Math.Max(min, Math.Min(max, value));
+    }
+
     public static class FlightInputMap
     {
         // Original defaults: Y / View+D-pad up toggles engines;
@@ -190,6 +254,63 @@ namespace Qub3.Native
             };
         }
 
+        // The gamepad axes must be raw browser-standard order (Unity's positive-up
+        // Y axes are negated by the caller). Swap occurs BEFORE both radial deadzones,
+        // throttle, and aim, exactly as in pollPad(). Buttons do not swap.
+        // Browser G.cur/Rm is relative cursor displacement, not instantaneous camera
+        // rotation; this map exposes that normalized target using existing FlightAxes.
+        public static FlightAxes Gamepad(GamepadFlightInput p, ControllerPreferences preferences)
+        {
+            double deadzone = preferences.Deadzone;
+            double sensitivity = preferences.Sensitivity;
+            // Zero-initialized structs are not valid slider settings: use defaults.
+            if (deadzone == 0)
+                deadzone = .15;
+            if (sensitivity == 0)
+                sensitivity = 1;
+            // Preserve the original overload bit-for-bit at the browser defaults.
+            if (
+                deadzone == .15
+                && sensitivity == 1
+                && !preferences.InvertPitch
+                && !preferences.SwapSticks
+            )
+                return Gamepad(p);
+            Dead(
+                preferences.SwapSticks ? p.RightX : p.LeftX,
+                preferences.SwapSticks ? p.RightY : p.LeftY,
+                deadzone,
+                out double lx,
+                out double ly
+            );
+            Dead(
+                preferences.SwapSticks ? p.LeftX : p.RightX,
+                preferences.SwapSticks ? p.LeftY : p.RightY,
+                deadzone,
+                out double rx,
+                out double ry
+            );
+            double aimX = rx * sensitivity;
+            double aimY = ry * sensitivity * (preferences.InvertPitch ? -1 : 1);
+            double magnitude = Math.Sqrt(aimX * aimX + aimY * aimY);
+            if (magnitude > 1)
+            {
+                aimX /= magnitude;
+                aimY /= magnitude;
+            }
+            return new FlightAxes
+            {
+                Yaw = -aimX,
+                Pitch = -aimY,
+                Strafe = lx,
+                PadThrottleY = ly,
+                Lift = Axis(p.South, p.East),
+                Roll = Axis(p.LeftShoulder, p.RightShoulder),
+                Boost = p.LeftStickClick,
+                Brake = p.West,
+            };
+        }
+
         public static FlightAxes Combine(FlightAxes k, FlightAxes p) =>
             new FlightAxes
             {
@@ -211,6 +332,19 @@ namespace Qub3.Native
             (positive ? 1 : 0) - (negative ? 1 : 0);
 
         private static double Clamp(double n) => Math.Max(-1, Math.Min(1, n));
+
+        private static void Dead(double x, double y, double d, out double dx, out double dy)
+        {
+            double m = Math.Sqrt(x * x + y * y);
+            if (m < d || m == 0)
+            {
+                dx = dy = 0;
+                return;
+            }
+            double scale = Math.Pow(Math.Min(1, (m - d) / (1 - d)), 1.5) / m;
+            dx = x * scale;
+            dy = y * scale;
+        }
 
         private static void Dead(double x, double y, out double dx, out double dy)
         {

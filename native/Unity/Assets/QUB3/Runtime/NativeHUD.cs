@@ -209,8 +209,7 @@ namespace Qub3.UnityClient
 
         void Reticle(float cx, float cy)
         {
-            // Source white forward reticle, radius 15, ticks at 20..27; cursor ring is
-            // intentionally absent: native wire has no browser G.cur cursor position.
+            // Forward reticle remains source-informed; full world-projected aim/heat is incomplete.
             var p = new Vector2(cx, cy);
             Ring(p, 15, new Color(1, 1, 1, .9f));
             Stroke(new Vector2(cx - 27, cy), new Vector2(cx - 20, cy), Ink);
@@ -258,14 +257,45 @@ namespace Qub3.UnityClient
                 Label(new Rect(x + 98, y + 102, 36, 20), "m/s", dim);
                 Label(new Rect(x + 144, y + 102, 140, 20), r.Throttle, dim);
                 float right = w - 20;
-                Card(new Rect(right - 346, h - 92, 110, 72), "SKILL 1", HudReadout.Unavailable);
-                Card(new Rect(right - 228, h - 92, 110, 72), "SKILL 2", HudReadout.Unavailable);
-                Card(new Rect(right - 110, h - 92, 110, 72), "SKILL 3", HudReadout.Unavailable);
+                float skillY = (float)FlightHudGeometry.SkillTop(h, r.Hub);
+                Card(
+                    new Rect(right - 346, skillY, 110, (float)FlightHudGeometry.SkillHeight),
+                    "SKILL 1",
+                    HudReadout.Unavailable
+                );
+                Card(
+                    new Rect(right - 228, skillY, 110, (float)FlightHudGeometry.SkillHeight),
+                    "SKILL 2",
+                    HudReadout.Unavailable
+                );
+                Card(
+                    new Rect(right - 110, skillY, 110, (float)FlightHudGeometry.SkillHeight),
+                    "SKILL 3",
+                    HudReadout.Unavailable
+                );
                 // Safe Hub CSS hides .wrow. No fake weapon/shield names or heat values.
                 if (!r.Hub)
                 {
-                    Card(new Rect(right - 252, h - 126, 120, 40), "WEAPON", HudReadout.Unavailable);
-                    Card(new Rect(right - 128, h - 126, 120, 40), "SHIELD", HudReadout.Unavailable);
+                    Card(
+                        new Rect(
+                            right - 252,
+                            (float)FlightHudGeometry.WeaponTop(h),
+                            120,
+                            (float)FlightHudGeometry.WeaponHeight
+                        ),
+                        "WEAPON",
+                        HudReadout.Unavailable
+                    );
+                    Card(
+                        new Rect(
+                            right - 128,
+                            (float)FlightHudGeometry.WeaponTop(h),
+                            120,
+                            (float)FlightHudGeometry.WeaponHeight
+                        ),
+                        "SHIELD",
+                        HudReadout.Unavailable
+                    );
                 }
             }
             // Cargo is browser sector-only; Hub returns from sector and no capacity guess.
@@ -287,6 +317,29 @@ namespace Qub3.UnityClient
                 cockpit
             );
             Reticle(cx, h * .5f);
+            if (game.LocalAlive)
+            {
+                // Source G.cur is local input presentation, not a network-authority field.
+                FlightHudGeometry.Cursor(
+                    w,
+                    h,
+                    app.FlightCursorX,
+                    app.FlightCursorY,
+                    out double px,
+                    out double py,
+                    out double radius
+                );
+                Ring(new Vector2(cx, h * .5f), (float)radius, new Color(1, 1, 1, .18f), 96);
+                Ring(new Vector2((float)px, (float)py), 6, Ally, 24);
+                var cursorLine = Ally;
+                cursorLine.a = .25f;
+                Stroke(
+                    new Vector2(cx, h * .5f),
+                    new Vector2((float)px, (float)py),
+                    cursorLine,
+                    1.6f
+                );
+            }
             // Navigation and engine/gear have server-state-backed data; landinghint bottom 148px.
             string dockHint = game.Docked
                 ? (

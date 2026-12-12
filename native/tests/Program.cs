@@ -464,6 +464,20 @@ class Program
                 StationChecks.Recorded(args[1]);
                 return 0;
             }
+            if (args.Length == 2 && args[0] == "--flight-input")
+            {
+                FlightInputChecks.Run(
+                    new[] { Path.Combine(Path.GetDirectoryName(args[1]), "throttle.tsv"), args[1] }
+                );
+                return 0;
+            }
+            if (args.Length == 2 && args[0] == "--wheel-bursts")
+                return WheelBurstChecks.Run(args[1]);
+            if (args.Length == 2 && args[0] == "--wheel-input")
+            {
+                WheelChecks.Run(args[1]);
+                return 0;
+            }
             if (args.Length == 2 && args[0] == "--input")
                 return InputChecks.Run(args[1]);
             if (args.Length == 1 && args[0] == "--station")

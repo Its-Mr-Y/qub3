@@ -33,6 +33,13 @@ jobs:
       - run: node native/tools/account-carry.test.cjs
       - run: node native/tools/verify-station-recording.cjs
       - run: node native/tools/throttle-oracle.cjs --verify
+      - run: node native/tools/flight-input-oracle.cjs
+      - run: node native/tools/wheel-input-oracle.cjs
+      - run: node native/tools/wheel-burst-oracle.cjs
+      - run: dotnet build native/tests/NativeChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --flight-input native/fixtures/flight-input.tsv
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --wheel-input native/fixtures/wheel-input.tsv
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --wheel-bursts native/fixtures/wheel-bursts.tsv
       - run: node native/tools/export-service-catalog.cjs --verify
       - run: node native/tools/station-integration.cjs
       - run: node native/tools/verify-fixtures.cjs
@@ -40,19 +47,22 @@ jobs:
       - run: node native/tools/export-landing-gear.cjs --verify
       - run: node --test native/tools/summarize-profile.test.cjs native/tools/native-source-contract.test.cjs native/tools/native-spawn.test.cjs
       - run: node test-support/run.cjs --suite=native-protocol
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/movement.json
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/docking.json
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --parity native/fixtures/reverse-limit.json
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --input native/fixtures/throttle.tsv
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --station-recorded native/fixtures/recorded-station.json
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --station
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --adversarial
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --recorded native/fixtures/recorded-session.json
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --hud
-      - run: dotnet run --project native/tests/NativeChecks.csproj -- --cockpit-readouts native/fixtures/cockpit-readouts.json
-      - run: dotnet run --project native/tests/AccountChecks.csproj -- node "${{ github.workspace }}"
-      - run: dotnet run --project native/tests/AccountNegativeChecks.csproj
-      - run: dotnet run --project native/tests/LogoutAfterDispose.csproj -- node "${{ github.workspace }}"
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/movement.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/docking.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/reverse-limit.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --input native/fixtures/throttle.tsv
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station-recorded native/fixtures/recorded-station.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --adversarial
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --recorded native/fixtures/recorded-session.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --hud
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --cockpit-readouts native/fixtures/cockpit-readouts.json
+      - run: dotnet build native/tests/AccountChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/AccountChecks.dll node "${{ github.workspace }}"
+      - run: dotnet build native/tests/AccountNegativeChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/AccountNegativeChecks.dll
+      - run: dotnet build native/tests/LogoutAfterDispose.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/LogoutAfterDispose.dll node "${{ github.workspace }}"
       - run: node --test native/tools/settings-audio.test.cjs
       - run: dotnet build native/tests/EngineChecks.csproj -t:Rebuild
       - run: dotnet native/tests/bin/Debug/net8.0/EngineChecks.dll native/fixtures/engine-audio-oracle.csv

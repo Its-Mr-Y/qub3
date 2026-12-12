@@ -284,8 +284,31 @@ test('authoritative -0.45 reverse is preserved and native controls use the full 
   assert.match(input, /StopUntilMs = nowMs \+ 250/);
   assert.match(ui, /throttleInput\.Update\(/);
   assert.match(ui, /Stop = stop,/);
-  assert.match(ui, /LeftY = -left\.y/);
-  assert.match(ui, /RightY = -right\.y/); // Unity-positive-up converts to browser-positive-down.
+  // Flight axes now live in the reviewed InputSystem adapter; keep the host gate checked.
+  const runtimeInput = fs.readFileSync(
+    path.join(source, 'native/Unity/Assets/QUB3/Runtime/NativeFlightInput.cs'),
+    'utf8',
+  );
+  assert.match(ui, /flightInput\.Poll\(\s*enabled,/);
+  assert.match(ui, /FlightControlsReady\s*&&\s*game\.LocalAlive/);
+  assert.match(ui, /flightInput\.ApplyWheels\(throttleInput\)/);
+  assert.match(runtimeInput, /LeftY = -left\.y/);
+  assert.match(runtimeInput, /RightY = -right\.y/); // Unity-positive-up -> browser-positive-down.
+  assert.match(runtimeInput, /InputSystem\.onEvent \+= OnInputEvent/);
+  assert.match(runtimeInput, /scroll\.ReadValueFromEvent\(inputEvent,/);
+  assert.match(runtimeInput, /ScrollYToBrowserDelta\(m\.scroll\.ReadValue\(\)\.y\)/);
+
+  // Raw browser axes must not be processed by Unity's extra stick deadzone first.
+  assert.match(runtimeInput, /leftStick\.ReadUnprocessedValue\(\)/);
+  assert.match(runtimeInput, /rightStick\.ReadUnprocessedValue\(\)/);
+  assert.doesNotMatch(runtimeInput, /(?:leftStick|rightStick)\.ReadValue\(\)/);
+  assert.doesNotMatch(ui, /FlightInputMap\.Combine\(/);
+  const removal = ui.slice(
+    ui.indexOf('if (previousPad != null && previousPad != pad)'),
+    ui.indexOf('previousPad = pad;'),
+  );
+  assert.ok(removal.includes('throttleInput.Reset()'));
+  assert.doesNotMatch(removal, /engineOff\s*=/); // hot-unplug cannot power engines on
 
   const cmd = [1, 0, 0, 0, 0, 0, -1, false, 0];
   assert.equal(wire([cmd]).inQ[0][6], -0.45);

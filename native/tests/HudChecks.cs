@@ -139,6 +139,33 @@ class HudChecks
         r = HudReadout.From(game);
         Eq(r.Cargo, "Cargo 20/20 · full, head to the station", "server cargo full");
         Near(r.CargoFill, 1, "cargo bar");
+        foreach (double height in new[] { 360d, 720d, 1080d })
+        {
+            Near(
+                FlightHudGeometry.SkillTop(height, false)
+                    + FlightHudGeometry.SkillHeight
+                    + FlightHudGeometry.RowGap,
+                FlightHudGeometry.WeaponTop(height),
+                "skill/weapon rows preserve source order and exact gap without overlap"
+            );
+            Near(
+                FlightHudGeometry.SkillTop(height, true) + FlightHudGeometry.SkillHeight,
+                height - FlightHudGeometry.Bottom,
+                "safe Hub hidden weapon row leaves skills at bottom"
+            );
+        }
+        FlightHudGeometry.Cursor(
+            1280,
+            720,
+            .5,
+            -.25,
+            out double cursorX,
+            out double cursorY,
+            out double radius
+        );
+        Near(radius, 216, "source steering cursor radius");
+        Near(cursorX, 748, "source steering cursor pixel X");
+        Near(cursorY, 306, "source steering cursor pixel Y");
         game.Playing = false;
         Eq(HudReadout.From(game) == null, true, "no flight readout without play");
         Console.WriteLine(

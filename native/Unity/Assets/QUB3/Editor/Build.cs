@@ -30,6 +30,7 @@ namespace Qub3.UnityClient.Editor
         static void Run(BuildTarget target, string relative)
         {
             FontChecks.Run();
+            NativeFlightInputChecks.Run();
             VisualChecks.Run();
             CockpitChecks.Run();
             // Reject missing sector imports, geometry, or lifecycle regressions before packaging.
