@@ -1,0 +1,35 @@
+{
+  "frame": "native-combat-own-f-kinetic.png",
+  "sha256": "1aaefae82a6c76a0932d8e535f2ed83c32bb0cb42125b78199fd82869edd18c3",
+  "size": [1280, 720],
+  "sourcePlanForVisibleArrivalAndOneGate": {
+    "x": 890,
+    "y": 130,
+    "width": 360,
+    "height": 101,
+    "priorHeight": 210
+  },
+  "strongestPanelBottomRegionEdges": [
+    {
+      "y": 231,
+      "meanAbsoluteRgbRowDifference": 29.129411764705882
+    },
+    {
+      "y": 230,
+      "meanAbsoluteRgbRowDifference": 12.285294117647059
+    },
+    {
+      "y": 273,
+      "meanAbsoluteRgbRowDifference": 2.131372549019608
+    },
+    {
+      "y": 293,
+      "meanAbsoluteRgbRowDifference": 1.8196078431372549
+    },
+    {
+      "y": 229,
+      "meanAbsoluteRgbRowDifference": 1.7676470588235293
+    }
+  ],
+  "interpretation": "Actual frame visually contains arrival and one gate. A row transition at231 matches the intended101px panel instead of prior210px. Not browser pixel-aligned parity or complete GUI/font/layout acceptance."
+}
