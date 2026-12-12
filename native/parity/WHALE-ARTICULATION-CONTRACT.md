@@ -75,9 +75,12 @@ orientation, occlusion/pixel similarity, reload/leak and acceptance.
 Integration: shipfx tested commit
 `7f72ec3201c45845037bd373e01119973a9873db` changes WorldView field,
 Clear, Build, rebase and actor-loop drawing. Cherry-pick shipfx first and
-whale second; whale only replaces the old whale field, adjacent Clear teardown
-and end-of-Draw whale block, so preserve shipfx BeginFrame/Hide/Draw and
-prior-frame audio/render ordering. The existing `SectorLifecycleChecks.cs`
+whale second; whale replaces the old whale field and end-of-Draw whale block.
+Its `Clear` teardown now runs before `root` destruction, next to shipfx's
+`shipFx.Dispose` insertion: if Git reports a small overlap, retain **both**
+`shipFx?.Dispose(); shipFx = null;` and `whaleView?.Dispose(); whaleView = null;`
+before `fixedBodies.Clear()` and parent destruction. Preserve shipfx
+BeginFrame/Hide/Draw and prior-frame audio/render ordering. The existing `SectorLifecycleChecks.cs`
 editor fixture injects only `p`/`dir` (not the original server's `id`/`phase`/
 `age`/`cloud`/`portal`) yet expects a whale object. This bounded lane does
 **not** alter that lead-owned fixture or relax fail-closed admission. Lead must

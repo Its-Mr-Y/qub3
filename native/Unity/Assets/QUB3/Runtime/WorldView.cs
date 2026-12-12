@@ -116,6 +116,8 @@ namespace Qub3.UnityClient
             combatView = null;
             shipFx?.Dispose();
             shipFx = null;
+            whaleView?.Dispose(); // Hide/release owned VFX before Edit-mode parent destruction.
+            whaleView = null;
             fixedBodies.Clear();
             if (root)
             {
@@ -133,8 +135,6 @@ namespace Qub3.UnityClient
             ships.Clear();
             boundActors.Clear();
             combatAudioDrawSpawns.Clear();
-            whaleView?.Dispose();
-            whaleView = null;
             hubMotion = null;
             motion = null;
             sectorView = null;
