@@ -71,6 +71,11 @@ namespace Qub3.Native
         public long DownloadVoxelIntegersReceived => downloadVoxelIntegersReceived;
         // -1 means undeclared, not an invented zero-size download.
         public int DownloadVoxelIntegersExpected => downloadVoxelIntegersExpected;
+        // Accepted strict begin declaration, not the observed Bodies.Count.
+        int declaredBodyCount = -1;
+        public int DeclaredBodyCount => declaredBodyCount;
+        // Conservative same-thread read/epoch-attempt identity; not a mutation counter.
+        public object ChangeWitness { get; private set; } = new object();
         public JArray Clouds = new JArray();
 
         readonly SectorWorldBudget budget = new SectorWorldBudget();
@@ -81,6 +86,8 @@ namespace Qub3.Native
         public void BeginSectorEpoch(long worldEpoch, int matchId)
         {
             if (!StrictSector) return;
+            ChangeWitness = new object();
+            declaredBodyCount = -1;
             if (expectedMid >= 0) Edits.Clear();
             budget.Reset();
             Edits.Begin(worldEpoch, matchId);
@@ -125,6 +132,12 @@ namespace Qub3.Native
 
         public void Read(JObject m)
         {
+            // Rejected reads can leave partial assembly/budget work: invalidate
+            // conservatively without changing existing validation/exception order.
+            ChangeWitness = new object();
+            if (m != null && m["begin"] != null
+                && (m["begin"].Type != JTokenType.Boolean || (bool)m["begin"]))
+                declaredBodyCount = -1;
             if (StrictSector)
             {
                 Integer(m["mid"]);
@@ -188,6 +201,7 @@ namespace Qub3.Native
                 TorusRadius = (double)m["torus"]["R"];
                 TorusTube = (double)m["torus"]["r"];
                 Gates = (JArray)m["gates"];
+                if (StrictSector) declaredBodyCount = Integer(m["bodyCount"]);
                 return;
             }
             if (!begun || Ready)

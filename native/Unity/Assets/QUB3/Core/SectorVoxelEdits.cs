@@ -86,6 +86,7 @@ namespace Qub3.Native
                     throw owner.Fail("Voxel occupancy was mutated outside authoritative edit helper");
                 if (wasRemoved == removed)
                     return false;
+                owner.ChangeWitness = new object();
                 if (removed)
                 {
                     solid.Remove(cell);
@@ -147,6 +148,8 @@ namespace Qub3.Native
         long lastEpoch;
         bool active;
 
+        // Same-thread identity for authoritative transitions, including direct Apply.
+        public object ChangeWitness { get; private set; } = new object();
         public long WorldEpoch { get; private set; }
         public int MatchId { get; private set; }
         public bool Ready { get; private set; }
@@ -192,6 +195,7 @@ namespace Qub3.Native
         /// <summary>Invalidate the current world, discard pending edits and clear attached collision sets.</summary>
         public void Clear()
         {
+            ChangeWitness = new object();
             Ready = IsValid = active = false;
             foreach (var field in fields.Values)
                 field.Retire();
@@ -212,6 +216,7 @@ namespace Qub3.Native
 
         InvalidOperationException Fail(string message)
         {
+            ChangeWitness = new object();
             IsValid = Ready = false;
             pending.Clear();
             LastError = message;
@@ -269,6 +274,7 @@ namespace Qub3.Native
                     throw Fail("Pending voxel index outside authored field");
 
             var field = new Field(this, fieldId, wireBodyId, copy, index, solid);
+            ChangeWitness = new object();
             fields.Add(fieldId, field);
             wireBodies.Add(wireBodyId);
             totalCells += cells;
@@ -300,6 +306,8 @@ namespace Qub3.Native
             var key = (fieldId, cellIndex);
             if (!pending.ContainsKey(key) && pending.Count >= maxPendingEdits)
                 throw Fail("Unique pending voxel edit budget exceeded");
+            if (!pending.TryGetValue(key, out bool previous) || previous != removed)
+                ChangeWitness = new object();
             pending[key] = removed;
             return EditResult.Pending;
         }
@@ -319,6 +327,7 @@ namespace Qub3.Native
             foreach (var edit in pending)
                 if (!fields.TryGetValue(edit.Key.fieldId, out Field field) || edit.Key.cellIndex >= field.CellCount)
                     throw Fail("Initial mined state references unknown field/index");
+            ChangeWitness = new object();
             foreach (var edit in pending)
                 fields[edit.Key.fieldId].SetRemoved(edit.Key.cellIndex, edit.Value);
             pending.Clear();
