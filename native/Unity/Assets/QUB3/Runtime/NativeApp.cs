@@ -921,7 +921,13 @@ namespace Qub3.UnityClient
                 && (stationUI == null || !stationUI.Open);
             // Same captured unrounded frame clock as WorldView; interpolation precedes
             // every admitted Step. Never acquire or send a target through an overlay.
-            if (nativeTargetingRequested && game.CombatFireSupported && enabled)
+            // Source HUD clock is separate from the existing .1s-capped flight dt.
+            // A zero raw frame advances lock by .016; invalid negative/nonfinite
+            // host time cannot grant local lock or transmit a retained target.
+            double targetFrameSeconds = 0;
+            bool targetingFrame = nativeTargetingRequested && game.CombatFireSupported && enabled
+                && TargetFrameClock.TrySeconds(Time.unscaledDeltaTime, out targetFrameSeconds);
+            if (targetingFrame)
                 targetAdapter.CaptureAfterPump(++targetFrameNumber, remoteFrameSeconds);
             else
                 targetAdapter?.Suspend();
@@ -1088,8 +1094,8 @@ namespace Qub3.UnityClient
                         accumulator -= Flight.Step;
                     }
                 }
-                if (targetAdapter != null && enabled && game.CombatFireSupported)
-                    targetAdapter.CompleteAfterSteps(targetFrameNumber, dt);
+                if (targetingFrame)
+                    targetAdapter.CompleteAfterSteps(targetFrameNumber, targetFrameSeconds);
             }
             catch (Exception e)
             {

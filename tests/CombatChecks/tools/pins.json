@@ -49,7 +49,7 @@
   "native/Unity/Assets/QUB3/Core/AimLeadModel.cs": "0dd913ec0f624fa42eeccbc0c847dc302ec0fc992724c8a91ce5fad467bd512d",
   "native/Unity/Assets/QUB3/Core/KnownTargetCombatFacts.cs": "c51dba1db9539adec379bd1a1dbdbbb411373165f85d876de5571394d43c2234",
   "native/Unity/Assets/QUB3/Core/ProposedBrowserTargetFacts.cs": "22acd7abba43cfd5df5b22118b9fa6e047f2ab73d449b7b309db5e247dcc5afc",
-  "native/Unity/Assets/QUB3/Core/ProposedTargetAdapter.cs": "353442bc9325de94d719ced9b4bea6180d79754104a82f187e3039793f29e765",
+  "native/Unity/Assets/QUB3/Core/ProposedTargetAdapter.cs": "db14dcdc056e1c75947c55108324b7b8b929563b6a129136bdc2e860c271a4f5",
   "native/Unity/Assets/QUB3/Core/ProposedTargetCombatFacts.cs": "c6be92b3cfa4d554d508334e0dfeb6e82e8bcfaa1b642ee70f745de169e59123",
   "native/Unity/Assets/QUB3/Core/SourceCombatCatalog.cs": "788a86b2e1a4a70fc2dc795e39b89d7e58223de117599777685d4eb27f052509",
   "native/Unity/Assets/QUB3/Core/TargetPolicy.cs": "d5cab694926627b66296621dac0431b2992c7ec7662e7aeb15f202d25fac5087"

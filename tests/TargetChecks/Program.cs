@@ -65,6 +65,34 @@ static class Program
         policy.AdvanceLock(self,1);
         Need(policy.Locked==null && !policy.LockInputsKnown,"unknown hull never grants lock");
     }
+    static void ClockBoundaries(string output)
+    {
+        var clock=new JArray();
+        foreach(double raw in new[]{0d,.001,.016,.05,.08,1d})
+        {
+            Need(TargetFrameClock.TrySeconds(raw,out var dt),"finite source HUD frame clock admitted");
+            double expected=raw==0?.016:Math.Min(.05,raw);
+            Need(Math.Abs(dt-expected)<1e-12,"source lock clock "+raw);
+            clock.Add(new JObject{["rawSeconds"]=raw,["lockSeconds"]=dt});
+        }
+        foreach(double invalid in new[]{-.01,double.NaN,double.PositiveInfinity,double.NegativeInfinity})
+            Need(!TargetFrameClock.TrySeconds(invalid,out var dt) && dt==0,
+                "invalid host clock withholds target advancement");
+        var self=new LocalTargetInput{Position=new V3(),Rotation=Q4.Identity,Team=0,
+            Alive=true,Hull="fighter",Slot0Range=500,Slot1Range=500,LockX=1};
+        var other=new TargetActor{Id=9,Team=1,Alive=true,EngineOff=false,Cloaked=false,
+            Flare=false,PositionKnown=true,Position=new V3(0,0,-100),Hull="fighter"};
+        var policy=new TargetPolicy();policy.Pick(self,new[]{other},false);
+        TargetFrameClock.TrySeconds(.08,out double longFrame);
+        policy.AdvanceLock(self,longFrame);
+        Need(Math.Abs(policy.Elapsed-.05)<1e-12,"80ms actual local lock progresses source .05, not flight .08");
+        TargetFrameClock.TrySeconds(0,out double zeroFrame);
+        policy.AdvanceLock(self,zeroFrame);
+        Need(Math.Abs(policy.Elapsed-.066)<1e-12,"zero-step zero-raw lock progresses source fallback .016");
+        Need(!TargetFrameClock.TrySeconds(-.01,out _)
+            && Math.Abs(policy.Elapsed-.066)<1e-12,"negative raw clock never regresses or grants lock");
+        File.WriteAllText(Path.ChangeExtension(output,".clock.json"),clock.ToString());
+    }
     static void MainRun(string output)
     {
         using var session=new Session("http://127.0.0.1:1",4){Connected=true,Generation=1};
@@ -83,6 +111,7 @@ static class Program
             ["be"]=1,["bcd"]=0,["thr"]=0,["eo"]=false,["sk"]=new JArray(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0),["nativeFlight"]=Flight()},1.5);
         Need(g.CombatFireSupported && g.LocalAlive && g.Playing && g.World.Ready,"actual admitted own match");
         PolicyBoundaries();
+        ClockBoundaries(output);
         Need(!ProposedTargetCombatFacts.TryResolve(g,out _,out var strict) && strict.Contains("lock-x"),"strict accepted lockX absent: "+strict);
         Need(ProposedBrowserTargetFacts.TryResolve(g,out var browser,out var reason) && browser.LockX==1,
             "explicit browser-local undefined||1 fallback "+reason);
@@ -157,7 +186,9 @@ static class Program
         // No fixed step: browser still advances lock and recomputes projected lead after all steps.
         Pump(session,g,null,5.21);g.CaptureTetherOwnerFrame(5.21);
         target.CaptureAfterPump(62,5.21);
-        var empty=target.CompleteAfterSteps(62,.02);
+        Need(TargetFrameClock.TrySeconds(0,out var emptyFrameDt) && emptyFrameDt==.016,
+            "zero-raw actual Game frame uses source HUD fallback");
+        var empty=target.CompleteAfterSteps(62,emptyFrameDt);
         Need(empty.AcceptedSteps==0 && empty.SelectedId==9 && empty.LockedId==9
             && empty.LeadPosition.HasValue && target.CurrentSelectedForWire()==0,
             "zero-step lock/HUD continues, but no new command may send an old id");

@@ -10,6 +10,7 @@ const root = path.resolve(__dirname, '../../..');
 for (const [p, pin] of Object.entries({
   'shared.js': '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa',
   'public/_partB.js': 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31',
+  'public/_partC.js': '7788879635121674a217fc6fcf5298be6b06864a286bff7e09efbd22b041da9a',
 }))
   assert.equal(
     crypto
@@ -111,6 +112,14 @@ for (let i = 0; i < rows.length; i++) {
   const lead = S.leadPt(s, t, S.pspd(s, 0), new T.Vector3());
   vec(lead.toArray(), f.lead, `frame${i} after step lead`);
 }
+const sourceClock = fs.readFileSync(path.join(root, 'public/_partC.js'), 'utf8');
+const clockExpression = sourceClock.match(/dt = Math\.min\(0\.05, raw \/ 1000\) \|\| 0\.016;/);
+assert(clockExpression, 'original browser frame clock expression unchanged');
+const browserClock = new Function('raw', 'let ' + clockExpression[0] + 'return dt;');
+const coreClock = JSON.parse(fs.readFileSync(process.argv[2].replace(/\.json$/, '.clock.json'), 'utf8'));
+for (const row of coreClock)
+  near(browserClock(row.rawSeconds * 1000), row.lockSeconds, 'source RAF lock delta ' + row.rawSeconds);
+eq(coreClock.length, 6, 'source clock positive/zero boundary samples');
 const facts = JSON.parse(fs.readFileSync(process.argv[2].replace(/\.json$/, '.facts.json'), 'utf8'));
 for (const x of facts) {
   const owner = { lo: { hull: x.hull, wep: x.primary, wep2: x.secondary }, sgT: x.siege };

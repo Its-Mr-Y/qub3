@@ -6,6 +6,20 @@ using Qub3.TargetAssist.Proposal;
 
 namespace Qub3.Native.ProposedTargetAdapter
 {
+    // Browser RAF frame(now): Math.min(0.05, raw / 1000) || 0.016.
+    // Unity provides raw unscaled SECONDS, not the separately capped flight dt.
+    public static class TargetFrameClock
+    {
+        public static bool TrySeconds(double rawUnscaledSeconds, out double lockSeconds)
+        {
+            lockSeconds=0;
+            if (double.IsNaN(rawUnscaledSeconds) || double.IsInfinity(rawUnscaledSeconds)
+                || rawUnscaledSeconds<0) return false; // Invalid host clock, not a lock grant.
+            lockSeconds=rawUnscaledSeconds==0 ? .016 : Math.Min(.05,rawUnscaledSeconds);
+            return true;
+        }
+    }
+
     public sealed class AdvisoryResult
     {
         public readonly long Frame;

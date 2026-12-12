@@ -14,6 +14,7 @@ mutants=[
  ('no-steering-assist','ProposedTargetAdapter.cs','command.Yaw=aim.Yaw; command.Pitch=aim.Pitch;','command.Yaw=0; command.Pitch=0;','actual wire includes source assisted steering'),
  ('early-lock-threshold','TargetPolicy.cs','LockSeconds = .9','LockSeconds = .8','frame0 progress'),
  ('same-pump-off-ignored','Game.cs','AdvisoryRemoteEngineOff?.Invoke(ship);','{}','engine off invalidates same-Pump lock before a new pick'),
+ ('flight-cap-as-lock-clock','ProposedTargetAdapter.cs','Math.Min(.05,rawUnscaledSeconds)','Math.Min(.1,rawUnscaledSeconds)','source lock clock 0.08'),
 ]
 positive={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in core.glob('*.cs')}
 results=[]
