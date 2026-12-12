@@ -65,21 +65,22 @@ namespace Qub3.UnityClient
                 alignment = TextAnchor.MiddleLeft,
                 clipping = TextClipping.Clip,
             };
+            NativeFonts.Apply(text, NativeFonts.Face.OxaniumSemiBold);
             text.normal.textColor = Ink;
             dim = new GUIStyle(text) { fontSize = 12 };
             dim.normal.textColor = Muted;
-            number = new GUIStyle(text)
-            {
-                fontSize = 14,
-                alignment = TextAnchor.MiddleRight,
-                fontStyle = FontStyle.Bold,
-            };
-            big = new GUIStyle(text) { fontSize = 30, fontStyle = FontStyle.Bold };
-            center = new GUIStyle(text)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold,
-            };
+            number = NativeFonts.Apply(
+                new GUIStyle(text) { fontSize = 14, alignment = TextAnchor.MiddleRight },
+                NativeFonts.Face.OxaniumExtraBold
+            );
+            big = NativeFonts.Apply(
+                new GUIStyle(text) { fontSize = 30 },
+                NativeFonts.Face.OxaniumExtraBold
+            );
+            center = NativeFonts.Apply(
+                new GUIStyle(text) { alignment = TextAnchor.MiddleCenter },
+                NativeFonts.Face.OxaniumExtraBold
+            );
             tiny = new GUIStyle(center) { fontSize = 11 };
             tiny.normal.textColor = Muted;
         }
@@ -107,7 +108,7 @@ namespace Qub3.UnityClient
 
         static void Label(Rect r, string value, GUIStyle style)
         {
-            GUI.Label(r, value ?? "", style);
+            GUI.Label(r, value ?? "", NativeFonts.ForText(style, value));
         }
 
         void Gauge(float x, float y, string name, string value, double fraction, Color color)

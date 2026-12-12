@@ -29,6 +29,7 @@ namespace Qub3.UnityClient.Editor
 
         static void Run(BuildTarget target, string relative)
         {
+            FontChecks.Run();
             VisualChecks.Run();
             CockpitChecks.Run();
             // No web view, Electron, browser runtime or hosted game page is included.

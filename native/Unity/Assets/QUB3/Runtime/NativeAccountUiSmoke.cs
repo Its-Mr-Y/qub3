@@ -10,6 +10,21 @@ namespace Qub3.UnityClient
     // Renders actual native forms and exercises server validation, without creating an account.
     public sealed class NativeAccountUiSmoke : MonoBehaviour
     {
+        // A deferred CaptureScreenshot followed by the next form switch records the
+        // wrong form. Call only after WaitForEndOfFrame and copy pixels synchronously.
+        static void CaptureFrame(string path)
+        {
+            var image = ScreenCapture.CaptureScreenshotAsTexture();
+            try
+            {
+                File.WriteAllBytes(path, image.EncodeToPNG());
+            }
+            finally
+            {
+                Destroy(image);
+            }
+        }
+
         IEnumerator Start()
         {
             var app = GetComponent<NativeApp>();
@@ -30,7 +45,8 @@ namespace Qub3.UnityClient
             {
                 forms.Switch(form);
                 yield return new WaitForSecondsRealtime(.5f);
-                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "account-" + form + ".png"));
+                yield return new WaitForEndOfFrame();
+                CaptureFrame(Path.Combine(dir, "account-" + form + ".png"));
                 cases.Add(form.ToString());
             }
             forms.Switch(NativeAccountUI.Form.Signup);
@@ -43,7 +59,8 @@ namespace Qub3.UnityClient
             while (app.AccountBusyForSmoke && Time.realtimeSinceStartupAsDouble - start < 15)
                 yield return null;
             yield return new WaitForSecondsRealtime(.5f);
-            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "account-signup-error.png"));
+            yield return new WaitForEndOfFrame();
+            CaptureFrame(Path.Combine(dir, "account-signup-error.png"));
             bool passed =
                 !app.AccountBusyForSmoke
                 && app.CurrentGame == null

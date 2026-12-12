@@ -553,12 +553,22 @@ namespace Qub3.UnityClient
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { fontSize = 16 };
+                NativeFonts.Apply(label, NativeFonts.Face.ChakraRegular);
                 label.normal.textColor = new Color(.87f, .94f, .94f);
-                title = new GUIStyle(label) { fontSize = 32, fontStyle = FontStyle.Bold };
+                title = NativeFonts.Apply(
+                    new GUIStyle(label) { fontSize = 32 },
+                    NativeFonts.Face.OxaniumExtraBold
+                );
                 small = new GUIStyle(label) { fontSize = 13 };
                 small.normal.textColor = Muted;
-                button = new GUIStyle(GUI.skin.button) { fontSize = 16, fixedHeight = 36 };
-                field = new GUIStyle(GUI.skin.textField) { fontSize = 18, fixedHeight = 34 };
+                button = NativeFonts.Apply(
+                    new GUIStyle(GUI.skin.button) { fontSize = 16, fixedHeight = 36 },
+                    NativeFonts.Face.ChakraSemiBold
+                );
+                field = NativeFonts.Apply(
+                    new GUIStyle(GUI.skin.textField) { fontSize = 18, fixedHeight = 34 },
+                    NativeFonts.Face.ChakraRegular
+                );
             }
             if (game == null)
             {
@@ -574,7 +584,7 @@ namespace Qub3.UnityClient
                 GUILayout.Label("Native client · development branch", small);
                 GUILayout.Label("Server", small);
                 GUI.enabled = !busy;
-                endpoint = GUILayout.TextField(endpoint, field);
+                endpoint = GUILayout.TextField(endpoint, NativeFonts.ForText(field, endpoint));
                 GUI.enabled = true;
                 accountScroll = GUILayout.BeginScrollView(accountScroll);
                 accounts.Draw(
@@ -599,7 +609,7 @@ namespace Qub3.UnityClient
             if (!IsOverlayOpen)
                 view.Labels(game);
             if (!string.IsNullOrEmpty(error))
-                GUI.Label(new Rect(30, 140, 900, 40), error, label);
+                GUI.Label(new Rect(30, 140, 900, 40), error, NativeFonts.ForText(label, error));
             if (stationUI != null && stationUI.Open)
                 return;
             if (menu || game.Fatal)
@@ -611,7 +621,12 @@ namespace Qub3.UnityClient
                 GUILayout.Label(game.Fatal ? "CONNECTION CLOSED" : "FLIGHT MENU", title);
                 GUILayout.Label(
                     game.Fatal ? game.Note : "Online simulation continues while this menu is open.",
-                    small
+                    NativeFonts.ForText(
+                        small,
+                        game.Fatal
+                            ? game.Note
+                            : "Online simulation continues while this menu is open."
+                    )
                 );
                 menuScroll = GUILayout.BeginScrollView(menuScroll);
                 if (!game.Fatal && GUILayout.Button("RESUME", button))

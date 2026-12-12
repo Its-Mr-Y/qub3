@@ -46,9 +46,24 @@ namespace Qub3.UnityClient
         {
             if (fieldStyle == null)
             {
-                fieldStyle = new GUIStyle(GUI.skin.textField) { fontSize = 18, fixedHeight = 34 };
-                buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = 16, fixedHeight = 36 };
-                smallStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
+                fieldStyle = NativeFonts.Apply(
+                    new GUIStyle(GUI.skin.textField) { fontSize = 18, fixedHeight = 34 },
+                    NativeFonts.Face.ChakraRegular
+                );
+                buttonStyle = NativeFonts.Apply(
+                    new GUIStyle(GUI.skin.button) { fontSize = 16, fixedHeight = 36 },
+                    NativeFonts.Face.ChakraSemiBold
+                );
+                smallStyle = NativeFonts.Apply(
+                    new GUIStyle(GUI.skin.label)
+                    {
+                        fontSize = 13,
+                        wordWrap = true,
+                        margin = new RectOffset(4, 4, 8, 3),
+                        padding = new RectOffset(0, 0, 2, 2),
+                    },
+                    NativeFonts.Face.ChakraRegular
+                );
             }
             bool priorEnabled = GUI.enabled;
             // Freeze both the active form and inputs until the current request completes.
@@ -80,9 +95,20 @@ namespace Qub3.UnityClient
             if (Current == Form.Password)
             {
                 GUILayout.Label("Current password", smallStyle);
-                OldPassword = GUILayout.PasswordField(OldPassword, '*', fieldStyle);
-                GUILayout.Label("New password (8–200 characters)", smallStyle);
-                Password = GUILayout.PasswordField(Password, '*', fieldStyle);
+                OldPassword = GUILayout.PasswordField(
+                    OldPassword,
+                    '*',
+                    NativeFonts.ForText(fieldStyle, "*")
+                );
+                GUILayout.Label(
+                    "New password (8–200 characters)",
+                    NativeFonts.ForText(smallStyle, "New password (8–200 characters)")
+                );
+                Password = GUILayout.PasswordField(
+                    Password,
+                    '*',
+                    NativeFonts.ForText(fieldStyle, "*")
+                );
             }
             else
             {
@@ -92,18 +118,30 @@ namespace Qub3.UnityClient
                         "Tester password (required unless tester gate cookie exists)",
                         smallStyle
                     );
-                    Invite = GUILayout.PasswordField(Invite, '*', fieldStyle);
+                    Invite = GUILayout.PasswordField(
+                        Invite,
+                        '*',
+                        NativeFonts.ForText(fieldStyle, "*")
+                    );
                 }
                 GUILayout.Label("Username", smallStyle);
-                User = GUILayout.TextField(User, fieldStyle);
+                User = GUILayout.TextField(User, NativeFonts.ForText(fieldStyle, User));
                 GUILayout.Label("Password", smallStyle);
-                Password = GUILayout.PasswordField(Password, '*', fieldStyle);
+                Password = GUILayout.PasswordField(
+                    Password,
+                    '*',
+                    NativeFonts.ForText(fieldStyle, "*")
+                );
                 if (Current == Form.Signup)
                 {
                     GUILayout.Label("Pilot name (up to 16 characters)", smallStyle);
-                    PilotName = GUILayout.TextField(PilotName, fieldStyle);
+                    PilotName = GUILayout.TextField(
+                        PilotName,
+                        NativeFonts.ForText(fieldStyle, PilotName)
+                    );
                 }
             }
+            GUILayout.Space(10);
             if (
                 GUILayout.Button(
                     busy ? "PLEASE WAIT…"
@@ -118,7 +156,10 @@ namespace Qub3.UnityClient
             if (!string.IsNullOrEmpty(Message))
                 GUILayout.Label(
                     (string.IsNullOrEmpty(Field) ? "" : "Check " + Field + ": ") + Message,
-                    smallStyle
+                    NativeFonts.ForText(
+                        smallStyle,
+                        (string.IsNullOrEmpty(Field) ? "" : "Check " + Field + ": ") + Message
+                    )
                 );
             GUILayout.Label(
                 "Keyboard text entry only; controller text entry and OS keyboard not supported.",

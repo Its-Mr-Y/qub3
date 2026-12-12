@@ -33,7 +33,14 @@ namespace Qub3.UnityClient
         int shownRevision = -1;
         readonly Dictionary<string, float> buttonY = new Dictionary<string, float>();
         bool inScroll;
-        Rect panelBounds;
+        string reveal;
+        Rect collectionImageBounds;
+        public bool CollectionPreviewVisible =>
+            collectionImageBounds.height > 0
+            && collectionImageBounds.y >= scrollViewport.y + 8 - 2
+            && collectionImageBounds.yMax <= scrollViewport.yMax - 8 + 2;
+        Rect panelBounds,
+            scrollViewport;
         Vector2 scroll;
         string filter = "",
             quantity = "1",
@@ -51,7 +58,8 @@ namespace Qub3.UnityClient
         GUIStyle title,
             text,
             small,
-            button;
+            button,
+            field;
         public string CatalogHash => (string)Catalog["hash"];
 
         public static int Level(long xp)
@@ -86,7 +94,12 @@ namespace Qub3.UnityClient
             scroll = Vector2.zero;
             focus = 0;
             focusedId = null;
+            ids.Clear();
+            frameIds.Clear();
+            activate = null;
             buttonY.Clear();
+            reveal = null;
+            collectionImageBounds = default;
             if (tab == 4)
                 RefreshBook(0);
         }
@@ -99,6 +112,7 @@ namespace Qub3.UnityClient
             focus = ids.IndexOf(id);
             focusedId = id;
             activate = id;
+            KeepFocusedVisible();
             return true;
         }
 #endif
@@ -159,13 +173,7 @@ namespace Qub3.UnityClient
                 {
                     focus = (focus + delta + ids.Count) % ids.Count;
                     focusedId = ids[focus];
-                    if (buttonY.TryGetValue(focusedId, out float y))
-                    {
-                        if (y < panelBounds.y + 150)
-                            scroll.y = Math.Max(0, scroll.y - (panelBounds.y + 150 - y));
-                        else if (y > panelBounds.yMax - 95)
-                            scroll.y += y - (panelBounds.yMax - 95);
-                    }
+                    KeepFocusedVisible();
                 }
                 if (pad.buttonSouth.wasPressedThisFrame && focusedId != null)
                     activate = focusedId;
@@ -174,6 +182,25 @@ namespace Qub3.UnityClient
                     scroll.y - pad.rightStick.ReadValue().y * Time.unscaledDeltaTime * 600
                 );
             }
+        }
+
+        // Used by physical controller navigation and development acceptance alike.
+        void KeepFocusedVisible()
+        {
+            if (focusedId != null && buttonY.TryGetValue(focusedId, out float y))
+                KeepVisible(y, 31);
+        }
+
+        void KeepVisible(float y, float height)
+        {
+            if (scrollViewport.height <= 16)
+                return;
+            float top = scrollViewport.y + 8,
+                bottom = scrollViewport.yMax - 8;
+            if (y < top)
+                scroll.y = Math.Max(0, scroll.y - (top - y));
+            else if (y + height > bottom)
+                scroll.y += y + height - bottom;
         }
 
         bool Send(JObject request) =>
@@ -223,8 +250,12 @@ namespace Qub3.UnityClient
                 GUI.color = new Color(.3f, 1, .85f);
             bool mouse =
                 width > 0
-                    ? GUILayout.Button(caption, button, GUILayout.Width(width))
-                    : GUILayout.Button(caption, button);
+                    ? GUILayout.Button(
+                        caption,
+                        NativeFonts.ForText(button, caption),
+                        GUILayout.Width(width)
+                    )
+                    : GUILayout.Button(caption, NativeFonts.ForText(button, caption));
             bool pad = activate == id && Event.current.type == EventType.Layout && ready;
             if (pad)
                 activate = null;
@@ -247,7 +278,11 @@ namespace Qub3.UnityClient
             var oldColor = GUI.color;
             if (id == focusedId)
                 GUI.color = Color.cyan;
-            bool hit = GUILayout.Button(caption, button, GUILayout.Width(width));
+            bool hit = GUILayout.Button(
+                caption,
+                NativeFonts.ForText(button, caption),
+                GUILayout.Width(width)
+            );
             if (activate == id && Event.current.type == EventType.Layout)
             {
                 activate = null;
@@ -263,7 +298,7 @@ namespace Qub3.UnityClient
         }
 
         void Label(string value, bool heading = false) =>
-            GUILayout.Label(value, heading ? title : text);
+            GUILayout.Label(value, NativeFonts.ForText(heading ? title : text, value));
 
         static long Number(JToken token) => (long?)token ?? 0;
 
@@ -308,10 +343,21 @@ namespace Qub3.UnityClient
             if (text == null)
             {
                 text = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true };
+                NativeFonts.Apply(text, NativeFonts.Face.ChakraRegular);
+                field = NativeFonts.Apply(
+                    new GUIStyle(GUI.skin.textField) { fontSize = 15 },
+                    NativeFonts.Face.ChakraRegular
+                );
                 text.normal.textColor = new Color(.84f, .94f, .95f);
                 small = new GUIStyle(text) { fontSize = 12 };
-                title = new GUIStyle(text) { fontSize = 23, fontStyle = FontStyle.Bold };
-                button = new GUIStyle(GUI.skin.button) { fontSize = 14, fixedHeight = 31 };
+                title = NativeFonts.Apply(
+                    new GUIStyle(text) { fontSize = 23 },
+                    NativeFonts.Face.OxaniumExtraBold
+                );
+                button = NativeFonts.Apply(
+                    new GUIStyle(GUI.skin.button) { fontSize = 14, fixedHeight = 31 },
+                    NativeFonts.Face.ChakraSemiBold
+                );
             }
             if (Event.current.type == EventType.Repaint)
                 frameIds.Clear();
@@ -333,7 +379,10 @@ namespace Qub3.UnityClient
             );
             GUILayout.Label(
                 "SERVER-CONFIRMED DOCK · Cargo unload and hull repair are automatic. F / B closes · pad LB/RB tabs, D-pad/A actions, right stick scroll.",
-                small
+                NativeFonts.ForText(
+                    small,
+                    "SERVER-CONFIRMED DOCK · Cargo unload and hull repair are automatic. F / B closes · pad LB/RB tabs, D-pad/A actions, right stick scroll."
+                )
             );
             RowStart();
             for (int i = 0; i < pages.Length; i++)
@@ -346,9 +395,17 @@ namespace Qub3.UnityClient
             {
                 RowStart();
                 Label("Search");
-                filter = GUILayout.TextField(filter, GUILayout.Width(220));
+                filter = GUILayout.TextField(
+                    filter,
+                    NativeFonts.ForText(field, filter),
+                    GUILayout.Width(220)
+                );
                 Label("Quantity");
-                quantity = GUILayout.TextField(quantity, GUILayout.Width(80));
+                quantity = GUILayout.TextField(
+                    quantity,
+                    NativeFonts.ForText(field, quantity),
+                    GUILayout.Width(80)
+                );
                 RowEnd();
             }
             scroll = GUILayout.BeginScrollView(scroll);
@@ -376,15 +433,31 @@ namespace Qub3.UnityClient
             }
             inScroll = false;
             GUILayout.EndScrollView();
-            GUILayout.Label(game.Station.Note, text);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var viewport = GUILayoutUtility.GetLastRect();
+                scrollViewport = new Rect(
+                    GUIUtility.GUIToScreenPoint(viewport.position),
+                    viewport.size
+                );
+            }
+            GUILayout.Label(game.Station.Note, NativeFonts.ForText(text, game.Station.Note));
             if (game.Station.PendingRequest || game.Station.PendingTrade)
                 GUILayout.Label(
                     "Waiting for authoritative response — requests are never automatically retried.",
-                    small
+                    NativeFonts.ForText(
+                        small,
+                        "Waiting for authoritative response — requests are never automatically retried."
+                    )
                 );
             GUILayout.EndArea();
             if (Event.current.type == EventType.Repaint)
             {
+                if (reveal == "collection:preview" && collectionImageBounds.height > 0)
+                {
+                    KeepVisible(collectionImageBounds.y, collectionImageBounds.height);
+                    reveal = null;
+                }
                 ids.Clear();
                 ids.AddRange(frameIds);
                 if (ids.Count > 0 && !ids.Contains(focusedId))
@@ -879,7 +952,11 @@ namespace Qub3.UnityClient
                     + " · item picker uses current search. Quantity is above. Unit price 1–1,000,000 cr."
             );
             RowStart();
-            price = GUILayout.TextField(price, GUILayout.Width(150));
+            price = GUILayout.TextField(
+                price,
+                NativeFonts.ForText(field, price),
+                GUILayout.Width(150)
+            );
             bool valid =
                 Units(out var count)
                 && int.TryParse(
@@ -1000,17 +1077,27 @@ namespace Qub3.UnityClient
                             + " logged"
                         : "Undiscovered · silhouette"
                 );
+                float imageSize =
+                    scrollViewport.height > 16
+                        ? Mathf.Clamp(scrollViewport.height - 16, 64, 220)
+                        : 220;
                 var image = GUILayoutUtility.GetRect(
-                    220,
-                    220,
-                    GUILayout.Width(220),
-                    GUILayout.Height(220)
+                    imageSize,
+                    imageSize,
+                    GUILayout.Width(imageSize),
+                    GUILayout.Height(imageSize)
                 );
                 if (
                     Event.current.type == EventType.Repaint
                     && collectionPreview.PreviewTexture != null
                 )
+                {
                     GUI.DrawTexture(image, collectionPreview.PreviewTexture, ScaleMode.ScaleToFit);
+                    collectionImageBounds = new Rect(
+                        GUIUtility.GUIToScreenPoint(image.position),
+                        image.size
+                    );
+                }
                 RowStart();
                 if (Click("collection:orbitLeft", "Rotate left", true, 120))
                     collectionPreview.Rotate(-30);
@@ -1034,7 +1121,10 @@ namespace Qub3.UnityClient
                         285
                     )
                 )
+                {
                     collectionPreview.Show(fish, catches > 0);
+                    reveal = "collection:preview";
+                }
             }
             Label("Progression", true);
             Label(

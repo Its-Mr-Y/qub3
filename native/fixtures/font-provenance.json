@@ -1,0 +1,40 @@
+{
+  "source": "public/_head.html and public/_cockpit.js in frozen lead checkout; downloaded from pinned public upstream sources, no alterations",
+  "files": [
+    {
+      "file": "Unity/Assets/Resources/Cockpit/ChakraPetch-Regular.ttf",
+      "sha256": "98fcd638baa5c81ff0316b7538ce330ee3b23b1302726de3526d5933a8ecf986",
+      "url": "https://raw.githubusercontent.com/google/fonts/4febb7aee8aa924ee197e5d6e47365ea4bbb1426/ofl/chakrapetch/ChakraPetch-Regular.ttf"
+    },
+    {
+      "file": "Unity/Assets/Resources/Cockpit/ChakraPetch-Medium.ttf",
+      "sha256": "d480f4f97405fac3600652e2e14fd0b14339031c0af4da11582994878f04d919",
+      "url": "https://raw.githubusercontent.com/google/fonts/4febb7aee8aa924ee197e5d6e47365ea4bbb1426/ofl/chakrapetch/ChakraPetch-Medium.ttf"
+    },
+    {
+      "file": "Unity/Assets/Resources/Cockpit/ChakraPetch-SemiBold.ttf",
+      "sha256": "45264de3204ddbd5fb3e14a2402acd5c630d16650ae5fc221d2c52da46a6734b",
+      "url": "https://raw.githubusercontent.com/google/fonts/4febb7aee8aa924ee197e5d6e47365ea4bbb1426/ofl/chakrapetch/ChakraPetch-SemiBold.ttf"
+    },
+    {
+      "file": "Unity/Assets/Resources/Cockpit/Oxanium-SemiBold.ttf",
+      "sha256": "e2d77ec4ee67b0152166adf5d6393360550a012c2066e0d4589053e14a733cdc",
+      "url": "https://raw.githubusercontent.com/sevmeyer/oxanium/a8f39e0c71186190027a093e9001459410192d1e/fonts/ttf/Oxanium-SemiBold.ttf"
+    },
+    {
+      "file": "Unity/Assets/Resources/Cockpit/Oxanium-ExtraBold.ttf",
+      "sha256": "ee2b56aa6a69d113c7bdf4cdf297bd752869674210860ce166b0b10fe0c926c6",
+      "url": "https://raw.githubusercontent.com/sevmeyer/oxanium/a8f39e0c71186190027a093e9001459410192d1e/fonts/ttf/Oxanium-ExtraBold.ttf"
+    },
+    {
+      "file": "Unity/Assets/StreamingAssets/FontLicenses/ChakraPetch-OFL.txt",
+      "sha256": "13831d02389d917d22fcfa6c79f98f8acbf61d230add0e73a4d4dc5f3bfb9e56",
+      "url": "https://raw.githubusercontent.com/google/fonts/4febb7aee8aa924ee197e5d6e47365ea4bbb1426/ofl/chakrapetch/OFL.txt"
+    },
+    {
+      "file": "Unity/Assets/StreamingAssets/FontLicenses/Oxanium-OFL.txt",
+      "sha256": "fe17c0f2581d71b4e1ea7e636e7f4877c29223e11bb1dd1a871e8c3f2a86336b",
+      "url": "https://raw.githubusercontent.com/sevmeyer/oxanium/a8f39e0c71186190027a093e9001459410192d1e/OFL.txt"
+    }
+  ]
+}

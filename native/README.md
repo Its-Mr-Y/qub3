@@ -8,6 +8,7 @@
 - Previous docking checkpoint: `dev/native-hub-docking-20261211`, [stacked draft PR #29](https://github.com/Its-Mr-Y/qub3/pull/29) on the visual checkpoint. Protocol 1.1 adds native gear/docking/takeoff without enabling unported station transactions. See [docking evidence](evidence/hub-docking/REPORT.md).
 - Current continuation: `dev/native-station-services-20261212`, code `9ac3bf9`, [stacked draft PR30](https://github.com/Its-Mr-Y/qub3/pull/30), based on docking checkpoint `8ebc867` (not merged/deployed). Additive protocol1.2 `hub-services` with exact catalog fingerprint; native Flight deck/Hangar/Workshop/Vault/Exchange/Journey screens and server transactions. [Station evidence](evidence/station-services/REPORT.md) and [source contract](parity/STATION-CONTRACT.md). No full UI/art/feature-parity claim.
 - Active cockpit continuation: `dev/native-cockpit-hud-20261212`, stacked on the station checkpoint. Original closed cockpit/console and five native projected readout textures, source-informed flight HUD, native signup/help/password-change, all36 voxel species+9 junk and real Journey collection preview. [Bounded source contract and tests](parity/COCKPIT-COLLECTION-CONTRACT.md); [actual build4 player/profile/package evidence](evidence/cockpit-collection/REPORT.md). Source `d3bde63`, [draft PR31](https://github.com/Its-Mr-Y/qub3/pull/31),300s cockpit soak and extracted195-file Linux package accepted within the report’s scope. Full game/visual parity remains incomplete; separate sector work is not accepted here.
+- Typography continuation: `dev/native-typography-20261212`, stacked on27dc728b/PR31. Five pinned original OFL font faces, native form spacing and measured Journey-preview/controller scrolling; [bounded typography contract](parity/TYPOGRAPHY-CONTRACT.md). Separate sector work is still not accepted in this branch.
 - Node remains authoritative. No save/account migration, production access, main merge, deployment, Steam upload or console upload.
 - Native connections are intentionally **loopback-only** in `Session.cs`; real auth uses the existing account login/logout API. Native server negotiation is disabled unless `QUB3_NATIVE=1`. Neither of these development guards should be removed as part of packaging.
 
@@ -38,6 +39,7 @@ node native/tools/local-server.cjs 18092
 # In a second shell, from the repository root:
 node native/tools/verify-original-art.cjs
 node native/tools/export-original-audio.cjs --verify
+node native/tools/verify-native-fonts.cjs
 unity-editor -batchmode -nographics -quit -projectPath "$PWD/native/Unity" \
   -executeMethod Qub3.UnityClient.Editor.SoundtrackBuild.Linux -qub3Profile \
   -logFile /tmp/qub3-linux-build.log
@@ -92,7 +94,7 @@ For a development profiling player, add `-qub3Profile` to the build command and 
 | Left Shift boost, X brake; Z native-only neutral shortcut                  | L3 boost, X brake                                                           |
 | Y engine toggle                                                            | View held + D-pad up engine toggle                                          |
 | N landing gear (protocol1.1+)                                              | View held + D-pad down landing gear                                         |
-| V chase/first-person camera (cockpit shell incomplete)                     | R3 camera                                                                   |
+| V chase/first-person camera (original voxel shell + five native projections)                     | R3 camera                                                                   |
 | Esc flight menu, R native-only reconnect shortcut                          | Start flight menu                                                           |
 | F opens/closes docked Hub services (protocol1.2 + catalog match)           | Y opens services, B closes, LB/RB tabs, D-pad/A actions, right stick scroll |
 

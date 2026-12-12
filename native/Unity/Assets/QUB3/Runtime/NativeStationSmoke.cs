@@ -321,9 +321,14 @@ namespace Qub3.UnityClient
                     preview.SelectedId != id
                     || !preview.HasSubject
                     || preview.PreviewTexture == null
+                    || !ui.CollectionPreviewVisible
                     || now - collectionSince < .5
                 )
                     return false;
+                Assert(
+                    ui.CollectionPreviewVisible,
+                    "selected collection image is fully inside native scroll viewport"
+                );
                 bool known = collectionPhase == 1;
                 Assert(
                     N(app.CurrentGame.Station.Profile["flog"]?[id]) == (known ? 1 : 0),
@@ -351,13 +356,20 @@ namespace Qub3.UnityClient
                     collectionPhase = 2;
                     return false;
                 }
-                ui.ShowPage(0);
+                // Hold this form through the deferred full-frame capture.
                 collectionPhase = 4;
                 collectionSince = now;
                 return false;
             }
             if (now - collectionSince < .25)
                 return false;
+            if (collectionPhase == 4)
+            {
+                ui.ShowPage(0);
+                collectionPhase = 5;
+                collectionSince = now;
+                return false;
+            }
             Assert(
                 preview.SelectedId == null
                     && preview.PreviewTexture == null

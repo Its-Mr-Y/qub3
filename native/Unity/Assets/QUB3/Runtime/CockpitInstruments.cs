@@ -72,8 +72,8 @@ namespace Qub3.UnityClient
         Shader flat;
         JObject catalog;
 
-        // If an imported licensed Chakra Petch 500 font is present in Resources/Cockpit,
-        // it is used; absent that, LegacyRuntime.ttf is an explicitly documented fallback.
+        // Chakra Petch 500 is an optional, pinned OFL asset in Resources/Cockpit;
+        // missing assets and unsupported glyphs retain the builtin fallback.
         public void Initialize(NativeApp owner, Font fontOverride = null)
         {
             if (initialized)
@@ -82,9 +82,7 @@ namespace Qub3.UnityClient
             font =
                 fontOverride != null
                     ? fontOverride
-                    : Resources.Load<Font>("Cockpit/ChakraPetch-Medium");
-            if (font == null)
-                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                    : NativeFonts.Get(NativeFonts.Face.ChakraMedium);
             if (font == null)
                 throw new InvalidOperationException(
                     "Cockpit instruments require an imported or Unity builtin Font"
@@ -240,7 +238,14 @@ namespace Qub3.UnityClient
             // TextMesh uses 0.1 world unit per font pixel. Panels use one world unit per canvas pixel.
             label.characterSize = size / 10f;
             label.color = color;
-            label.text = value ?? "—";
+            string display = value ?? "—";
+            Font face = NativeFonts.ForText(font, display);
+            if (label.font != face)
+            {
+                label.font = face;
+                label.GetComponent<MeshRenderer>().sharedMaterial = face.material;
+            }
+            label.text = display;
             label.gameObject.SetActive(true);
         }
 
@@ -279,14 +284,15 @@ namespace Qub3.UnityClient
         }
 
         // Conservative word-width estimator. The native font must be requested before querying
-        // dynamic glyph metrics; no browser canvas and no frame-by-frame texture uploads.
+        // dynamic glyph metrics; native atlas generation is owned by Unity, not a browser canvas.
         float Measure(string value, int size)
         {
-            font.RequestCharactersInTexture(value, 100);
+            Font face = NativeFonts.ForText(font, value);
+            face.RequestCharactersInTexture(value, 100);
             float width = 0;
             foreach (char ch in value)
             {
-                if (font.GetCharacterInfo(ch, out var info, 100))
+                if (face.GetCharacterInfo(ch, out var info, 100))
                     width += info.advance * size / 100f;
                 else
                     width += size * .62f;
@@ -294,31 +300,39 @@ namespace Qub3.UnityClient
             return width;
         }
 
-        float Wrap(Panel p, string value, float y, int size, Color color, int maxLines = 10)
+        // Share word wrapping with size selection, as the original canvas does. Like the
+        // browser, an unbroken overlong word remains on one line (the RT clips at its edge).
+        List<string> WrappedLines(string value, int size)
         {
             var words = (value ?? "—").Split(
-                new[] { ' ', '\n', '\t' },
+                new[] { ' ', '\n', '\r', '\t' },
                 StringSplitOptions.RemoveEmptyEntries
             );
+            var lines = new List<string>();
             string line = "";
-            int lines = 0;
             foreach (string word in words)
             {
                 string next = line.Length == 0 ? word : line + " " + word;
                 if (line.Length > 0 && Measure(next, size) > Width - 64)
                 {
-                    Text(p, line, 32, y + lines * size * 1.35f, size, color);
-                    lines++;
-                    if (lines >= maxLines)
-                        return y + lines * size * 1.35f;
+                    lines.Add(line);
                     line = word;
                 }
                 else
                     line = next;
             }
             if (line.Length > 0)
-                Text(p, line, 32, y + lines++ * size * 1.35f, size, color);
-            return y + lines * size * 1.35f;
+                lines.Add(line);
+            return lines;
+        }
+
+        float Wrap(Panel p, string value, float y, int size, Color color, int maxLines = 10)
+        {
+            var lines = WrappedLines(value, size);
+            int count = Math.Min(lines.Count, maxLines);
+            for (int i = 0; i < count; i++)
+                Text(p, lines[i], 32, y + i * size * 1.35f, size, color);
+            return y + count * size * 1.35f;
         }
 
         void Bar(Panel p, string label, string display, float fraction, int y, Color color)
@@ -339,10 +353,7 @@ namespace Qub3.UnityClient
                 int size = 29;
                 for (; size > 20; size--)
                 {
-                    int lines = Math.Max(
-                        1,
-                        (int)Math.Ceiling(Measure(r.QuestText, size) / (Width - 64))
-                    );
+                    int lines = Math.Max(1, WrappedLines(r.QuestText, size).Count);
                     if (y + (lines - 1) * size * 1.35f < h - 52)
                         break;
                 }
