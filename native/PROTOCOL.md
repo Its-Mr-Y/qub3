@@ -10,7 +10,7 @@ This is an **additive, opt-in contract** over the reviewed browser protocol, not
    { "t": "hello", "protocol": { "name": "qub3-native", "major": 1, "minor": 2 } }
    ```
 3. Preview must be enabled server-side with `QUB3_NATIVE=1`. Unsupported or malformed versions receive `{t:"refused",kind:"protocol",msg:...}` and close 4003. Native negotiation additionally requires a real account, even if guest testing is allowed. Existing account/pilot selection, bans, session revocation and replacement-window handling remain authoritative.
-4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,9);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Installed explicit6/7 add fishing/mining,8 adds social and9 adds competitive matches; the exact required inherited features must also be accepted by the client (see additive sections below). Default native requests2. New source capabilities do not imply acceptance in an older runnable build. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
+4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,11);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Installed explicit6/7 add fishing/mining,8 adds social,9 adds competitive matches,10 adds salvage and11 adds races; the exact required inherited features must also be accepted by the client (see additive sections below). Default native requests2. New source capabilities do not imply acceptance in an older runnable build. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
 5. Native checks returned name/major/minor before entering. `pid` is retained in memory: a different pilot after reconnect stops the client rather than silently starting a new pilot. Session expiry/refusal stops retries and returns control to sign-in. Passwords are not retained for automatic re-login. Native HTTP/WebSocket are restricted to loopback in this development slice. Future production enablement requires HTTPS/WSS, endpoint allow-list/review and separate authorization.
 
 ## Enter and reconnect
@@ -249,23 +249,23 @@ numeric imitation. `--native-social` opts into **exact 1.8** and inherits the
 mining/fishing/skills/combat/sector host; `--native-matches` opts into **exact
 1.9**, inherits that same actual social+mining+fishing host and enables only
 `competitive-match`. Default 1.2, browser/legacy and <=1.7 masks and request
-paths stay as before. No version 1.10 or 1.11 capability is advertised; those
-belong to independently reviewed ports. `Session.SocialWelcome` and
-`Session.CompetitiveWelcome` each require their exact version and _all_ their
-own and earlier host features, including a typed `chatDisabled` flag. Game
+paths stay as before. The followup below composes real 1.10 and 1.11 into this
+host; `Session.SocialWelcome` (8), `Session.CompetitiveWelcome` (9–11),
+and `Session.SalvageWelcome` (10–11) require _all_ inherited flags and a typed
+`chatDisabled` flag where applicable. Game
 refuses a downgraded or incomplete welcome. Never infer permission from minor
 or a caller-supplied features list without the exact accepted gate.
 
-At **1.8 and 1.9**, server `allows()` adds only the original `chat`, `pcreate`,
+At **1.8 and later through 1.11**, server `allows()` adds only the original `chat`, `pcreate`,
 `pjoin`, `pleave`, `pinvite`; see [social contract](parity/SOCIAL-CONTRACT.md).
-Only **1.9** adds `queue`, `cancel`, `practice`, `duelchallenge`, `duelaccept`,
+Only **1.9 and its 1.10/1.11 descendants** add `queue`, `cancel`, `practice`, `duelchallenge`, `duelaccept`,
 `duelcancel`. Existing `leave` is still allowed, but a 1.9 competitive leave
 needs its current server MID. Original Node owns teams, party eligibility,
 matchmaking, bots, score, hits, Elo, progression and saves. There is no `ready`
 request, fabricated result/rank, or authority migration. All older mode
 admissions and source input masks remain in force.
 
-The server adds its _own_ MID to 1.9 arena `s`/`e`/`end`, and sector identity to
+The server adds its _own_ MID to 1.9–1.11 competitive arena `s`/`e`/`end`, and sector identity to
 arena `match`/`nw.begin`, never to the browser or older native peers. Only the
 exact competitive capability can enter `tdm`, `dom`, `solo`, `duel` world chunks;
 StrictSector is still mandatory for all other worlds. The native world uses
@@ -290,3 +290,36 @@ ordinary authenticated disposable loopback flows prove bounded source paths,
 not Unity Editor/player readiness, completed timed match outcomes, organic
 hits, every mode/objective, input hardware, visual parity or release acceptance.
 See the external `matches-compose` handoff for exact receipts and open gates.
+
+## Inherited native salvage 1.10 and race 1.11 — source/Core/socket bounded
+
+`--native-salvage` requests 1.10. `--native-races` requests 1.11 and
+also installs the real native 7 mining, 8 social, 9 match and 10 salvage
+hosts. Default 1.2 and legacy browser requests keep their old masks and
+payloads. Each negotiated 1.10/1.11 welcome requires the **complete** prior
+mining/fishing, social, competitive and salvage features; 1.11 additionally
+requires `race-intent`. A minor number or one isolated feature is insufficient.
+No version 1.12 tutorial support is advertised. Server predicates are nested:
+10 salvage requires real 9 competitive/8 social/7 mining/6 fishing, and 11
+race publications require salvage and `race-intent`.
+
+In source sectors, original `wrecks`/`wk`/`wr` are display-only. The H/D-pad
+Down action honors Peachskip offers/pockets first, then requests the nearest
+eligible server wreck. Server `hackStart`/`hackEnd` alone decides the puzzle
+seed, completion, loot, cargo and persistence. Native `hack`/`hackdone`/`hackx`
+are admitted only at a current source MID/spawn in a sector with salvage
+capability; `hk`/`hkr` and native `e` carry server scope for 10/11 only.
+See [the salvage contract](parity/SALVAGE-CLIENT-CONTRACT.md).
+
+In Haven/Drift/Rim at 11, `nw.begin.raceCourse` is copied exclusively from
+already generated source `Match.track.gates` after original rock/hulk
+clearance. Exact 8/10/12 bounded rings, normals, par and source names are
+required; Hub and competitive arenas have no course. Only original server
+`race` and `rboard` publications receive `{mid,sp,sector}` for 11, after
+source results are computed; 10 and below retain old messages. Scoped Core
+publishes go/gate/end/off, leaderboard and PB to native ring/HUD and source
+center; no native message starts/completes a race or grants credits/rank.
+The server's unmodified `raceTick`/`raceDone` and persistence remain sole
+authority. Original-source oracles, all-Core checks, compiled negatives and
+an authenticated Hub-only race socket do **not** verify a completed lap or
+Unity Editor/player/GPU/physical input acceptance.

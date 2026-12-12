@@ -57,6 +57,8 @@ namespace Qub3.Native
     {
         public readonly List<Body> Bodies = new List<Body>();
         public JArray Gates = new JArray();
+        public SourceRace.Course RaceCourse;
+        public bool RaceExpected;
         public bool Ready;
         public double Bound = 3300,
             VoxelSize = 1.5,
@@ -203,6 +205,7 @@ namespace Qub3.Native
                 TorusRadius = (double)m["torus"]["R"];
                 TorusTube = (double)m["torus"]["r"];
                 Gates = (JArray)m["gates"];
+                RaceCourse = RaceExpected ? SourceRace.ReadCourse(m["raceCourse"], Sector, Bound) : null;
                 if (StrictSector) declaredBodyCount = Integer(m["bodyCount"]);
                 return;
             }

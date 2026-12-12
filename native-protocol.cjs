@@ -2,7 +2,7 @@
 'use strict';
 const NAME = 'qub3-native',
   MAJOR = 1,
-  MINOR = 9;
+  MINOR = 11;
 const catalogHash = require('node:crypto')
   .createHash('sha256')
   .update(require('node:fs').readFileSync(require('node:path').join(__dirname, 'shared.js')))
@@ -25,9 +25,18 @@ const serviceOperations = new Set([
   'license',
 ]);
 const fishingOperations = new Set(['fishx', 'fishTag', 'fishKeep', 'fishMark']);
-// Mining begins at 7; social begins at 8 and is inherited by exact 9.
+// Real mining7, social8, matches9, salvage10 and races11 inherit prior features.
 const socialOperations = new Set(['chat', 'pcreate', 'pjoin', 'pleave', 'pinvite']);
+const salvageOperations = new Set(['hack', 'hackdone', 'hackx']);
 const competitiveOperations = new Set(['queue', 'cancel', 'practice', 'duelchallenge', 'duelaccept', 'duelcancel']);
+function salvage(protocol) {
+  return (
+    competitive(protocol) &&
+    protocol.minor >= 10 &&
+    protocol.minor <= 11 &&
+    protocol.features.includes('salvage-intent')
+  );
+}
 function fishing(protocol) {
   return !!protocol && protocol.minor >= 6 && protocol.features.includes('fishing-intent');
 }
@@ -37,7 +46,8 @@ function mining(protocol) {
 function social(protocol) {
   return (
     !!protocol &&
-    (protocol.minor === 8 || protocol.minor === 9) &&
+    protocol.minor >= 8 &&
+    protocol.minor <= 11 &&
     Array.isArray(protocol.features) &&
     mining(protocol) &&
     [
@@ -55,7 +65,9 @@ function social(protocol) {
   );
 }
 function competitive(protocol) {
-  return social(protocol) && protocol.minor === 9 && protocol.features.includes('competitive-match');
+  return (
+    social(protocol) && protocol.minor >= 9 && protocol.minor <= 11 && protocol.features.includes('competitive-match')
+  );
 }
 function allows(protocol, operation) {
   if (!protocol || !Array.isArray(protocol.features)) return ['ping', 'sector', 'in', 'leave'].includes(operation);
@@ -65,7 +77,8 @@ function allows(protocol, operation) {
     (protocol.minor >= 3 && protocol.features.includes('sector-travel') && operation === 'rimok') ||
     (fishing(protocol) && fishingOperations.has(operation)) ||
     (social(protocol) && socialOperations.has(operation)) ||
-    (competitive(protocol) && competitiveOperations.has(operation))
+    (competitive(protocol) && competitiveOperations.has(operation)) ||
+    (salvage(protocol) && salvageOperations.has(operation))
   );
 }
 function negotiate(request, enabled) {
@@ -99,9 +112,25 @@ function negotiate(request, enabled) {
         ...(request.minor >= 7 ? ['mining-intent'] : []),
         ...(request.minor >= 8 ? ['sector-social'] : []),
         ...(request.minor >= 9 ? ['competitive-match'] : []),
+        ...(request.minor >= 10 ? ['salvage-intent'] : []),
+        ...(request.minor >= 11 ? ['race-intent'] : []),
       ],
     },
   };
+}
+function racePublication(protocol, match, ship, frame) {
+  if (
+    !protocol ||
+    protocol.minor !== 11 ||
+    !salvage(protocol) ||
+    !protocol.features.includes('race-intent') ||
+    !match ||
+    !ship ||
+    !['race', 'rboard'].includes(frame.t)
+  )
+    return frame;
+  // Add scope only at serialization, after original raceTick/raceBoard produced the result.
+  return { ...frame, mid: match.id, sp: ship.spawnN, sector: match.sector };
 }
 function flight(S, s, protocol) {
   const handling = s.mount ? S.mountHandling(s.lo.hull, s.mount, s.cargoUnits) : { brake: 1, turn: 1 };
@@ -164,6 +193,31 @@ function fishingAction(protocol, message, match, ship) {
       message.sp === ship.spawnN)
   );
 }
+function salvageAction(protocol, message, match, ship) {
+  if (!protocol) return true;
+  if (
+    !salvage(protocol) ||
+    !Number.isSafeInteger(message.mid) ||
+    !Number.isSafeInteger(message.sp) ||
+    message.mid !== match?.id ||
+    message.sp !== ship?.spawnN ||
+    !match?.sector ||
+    !ship?.alive
+  )
+    return false;
+  if (message.t === 'hack') return Number.isSafeInteger(message.id) && message.id >= 0;
+  if (message.t === 'hackx') return !!ship.hack;
+  if (message.t !== 'hackdone' || !ship.hack) return false;
+  const n = ship.hack.pz.w * ship.hack.pz.h;
+  return (
+    Array.isArray(message.clicks) &&
+    message.clicks.length === n &&
+    message.clicks.every(x => Number.isInteger(x) && x >= 0 && x < 4)
+  );
+}
+function salvageReceipt(protocol, match, ship, message) {
+  return salvage(protocol) ? { ...message, mid: match.id, sp: ship.spawnN } : message;
+}
 function* world(S, M, protocol) {
   const travel = protocol?.minor >= 3 && protocol.features.includes('sector-travel');
   const arena = competitive(protocol) && !M.sector && ['tdm', 'dom', 'solo', 'duel'].includes(M.mode);
@@ -186,6 +240,17 @@ function* world(S, M, protocol) {
     voxelSize: S.AST_V,
     torus: S.RING,
     gates: arena ? [] : M.gates.map(g => ({ p: g.p.toArray(), to: g.to })),
+    // The original track is cleared against rocks in Match; never synthesize rings here.
+    ...(protocol?.minor === 11 && salvage(protocol) && protocol.features.includes('race-intent') && M.track && M.sector
+      ? {
+          raceCourse: {
+            name: S.RACES[M.mode].name,
+            tag: S.RACES[M.mode].tag,
+            par: S.RACES[M.mode].par,
+            gates: M.track.gates.map(g => ({ c: g.c, n: g.n, r: g.r })),
+          },
+        }
+      : {}),
   };
   for (let id = 0; id < M.rocks.length; id++) {
     const a = M.rocks[id],
@@ -253,6 +318,10 @@ module.exports = {
   inputMask,
   fishing,
   competitive,
+  salvage,
+  salvageAction,
+  salvageReceipt,
+  racePublication,
   fishingFlags,
   miningFlags,
   fishingAction,

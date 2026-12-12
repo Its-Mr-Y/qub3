@@ -30,6 +30,7 @@ namespace Qub3.UnityClient
             || game.Fatal
             || menu
             || (socialPanel?.OwnsInput ?? false)
+            || (salvageView?.Open ?? false)
             || SettingsOpen
             || hostFailed
             || (riskPanel?.OwnsInput ?? false)
@@ -101,6 +102,8 @@ namespace Qub3.UnityClient
             nativeMatchesRequested,
             fishingToolMode,
             nativeMiningRequested,
+            nativeSalvageRequested,
+            nativeRaceRequested,
             toolMode;
         ProposedTargetAdapter targetAdapter;
         long targetFrameNumber;
@@ -115,6 +118,7 @@ namespace Qub3.UnityClient
         Task network;
         WorldView view;
         MiningView miningView;
+        NativeSalvageView salvageView;
         NativeFishingView fishingView;
         NativeSocialPanel socialPanel;
         EngineAudio sound;
@@ -198,7 +202,9 @@ namespace Qub3.UnityClient
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
             nativeTargetingRequested = Array.IndexOf(args, "--native-targeting") >= 0;
-            nativeMatchesRequested = Array.IndexOf(args, "--native-matches") >= 0;
+            nativeRaceRequested = Array.IndexOf(args, "--native-races") >= 0;
+            nativeSalvageRequested = nativeRaceRequested || Array.IndexOf(args, "--native-salvage") >= 0;
+            nativeMatchesRequested = nativeSalvageRequested || Array.IndexOf(args, "--native-matches") >= 0;
             nativeSocialRequested = nativeMatchesRequested || Array.IndexOf(args, "--native-social") >= 0;
             nativeMiningRequested = nativeSocialRequested || Array.IndexOf(args, "--native-mining") >= 0;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -212,6 +218,11 @@ namespace Qub3.UnityClient
             if (nativeFishingRequested) fishingView = gameObject.AddComponent<NativeFishingView>();
             if (nativeFishingRequested) gameObject.AddComponent<NativeFishingHUD>().Attach(this);
             if (nativeMiningRequested) miningView = gameObject.AddComponent<MiningView>();
+            if (nativeSalvageRequested)
+            {
+                salvageView = gameObject.AddComponent<NativeSalvageView>();
+                salvageView.Attach(this);
+            }
             nativeSkillsRequested = nativeFishingRequested || Array.IndexOf(args, "--native-skills") >= 0
                 || Array.IndexOf(args, "--native-skills-smoke") >= 0;
             nativeSkillsRequested |= nativeMiningRequested;
@@ -425,7 +436,7 @@ namespace Qub3.UnityClient
                 NativeSectorMetrics.Active?.BeginSession();
                 session = new Session(
                     endpoint,
-                    nativeMatchesRequested ? 9 : nativeSocialRequested ? 8 : nativeMiningRequested ? 7 : nativeFishingRequested ? 6
+                    nativeRaceRequested ? 11 : nativeSalvageRequested ? 10 : nativeMatchesRequested ? 9 : nativeSocialRequested ? 8 : nativeMiningRequested ? 7 : nativeFishingRequested ? 6
                         : nativeSkillsRequested ? 5 : nativeCombatRequested ? 4
                         : nativeSectorsRequested ? 3
                         : 2
@@ -454,6 +465,7 @@ namespace Qub3.UnityClient
                     game.NoticeIngressAccepted += noticeDiagnostics.Ingress;
 #endif
                 game.NoticeAccepted += OnNoticeAccepted;
+                game.RaceMessageAccepted += OnRaceMessageAccepted;
                 game.LeftAccepted += OnLeftAccepted;
                 if (nativeTargetingRequested)
                     targetAdapter = new ProposedTargetAdapter(game, g =>
@@ -479,7 +491,7 @@ namespace Qub3.UnityClient
                 session?.Dispose();
                 session = null;
                 if (game != null && sourceNotices != null) game.OwnRegistrationAccepted -= sourceNotices.OwnRegistration;
-                if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
+                if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.RaceMessageAccepted -= OnRaceMessageAccepted; game.LeftAccepted -= OnLeftAccepted; }
                 sourceNotices?.Retire();
                 sourceNotices = null;
                 targetAdapter?.Dispose();
@@ -565,6 +577,8 @@ namespace Qub3.UnityClient
             menu = true;
             ResetInput();
         }
+
+        void OnRaceMessageAccepted(SourceRace.Message message) => sourceNotices?.RaceMessage(message);
 
         void OnNoticeAccepted(string message, bool loss, bool match, double frameSeconds)
         {
@@ -782,7 +796,8 @@ namespace Qub3.UnityClient
             bool servicesAtFrameStart = stationUI != null && stationUI.Open;
             bool riskAtFrameStart = riskPanel != null && riskPanel.OwnsInput;
             bool menuAtFrameStart =
-                menu || servicesAtFrameStart || settingsAtFrameStart || riskAtFrameStart;
+                menu || servicesAtFrameStart || settingsAtFrameStart || riskAtFrameStart
+                || (salvageView?.Open ?? false);
             var k = Keyboard.current;
             var pad = Gamepad.current;
             if (previousPad != pad) flightInput.PadChanged();
@@ -910,6 +925,8 @@ namespace Qub3.UnityClient
             // Semantic smoke actions can close a panel too; retain ownership through that frame.
             riskInput |= riskPanel.OwnsInput;
             menuAtFrameStart |= riskInput;
+            bool hackModal = salvageView?.Open ?? false; // A source hk can be pumped this frame.
+            menuAtFrameStart |= hackModal;
             // StationUI.Update runs after this host Update. Claim its opening F/Y frame now,
             // so simultaneous throttle/gear/engine input cannot reach Game.Step first.
             if (
@@ -931,6 +948,7 @@ namespace Qub3.UnityClient
                 !servicesAtFrameStart
                 && !settingsAtFrameStart
                 && !riskInput
+                && !hackModal
                 && (
                     (k?.escapeKey.wasPressedThisFrame ?? false) // reserved physical safety exit
                     || flightInput.Pressed("menu", k, Mouse.current)
@@ -1135,6 +1153,8 @@ namespace Qub3.UnityClient
                     game.FishingRequest("fishTag", game.Fishing.OfferedTag.Value);
                 else if (game.Fishing.PocketTag.HasValue)
                     game.FishingRequest("fishMark", game.Fishing.PocketTag.Value);
+                else if (nativeSalvageRequested && game.SalvageScopeCurrent())
+                    game.TryHackWreck(); // Peachskip retains first refusal.
             }
             if (!enabled)
                 ResetInput(); // host safety neutralization, not browser blur behavior
@@ -1304,6 +1324,7 @@ namespace Qub3.UnityClient
             {
                 // Continue scheduling geometry before readiness; the draw also binds cockpit screens.
                 view.Draw(game, visual, remoteFrameSeconds); // Core uses unrounded srvNow()-130, not ShotMilliseconds.
+                if (nativeSalvageRequested) salvageView?.Draw(game, view);
                 if (nativeFishingRequested) fishingView.Draw(game, view, visual, remoteFrameSeconds);
                 if (nativeMiningRequested)
                     miningView?.Draw(game, view, visual,
@@ -1644,6 +1665,8 @@ namespace Qub3.UnityClient
                 sectorNavigation.Draw(new Rect((float)nav.Bounds.X, (float)nav.Bounds.Y,
                     (float)nav.Bounds.Width, Mathf.Max(48f, (float)nav.Bounds.Height)), navigationVisible);
             firstOuting?.DrawFlight(this, navigationVisible);
+            if (navigationVisible && game.RaceSupported && ReferenceEquals(game.Race.Track, game.World.RaceCourse))
+                SourceRaceHud.Draw(game, view, visual, Time.realtimeSinceStartupAsDouble, StationUI.Catalog);
             if (!IsOverlayOpen)
                 view.Labels(game, hud != null && hud.ProjectedCuesActive ? WorldView.ProjectedLabelsOwned
                     : hud != null ? hud.SelectedProjectedLabelId() : -1);
@@ -1821,7 +1844,7 @@ namespace Qub3.UnityClient
             // Hide the game before awaiting HTTP: no flight controls during sign-out.
             if (game != null) game.CombatSoundAccepted -= OnCombatSound;
             if (game != null && sourceNotices != null) game.OwnRegistrationAccepted -= sourceNotices.OwnRegistration;
-            if (game != null) { game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
+            if (game != null) { game.NoticeAccepted -= OnNoticeAccepted; game.RaceMessageAccepted -= OnRaceMessageAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
             sourceNotices = null;
             if (game != null) game.CombatImpactAccepted -= OnCombatImpact;
@@ -1886,7 +1909,7 @@ namespace Qub3.UnityClient
 #endif
             flightInput.Detach();
             if (game != null && sourceNotices != null) game.OwnRegistrationAccepted -= sourceNotices.OwnRegistration;
-            if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
+            if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.RaceMessageAccepted -= OnRaceMessageAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
             targetAdapter?.Dispose();
             if (game != null) game.CombatImpactAccepted -= OnCombatImpact;

@@ -23,6 +23,7 @@ namespace Qub3.UnityClient
         SectorSky sky;
         SectorClouds cloudView;
         SectorGateVisual gateView;
+        SourceRaceView raceView;
         CombatView combatView;
         ShipFxView shipFx;
         ShipSurfaceView shipSurface;
@@ -113,6 +114,8 @@ namespace Qub3.UnityClient
                 OwnedUnityResources.Release(gateView.gameObject);
             }
             gateView = null;
+            raceView?.Dispose();
+            raceView = null;
             combatView?.Dispose();
             combatView = null;
             shipSurface?.Dispose();
@@ -226,6 +229,7 @@ namespace Qub3.UnityClient
                 }
                 if (sectorName != "hub")
                     sectorView = new SectorView(world, root, sectorName);
+                raceView = new SourceRaceView(world.RaceCourse, transform, Relative);
                 gateView = SectorGateVisual.Build(transform, world.Gates,
                     new V3(OriginX, OriginY, OriginZ));
                 JArray exportedClouds;
@@ -308,11 +312,14 @@ namespace Qub3.UnityClient
                     if (fixedBody.Key) fixedBody.Key.position = Relative(fixedBody.Value);
                 sectorView?.Rebase(origin);
                 gateView?.Rebase(origin);
+                raceView?.Rebase(Relative);
                 cloudView?.Rebase(OriginX, OriginY, OriginZ);
                 shipFx?.Rebase();
             }
             Vector3 local = Relative(visualPosition);
             sectorView?.Tick(p);
+            if (game.RaceSupported && ReferenceEquals(game.World.RaceCourse, game.Race.Track))
+                raceView?.Tick(game.Race, now);
             // Browser RAF dt, distinct from remote extrapolation and host fixed-step input.
             double shipFxFrameSeconds = ShipFxRules.BrowserFrameSeconds(Time.unscaledDeltaTime);
             shipFx?.BeginFrame(shipFxFrameSeconds);

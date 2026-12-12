@@ -1054,7 +1054,11 @@ class Match {
       if (s.human && (team === undefined || s.team === team)) {
         const o2 = NATIVE.actorSnapshot(o, this.ships, s.human.native, S);
         const scoped = !this.sector && NATIVE.competitive(s.human.native) && (o.t === 's' || o.t === 'e');
-        wsSend(s.human.ws, scoped ? JSON.stringify({ ...o2, mid: this.id }) : o2 === o ? m : JSON.stringify(o2));
+        const published = o.t === 'e' && NATIVE.salvage(s.human.native) ? { ...o2, mid: this.id } : o2;
+        wsSend(
+          s.human.ws,
+          scoped ? JSON.stringify({ ...published, mid: this.id }) : published === o ? m : JSON.stringify(published),
+        );
       }
   }
   // a cloaked ship's row goes to the other team blanked out (flag 128 and no position), so a modded client can't see it
@@ -4312,7 +4316,11 @@ function chatAllowed(c) {
 }
 function send(c, o) {
   if (o.t === 'chat' && !chatAllowed(c)) return;
-  wsSend(c.ws, JSON.stringify(o));
+  const scoped =
+    (o.t === 'hk' || o.t === 'hkr') && NATIVE.salvage(c.native) && c.match && c.ship
+      ? NATIVE.salvageReceipt(c.native, c.match, c.ship, o)
+      : o;
+  wsSend(c.ws, JSON.stringify(NATIVE.racePublication(c.native, c.match, c.ship, scoped)));
 }
 const num = x => typeof x === 'number' && isFinite(x);
 const vec = (a, n) => Array.isArray(a) && a.length === n && a.every(num);
@@ -5153,10 +5161,12 @@ function handle(c, m) {
     return;
   }
   if (m.t === 'hack') {
+    if (!NATIVE.salvageAction(c.native, m, M, s)) return;
     if (M.sector && Number.isInteger(m.id)) M.hackStart(s, m.id);
     return;
   }
   if (m.t === 'hackdone') {
+    if (!NATIVE.salvageAction(c.native, m, M, s)) return;
     if (M.sector) M.hackEnd(s, Array.isArray(m.clicks) ? m.clicks.slice(0, 64) : [], null);
     return;
   }
@@ -5176,6 +5186,7 @@ function handle(c, m) {
     return;
   }
   if (m.t === 'hackx') {
+    if (!NATIVE.salvageAction(c.native, m, M, s)) return;
     if (M.sector) M.hackEnd(s, null, 'abort');
     return;
   }

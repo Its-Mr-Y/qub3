@@ -233,3 +233,47 @@ test('nine arena serialization is gated without changing sector world or legacy 
   assert.throws(() => [...N.world(S, { ...arena, mode: 'tut' }, match)], /Unknown native sector/);
   assert.throws(() => [...N.world(S, { ...arena, sector: 'invented' }, match)], /Unknown native sector/);
 });
+
+test('composed 7–11 inherits real capabilities and refuses incomplete higher hosts', () => {
+  const protocol = minor => N.negotiate({ name: N.NAME, major: 1, minor }, true).protocol;
+  const requirements = [
+    'fishing-intent',
+    'mining-intent',
+    'sector-social',
+    'competitive-match',
+    'salvage-intent',
+    'race-intent',
+  ];
+  for (const minor of [2, 6, 7, 8, 9, 10, 11]) {
+    const p = protocol(minor);
+    assert.equal(p.minor, minor);
+    for (let i = 0; i < requirements.length; ++i)
+      assert.equal(p.features.includes(requirements[i]), minor >= i + 6, `${minor}: ${requirements[i]}`);
+    assert.equal(N.allows(p, 'chat'), minor >= 8);
+    assert.equal(N.allows(p, 'queue'), minor >= 9);
+    assert.equal(N.allows(p, 'hack'), minor >= 10);
+    for (const forged of ['race', 'rboard', 'hackgrant', 'ready', 'tutorial'])
+      assert.equal(N.allows(p, forged), false, `${minor} cannot claim ${forged}`);
+  }
+  assert.equal(protocol(12).minor, 11, 'future tutorial 12 never advertised');
+  const eleven = protocol(11);
+  const match = { id: 12, sector: 'haven' },
+    ship = { spawnN: 3 };
+  const original = { t: 'race', k: 'go' };
+  assert.deepEqual(N.racePublication(eleven, match, ship, original), { ...original, mid: 12, sp: 3, sector: 'haven' });
+  for (const missing of requirements.slice(0, 5).concat(['hub-services', 'combat-fire', 'ack-replay'])) {
+    const broken = { ...eleven, features: eleven.features.filter(x => x !== missing) };
+    assert.equal(N.allows(broken, 'hack'), false, `incomplete ${missing} cannot hack`);
+    assert.equal(
+      N.racePublication(broken, match, ship, original),
+      original,
+      `incomplete ${missing} cannot publish a scoped race`,
+    );
+  }
+  const noRace = { ...eleven, features: eleven.features.filter(x => x !== 'race-intent') };
+  assert.equal(N.racePublication(noRace, match, ship, original), original);
+  assert.equal(N.salvageReceipt(protocol(9), match, ship, { t: 'hk' }).mid, undefined);
+  assert.equal(N.salvageReceipt(protocol(10), match, ship, { t: 'hk' }).mid, match.id);
+  assert.equal(N.inputMask(protocol(11)), N.inputMask(protocol(6)));
+  assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
+});

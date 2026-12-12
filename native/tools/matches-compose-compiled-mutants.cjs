@@ -20,8 +20,8 @@ const variants = [
   [
     'missing inherited social8 feature',
     'Session.cs',
-    '"mining-intent", "sector-social", "competitive-match"',
-    '"mining-intent", "competitive-match"',
+    '"mining-intent", "sector-social", "competitive-match" })',
+    '"mining-intent", "competitive-match" })',
     'missing exact9 host feature sector-social',
   ],
   [
@@ -78,13 +78,13 @@ try {
       project,
       `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><Compile Include="Core/*.cs"/><Compile Include="Checks.cs"/><PackageReference Include="Newtonsoft.Json" Version="13.0.3"/></ItemGroup></Project>`,
     );
-    const compile = spawnSync('dotnet', ['build', project, '-p:NuGetAudit=false', '-v:q'], {
+    const compile = spawnSync(process.env.DOTNET, ['build', project, '-p:NuGetAudit=false', '-v:q'], {
       cwd: stage,
       encoding: 'utf8',
       timeout: 80000,
     });
     assert.equal(compile.status, 0, `mutant must compile: ${name}\n${compile.stdout}${compile.stderr}`);
-    const outcome = spawnSync('dotnet', ['run', '--no-build', '--project', project, '--', receipt], {
+    const outcome = spawnSync(process.env.DOTNET, ['run', '--no-build', '--project', project, '--', receipt], {
       cwd: stage,
       encoding: 'utf8',
       timeout: 25000,

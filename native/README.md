@@ -306,3 +306,14 @@ hardware acceptance is implied by this source-only continuation.
 ### Isolated social and matches composition (not release/player acceptance)
 
 `--native-social` requests exact 1.8 with real fishing6+mining7; `--native-matches` requests exact 1.9 with that same full host plus the original Node competitive queue/practice/duel controls. The native menu displays only accepted server scores/results; see [composed wire and admission](PROTOCOL.md#composed-native-mining-17-social-18-and-competitive-match-19--opt-in) and [social contract](parity/SOCIAL-CONTRACT.md). Default 1.2 and older modes remain unchanged. Unity Editor/player, natural timed match outcomes, arena visuals and party grouping are not accepted by source tests.
+
+### Opt-in salvage and source race presentation (no player acceptance)
+
+`--native-salvage` (1.10) includes the actual fishing/mining/social/matches
+host and adds the original wreck/seeded puzzle client view with server-only
+outcomes; `--native-races` (1.11) inherits all of that and adds read-only
+source-authored course rings, scoped race HUD and server board. Native default
+1.2 and versions 6–9 remain supported as before. See [wire contract](PROTOCOL.md)
+and [salvage client bounds](parity/SALVAGE-CLIENT-CONTRACT.md).
+These source/Core/socket tests are not a Unity Editor/player build, natural
+racing completion, visual, hardware, reward persistence or full parity claim.

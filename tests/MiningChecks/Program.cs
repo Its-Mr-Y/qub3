@@ -42,10 +42,10 @@ static class MiningChecks
         }
         using (var session = new Session("http://127.0.0.1:18720", 7))
             Check(session.RequestedMinor == 7, "explicit mining7");
-        foreach (int version in new[] { 8, 9 })
+        foreach (int version in new[] { 8, 9, 10, 11 })
             using (var joined = new Session("http://127.0.0.1:18720", version))
                 Check(joined.RequestedMinor == version, "composed host retains mining7 for later versions");
-        foreach (int invalid in new[] { -1, 0, 1, 10, 99 })
+        foreach (int invalid in new[] { -1, 0, 1, 12, 99 })
         {
             bool refused = false;
             try { using (var session = new Session("http://127.0.0.1:18720", invalid)) { } }

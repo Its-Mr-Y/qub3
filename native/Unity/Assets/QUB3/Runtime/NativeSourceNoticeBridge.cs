@@ -258,6 +258,16 @@ namespace Qub3.UnityClient
             if (visible && Current()) view?.DrawKnown(true, width, height);
         }
 
+        // Only actual source race publications from the current sector actor may occupy
+        // the existing center slot; arenas keep their separate match result UI.
+        public void RaceMessage(SourceRace.Message message)
+        {
+            if (message != null && Current() && game.RaceSupported
+                && ReferenceEquals(game.World.RaceCourse, game.Race.Track)
+                && game.World.RaceCourse != null)
+                notices!.CenterMessage(message.Heading, message.Detail, message.Seconds);
+        }
+
         public bool TrySnapshot(out SourceNoticeSnapshot snapshot)
         {
             snapshot = null!;

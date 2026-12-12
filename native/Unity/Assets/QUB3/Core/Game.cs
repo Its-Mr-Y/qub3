@@ -98,6 +98,11 @@ namespace Qub3.Native
         public event Action<CombatImpactSoundEvent> CombatImpactAccepted;
         public readonly SkillPresentation Skills = new SkillPresentation();
         public readonly NativeFishingState Fishing = new NativeFishingState();
+        public readonly NativeSalvage Salvage = new NativeSalvage();
+        public readonly SourceRace Race = new SourceRace();
+        double raceRoundTripMilliseconds;
+        public bool RaceSupported { get; private set; }
+        public event Action<SourceRace.Message> RaceMessageAccepted;
         public readonly NativeSocial Social = new NativeSocial();
         public readonly CompetitiveMatchState Matches = new CompetitiveMatchState();
         public bool CompetitiveSupported { get; private set; }
@@ -155,6 +160,7 @@ namespace Qub3.Native
         public bool CombatFireSupported { get; private set; }
         public bool SkillRequestsSupported { get; private set; }
         public bool MiningSupported { get; private set; }
+        public bool SalvageSupported { get; private set; }
         public SkillRequestEdges.Scope SkillScope => new SkillRequestEdges.Scope(
             Generation, WorldEpoch, MatchMid, You, Predictor.Spawn);
         public string Sector = "hub";
@@ -333,6 +339,11 @@ namespace Qub3.Native
             fitted.Reset();
             SkillEdges.Clear();
             Fishing.Reset();
+            Salvage.Reset();
+            SalvageSupported = false;
+            Race.Begin(null);
+            raceRoundTripMilliseconds = 0;
+            RaceSupported = false;
             Social.Reset();
             FishingSupported = false;
             CompetitiveSupported = false;
@@ -538,7 +549,7 @@ namespace Qub3.Native
                         || p["minor"]?.Type != JTokenType.Integer
                         || (int)p["major"] != 1
                         || (int)p["minor"] < 0
-                        || (int)p["minor"] > 9
+                        || (int)p["minor"] > 11
                         || (int)p["minor"] > Session.RequestedMinor
                     )
                     {
@@ -577,7 +588,8 @@ namespace Qub3.Native
                     if (Session.RequestedMinor >= 6 && !FishingSupported)
                         throw new InvalidOperationException("Missing fishing-intent capability");
                     MiningSupported = Session.RequestedMinor >= 7 && FishingSupported
-                        && (Session.RequestedMinor == 7 ? Session.MiningWelcome(m) : Session.RequestedMinor == 8 ? Session.SocialWelcome(m) : Session.CompetitiveWelcome(m))
+                        && (Session.RequestedMinor == 7 ? Session.MiningWelcome(m) : Session.RequestedMinor == 8 ? Session.SocialWelcome(m)
+                            : Session.RequestedMinor == 9 ? Session.CompetitiveWelcome(m) : Session.SalvageWelcome(m))
                         && SectorTravelSupported && CombatFireSupported;
                     if (Session.RequestedMinor >= 7 && !MiningSupported)
                         throw new InvalidOperationException("Missing mining-intent capability");
@@ -589,14 +601,22 @@ namespace Qub3.Native
                         throw new InvalidOperationException("Missing sector-travel capability");
                     Social.Negotiate(Session.RequestedMinor >= 8 && (int)p["minor"] == Session.RequestedMinor
                         && MiningSupported && (Session.RequestedMinor == 8 ? Session.SocialWelcome(m)
-                            : Session.CompetitiveWelcome(m)), m["chatDisabled"], id);
+                            : Session.RequestedMinor == 9 ? Session.CompetitiveWelcome(m) : Session.SalvageWelcome(m)), m["chatDisabled"], id);
                     if (Session.RequestedMinor == 8 && !Social.Supported)
                         throw new InvalidOperationException("Missing sector-social capability");
-                    CompetitiveSupported = Session.RequestedMinor == 9 && (int)p["minor"] == 9
+                    CompetitiveSupported = Session.RequestedMinor >= 9 && (int)p["minor"] == Session.RequestedMinor
                         && Social.Supported && MiningSupported && SkillRequestsSupported && SectorTravelSupported && CombatFireSupported
                         && Session.CompetitiveWelcome(m);
                     if (Session.RequestedMinor == 9 && !CompetitiveSupported)
                         throw new InvalidOperationException("Missing competitive-match capability");
+                    SalvageSupported = Session.RequestedMinor >= 10 && CompetitiveSupported
+                        && Session.SalvageWelcome(m);
+                    if (Session.RequestedMinor >= 10 && !SalvageSupported)
+                        throw new InvalidOperationException("Missing salvage-intent capability");
+                    RaceSupported = Session.RequestedMinor == 11 && SalvageSupported
+                        && (p["features"] as JArray)?.ToObject<List<string>>().Contains("race-intent") == true;
+                    if (Session.RequestedMinor == 11 && !RaceSupported)
+                        throw new InvalidOperationException("Missing race-intent capability");
                     // A welcome replaces even a same-pilot reconnect fit; never retain a prior snapshot.
                     fitted.Reset();
                     Station.Negotiate((JObject)p, serviceCatalogHash);
@@ -642,6 +662,8 @@ namespace Qub3.Native
                     Skills.Reset(null, false);
                     SkillEdges.Clear();
                     Fishing.Reset();
+                    Salvage.Reset();
+                    Race.Begin(null);
                     WorldLoading?.Invoke(); // Renderer clears prior sector before new chunks arrive.
                     Combat.Clear();
                     ImpactSounds.Clear();
@@ -659,7 +681,9 @@ namespace Qub3.Native
                     LocalAlive = false;
                     Hp = Shield = 0;
                     Playing = ConfirmedDock = ServerParked = ServerGearDown = false;
-                    World = new World { StrictSector = SectorTravelSupported, CompetitiveArena = CompetitiveSupported && CompetitiveMatchState.Arena(mode) };
+                    World = new World { StrictSector = SectorTravelSupported,
+                        CompetitiveArena = CompetitiveSupported && CompetitiveMatchState.Arena(mode),
+                        RaceExpected = RaceSupported && !CompetitiveMatchState.Arena(mode) };
                     ++worldEpoch;
                     if (SectorTravelSupported) World.BeginSectorEpoch(worldEpoch, matchMid);
                     Predictor.World = World;
@@ -671,6 +695,8 @@ namespace Qub3.Native
                         initialMined = null;
                     }
                     You = SectorTravelSupported ? WireInteger(m["you"]) : (int)m["you"];
+                    if (SalvageSupported && !CompetitiveMatchState.Arena(mode) && mode != "hub")
+                        Salvage.Begin(Generation, WorldEpoch, MatchMid, PilotId, m["wrecks"] as JArray);
                     InvalidateRemoteMotion();
                     Ships.Clear();
                     ownScopeActor = null;
@@ -716,12 +742,17 @@ namespace Qub3.Native
                         || (bool?)m["begin"] == true && (string)m["mode"] != Sector)
                         throw new InvalidOperationException("Stale sector world epoch");
                     World.Read(m);
+                    if ((bool?)m["begin"] == true && RaceSupported) Race.Begin(World.RaceCourse);
                     if ((bool?)m["begin"] == true) WorldDownloadStarted?.Invoke();
                     if ((bool?)m["end"] == true)
                     {
                         if (SectorTravelSupported && World.Sector != Sector)
                             throw new InvalidOperationException("World sector mismatch");
                         Predictor.World = World;
+                        if (SalvageSupported && World.Edits.Ready
+                            && World.Edits.WorldEpoch == WorldEpoch && World.Edits.MatchId == MatchMid
+                            && World.DeclaredBodyCount == World.Bodies.Count && World.Edits.FieldCount > 0)
+                            Salvage.PublishLoadingEvents(Generation, WorldEpoch, MatchMid);
                         WorldDownloadCompleted?.Invoke();
                         WorldChanged?.Invoke();
                         Session.Status = Sector + " · waiting for authoritative state";
@@ -739,6 +770,7 @@ namespace Qub3.Native
                             && m["sp"]?.Type == JTokenType.Integer)
                             BindAcceptedOwnSpawn(previousSkillSpawn, Predictor.Spawn);
                         if (FishingSupported && previousSkillSpawn != Predictor.Spawn) Fishing.Reset();
+                        if (previousSkillSpawn != Predictor.Spawn) { Salvage.Abort(); Race.Respawn(); }
                         if (LocalAlive)
                         {
                             Weapons.Accept(m["w"]);
@@ -858,7 +890,14 @@ namespace Qub3.Native
                     if (!World.Ready && !SectorTravelSupported) break;
                     foreach (JArray e in (JArray)m["e"])
                     {
+                        if (!World.Ready && SalvageSupported && m["mid"]?.Type == JTokenType.Integer
+                            && WireInteger(m["mid"]) == MatchMid && World.Edits.WorldEpoch == WorldEpoch
+                            && World.Edits.MatchId == MatchMid && Generation == Session.Generation
+                            && Salvage.QueueLoadingEvent(e, Generation, WorldEpoch, MatchMid)) continue;
                         if (!World.Ready && (string)e[0] != "vx" && (string)e[0] != "vr") continue;
+                        if (SalvageWorldCurrent() && m["mid"]?.Type == JTokenType.Integer
+                            && WireInteger(m["mid"]) == MatchMid)
+                            Salvage.Event(e, Generation, WorldEpoch, MatchMid);
                         if (Playing && World.Ready)
                         {
                             long beforeSound = Combat.AcceptedSoundEvents;
@@ -1006,6 +1045,7 @@ namespace Qub3.Native
                             Predictor.State.Skill = new FlightSkillState { Hull = Ships.TryGetValue(You, out var skillLifeOwner) ? skillLifeOwner.Hull : null };
                             SkillEdges.Clear();
                             batch.Clear();
+                            Salvage.Abort();
                             Playing = false;
                         }
                         if (FishingSupported && FishingScopeCurrent())
@@ -1033,6 +1073,40 @@ namespace Qub3.Native
                     break;
                 case "peachMark":
                     if (FishingSupported && FishingScopeCurrent() && Playing && Sector == "haven") Fishing.Mark(m);
+                    break;
+                case "hk":
+                    if (SalvageScopeCurrent() && Salvage.RequestedId >= 0
+                        && m["mid"]?.Type == JTokenType.Integer && WireInteger(m["mid"]) == MatchMid
+                        && m["sp"]?.Type == JTokenType.Integer && WireInteger(m["sp"]) == Predictor.Spawn)
+                        Salvage.Start(m, Generation, WorldEpoch, MatchMid, Predictor.Spawn, Salvage.RequestedId, now);
+                    break;
+                case "hkr":
+                    if (SalvageWorldCurrent() && m["mid"]?.Type == JTokenType.Integer
+                        && WireInteger(m["mid"]) == MatchMid && m["sp"]?.Type == JTokenType.Integer
+                        && WireInteger(m["sp"]) == Predictor.Spawn)
+                        Salvage.Result(m, Generation, WorldEpoch, MatchMid, Predictor.Spawn);
+                    break;
+                case "pong":
+                    if (RaceSupported && m["c"]?.Type == JTokenType.Integer)
+                    {
+                        long elapsed = Clock.Milliseconds - (long)m["c"];
+                        if (elapsed >= 0 && elapsed <= 30000) raceRoundTripMilliseconds = elapsed;
+                    }
+                    break;
+                case "race":
+                case "rboard":
+                    if (RaceSupported && World.RaceCourse != null && Generation == Session.Generation
+                        && (string)m["sector"] == Sector && m["mid"]?.Type == JTokenType.Integer
+                        && WireInteger(m["mid"]) == MatchMid && m["sp"]?.Type == JTokenType.Integer
+                        && WireInteger(m["sp"]) == Predictor.Spawn)
+                    {
+                        if ((string)m["t"] == "rboard") Race.AcceptBoard(m);
+                        else if (Playing && World.Ready)
+                        {
+                            var result = Race.AcceptRace(m, now, raceRoundTripMilliseconds);
+                            if (result != null) RaceMessageAccepted?.Invoke(result);
+                        }
+                    }
                     break;
                 case "rimwarn":
                     if (SectorTravelSupported && World.Ready && (int?)m["mid"] == matchMid
@@ -1332,6 +1406,60 @@ namespace Qub3.Native
 
         // Only actual admitted local owner and server fit authorize tool32. A received
         // line/bite/receipt is never an input permission or an authoritative outcome.
+        // Wreck visuals survive local death; hacking input additionally needs the admitted
+        // own living actor. Neither an old MID nor a detached same-number spawn can act.
+        public bool SalvageWorldCurrent() => SalvageSupported && Playing && Session.Connected
+            && Sector != "hub" && Generation == Session.Generation && World.Ready
+            && World.StrictSector && World.Edits.Ready && World.Edits.WorldEpoch == WorldEpoch
+            && World.Edits.MatchId == MatchMid && MatchMid >= 0
+            && ReferenceEquals(Predictor.World, World)
+            && World.DeclaredBodyCount == World.Bodies.Count && World.Edits.FieldCount > 0
+            && Salvage.HasCurrentScope(Generation, WorldEpoch, MatchMid);
+        public bool SalvageScopeCurrent() => SalvageWorldCurrent() && LocalAlive
+            && Predictor.Spawn >= 0 && ReferenceEquals(World, ownScopeWorld)
+            && Ships.TryGetValue(You, out var own) && !own.Hidden
+            && ReferenceEquals(own, ownScopeActor) && own.ScopeGeneration == Generation
+            && own.ScopeWorldEpoch == WorldEpoch && own.ScopeMid == MatchMid
+            && own.ScopeSpawn == Predictor.Spawn;
+
+        public NativeWreck SalvageTarget()
+        {
+            return SalvageScopeCurrent()
+                ? Salvage.Target(Predictor.State.Position, Generation, WorldEpoch, MatchMid) : null;
+        }
+        public bool TryHackWreck()
+        {
+            var target = SalvageTarget();
+            if (target == null || Salvage.Active != null) return false;
+            double distance = (target.Position - Predictor.State.Position).Length;
+            if (target.Own) { Salvage.Hint("Fly through your wreck to recover your cargo"); return false; }
+            if (distance > 45) { Salvage.Hint("Get within 45 m to hack it"); return false; }
+            Salvage.RequestedHack(target.Id);
+            Session.Send(new JObject { ["t"] = "hack", ["id"] = target.Id,
+                ["mid"] = MatchMid, ["sp"] = Predictor.Spawn });
+            return true;
+        }
+        public bool SubmitHack()
+        {
+            var h = Salvage.Active;
+            if (!SalvageScopeCurrent() || h == null || h.Sent || h.Generation != Generation
+                || h.WorldEpoch != WorldEpoch || h.Mid != MatchMid || h.Spawn != Predictor.Spawn) return false;
+            h.Sent = true;
+            Session.Send(new JObject { ["t"] = "hackdone", ["mid"] = MatchMid,
+                ["sp"] = Predictor.Spawn, ["clicks"] = new JArray(h.Clicks) });
+            return true;
+        }
+        public bool AbortHack()
+        {
+            var h = Salvage.Active;
+            if (h == null) return false;
+            bool send = SalvageScopeCurrent() && h.Generation == Generation
+                && h.WorldEpoch == WorldEpoch && h.Mid == MatchMid && h.Spawn == Predictor.Spawn;
+            if (send) Session.Send(new JObject { ["t"] = "hackx", ["mid"] = MatchMid, ["sp"] = Predictor.Spawn });
+            Salvage.Abort(); // source closes locally; Node alone owns any consequence.
+            return send;
+        }
+
         public bool FishingScopeCurrent() => FishingSupported && Playing && Session.Connected
             && (Sector == "haven" || Sector == "drift" || Sector == "rim")
             && LocalAlive && World.Ready && World.StrictSector && World.Edits.Ready
