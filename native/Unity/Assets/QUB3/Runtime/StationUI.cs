@@ -80,7 +80,7 @@ namespace Qub3.UnityClient
 
         public void ShowPage(int page)
         {
-            if (app.CurrentGame?.Docked != true || !app.CurrentGame.Station.Supported)
+            if (app.StationInputBlocked || app.CurrentGame?.Docked != true || !app.CurrentGame.Station.Supported)
                 return;
             Open = true;
             SetTab(Math.Max(0, Math.Min(pages.Length - 1, page)));
@@ -107,7 +107,7 @@ namespace Qub3.UnityClient
         // Uses the very same semantic button path as D-pad/A activation in OnGUI, never calls a service directly.
         public bool ActivateForSmoke(string id)
         {
-            if (!Open || !ids.Contains(id))
+            if (app.StationInputBlocked || !Open || !ids.Contains(id))
                 return false;
             focus = ids.IndexOf(id);
             focusedId = id;
@@ -134,6 +134,11 @@ namespace Qub3.UnityClient
         {
             game = app.CurrentGame;
             if (game?.Docked != true || !game.Station.Supported)
+            {
+                Close();
+                return;
+            }
+            if (app.StationInputBlocked)
             {
                 Close();
                 return;
@@ -331,7 +336,8 @@ namespace Qub3.UnityClient
 
         void OnGUI()
         {
-            if (!Open || game?.Docked != true || !game.Station.Supported)
+            if (!Open || game?.Docked != true || !game.Station.Supported
+                || app.StationInputBlocked)
                 return;
             if (shownRevision != game.Station.Revision || profile == null)
             {

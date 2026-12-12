@@ -251,6 +251,30 @@ internal static class AdversarialChecks
         }
     }
 
+    static void MalformedKindDiagnostic()
+    {
+        foreach (JToken kind in new JToken[] { new JObject(), new JArray() })
+            using (var session = new Session("http://127.0.0.1:1"))
+            {
+                session.Connected = true;
+                var game = new Game(session);
+                game.Pump(0);
+                game.Playing = game.ConfirmedDock = true;
+                session.Incoming.Enqueue(
+                    new InboundFrame(session.Generation, new JObject { ["t"] = kind })
+                );
+                game.Pump(1);
+                Assert(
+                    game.Fatal && !game.Playing && !game.ConfirmedDock,
+                    "malformed type cannot throw from diagnostics or retain flight authority"
+                );
+                Assert(
+                    game.ProtocolFault.StartsWith("? · "),
+                    "non-string type is never coerced in error handler"
+                );
+            }
+    }
+
     static void Respawn(bool patchedServer)
     {
         using (var session = new Session("http://127.0.0.1:18080"))
@@ -292,6 +316,7 @@ internal static class AdversarialChecks
         InvalidEpochAck();
         MalformedWorld();
         MalformedPump();
+        MalformedKindDiagnostic();
         Respawn(true);
         Console.WriteLine(
             "PASS total "

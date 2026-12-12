@@ -1012,9 +1012,10 @@ class Match {
       }, 50);
     send(c, {
       t: 'match',
-      nativeFlight: c.native ? NATIVE.flight(S, c.ship) : undefined,
+      nativeFlight: c.native ? NATIVE.flight(S, c.ship, c.native) : undefined,
       mid: this.id,
       mode: this.mode,
+      ...(c.native?.features.includes('sector-travel') && c.native.minor >= 3 ? { sector: this.sector } : {}),
       practice: this.practice,
       trial: this.trial,
       skirmish: !!this.skirmish,
@@ -1037,7 +1038,7 @@ class Match {
         ? this.wrecks.concat((this.conts || []).filter(k => wN(k))).map(w => wkEv(w).slice(1))
         : undefined,
     });
-    if (c.native) for (const message of NATIVE.world(S, this)) send(c, message);
+    if (c.native) for (const message of NATIVE.world(S, this, c.native)) send(c, message);
   }
   bc() {
     return this.beacons.map(b => [b.own, r2(b.prog), b.st || 0]);
@@ -1230,6 +1231,9 @@ class Match {
       if (this.ffa && why !== 'gate' && why !== 'dead' && s.alive) {
         s.human = null;
         s.ghost = GHOST_T;
+        // Ghosts use botThink below; human ships have no AI skill until this transition.
+        // Match the existing ordinary AI handoff, without changing legacy browser behavior.
+        if (c.native && !Number.isFinite(s.skill)) s.skill = S.skillOf(s.rating);
         s.inQ = [];
         s.lk = s.lkTo = null;
         s.lkT = 0;
@@ -1419,6 +1423,8 @@ class Match {
       c.ship = g;
       g.inQ = [];
       g.inLast = 0;
+      // Native reconnect starts a new input sequence; retain browser acknowledgement behavior.
+      if (c.native) g.ack = 0;
       g.inBud = 0;
       this.ev.push(['gh', g.id, 0]);
       this.sendStart(c);
@@ -2210,7 +2216,13 @@ class Match {
     if (!p || !s.human) return;
     const cg = {};
     for (const k of S.VAULT_KEYS) if (p.cargo[k]) cg[k] = p.cargo[k];
-    send(s.human, { t: 'rimwarn', to, cargo: cg, v: Math.round(S.carryValue(cg)) });
+    send(s.human, {
+      t: 'rimwarn',
+      to,
+      cargo: cg,
+      v: Math.round(S.carryValue(cg)),
+      ...(s.human.native?.minor >= 3 && s.human.native.features.includes('sector-travel') ? { mid: this.id } : {}),
+    });
   }
   salvageRoll(b) {
     const R2 = (a, c) => a + Math.floor(Math.random() * (c - a + 1)),
@@ -2443,6 +2455,7 @@ class Match {
       if (!g) {
         s.spool = 0;
         s.gateAt = null;
+        if (s.human?.native) s.rimOk = 0; // native consent applies only to this encounter
         continue;
       }
       if (s.gateAt !== g.to) {
@@ -2450,6 +2463,14 @@ class Match {
         s.spool = 0;
         s.rimOk = 0;
         s.warned = -99;
+      }
+      // Native <=1.2 was Hub-only; automatic gate traversal must obey the same boundary
+      // as explicit sector/resume requests. Browser pilots are unchanged.
+      if (s.human.native && !(s.human.native.minor >= 3 && s.human.native.features.includes('sector-travel'))) {
+        s.spool = 0;
+        s.rimOk = 0;
+        this.note(s, 'Sector travel requires the negotiated native 1.3 client.');
+        continue;
       }
       // the jump into Black Rim lists what you'd lose and waits for a confirm, every time
       if (S.SECTORS[g.to].pvp && !s.rimOk) {
@@ -3739,7 +3760,7 @@ class Match {
         if (s.human && s.alive)
           send(s.human, {
             t: 'm',
-            nativeFlight: s.human.native ? NATIVE.flight(S, s) : undefined,
+            nativeFlight: s.human.native ? NATIVE.flight(S, s, s.human.native) : undefined,
             ack: s.ack || 0,
             sp: s.spawnN,
             p: [s.pos.x, s.pos.y, s.pos.z],
@@ -4894,7 +4915,7 @@ function handle(c, m) {
   if (m.t === 'queue') return queue(c, m.mode);
   if (m.t === 'sector') {
     if (c.match) return;
-    if (c.native && p.loc && p.loc.s !== 'hub')
+    if (c.native && !(c.native.minor >= 3 && c.native.features.includes('sector-travel')) && p.loc && p.loc.s !== 'hub')
       return send(c, { t: 'note', msg: 'This pilot is outside the Hub. Return using the browser client first.' });
     ready(c); // a ranked search keeps running while you fly
     const L = p.loc && own(S.SECTORS, p.loc.s) ? p.loc : null;
@@ -5096,7 +5117,18 @@ function handle(c, m) {
   }
   // the pilot read the Black Rim warning at the gate and confirmed: the spool can start
   if (m.t === 'rimok') {
-    if (M.sector && s.alive && s.gateAt && own(S.SECTORS, s.gateAt) && S.SECTORS[s.gateAt].pvp) {
+    if (
+      M.sector &&
+      s.alive &&
+      s.gateAt &&
+      own(S.SECTORS, s.gateAt) &&
+      S.SECTORS[s.gateAt].pvp &&
+      (!c.native ||
+        (c.native.minor >= 3 &&
+          c.native.features.includes('sector-travel') &&
+          m.mid === M.id &&
+          M.gates.find(g => s.pos.distanceTo(g.p) <= S.GATE_R)?.to === s.gateAt))
+    ) {
       s.rimOk = 1;
       s.spool = 0;
     }
@@ -5133,6 +5165,8 @@ function handle(c, m) {
   }
   if (!s.alive || M.end) return;
   if (m.t === 'in') {
+    // A gate changes Match on the SAME socket, and spawn numbers/seq can repeat.
+    if (c.native?.minor >= 3 && c.native.features.includes('sector-travel') && m.mid !== M.id) return;
     if (!Array.isArray(m.c) || m.sp !== s.spawnN) return;
     const cl = x => (num(x) ? S.clamp(x, -1, 1) : 0);
     for (const c of m.c.slice(0, 40)) {

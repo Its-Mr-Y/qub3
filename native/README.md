@@ -1,4 +1,4 @@
-# QUB3 native Unity Hub preview — development only
+# QUB3 native Unity preview — development only
 
 **Status: a real Linux Unity development player builds and passes disposable-server Hub sign-in → original voxel rendering → keyboard/gamepad-event flight → docking → native station service transactions → takeoff → same-pilot reconnect. Full game parity is NOT complete. Windows player build support is not installed.** See [current visual/player evidence](evidence/faithful-linux/REPORT.md), [feature checklist](parity/FEATURE-CHECKLIST.md) and [profiling](PROFILING.md). Earlier Windows C# checker results are not Windows game-build evidence.
 
@@ -10,6 +10,7 @@
 - Active cockpit continuation: `dev/native-cockpit-hud-20261212`, stacked on the station checkpoint. Original closed cockpit/console and five native projected readout textures, source-informed flight HUD, native signup/help/password-change, all36 voxel species+9 junk and real Journey collection preview. [Bounded source contract and tests](parity/COCKPIT-COLLECTION-CONTRACT.md); [actual build4 player/profile/package evidence](evidence/cockpit-collection/REPORT.md). Source `d3bde63`, [draft PR31](https://github.com/Its-Mr-Y/qub3/pull/31),300s cockpit soak and extracted195-file Linux package accepted within the report’s scope. Full game/visual parity remains incomplete; separate sector work is not accepted here.
 - Typography continuation: `dev/native-typography-20261212`, stacked on27dc728b/PR31. Source `b5e1c5a`, [draft PR32](https://github.com/Its-Mr-Y/qub3/pull/32), tested five-minute native cockpit soak and extracted197-file Linux development package. Five pinned original OFL font faces, native form spacing and measured Journey-preview/controller scrolling; [bounded typography contract](parity/TYPOGRAPHY-CONTRACT.md). Separate sector work is still not accepted in this branch.
 - Settings/audio continuation: `dev/native-settings-audio-20261212`, stacked on typography checkpoint `374aea1`. Source `82a9958`, [draft PR33](https://github.com/Its-Mr-Y/qub3/pull/33); [actual Build6 player/profile/package evidence](evidence/settings-audio/REPORT.md). Nine client-only display/camera/audio preferences, measured keyboard/controller Settings navigation, and source-derived native local-engine synthesis with real callback-PCM checks. [Bounded settings/audio contract](parity/SETTINGS-AUDIO-CONTRACT.md). Protocol remains1.2; full game, mixer, physical-device and perceptual audio parity remain incomplete.
+- Sector continuation: `dev/native-sector-traversal-20261212`, stacked on settings/audio checkpoint `4d5bb2c`. Opt-in protocol1.3 original-world streaming, clouds, voxel gates, source collision/prediction, native risk consent and sector navigation. Default client stays1.2; enable1.3 with `--native-sectors`. [Protocol](PROTOCOL.md) documents exact authority/readiness/recovery boundaries. Actual combined Linux build6 completes ordinary Hub–Haven–Hub (179.208s, plus a separately labeled Haven-to-Hub disconnect probe) and Hub–Drift–Hub (66.381s, three same-pilot recoveries), with unchanged source inputs and clean runner exits. Black Rim acceptance remains incomplete: strict preservation trials encountered original NPC deaths; source-derived ghost ACK/finite-AI fixes do not remove combat danger. An arrival screenshot alone is not a completed recovery/roundtrip. Weapons, mining actions, fishing, skills, ranked and full visual/input parity remain incomplete.
 - Node remains authoritative. No save/account migration, production access, main merge, deployment, Steam upload or console upload.
 - Native connections are intentionally **loopback-only** in `Session.cs`; real auth uses the existing account login/logout API. Native server negotiation is disabled unless `QUB3_NATIVE=1`. Neither of these development guards should be removed as part of packaging.
 
@@ -58,6 +59,24 @@ QUB3_NATIVE_CAPTURE_DIR="$PWD/native/artifacts/linux-smoke" \
 ```
 
 The smoke fails on errors/exceptions, insufficient actual predicted movement/speed, wrong pilot or reconnect failure. It saves screenshots and synthetic state, then exits. Its virtual device explicitly ignores application focus **only in smoke mode**; normal play retains focus-loss braking. Linux player measurements here use llvmpipe software rendering, not a physical graphics card.
+
+### Opt-in original sector traversal
+
+With a fresh disposable server ready, add `--native-sectors` to the normal player
+command. This requests reviewed1.3 capability; default1.2 stays Hub-only. Fly
+through the original voxel gates using normal commands. Black Rim displays the
+server-authored cargo-loss warning and requires explicit acceptance. Client
+loading remains closed until complete world and native initial meshes are ready.
+Server saves, ghosts, ship motion and outcomes remain authoritative. Do not use
+real saved players or live accounts with this preview.
+
+The development-only `--native-sector-smoke --native-sector-route rim` (or `haven`,
+`drift`) drives ordinary Command axes and explicit risk UI actions; it never
+teleports or forces a gate spool. Run separately on disposable synthetic data.
+Haven normal roundtrip is tested before a separate Haven disconnect probe;
+Drift compares immediate accepted pose rather than later source braking;
+Rim recovery requires the same still-alive original ship **and spawn**, not an
+incorrect stationary-ghost guarantee. No loss/death/expiry acceptance is implied.
 
 ### Settings and engine callback acceptance (development only)
 
@@ -109,18 +128,18 @@ For a development profiling player, add `-qub3Profile` to the build command and 
 
 ### Controls (native keyboard-event path tested; physical peripherals not validated)
 
-| Keyboard                                                                   | Controller                                                                  |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| W/S throttle, original 1.3/s and 250ms neutral hold, reverse minimum -0.45 | left stick Y throttle (up = forward)                                        |
-| arrows pitch/yaw                                                           | right stick pitch/yaw                                                       |
-| A/D strafe, Space/Left Ctrl lift                                           | left stick X strafe, A/B lift/descend                                       |
-| Q/E roll                                                                   | LB/RB roll                                                                  |
-| Left Shift boost, X brake; Z native-only neutral shortcut                  | L3 boost, X brake                                                           |
-| Y engine toggle                                                            | View held + D-pad up engine toggle                                          |
-| N landing gear (protocol1.1+)                                              | View held + D-pad down landing gear                                         |
-| V chase/first-person camera (original voxel shell + five native projections)                     | R3 camera                                                                   |
-| Esc flight menu (Resume/Reconnect/Settings), R native-only reconnect shortcut                          | Start flight menu                                                           |
-| F opens/closes docked Hub services (protocol1.2 + catalog match)           | Y opens services, B closes, LB/RB tabs, D-pad/A actions, right stick scroll |
+| Keyboard                                                                      | Controller                                                                  |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| W/S throttle, original 1.3/s and 250ms neutral hold, reverse minimum -0.45    | left stick Y throttle (up = forward)                                        |
+| arrows pitch/yaw                                                              | right stick pitch/yaw                                                       |
+| A/D strafe, Space/Left Ctrl lift                                              | left stick X strafe, A/B lift/descend                                       |
+| Q/E roll                                                                      | LB/RB roll                                                                  |
+| Left Shift boost, X brake; Z native-only neutral shortcut                     | L3 boost, X brake                                                           |
+| Y engine toggle                                                               | View held + D-pad up engine toggle                                          |
+| N landing gear (protocol1.1+)                                                 | View held + D-pad down landing gear                                         |
+| V chase/first-person camera (original voxel shell + five native projections)  | R3 camera                                                                   |
+| Esc flight menu (Resume/Reconnect/Settings), R native-only reconnect shortcut | Start flight menu                                                           |
+| F opens/closes docked Hub services (protocol1.2 + catalog match)              | Y opens services, B closes, LB/RB tabs, D-pad/A actions, right stick scroll |
 
 Focus loss and opening the menu send neutral/brake commands; multiplayer simulation is never paused. Pad disconnection clears held throttle. The source implements the original radial .15/exponent1.5 stick mapping, native sign-in form, HUD, dock services, resume/reconnect/sign-out/quit controls and native audio. Throttle and first-stage radial mapping have executed-browser oracle coverage; the Unity virtual-gamepad path is tested separately. Full command equivalence is not accepted: source mouse/cursor lifecycle, its second .05 deadzone and target/lock assist remain incomplete. Settings uses arrow/D-pad navigation, left/right adjustment and Enter/A activation; Escape/Start/B returns. Fullscreen, VSync, frame cap, FOV, master/music/engine volume and mute-unfocused are client-only preferences. First launch retains the requested window/cap until those rows are chosen; Reset selects browser defaults, and VSync overrides the frame cap. Controller text entry, all-menu navigation, rebinding and accessibility remain incomplete. Original voxel hulls, base whale/capital art, Hub and sky are now present. Original five-track native streaming/playlist/docked seek playback now passes actual player checks. Source-derived local-engine synthesis is now native; PolyBLEP/RBJ filtering is an approximation, not Web Audio PCM/shared-compressor identity. Full cockpit behavior, livery/decal/exhaust/trail/whale-animation/enhanced-VFX, positional SFX, full shared mixer/settings and physical-device parity remain incomplete.
 

@@ -2,7 +2,7 @@
 'use strict';
 const NAME = 'qub3-native',
   MAJOR = 1,
-  MINOR = 2;
+  MINOR = 3;
 const catalogHash = require('node:crypto')
   .createHash('sha256')
   .update(require('node:fs').readFileSync(require('node:path').join(__dirname, 'shared.js')))
@@ -27,7 +27,8 @@ const serviceOperations = new Set([
 function allows(protocol, operation) {
   return (
     ['ping', 'sector', 'in', 'leave'].includes(operation) ||
-    (protocol.minor >= 2 && protocol.features.includes('hub-services') && serviceOperations.has(operation))
+    (protocol.minor >= 2 && protocol.features.includes('hub-services') && serviceOperations.has(operation)) ||
+    (protocol.minor >= 3 && protocol.features.includes('sector-travel') && operation === 'rimok')
   );
 }
 function negotiate(request, enabled) {
@@ -54,11 +55,12 @@ function negotiate(request, enabled) {
         'ack-replay',
         ...(request.minor >= 1 ? ['hub-docking'] : []),
         ...(request.minor >= 2 ? ['hub-services'] : []),
+        ...(request.minor >= 3 ? ['sector-travel'] : []),
       ],
     },
   };
 }
-function flight(S, s) {
+function flight(S, s, protocol) {
   const handling = s.mount ? S.mountHandling(s.lo.hull, s.mount, s.cargoUnits) : { brake: 1, turn: 1 };
   return {
     speed: s.st.spd,
@@ -66,6 +68,7 @@ function flight(S, s) {
     radius: s.r,
     handling,
     hub: !!s.hub,
+    ...(protocol?.minor >= 3 && protocol.features.includes('sector-travel') ? { free: s.free || 0 } : {}),
     boosting: !!s.boosting,
     landingHeight: S.landingHeight(s.lo),
   };
@@ -74,12 +77,22 @@ function flight(S, s) {
 function inputMask(protocol) {
   return 64 | 128 | 512 | (protocol.minor >= 1 && protocol.features.includes('hub-docking') ? 256 : 0);
 }
-function* world(S, M) {
+function* world(S, M, protocol) {
+  const travel = protocol?.minor >= 3 && protocol.features.includes('sector-travel');
+  if (travel && !['hub', 'haven', 'drift', 'rim'].includes(M.sector)) throw new Error('Unknown native sector');
   yield {
     t: 'nw',
     begin: true,
     mid: M.id,
     mode: M.mode,
+    ...(M.sector && travel
+      ? {
+          sector: M.sector,
+          bodyCount: M.rocks.length,
+          voxelIntegers: M.rocks.reduce((sum, a) => sum + (a.vox?.length || 0), 0),
+          clouds: M.clouds.map(c => ({ id: c.id, p: c.c.toArray(), r: c.r, kind: c.kind })),
+        }
+      : {}),
     bound: M.bound,
     voxelSize: S.AST_V,
     torus: S.RING,
@@ -88,7 +101,25 @@ function* world(S, M) {
   for (let id = 0; id < M.rocks.length; id++) {
     const a = M.rocks[id],
       kind = a.hubShape || (a.hubHalo ? 'halo' : a.hubBox ? 'box' : a.idx ? 'voxels' : 'sphere');
-    yield { t: 'nw', mid: M.id, body: { id, kind, p: a.c.toArray(), r: a.r, half: a.half?.toArray() } };
+    yield {
+      t: 'nw',
+      mid: M.id,
+      body: {
+        id,
+        kind,
+        p: a.c.toArray(),
+        r: a.r,
+        half: a.half?.toArray(),
+        ...(travel && a.vox
+          ? {
+              sourceKind: a.hulk ? 'hulk' : 'asteroid',
+              sourceId: a.id,
+              voxelIntegers: a.vox.length,
+              ...(a.hulk ? {} : { tint: a.tint }),
+            }
+          : {}),
+      },
+    };
     // Keep each frame bounded; typed arrays are expanded deliberately, not serialized as objects.
     if (a.vox)
       for (let offset = 0; offset < a.vox.length; offset += 4096)

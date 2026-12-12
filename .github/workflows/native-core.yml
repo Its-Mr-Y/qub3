@@ -60,4 +60,14 @@ jobs:
       - run: dotnet native/tests/bin/Debug/net8.0/SettingsChecks.dll
       - run: dotnet build native/tests/AliveChecks.csproj -t:Rebuild
       - run: dotnet native/tests/bin/Debug/net8.0/AliveChecks.dll native/fixtures/recorded-session.json
+      - run: node --test native/tools/native-ghost-reconnect.test.cjs native/tools/native-ghost-finite.test.cjs
+      - run: node native/tools/verify-sector-parity.cjs
+      - run: node native/tools/verify-sector-mesh-reference.cjs
+      - run: node native/tools/verify-sector-actor-reference.cjs
+      - run: dotnet build native/tests/SectorMovementChecks/SectorMovementChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/SectorMovementChecks/bin/Debug/net8.0/SectorMovementChecks.dll "${{ github.workspace }}"
+      - run: dotnet build native/tests/SectorCollisionChecks/SectorCollisionChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/SectorCollisionChecks/bin/Debug/net8.0/SectorCollisionChecks.dll "${{ github.workspace }}"
+      - run: dotnet build native/tests/SectorWorldAdversarialChecks/SectorWorldAdversarialChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/SectorWorldAdversarialChecks/bin/Debug/net8.0/SectorWorldAdversarialChecks.dll native/fixtures/recorded-session.json
       # Licensed editor builds are a separate gate; no desktop or console certification claim.

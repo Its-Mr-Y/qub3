@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace Qub3.UnityClient
+{
+    // Presentation only. Identity is supplied by the authoritative caller, never inferred here.
+    // OriginalSky and OriginalVertexLit retain QUB3's unmanaged source display values.
+    public sealed class SectorSky : MonoBehaviour
+    {
+        static readonly List<SectorSky> owners = new List<SectorSky>();
+        static readonly string[] colorNames =
+        {
+            "_Qub3SunColor", "_Qub3HemiSky", "_Qub3HemiGround", "_Qub3Ambient", "_Qub3Fog",
+        };
+        const string DirectionName = "_Qub3SunDirection";
+        static readonly Vector3 sunDirection = new Vector3(.6f, .7f, .4f).normalized;
+
+        sealed class Globals
+        {
+            public Material Sky;
+            public readonly Color[] Colors = new Color[colorNames.Length];
+            public Vector4 Direction;
+
+            public static Globals Capture()
+            {
+                var state = new Globals { Sky = RenderSettings.skybox };
+                for (int i = 0; i < colorNames.Length; i++)
+                    state.Colors[i] = Shader.GetGlobalColor(colorNames[i]);
+                state.Direction = Shader.GetGlobalVector(DirectionName);
+                return state;
+            }
+
+            public void Apply()
+            {
+                RenderSettings.skybox = Sky;
+                for (int i = 0; i < colorNames.Length; i++)
+                    Shader.SetGlobalColor(colorNames[i], Colors[i]);
+                Shader.SetGlobalVector(DirectionName, Direction);
+            }
+
+            // Update only links to an owned state. External values captured between two
+            // component builds remain intact, including when an older owner is removed.
+            public void ReplaceMatching(Globals expected, Globals replacement)
+            {
+                if (Sky == expected.Sky) Sky = replacement.Sky;
+                for (int i = 0; i < colorNames.Length; i++)
+                    if (Colors[i].Equals(expected.Colors[i])) Colors[i] = replacement.Colors[i];
+                if (Direction.Equals(expected.Direction)) Direction = replacement.Direction;
+            }
+
+            // Do not overwrite unrelated external owners that changed a global after Build.
+            public void RestoreIfStillOwned(Globals expected)
+            {
+                if (RenderSettings.skybox == expected.Sky)
+                    RenderSettings.skybox = Sky;
+                for (int i = 0; i < colorNames.Length; i++)
+                    if (Shader.GetGlobalColor(colorNames[i]).Equals(expected.Colors[i]))
+                        Shader.SetGlobalColor(colorNames[i], Colors[i]);
+                if (Shader.GetGlobalVector(DirectionName).Equals(expected.Direction))
+                    Shader.SetGlobalVector(DirectionName, Direction);
+            }
+        }
+
+        Globals prior, desired;
+        Material material;
+        Light sunlight;
+        public string Sector { get; private set; }
+        public bool IsBuilt => material;
+        public Material SkyMaterial => material;
+        public Light Sunlight => sunlight;
+
+        static JObject Look(string sector)
+        {
+            if (sector != "hub" && sector != "haven" && sector != "drift" && sector != "rim")
+                throw new ArgumentException("Unknown explicit sector identity", nameof(sector));
+            var catalog = Resources.Load<TextAsset>("OriginalSectors/catalog");
+            if (!catalog)
+                throw new InvalidOperationException("Missing original sector catalog");
+            var root = JObject.Parse(catalog.text);
+            if ((string)root["format"] != "QUB3-original-sectors-1")
+                throw new InvalidOperationException("Unsupported original sector catalog");
+            return root["sectors"]?[sector] as JObject
+                ?? throw new InvalidOperationException("Missing original sector look: " + sector);
+        }
+
+        static Color SourceColor(string hex)
+        {
+            if (hex == null || hex.Length != 6
+                || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb))
+                throw new InvalidOperationException("Invalid source sky color");
+            // Do not use Color.linear: source explicitly disables color management.
+            return new Color((rgb >> 16) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1);
+        }
+
+        public void Build(string sector) => SetSector(sector);
+
+        public void SetSector(string sector)
+        {
+            // Validate/load everything first. A failed request leaves the old sky intact.
+            var look = Look(sector);
+            string resource = (string)look["panoramaResource"];
+            string file = (string)look["panoramaFile"];
+            if (string.IsNullOrEmpty(resource) || resource.IndexOf('/') >= 0
+                || resource.IndexOf('\\') >= 0 || file != resource + ".jpg")
+                throw new InvalidOperationException("Invalid source panorama resource: " + sector);
+            var panorama = Resources.Load<Texture2D>("OriginalSectors/" + resource);
+            var stars = Resources.Load<Texture2D>("OriginalArt/stars");
+            var shader = Shader.Find("QUB3/OriginalSky");
+            if (!panorama || !stars || !shader)
+                throw new InvalidOperationException("Missing original panorama, stars or sky shader: " + sector);
+            Color fog = SourceColor((string)look["fog"]), sun = SourceColor((string)look["sun"]);
+            float intensity = (float?)look["sunIntensity"] ?? float.NaN;
+            if (float.IsNaN(intensity) || float.IsInfinity(intensity) || intensity <= 0)
+                throw new InvalidOperationException("Invalid source sun intensity: " + sector);
+
+            bool fresh = !material;
+            if (fresh)
+            {
+                material = new Material(shader) { name = "Original sector sky (owned)" };
+                var lamp = new GameObject("Original sector sunlight (owned)");
+                lamp.transform.SetParent(transform, false);
+                sunlight = lamp.AddComponent<Light>();
+                sunlight.type = LightType.Directional;
+                sunlight.transform.rotation = Quaternion.LookRotation(-sunDirection, Vector3.up);
+                sunlight.shadows = LightShadows.Soft;
+                sunlight.shadowStrength = 1;
+                sunlight.shadowBias = .08f;
+                sunlight.shadowNormalBias = .4f;
+                sunlight.shadowResolution = UnityEngine.Rendering.LightShadowResolution.High;
+                prior = Globals.Capture();
+                if (owners.Count > 0 && owners[owners.Count - 1].sunlight)
+                    owners[owners.Count - 1].sunlight.enabled = false;
+                owners.Add(this);
+            }
+            material.SetTexture("_MainTex", panorama);
+            material.SetTexture("_StarMap", stars);
+            sunlight.color = sun;
+            // Match Three's real light. OriginalVertexLit separately cancels PI in its BRDF.
+            sunlight.intensity = intensity * Mathf.PI;
+            Sector = sector;
+            var oldDesired = desired;
+            desired = new Globals
+            {
+                Sky = material,
+                Direction = new Vector4(sunDirection.x, sunDirection.y, sunDirection.z, 0),
+            };
+            desired.Colors[0] = sun * intensity;
+            desired.Colors[1] = SourceColor("9cc0ff") * .8f;
+            desired.Colors[2] = SourceColor("3a2430") * .8f;
+            desired.Colors[3] = SourceColor("30384a") * .6f;
+            desired.Colors[4] = fog;
+            int ownerIndex = owners.IndexOf(this);
+            if (ownerIndex < owners.Count - 1 && oldDesired != null)
+                owners[ownerIndex + 1].prior.ReplaceMatching(oldDesired, desired);
+            if (owners[owners.Count - 1] == this)
+            {
+                desired.Apply();
+                sunlight.enabled = true;
+            }
+            Tick(Time.realtimeSinceStartupAsDouble);
+        }
+
+        public void Tick(double realtimeSeconds)
+        {
+            if (double.IsNaN(realtimeSeconds) || double.IsInfinity(realtimeSeconds))
+                throw new ArgumentOutOfRangeException(nameof(realtimeSeconds));
+            if (material)
+            {
+                double phase = ((realtimeSeconds % 1800) + 1800) % 1800;
+                material.SetFloat("_Angle", (float)(phase / 1800 * Math.PI * 2));
+            }
+        }
+
+        // Sky rays and a directional light have no translation/parallax. The caller rebases
+        // geometry/camera only; neither a panorama position nor a star sphere is introduced.
+        public void Rebase(Vector3 unityOriginDelta) { }
+
+        public void Clear()
+        {
+            int index = owners.IndexOf(this);
+            if (index >= 0)
+            {
+                if (index == owners.Count - 1)
+                {
+                    prior.RestoreIfStillOwned(desired);
+                }
+                else
+                {
+                    // Older owner may disappear before its successor. Never restore its
+                    // soon-to-be-destroyed material via a stale predecessor reference.
+                    owners[index + 1].prior.ReplaceMatching(desired, prior);
+                }
+                owners.RemoveAt(index);
+                if (owners.Count > 0)
+                {
+                    var top = owners[owners.Count - 1];
+                    if (top.sunlight)
+                        top.sunlight.enabled = RenderSettings.skybox == top.material;
+                }
+            }
+            if (sunlight)
+            {
+                sunlight.enabled = false;
+                OwnedUnityResources.Release(sunlight.gameObject);
+            }
+            // Resources textures are cached/shared and are never per-view-owned.
+            OwnedUnityResources.Release(material);
+            material = null;
+            sunlight = null;
+            prior = desired = null;
+            Sector = null;
+        }
+
+        void OnDisable() => Clear();
+        void OnDestroy() => Clear();
+    }
+}

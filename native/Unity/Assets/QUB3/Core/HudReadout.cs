@@ -39,6 +39,21 @@ namespace Qub3.Native
             return (Math.Atan2(f.X, -f.Z) * 180 / Math.PI + 360) % 360;
         }
 
+        static string SectorLabel(Game game)
+        {
+            if (game.SectorTravelSupported && game.World.Ready)
+                switch (game.Sector)
+                {
+                    case "haven":
+                        return "HAVEN";
+                    case "drift":
+                        return "THE DRIFT";
+                    case "rim":
+                        return "BLACK RIM";
+                }
+            return "SECTOR · navigation unavailable";
+        }
+
         static string Round(double n) => Math.Floor(n + .5).ToString(CultureInfo.InvariantCulture);
 
         public static HudReadout From(Game game)
@@ -78,7 +93,7 @@ namespace Qub3.Native
                     : "GEAR UP · N / View+D-pad down to deploy",
                 Navigation = s.Hub
                     ? (game.World.Ready ? "HUB RING" : "HUB · waiting for world")
-                    : "SECTOR · navigation unavailable",
+                    : SectorLabel(game),
                 Cargo = Unavailable,
                 CargoState = "Hold unavailable",
             };

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace Qub3.Native
@@ -7,7 +9,11 @@ namespace Qub3.Native
     public sealed class Body
     {
         public int Id;
-        public string Kind;
+        public string Kind, SourceKind;
+        public int SourceId, Tint;
+        public SectorVoxelEdits.Field Field { get; internal set; }
+        public IReadOnlyCollection<int> Mined => Field?.Mined ?? Array.Empty<int>();
+        public bool IsMined(int index) => Field != null && Field.IsRemoved(index);
         public V3 Position,
             Half;
         public double Radius;
@@ -18,10 +24,32 @@ namespace Qub3.Native
         {
             if (offset != Voxels.Count || a.Count % 4 != 0)
                 throw new InvalidOperationException("Noncontiguous world chunk");
-            foreach (var n in a)
-                Voxels.Add((int)n);
-            for (int i = 0; i < a.Count; i += 4)
-                Solid.Add(((int)a[i], (int)a[i + 1], (int)a[i + 2]));
+            // Validate the entire chunk before mutating packed cells or collision state.
+            var values = new int[a.Count];
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a[i].Type != JTokenType.Integer)
+                    throw new InvalidOperationException("Noninteger world cell");
+                values[i] = (int)a[i];
+            }
+            if (SourceKind == "asteroid" || SourceKind == "hulk")
+            {
+                var cells = new HashSet<(int, int, int)>();
+                int maxMaterial = SourceKind == "hulk" ? 4 : 3;
+                for (int i = 0; i < values.Length; i += 4)
+                {
+                    var cell = (values[i], values[i + 1], values[i + 2]);
+                    if (cell.Item1 < -128 || cell.Item1 > 127
+                        || cell.Item2 < -128 || cell.Item2 > 127
+                        || cell.Item3 < -128 || cell.Item3 > 127
+                        || values[i + 3] < 0 || values[i + 3] > maxMaterial
+                        || Solid.Contains(cell) || !cells.Add(cell))
+                        throw new InvalidOperationException("Invalid or duplicate authored voxel cell");
+                }
+            }
+            Voxels.AddRange(values);
+            for (int i = 0; i < values.Length; i += 4)
+                Solid.Add((values[i], values[i + 1], values[i + 2]));
         }
     }
 
@@ -35,16 +63,126 @@ namespace Qub3.Native
             TorusRadius = 81,
             TorusTube = 13;
         public int Mid;
+        public string Sector;
+        public bool StrictSector;
         bool begun;
+        long downloadVoxelIntegersReceived;
+        int downloadVoxelIntegersExpected = -1;
+        public long DownloadVoxelIntegersReceived => downloadVoxelIntegersReceived;
+        // -1 means undeclared, not an invented zero-size download.
+        public int DownloadVoxelIntegersExpected => downloadVoxelIntegersExpected;
+        public JArray Clouds = new JArray();
+
+        readonly SectorWorldBudget budget = new SectorWorldBudget();
+        public readonly SectorVoxelEdits Edits = new SectorVoxelEdits();
+        long epoch;
+        int expectedMid = -1;
+
+        public void BeginSectorEpoch(long worldEpoch, int matchId)
+        {
+            if (!StrictSector) return;
+            if (expectedMid >= 0) Edits.Clear();
+            budget.Reset();
+            Edits.Begin(worldEpoch, matchId);
+            epoch = worldEpoch;
+            expectedMid = matchId;
+        }
+
+        // True only on an actual change after world publication. Before end, queue
+        // initial match.mined and interleaved vx/vr, atomically applied at Complete.
+        public bool Mine(int fieldId, int index, bool removed)
+        {
+            if (!StrictSector) return false;
+            var result = Edits.Apply(epoch, expectedMid, fieldId, index, removed);
+            return result == SectorVoxelEdits.EditResult.Changed;
+        }
+
+        static double FiniteNumber(JToken value)
+        {
+            if (value == null || (value.Type != JTokenType.Float && value.Type != JTokenType.Integer))
+                throw new InvalidOperationException("Invalid world coordinate");
+            double number = (double)value;
+            if (double.IsNaN(number) || double.IsInfinity(number) || Math.Abs(number) > 10000000)
+                throw new InvalidOperationException("Unbounded world coordinate");
+            return number;
+        }
+
+        static void Position(JToken p)
+        {
+            if (!(p is JArray xyz) || xyz.Count != 3)
+                throw new InvalidOperationException("Invalid world position");
+            foreach (var n in xyz) FiniteNumber(n);
+        }
+
+        static bool SectorName(string name) => name == "hub" || name == "haven" || name == "drift" || name == "rim";
+
+        static int Integer(JToken value)
+        {
+            if (value == null || value.Type != JTokenType.Integer)
+                throw new InvalidOperationException("Noninteger world identity");
+            return (int)value;
+        }
 
         public void Read(JObject m)
         {
+            if (StrictSector)
+            {
+                Integer(m["mid"]);
+                int operations = ((bool?)m["begin"] == true ? 1 : 0)
+                    + (m["body"] is JObject ? 1 : 0) + (m["vox"] is JArray ? 1 : 0)
+                    + ((bool?)m["end"] == true ? 1 : 0);
+                if (operations != 1) throw new InvalidOperationException("Ambiguous world frame");
+                if (m["vox"] is JArray) { Integer(m["id"]); Integer(m["offset"]); }
+            }
             if ((bool?)m["begin"] == true)
             {
+                if (begun && !Ready) throw new InvalidOperationException("Duplicate world begin");
+                if (StrictSector && (m["sector"] == null || !(m["clouds"] is JArray)))
+                    throw new InvalidOperationException("Missing sector world identity/clouds");
+                if (StrictSector)
+                {
+                    if (expectedMid < 0 || (int)m["mid"] != expectedMid)
+                        throw new InvalidOperationException("Unmatched sector world begin");
+                    if (!(m["gates"] is JArray gates) || gates.Count > 16)
+                        throw new InvalidOperationException("World gate limit");
+                    foreach (JObject gate in gates)
+                    {
+                        if (!SectorName((string)gate["to"])) throw new InvalidOperationException("Unknown gate destination");
+                        Position(gate["p"]);
+                    }
+                    foreach (JObject cloud in (JArray)m["clouds"])
+                    {
+                        Integer(cloud["id"]);
+                        if ((string)cloud["kind"] != "gas" || (int?)cloud["id"] == null || (int?)cloud["id"] < 0 || (int?)cloud["id"] > 31)
+                            throw new InvalidOperationException("Invalid cloud source");
+                        Position(cloud["p"]);
+                        if (FiniteNumber(cloud["r"]) <= 0) throw new InvalidOperationException("Invalid cloud radius");
+                    }
+                    if (FiniteNumber(m["bound"]) <= 0 || FiniteNumber(m["voxelSize"]) != 1.5)
+                        throw new InvalidOperationException("Invalid world scale");
+                    if (FiniteNumber(m["torus"]?["R"]) <= 0 || FiniteNumber(m["torus"]?["r"]) <= 0)
+                        throw new InvalidOperationException("Invalid world torus");
+                    if (Integer(m["bodyCount"]) < 0 || Integer(m["voxelIntegers"]) < 0)
+                        throw new InvalidOperationException("Missing declared sector world counts");
+                    budget.Begin((int)m["mid"], gates.Count, ((JArray)m["clouds"]).Count,
+                        Encoding.UTF8.GetByteCount(m.ToString(Formatting.None)),
+                        Integer(m["bodyCount"]), Integer(m["voxelIntegers"]));
+                }
+                downloadVoxelIntegersReceived = 0;
+                downloadVoxelIntegersExpected = StrictSector && m["voxelIntegers"] != null
+                    ? Integer(m["voxelIntegers"]) : -1;
                 Ready = false;
                 begun = true;
                 Bodies.Clear();
                 Mid = (int)m["mid"];
+                Sector = (string)m["sector"] ?? (string)m["mode"] ?? "hub";
+                // Generic standalone collision fixtures are not a native capability grant.
+                // Game enforces Hub/negotiated-sector modes for ALL live sessions.
+                if (StrictSector && (Sector != "hub" && Sector != "haven" && Sector != "drift" && Sector != "rim"
+                    || (m["mode"] != null && (string)m["mode"] != Sector)))
+                    throw new InvalidOperationException("Invalid sector identity");
+                Clouds = m["clouds"] as JArray ?? new JArray();
+                if (Clouds.Count > 32) throw new InvalidOperationException("World cloud limit");
                 Bound = (double)m["bound"];
                 VoxelSize = (double)m["voxelSize"];
                 TorusRadius = (double)m["torus"]["R"];
@@ -58,6 +196,41 @@ namespace Qub3.Native
                 throw new InvalidOperationException("World match mismatch");
             if (m["body"] is JObject b)
             {
+                if (StrictSector)
+                {
+                    Integer(b["id"]);
+                    if ((string)b["kind"] == "voxels")
+                    {
+                        Integer(b["sourceId"]);
+                        if (Integer(b["voxelIntegers"]) <= 0)
+                            throw new InvalidOperationException("Missing declared body voxel count");
+                        if ((string)b["sourceKind"] == "asteroid") Integer(b["tint"]);
+                        if (Bodies.Exists(x => x.Kind == "voxels"
+                            && x.SourceKind == (string)b["sourceKind"] && x.SourceId == (int)b["sourceId"]))
+                            throw new InvalidOperationException("Duplicate world source identity");
+                    }
+                }
+                if (StrictSector && !((string)b["kind"] == "voxels" || (string)b["kind"] == "sphere"
+                    || (string)b["kind"] == "box" || (string)b["kind"] == "halo"
+                    || (string)b["kind"] == "core" || (string)b["kind"] == "ring"))
+                    throw new InvalidOperationException("Unknown sector body kind");
+                if (StrictSector && (int)b["id"] != Bodies.Count)
+                    throw new InvalidOperationException("Nonsequential sector body");
+                if (StrictSector && (string)b["kind"] == "voxels"
+                    && ((string)b["sourceKind"] != "asteroid" && (string)b["sourceKind"] != "hulk"
+                        || (int?)b["sourceId"] == null || (int?)b["sourceId"] < 0
+                        || (string)b["sourceKind"] == "asteroid"
+                            && ((int?)b["tint"] == null || (int?)b["tint"] < 0 || (int?)b["tint"] > 3)))
+                    throw new InvalidOperationException("Missing sector body source/material");
+                if (StrictSector)
+                {
+                    Position(b["p"]);
+                    if (FiniteNumber(b["r"]) < 0) throw new InvalidOperationException("Invalid body radius");
+                    if (b["half"] is JArray) Position(b["half"]);
+                    budget.AddBody(Mid, (int)b["id"], (string)b["kind"] == "voxels",
+                        b["voxelIntegers"] == null ? -1 : Integer(b["voxelIntegers"]),
+                        Encoding.UTF8.GetByteCount(m.ToString(Formatting.None)));
+                }
                 if (Bodies.Count >= 512)
                     throw new InvalidOperationException("World body limit");
                 Bodies.Add(
@@ -65,6 +238,9 @@ namespace Qub3.Native
                     {
                         Id = (int)b["id"],
                         Kind = (string)b["kind"],
+                        SourceKind = (string)b["sourceKind"],
+                        SourceId = (int?)b["sourceId"] ?? -1,
+                        Tint = (int?)b["tint"] ?? 0,
                         Position = FlightState.Vector(b["p"]),
                         Radius = (double)b["r"],
                         Half = b["half"] == null ? new V3() : FlightState.Vector(b["half"]),
@@ -74,12 +250,26 @@ namespace Qub3.Native
             if (m["vox"] is JArray v)
             {
                 var target = Bodies.Find(x => x.Id == (int)m["id"]);
-                if (target == null || target.Voxels.Count + v.Count > 2000000)
+                if (target == null || target.Voxels.Count + v.Count > 2000000
+                    || StrictSector && v.Count > 4096)
                     throw new InvalidOperationException("World voxel limit");
+                if (StrictSector) budget.AddChunk(Mid, (int)m["id"], (int)m["offset"], v.Count);
                 target.Add(v, (int)m["offset"]);
+                downloadVoxelIntegersReceived += v.Count;
             }
             if ((bool?)m["end"] == true)
+            {
+                if (StrictSector)
+                {
+                    budget.End(Mid);
+                    foreach (var body in Bodies)
+                        if (body.SourceKind == "asteroid")
+                            body.Field = Edits.RegisterField(epoch, Mid, body.SourceId, body.Id, body.Voxels, body.Solid);
+                    if (!Edits.Complete(epoch, Mid))
+                        throw new InvalidOperationException("Stale voxel world completion");
+                }
                 Ready = true;
+            }
         }
 
         static double Clamp(double x, double a, double b) => Math.Max(a, Math.Min(b, x));

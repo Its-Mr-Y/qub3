@@ -19,15 +19,20 @@ namespace Qub3.UnityClient
         CockpitView cockpitView;
         readonly Dictionary<int, Transform> ships = new Dictionary<int, Transform>();
         readonly Dictionary<int, string> keys = new Dictionary<int, string>();
-        Material ownedSkybox,
-            priorSkybox;
-
-        // Rewire predecessors if an older view is torn down while another view owns the sky.
-        static readonly Dictionary<Material, Material> skyPredecessors =
-            new Dictionary<Material, Material>();
+        SectorSky sky;
+        SectorClouds cloudView;
+        SectorGateVisual gateView;
+        Game trackedGame;
+        readonly Dictionary<Transform, V3> fixedBodies = new Dictionary<Transform, V3>();
         Transform whale;
         Transform[] hubMotion;
         JArray motion;
+        SectorView sectorView;
+        string sectorName = "hub";
+        public bool VisualReady => root && gateView && cloudView != null
+            && sky && sky.IsBuilt && (sectorView == null || sectorView.InitialReady);
+        public int InitialGeometryCompleted => sectorView?.InitialCompleted ?? 0;
+        public int InitialGeometryTotal => sectorView?.InitialTotal ?? 0;
         Quaternion cameraRotation;
         bool cameraReady,
             initialized,
@@ -59,42 +64,15 @@ namespace Qub3.UnityClient
             FlightCamera.cullingMask &= ~((1 << 28) | (1 << 29)); // Collection preview / cockpit RT layers.
             camera.AddComponent<AudioListener>();
             cockpitView = camera.AddComponent<CockpitView>();
-            // Source colors are deliberately unmanaged, as in Three's LinearSRGB output.
-            Shader.SetGlobalVector("_Qub3SunDirection", new Vector4(.6f, .7f, .4f, 0).normalized);
-            // Basic browser mode still enables local directional shadows independently of enhanced VFX.
-            var sunlight = new GameObject("Original sunlight shadows").AddComponent<Light>();
-            sunlight.transform.SetParent(transform, false);
-            sunlight.type = LightType.Directional;
-            sunlight.transform.rotation = Quaternion.LookRotation(
-                -new Vector3(.6f, .7f, .4f),
-                Vector3.up
-            );
-            sunlight.intensity = 1;
-            sunlight.shadows = LightShadows.Soft;
-            sunlight.shadowStrength = 1;
-            sunlight.shadowBias = .08f;
-            sunlight.shadowNormalBias = .4f;
-            sunlight.shadowResolution = UnityEngine.Rendering.LightShadowResolution.High;
+            // The sky helper owns its unique material, sun and globals; shadows policy stays here.
             QualitySettings.pixelLightCount = Math.Max(1, QualitySettings.pixelLightCount);
             QualitySettings.shadows = ShadowQuality.All;
             QualitySettings.shadowDistance = 90;
             QualitySettings.shadowCascades = 2;
             FlightCamera.renderingPath = RenderingPath.Forward;
-            Shader.SetGlobalColor("_Qub3SunColor", OriginalArt.ColorOf("#d5edff") * 1.25f);
-            Shader.SetGlobalColor("_Qub3HemiSky", OriginalArt.ColorOf("#9cc0ff") * .8f);
-            Shader.SetGlobalColor("_Qub3HemiGround", OriginalArt.ColorOf("#3a2430") * .8f);
-            Shader.SetGlobalColor("_Qub3Ambient", OriginalArt.ColorOf("#30384a") * .6f);
-            Shader.SetGlobalColor("_Qub3Fog", OriginalArt.ColorOf("#091523"));
-            var panorama = Resources.Load<Texture2D>("OriginalArt/hub-sky");
-            if (panorama)
-            {
-                priorSkybox = RenderSettings.skybox;
-                var sky = ownedSkybox = new Material(Shader.Find("QUB3/OriginalSky"));
-                skyPredecessors.Add(sky, priorSkybox);
-                sky.SetTexture("_MainTex", panorama);
-                sky.SetTexture("_StarMap", Resources.Load<Texture2D>("OriginalArt/stars"));
-                RenderSettings.skybox = sky;
-            }
+            sky = gameObject.AddComponent<SectorSky>();
+            sky.Build("hub");
+
         }
 
 #if UNITY_EDITOR
@@ -109,19 +87,44 @@ namespace Qub3.UnityClient
         {
             if (cockpitView)
                 cockpitView.Hide();
+            if (FlightCamera)
+            {
+                FlightCamera.clearFlags = CameraClearFlags.SolidColor;
+                FlightCamera.backgroundColor = new Color(.015f, .02f, .035f);
+            }
+            if (trackedGame != null)
+            {
+                trackedGame.VoxelChanged -= OnVoxelChanged;
+                trackedGame = null;
+            }
+            cloudView?.Clear();
+            cloudView = null;
+            if (gateView)
+            {
+                gateView.Clear();
+                OwnedUnityResources.Release(gateView.gameObject);
+            }
+            gateView = null;
+            fixedBodies.Clear();
             if (root)
             {
+                root.SetActive(false); // Play-mode Destroy is deferred; hide the old sector now.
                 foreach (var owner in root.GetComponentsInChildren<OwnedUnityResources>(true))
                     owner.ReleaseMeshes();
                 OwnedUnityResources.Release(root);
             }
             if (shipRoot)
+            {
+                shipRoot.SetActive(false);
                 OwnedUnityResources.Release(shipRoot);
+            }
             root = shipRoot = station = null;
             ships.Clear();
             keys.Clear();
             whale = null;
             hubMotion = null;
+            motion = null;
+            sectorView = null;
             cameraReady = false;
             OriginX = OriginY = OriginZ = 0;
         }
@@ -129,113 +132,147 @@ namespace Qub3.UnityClient
         public void Build(World world)
         {
             Clear();
-            root = new GameObject("Original Hub art");
-            shipRoot = new GameObject("Replicated voxel ships");
-            station = OriginalArt.Spawn("hub", root.transform);
-            var manifest = JObject.Parse(Resources.Load<TextAsset>("OriginalArt/manifest").text);
-            motion = (JArray)manifest["hubMotion"];
-            hubMotion = new Transform[motion.Count];
-            for (int i = 0; i < motion.Count; i++)
-                hubMotion[i] = OriginalArt
-                    .Spawn((string)motion[i]["name"], root.transform)
-                    .transform;
-            for (int i = 0; i < motion.Count; i++)
+            try
             {
-                int parent = (int)motion[i]["parent"];
-                if (parent >= 0)
-                    hubMotion[i].SetParent(hubMotion[parent], false);
-            }
-            foreach (var body in world.Bodies)
-            {
-                if (body.Kind != "voxels")
-                    continue;
-                var cells = new List<OriginalArt.Cell>();
-                var pal = new[]
+                sectorName = string.IsNullOrEmpty(world.Sector) ? "hub" : world.Sector;
+                if (sectorName != "hub" && sectorName != "haven" && sectorName != "drift" && sectorName != "rim")
+                    throw new InvalidOperationException("Unrecognized authoritative world sector");
+                root = new GameObject("Original " + sectorName + " art");
+                shipRoot = new GameObject("Replicated voxel ships");
+                var manifest = JObject.Parse(Resources.Load<TextAsset>("OriginalArt/manifest").text);
+                if (sectorName == "hub")
                 {
-                    new Color(.42f, .45f, .5f),
-                    new Color(.2f, .22f, .26f),
-                    new Color(1, .82f, .45f),
-                    new Color(.17f, .14f, .12f),
-                    new Color(.9f, .32f, .14f),
-                };
-                for (int i = 0; i < body.Voxels.Count; i += 4)
+                    station = OriginalArt.Spawn("hub", root.transform);
+                    motion = (JArray)manifest["hubMotion"];
+                    hubMotion = new Transform[motion.Count];
+                    for (int i = 0; i < motion.Count; i++)
+                        hubMotion[i] = OriginalArt.Spawn((string)motion[i]["name"], root.transform).transform;
+                    for (int i = 0; i < motion.Count; i++)
+                    {
+                        int parent = (int)motion[i]["parent"];
+                        if (parent >= 0) hubMotion[i].SetParent(hubMotion[parent], false);
+                    }
+                }
+                else
+                    hubMotion = Array.Empty<Transform>();
+                sky.SetSector(sectorName);
+                foreach (var body in world.Bodies)
                 {
-                    int x = body.Voxels[i],
-                        y = body.Voxels[i + 1],
-                        z = body.Voxels[i + 2],
-                        t = body.Voxels[i + 3];
-                    bool gl = t == 2 || t == 4;
-                    float j = gl ? 1 : .85f + (OriginalArt.Hash(x, y, z) % 7) * .03f;
-                    cells.Add(
-                        new OriginalArt.Cell
-                        {
-                            X = x,
-                            Y = y,
-                            Z = z,
-                            Color = pal[t] * j,
-                            Glow = gl,
-                        }
+                    if (body.Kind != "voxels" || body.SourceKind == "asteroid")
+                        continue;
+                    var cells = new List<OriginalArt.Cell>();
+                    var pal = new[]
+                    {
+                        new Color(.42f, .45f, .5f),
+                        new Color(.2f, .22f, .26f),
+                        new Color(1, .82f, .45f),
+                        new Color(.17f, .14f, .12f),
+                        new Color(.9f, .32f, .14f),
+                    };
+                    for (int i = 0; i < body.Voxels.Count; i += 4)
+                    {
+                        int x = body.Voxels[i],
+                            y = body.Voxels[i + 1],
+                            z = body.Voxels[i + 2],
+                            t = body.Voxels[i + 3];
+                        bool gl = t == 2 || t == 4;
+                        float j = gl ? 1 : .85f + (OriginalArt.Hash(x, y, z) % 7) * .03f;
+                        cells.Add(
+                            new OriginalArt.Cell
+                            {
+                                X = x,
+                                Y = y,
+                                Z = z,
+                                Color = pal[t] * j,
+                                Glow = gl,
+                            }
+                        );
+                    }
+                    var hulk = OriginalArt.Voxels(
+                        "Original derelict " + body.Id,
+                        cells,
+                        (float)world.VoxelSize,
+                        Vector3.zero,
+                        root.transform
                     );
+                    // Only this direct Voxels result is unique; Ship/Spawn clones use cached meshes.
+                    hulk.AddComponent<OwnedUnityResources>().CaptureMeshes();
+                    hulk.transform.position = Relative(body.Position);
+                    fixedBodies.Add(hulk.transform, body.Position);
                 }
-                var hulk = OriginalArt.Voxels(
-                    "Original derelict " + body.Id,
-                    cells,
-                    (float)world.VoxelSize,
-                    Vector3.zero,
-                    root.transform
-                );
-                // Only this direct Voxels result is unique; Ship/Spawn clones use cached meshes.
-                hulk.AddComponent<OwnedUnityResources>().CaptureMeshes();
-                hulk.transform.position = Relative(body.Position);
+                if (sectorName != "hub")
+                    sectorView = new SectorView(world, root, sectorName);
+                gateView = SectorGateVisual.Build(transform, world.Gates,
+                    new V3(OriginX, OriginY, OriginZ));
+                var cloudAsset = Resources.Load<TextAsset>("OriginalSectors/clouds");
+                if (!cloudAsset) throw new InvalidOperationException("Missing source cloud layout");
+                var exportedClouds = JObject.Parse(cloudAsset.text)[sectorName] as JArray;
+                ValidateClouds(world.Clouds, exportedClouds, sectorName);
+                cloudView = new SectorClouds();
+                cloudView.Build(transform, exportedClouds, OriginX, OriginY, OriginZ);
+                FlightCamera.clearFlags = CameraClearFlags.Skybox;
             }
-            foreach (JObject gate in world.Gates)
+            catch
             {
-                var g = new GameObject("Gate to " + gate["to"]);
-                g.transform.SetParent(root.transform, false);
-                g.transform.position = Relative(FlightState.Vector(gate["p"]));
-                var line = g.AddComponent<LineRenderer>();
-                line.useWorldSpace = false;
-                line.loop = true;
-                line.positionCount = 64;
-                line.startWidth = line.endWidth = 2;
-                line.sharedMaterial = OriginalArt.Glow;
-                line.startColor = line.endColor = OriginalArt.ColorOf("#3ee8d2");
-                for (int i = 0; i < 64; i++)
-                {
-                    float a = i * Mathf.PI * 2 / 64;
-                    line.SetPosition(i, new Vector3(Mathf.Cos(a) * 45, Mathf.Sin(a) * 45, 0));
-                }
+                Clear(); // No partially built sector or unique mesh may survive a bad world/art export.
+                throw;
             }
         }
+
+        static void ValidateClouds(JArray actual, JArray source, string sector)
+        {
+            int count = sector == "hub" ? 0 : 16;
+            if (actual == null || source == null || actual.Count != count || source.Count != count)
+                throw new InvalidOperationException("Authoritative clouds differ from original source sector");
+            for (int i = 0; i < count; i++)
+            {
+                var wire = (JObject)actual[i];
+                var art = (JObject)source[i];
+                if ((int)wire["id"] != (int)art["id"]
+                    || (string)wire["kind"] != "gas"
+                    || (FlightState.Vector(wire["p"]) - FlightState.Vector(art["center"])).Length > .001
+                    || Math.Abs((double)wire["r"] - (double)art["radius"]) > .001)
+                    throw new InvalidOperationException("Server cloud layout/source mismatch");
+            }
+        }
+
+        void OnVoxelChanged(int fieldId, int cellIndex, bool removed) =>
+            sectorView?.VoxelChanged(fieldId);
 
         public void Draw(Game game, V3 visualPosition, double now)
         {
             if (!root)
                 return;
             var state = game.Predictor.State;
-            if (ownedSkybox && RenderSettings.skybox == ownedSkybox)
-                ownedSkybox.SetFloat(
-                    "_Angle",
-                    (float)(Time.realtimeSinceStartupAsDouble % 1800 / 1800 * Math.PI * 2)
-                );
+            sky.Tick(Time.realtimeSinceStartupAsDouble);
+            if (trackedGame != game)
+            {
+                if (trackedGame != null) trackedGame.VoxelChanged -= OnVoxelChanged;
+                trackedGame = game;
+                if (trackedGame != null) trackedGame.VoxelChanged += OnVoxelChanged;
+            }
             // Wire simulation remains double precision. Only presentation is rebased, and every draw uses the same origin.
             var p = state.Position;
             if ((p - new V3(OriginX, OriginY, OriginZ)).Length > 4000)
             {
-                var old = new V3(OriginX, OriginY, OriginZ);
                 OriginX = p.X;
                 OriginY = p.Y;
                 OriginZ = p.Z;
-                root.transform.position -= Position(p - old);
+                var origin = new V3(OriginX, OriginY, OriginZ);
+                // Hub station/motion are at source origin; non-Hub roots remain identity.
+                root.transform.position = sectorName == "hub" ? Relative(new V3()) : Vector3.zero;
+                foreach (var fixedBody in fixedBodies)
+                    if (fixedBody.Key) fixedBody.Key.position = Relative(fixedBody.Value);
+                sectorView?.Rebase(origin);
+                gateView?.Rebase(origin);
+                cloudView?.Rebase(OriginX, OriginY, OriginZ);
             }
             Vector3 local = Relative(visualPosition);
+            sectorView?.Tick(p);
             foreach (var pair in game.Ships)
             {
                 var info = pair.Value;
-                int stage =
-                    info.HpMax > 0
-                        ? Mathf.Clamp((int)((1 - (float)info.Hp / info.HpMax) * 4), 0, 3)
-                        : 0;
+                int stage = SectorActorVisual.DamageStage(info.Hp, info.HpMax);
                 string signature =
                     (info.Loadout?.ToString(Newtonsoft.Json.Formatting.None) ?? info.Hull)
                     + "/"
@@ -245,12 +282,15 @@ namespace Qub3.UnityClient
                 if (!ships.TryGetValue(pair.Key, out var t) || keys[pair.Key] != signature)
                 {
                     if (t)
+                    {
+                        t.gameObject.SetActive(false);
                         Destroy(t.gameObject);
+                    }
                     GameObject obj =
-                        info.Npc == "guardian" || info.Npc == "dreadnought"
+                        SectorActorVisual.IsCapital(info.Npc)
                             ? OriginalArt.Spawn(info.Npc, shipRoot.transform)
                             : OriginalArt.Ship(info.Loadout, stage, shipRoot.transform);
-                    if (info.Npc != "guardian" && info.Npc != "dreadnought")
+                    if (!SectorActorVisual.IsCapital(info.Npc))
                         LandingGear.Build(obj, info.Loadout, stage);
                     t = obj.transform;
                     ships[pair.Key] = t;
@@ -280,6 +320,7 @@ namespace Qub3.UnityClient
             foreach (var item in ships)
                 if (!game.Ships.ContainsKey(item.Key))
                 {
+                    item.Value.gameObject.SetActive(false);
                     Destroy(item.Value.gameObject);
                     removed.Add(item.Key);
                 }
@@ -338,7 +379,7 @@ namespace Qub3.UnityClient
                     );
                 }
             }
-            if (game.Whale != null)
+            if (sectorName == "hub" && game.Whale != null)
             {
                 if (!whale)
                     whale = OriginalArt.Spawn("whale", root.transform).transform;
@@ -400,18 +441,8 @@ namespace Qub3.UnityClient
             Clear();
             if (FlightCamera)
                 OwnedUnityResources.Release(FlightCamera.gameObject);
-            if (ownedSkybox)
-            {
-                priorSkybox = skyPredecessors[ownedSkybox];
-                foreach (var sky in new List<Material>(skyPredecessors.Keys))
-                    if (sky != ownedSkybox && skyPredecessors[sky] == ownedSkybox)
-                        skyPredecessors[sky] = priorSkybox;
-                if (RenderSettings.skybox == ownedSkybox)
-                    RenderSettings.skybox = priorSkybox;
-                skyPredecessors.Remove(ownedSkybox);
-                OwnedUnityResources.Release(ownedSkybox);
-                ownedSkybox = priorSkybox = null;
-            }
+            sky?.Clear();
+
         }
     }
 }

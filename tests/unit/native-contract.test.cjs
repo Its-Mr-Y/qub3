@@ -14,7 +14,7 @@ test('native handshake rejects unsupported versions and is disabled by default',
     assert.ok(N.negotiate(input, true).error);
   assert.ok(N.negotiate({ name: N.NAME, major: 1, minor: 0 }, false).error);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
-  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol.minor, 2);
+  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol.minor, 3);
 });
 test('native docking is opt-in minor 1 and never enables combat flags', () => {
   const old = N.negotiate({ name: N.NAME, major: 1, minor: 0 }, true).protocol;
@@ -61,4 +61,70 @@ test('native station minor2 is an explicit dock-services capability, not all gam
     assert.equal(N.allows(current, operation), false);
   assert.equal(N.inputMask(current) & 63, 0, 'station capability never grants weapons or skills');
   assert.equal(N.allows({ ...current, features: [] }, 'buy'), false, 'missing feature fails closed');
+});
+
+test('native sector minor3 is additive and never enables weapons, skills or unsupported actions', () => {
+  for (const minor of [0, 1, 2, 3]) {
+    const protocol = N.negotiate({ name: N.NAME, major: 1, minor }, true).protocol;
+    assert.equal(protocol.minor, minor);
+    assert.equal(protocol.features.includes('sector-travel'), minor === 3);
+    assert.equal(N.allows(protocol, 'rimok'), minor === 3);
+    assert.equal(N.inputMask(protocol), 64 | 128 | 512 | (minor >= 1 ? 256 : 0));
+    assert.equal(N.inputMask(protocol) & 63, 0, 'sector travel does not enable weapons or skills');
+    for (const operation of ['queue', 'fishx', 'hack', 'practice', 'chat', 'tp', 'worldtest'])
+      assert.equal(N.allows(protocol, operation), false);
+  }
+  const protocol = N.negotiate({ name: N.NAME, major: 1, minor: 3 }, true).protocol;
+  assert.equal(N.allows({ ...protocol, features: [] }, 'rimok'), false);
+});
+
+test('native sector world metadata is explicit3 opt-in while legacy wire remains unchanged', () => {
+  const T = require('three'),
+    S = require('./shared.js')(T);
+  const match = {
+    id: 7,
+    mode: 'hub',
+    sector: 'haven',
+    bound: 4600,
+    gates: [],
+    clouds: [],
+    rocks: [
+      {
+        id: 11,
+        c: new T.Vector3(10, 20, 30),
+        r: 40,
+        idx: new Map(),
+        tint: 2,
+        vox: Int8Array.from([0, 0, 0, 3, 1, 0, 0, 0]),
+      },
+    ],
+  };
+  for (const minor of [0, 1, 2, 3]) {
+    const protocol = N.negotiate({ name: N.NAME, major: 1, minor }, true).protocol;
+    const messages = [...N.world(S, match, protocol)],
+      begin = messages[0],
+      body = messages[1].body;
+    assert.equal(begin.mid, 7);
+    assert.equal(begin.begin, true);
+    assert.equal(messages.at(-1).end, true);
+    if (minor === 3) {
+      assert.equal(begin.sector, 'haven');
+      assert.equal(begin.bodyCount, 1);
+      assert.equal(begin.voxelIntegers, 8);
+      assert.deepEqual(begin.clouds, []);
+      assert.equal(body.sourceKind, 'asteroid');
+      assert.equal(body.sourceId, 11);
+      assert.equal(body.tint, 2);
+      assert.equal(body.voxelIntegers, 8);
+    } else {
+      for (const key of ['sector', 'bodyCount', 'voxelIntegers', 'clouds'])
+        assert.equal(Object.hasOwn(begin, key), false, 'old begin must not gain ' + key);
+      for (const key of ['sourceKind', 'sourceId', 'tint', 'voxelIntegers'])
+        assert.equal(Object.hasOwn(body, key), false, 'old body must not gain ' + key);
+    }
+    assert.deepEqual(
+      messages.filter(m => m.vox).flatMap(m => m.vox),
+      Array.from(match.rocks[0].vox),
+    );
+  }
 });

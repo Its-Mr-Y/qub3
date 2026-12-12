@@ -1,11 +1,15 @@
 using System;
 using System.Threading.Tasks;
+using System.Globalization;
+using Newtonsoft.Json.Linq;
 using Qub3.Native;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Qub3.UnityClient
 {
+    // Pump and risk ownership must be resolved before StationUI reads this frame's buttons.
+    [DefaultExecutionOrder(-100)]
     public sealed class NativeApp : MonoBehaviour
     {
         public Game CurrentGame => game;
@@ -17,6 +21,9 @@ namespace Qub3.UnityClient
             || game.Fatal
             || menu
             || SettingsOpen
+            || hostFailed
+            || (riskPanel?.OwnsInput ?? false)
+            || !FlightControlsReady
             || (stationUI != null && stationUI.Open);
         public WorldView View => view;
         public bool SettingsOpen => settings != null && settings.Open;
@@ -24,12 +31,28 @@ namespace Qub3.UnityClient
         public bool SmokeMode;
         bool settingsSmokeMode;
         readonly NativeAccountUI accounts = new NativeAccountUI();
+        public SectorLoadingOverlay Loading { get; } = new SectorLoadingOverlay();
+        public bool FlightControlsReady => game != null && game.Playing && !game.Fatal
+            && session != null && session.Connected && !hostFailed && worldBuilt
+            && ReferenceEquals(builtWorld, game.World) && builtWorldEpoch == game.WorldEpoch
+            && view.VisualReady
+            && (Loading.Snapshot.Phase == SectorLoadingPhase.Inactive || Loading.Snapshot.IsReady);
+        public bool StationInputBlocked => !FlightControlsReady || menu || SettingsOpen || (riskPanel?.OwnsInput ?? false);
+        readonly SectorNavigation sectorNavigation = new SectorNavigation();
+        bool worldBuilt, hostFailed, nativeSectorsRequested;
+        World builtWorld;
+        int loadingGeneration = -1;
+        long loadingWorldEpoch = -1, builtWorldEpoch = -1;
+        string loadingMid;
+        bool presentationReadyMarked;
         Session session;
         Game game;
         Task network;
         WorldView view;
         EngineAudio sound;
         StationUI stationUI;
+        SectorRiskPanel riskPanel;
+        public SectorRiskPanel Risks => riskPanel;
         public StationUI Services => stationUI;
         NativeMetrics metrics;
         NativeSettingsPanel settings;
@@ -54,6 +77,7 @@ namespace Qub3.UnityClient
         bool visualReady;
         bool appPaused;
         long lastInput;
+        long controlWorldEpoch = -1;
 
         bool EngineBusMuted =>
             PlayerPrefs.GetInt("qub3.native.soundtrack.bgMute", 1) != 0 && (!focused || appPaused);
@@ -86,6 +110,7 @@ namespace Qub3.UnityClient
             settings = new NativeSettingsPanel(view, GetComponent<NativeSoundtrack>());
             gameObject.AddComponent<NativeHUD>();
             accounts.User = user;
+            riskPanel = gameObject.AddComponent<SectorRiskPanel>();
         }
 
         void Start()
@@ -96,6 +121,8 @@ namespace Qub3.UnityClient
             int serverArg = Array.IndexOf(args, "--native-server");
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
+            nativeSectorsRequested = Array.IndexOf(args, "--native-sectors") >= 0
+                || Array.IndexOf(args, "--native-sector-smoke") >= 0;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             if (
                 Array.IndexOf(args, "--native-settings-smoke") >= 0
@@ -118,7 +145,14 @@ namespace Qub3.UnityClient
                 gameObject.AddComponent<NativeAccountUiSmoke>();
                 return;
             }
-            if (
+            if (Array.IndexOf(args, "--native-sector-smoke") >= 0)
+            {
+                SmokeMode = true;
+                password = "fixture-native-password";
+                gameObject.AddComponent<NativeSectorSmoke>();
+                SignIn();
+            }
+            else if (
                 Array.IndexOf(args, "--native-smoke") >= 0
                 || Array.IndexOf(args, "--native-pad-smoke") >= 0
                 || Array.IndexOf(args, "--native-cockpit-smoke") >= 0
@@ -199,7 +233,16 @@ namespace Qub3.UnityClient
                 session?.Dispose();
                 if (network != null)
                     await network;
-                session = new Session(endpoint);
+                hostFailed = false;
+                worldBuilt = false;
+                builtWorld = null;
+                Loading.Clear();
+                loadingGeneration = -1;
+                loadingWorldEpoch = builtWorldEpoch = -1;
+                loadingMid = null;
+                presentationReadyMarked = false;
+                NativeSectorMetrics.Active?.BeginSession();
+                session = new Session(endpoint, nativeSectorsRequested ? 3 : 2);
                 AccountResult result = create
                     ? await session.SignUp(login, pass, name, invite)
                     : await session.SignIn(login, pass);
@@ -211,13 +254,13 @@ namespace Qub3.UnityClient
                 if (!result.Named)
                     error =
                         "Pilot naming is blocked on native protocol 1.2. Use the browser to name this pilot.";
+
                 game = new Game(session, stationUI.CatalogHash);
-                game.WorldChanged += () =>
-                {
-                    view.Build(game.World);
-                    visualReady = false;
-                    metrics.MarkWorld();
-                };
+                game.WorldLoading += OnWorldLoading;
+                game.MatchAccepted += OnMatchAccepted;
+                game.WorldDownloadStarted += OnDownloadStarted;
+                game.WorldDownloadCompleted += OnDownloadCompleted;
+                game.WorldChanged += OnWorldChanged;
                 network = session.Run();
                 menu = false;
                 ResetInput();
@@ -239,6 +282,163 @@ namespace Qub3.UnityClient
             }
         }
 
+        void OnWorldLoading()
+        {
+            // Core invokes this before teardown/chunks; no old Hub art or held input survives.
+            view.Clear();
+            worldBuilt = visualReady = false;
+            builtWorld = null;
+            loadingWorldEpoch = builtWorldEpoch = -1;
+            riskPanel?.Reset();
+            stationUI?.Close();
+            ResetInput();
+            accumulator = 0;
+            sound.SetFlight(0, false);
+        }
+
+        bool LoadingIdentityCurrent => game != null && loadingMid != null
+            && game.Generation == loadingGeneration && session.Generation == loadingGeneration
+            && game.MatchMid.ToString(CultureInfo.InvariantCulture) == loadingMid
+            && loadingWorldEpoch >= 0 && game.WorldEpoch == loadingWorldEpoch;
+
+        void OnMatchAccepted()
+        {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            GetComponent<NativeSectorSmoke>()?.ObserveAcceptedMatch(game);
+#endif
+            loadingGeneration = game.Generation;
+            loadingWorldEpoch = game.WorldEpoch;
+            loadingMid = game.MatchMid.ToString(CultureInfo.InvariantCulture);
+            presentationReadyMarked = false;
+            Loading.Reset(loadingGeneration, loadingMid);
+            NativeSectorMetrics.Active?.MarkTransition(loadingGeneration, loadingMid, game.Sector,
+                worldEpoch: loadingWorldEpoch);
+            ReportLoading();
+        }
+
+        void OnDownloadStarted()
+        {
+            if (!LoadingIdentityCurrent) return;
+            NativeSectorMetrics.Active?.MarkDownloadStarted(loadingGeneration, loadingMid,
+                worldEpoch: loadingWorldEpoch);
+            ReportLoading();
+        }
+
+        void OnDownloadCompleted()
+        {
+            if (!LoadingIdentityCurrent) return;
+            // Packed voxel integers are not network bytes. Unavailable bytes remain null.
+            NativeSectorMetrics.Active?.MarkDownloadComplete(loadingGeneration, loadingMid,
+                worldEpoch: loadingWorldEpoch);
+            ReportLoading();
+        }
+
+        void ReportLoading(string safeError = null)
+        {
+            if (!LoadingIdentityCurrent) return;
+            bool currentBuild = worldBuilt && ReferenceEquals(builtWorld, game.World)
+                && builtWorldEpoch == loadingWorldEpoch;
+            bool rendererReady = currentBuild && view.VisualReady;
+            bool controlsAvailable = !hostFailed && game.Playing && !game.Fatal && session.Connected
+                && game.World.Ready && currentBuild && rendererReady
+                && controlGeneration == session.Generation && controlSpawn == game.Predictor.Spawn
+                && controlWorldEpoch == game.WorldEpoch;
+            Loading.Report(new SectorLoadingReport
+            {
+                Generation = loadingGeneration,
+                WorldId = loadingMid,
+                DownloadReceived = game.World.DownloadVoxelIntegersReceived,
+                DownloadTotalKnown = game.World.DownloadVoxelIntegersExpected >= 0,
+                DownloadTotal = Math.Max(0, game.World.DownloadVoxelIntegersExpected),
+                WorldValidated = game.World.Ready,
+                GeometryTotalKnown = currentBuild,
+                GeometryCompleted = currentBuild ? view.InitialGeometryCompleted : 0,
+                GeometryTotal = currentBuild ? view.InitialGeometryTotal : 0,
+                RequiredAssetsReady = currentBuild,
+                RendererReady = rendererReady,
+                ControlsReady = controlsAvailable,
+                Error = safeError,
+            });
+            if (rendererReady && !presentationReadyMarked)
+            {
+                NativeSectorMetrics.Active?.MarkReady(loadingGeneration, loadingMid, worldEpoch: builtWorldEpoch);
+                presentationReadyMarked = true;
+            }
+        }
+
+        static void ValidatePresentationAssets(string sector)
+        {
+            foreach (string name in new[] { "QUB3/OriginalVertexLit", "QUB3/OriginalVertexGlow",
+                "QUB3/OriginalSky", "QUB3/SectorCloud" })
+            {
+                if (sector == "hub" && name == "QUB3/SectorCloud") continue;
+                var shader = Shader.Find(name);
+                if (!shader || !shader.isSupported)
+                    throw new InvalidOperationException("Required sector shader unavailable: " + name);
+            }
+            var catalogAsset = Resources.Load<TextAsset>("OriginalSectors/catalog");
+            if (!catalogAsset) throw new InvalidOperationException("Missing sector catalog");
+            var catalog = JObject.Parse(catalogAsset.text);
+            var look = catalog["sectors"]?[sector];
+            string panoramaName = (string)look?["panoramaResource"];
+            if ((string)catalog["format"] != "QUB3-original-sectors-1"
+                || string.IsNullOrEmpty(panoramaName) || panoramaName.IndexOf('/') >= 0
+                || panoramaName.IndexOf('\\') >= 0)
+                throw new InvalidOperationException("Invalid required sector panorama");
+            foreach (string resource in new[] { "OriginalSectors/" + panoramaName, "OriginalArt/stars" })
+            {
+                var texture = Resources.Load<Texture2D>(resource);
+                if (!texture || texture.width <= 0 || texture.height <= 0 || texture.isDataSRGB)
+                    throw new InvalidOperationException("Required unmanaged sky texture unavailable: " + resource);
+            }
+            foreach (string resource in new[] { "OriginalArt/catalog", "OriginalArt/manifest",
+                "OriginalSectors/clouds", "OriginalSectors/" + (string)catalog["gateGeometry"] })
+                if (!Resources.Load<TextAsset>(resource))
+                    throw new InvalidOperationException("Missing required sector resource: " + resource);
+            // View helpers strictly validate actual geometry/cloud payloads and source identity.
+            // This checks resource imports/support, not GPU fences, physical hardware or first present.
+        }
+
+        void OnWorldChanged()
+        {
+            worldBuilt = false;
+            long buildEpoch = loadingWorldEpoch; // Identity captured when this accepted world schedules work.
+            if (LoadingIdentityCurrent)
+                NativeSectorMetrics.Active?.MarkLoadingPhase(loadingGeneration, loadingMid, "mesh-build",
+                    worldEpoch: buildEpoch);
+            ValidatePresentationAssets(game.Sector);
+            view.Build(game.World);
+            builtWorld = game.World;
+            builtWorldEpoch = buildEpoch;
+            worldBuilt = true;
+            visualReady = false;
+            metrics.MarkWorld();
+            ReportLoading();
+        }
+
+        void FailHost(string message)
+        {
+            error = message;
+            hostFailed = true;
+            ReportLoading("Sector processing failed. Sign out and sign in to recover.");
+            OnWorldLoading();
+            session?.Dispose();
+            menu = true; // Keep reconnect/sign-out/quit reachable, including protocol/render errors.
+        }
+
+        void SyncControlEpoch()
+        {
+            if (controlGeneration == session.Generation && controlSpawn == game.Predictor.Spawn
+                && controlWorldEpoch == game.WorldEpoch) return;
+            controlGeneration = session.Generation;
+            controlSpawn = game.Predictor.Spawn;
+            controlWorldEpoch = game.WorldEpoch;
+            // New matches may reuse spawn numbers; take host toggles from authoritative flight state.
+            gearDown = game.Predictor.State.GearDown;
+            engineOff = game.Predictor.State.EngineOff;
+            ResetInput();
+        }
+
         void ResetInput()
         {
             throttleInput.Reset();
@@ -250,7 +450,8 @@ namespace Qub3.UnityClient
             ApplyAudioPolicy();
             bool settingsAtFrameStart = SettingsOpen;
             bool servicesAtFrameStart = stationUI != null && stationUI.Open;
-            bool menuAtFrameStart = menu || servicesAtFrameStart || settingsAtFrameStart;
+            bool riskAtFrameStart = riskPanel != null && riskPanel.OwnsInput;
+            bool menuAtFrameStart = menu || servicesAtFrameStart || settingsAtFrameStart || riskAtFrameStart;
             var k = Keyboard.current;
             var pad = Gamepad.current;
             if (previousPad != null && previousPad != pad)
@@ -284,17 +485,58 @@ namespace Qub3.UnityClient
             }
             try
             {
-                game.Pump(Time.realtimeSinceStartupAsDouble);
+                if (!hostFailed)
+                    game.Pump(Time.realtimeSinceStartupAsDouble);
             }
             catch (Exception e)
             {
-                error = "Protocol error: " + e.Message;
-                session.Dispose();
-                return;
+                FailHost("Protocol or world presentation error: " + e.Message);
+            }
+            if (game.Playing && !hostFailed)
+                SyncControlEpoch();
+            ReportLoading();
+            // Reviewed protocol1.3 seam only: no raw rimok, no inferred sector support.
+            var riskGame = game;
+            riskPanel.Sync(
+                riskGame,
+                riskGame.PendingRimWarning,
+                riskGame.SectorTravelSupported,
+                expected => ReferenceEquals(riskGame.PendingRimWarning, expected) && riskGame.ConfirmRim(),
+                key => (string)StationUI.Catalog?["NAMES2"]?[key]
+                    ?? (string)StationUI.Catalog?["CRAFT"]?[key]?["name"] ?? key
+            );
+            riskPanel.HandleInput(SmokeMode);
+            bool riskInput = riskAtFrameStart || riskPanel.OwnsInput;
+            menuAtFrameStart |= riskInput;
+            if (riskInput)
+            {
+                settings.ClosePanel();
+                stationUI.Close();
+                menu = false;
+                ResetInput();
+            }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            var sectorAcceptance = GetComponent<NativeSectorSmoke>();
+            if (sectorAcceptance)
+                sectorAcceptance.ObserveSector(game.Sector, game.SectorTravelSupported,
+                    game.PendingRimWarning, Risks.ActivateForSmoke);
+#endif
+            // Semantic smoke actions can close a panel too; retain ownership through that frame.
+            riskInput |= riskPanel.OwnsInput;
+            menuAtFrameStart |= riskInput;
+            // StationUI.Update runs after this host Update. Claim its opening F/Y frame now,
+            // so simultaneous throttle/gear/engine input cannot reach Game.Step first.
+            if (!menuAtFrameStart && FlightControlsReady && game.Docked && game.Station.Supported
+                && ((k?.fKey.wasPressedThisFrame ?? false)
+                    || (pad?.buttonNorth.wasPressedThisFrame ?? false)))
+            {
+                menuAtFrameStart = true;
+                ResetInput();
             }
             if (
                 !servicesAtFrameStart
                 && !settingsAtFrameStart
+                && !riskInput
                 && (
                     (k?.escapeKey.wasPressedThisFrame ?? false)
                     || (pad?.startButton.wasPressedThisFrame ?? false)
@@ -306,7 +548,7 @@ namespace Qub3.UnityClient
                     accounts.Switch(NativeAccountUI.Form.SignIn);
                 ResetInput();
             }
-            if (menu && !settingsAtFrameStart && (focused || settingsSmokeMode))
+            if (menu && !settingsAtFrameStart && !riskInput && (focused || settingsSmokeMode))
             {
                 bool up =
                     (k?.upArrowKey.wasPressedThisFrame ?? false)
@@ -350,10 +592,11 @@ namespace Qub3.UnityClient
                     ResetInput();
                 }
             }
-            if (!settingsAtFrameStart && (k?.rKey.wasPressedThisFrame ?? false))
+            if (!settingsAtFrameStart && !riskInput && (k?.rKey.wasPressedThisFrame ?? false))
                 Reconnect();
             if (
                 !settingsAtFrameStart
+                && !riskInput
                 && !servicesAtFrameStart
                 && !menu
                 && (
@@ -373,10 +616,11 @@ namespace Qub3.UnityClient
                 && !menu
                 && !menuAtFrameStart
                 && (focused || SmokeMode)
-                && game.Playing
+                && FlightControlsReady
+                && game.LocalAlive
             )
                 engineOff = !engineOff;
-            if (!game.Playing)
+            if (!game.Playing || hostFailed)
             {
                 ResetInput();
                 accumulator = 0;
@@ -384,19 +628,13 @@ namespace Qub3.UnityClient
                 sound.SetFlight(0, false);
                 return;
             }
-            if (controlGeneration != session.Generation || controlSpawn != game.Predictor.Spawn)
-            {
-                controlGeneration = session.Generation;
-                controlSpawn = game.Predictor.Spawn;
-                gearDown = game.Predictor.State.GearDown;
-                engineOff = game.Predictor.State.EngineOff;
-                ResetInput();
-            }
             if (
                 !menu
                 && !menuAtFrameStart
                 && (focused || SmokeMode)
                 && game.DockingSupported
+                && FlightControlsReady
+                && game.LocalAlive
                 && (
                     FlightInputMap.GearToggle(
                         (k?.nKey.wasPressedThisFrame ?? false)
@@ -408,7 +646,7 @@ namespace Qub3.UnityClient
             )
                 gearDown = !gearDown;
             float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
-            bool enabled = (focused || SmokeMode) && !menu && !menuAtFrameStart;
+            bool enabled = FlightControlsReady && game.LocalAlive && (focused || SmokeMode) && !menu && !menuAtFrameStart;
             FlightAxes axes = new FlightAxes();
             if (enabled)
             {
@@ -524,18 +762,32 @@ namespace Qub3.UnityClient
             };
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             var dockingSmoke = GetComponent<NativeDockingSmoke>();
-            if (dockingSmoke)
+            if (dockingSmoke && enabled)
                 cmd = dockingSmoke.Drive(cmd);
+
+            var sectorSmoke = GetComponent<NativeSectorSmoke>();
+            if (sectorSmoke && enabled)
+                cmd = sectorSmoke.Drive(cmd);
 #endif
             LastCommand = cmd;
             accumulator += dt;
             try
             {
-                int steps = 0;
-                while (accumulator >= Flight.Step && steps++ < 6)
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                if (sectorSmoke && sectorSmoke.DrainInputAcknowledgements)
                 {
-                    game.Step(cmd);
-                    accumulator -= Flight.Step;
+                    game.Flush(); // Fixture only: send any odd batch, stop NEW predicted input.
+                    accumulator = 0; // No catch-up burst. Pump/view.Draw/render/audio continue below.
+                }
+                else
+#endif
+                {
+                    int steps = 0;
+                    while (accumulator >= Flight.Step && steps++ < 6)
+                    {
+                        game.Step(cmd);
+                        accumulator -= Flight.Step;
+                    }
                 }
             }
             catch (Exception e)
@@ -552,17 +804,24 @@ namespace Qub3.UnityClient
             }
             else
                 visual += (target - visual) * (1 - Math.Exp(-Time.unscaledDeltaTime * 25));
-            view.Draw(game, visual, Time.realtimeSinceStartupAsDouble);
-            if (view.Cockpit && !cockpitInstruments)
+            try
             {
-                cockpitInstruments = gameObject.AddComponent<CockpitInstruments>();
-                cockpitInstruments.Initialize(this);
-                for (int i = 0; i < CockpitInstruments.ScreenIds.Length; i++)
-                    view.BindCockpitScreen(
-                        CockpitInstruments.ScreenIds[i],
-                        cockpitInstruments.Screens[i]
-                    );
+                // Continue scheduling geometry before readiness; the draw also binds cockpit screens.
+                view.Draw(game, visual, Time.realtimeSinceStartupAsDouble);
+                if (view.Cockpit && !cockpitInstruments)
+                {
+                    cockpitInstruments = gameObject.AddComponent<CockpitInstruments>();
+                    cockpitInstruments.Initialize(this);
+                    for (int i = 0; i < CockpitInstruments.ScreenIds.Length; i++)
+                        view.BindCockpitScreen(CockpitInstruments.ScreenIds[i], cockpitInstruments.Screens[i]);
+                }
             }
+            catch (Exception e)
+            {
+                FailHost("World presentation failed: " + e.Message);
+                return;
+            }
+            ReportLoading();
             // Predicted local m/s and boost, server health and current match gate.
             // Menus are not an engine-off command; focus mutes only when bgMute is set.
             sound.SetEngineState(
@@ -578,7 +837,17 @@ namespace Qub3.UnityClient
 
         void Reconnect()
         {
+            // Dispose cancels the transport permanently, and Core Fatal is latched.
+            if (hostFailed || game?.Fatal == true)
+            {
+                menu = true;
+                return;
+            }
+            riskPanel?.Reset();
             stationUI?.Close();
+            hostFailed = false;
+            error = "";
+            OnWorldLoading();
             game?.Reconnect();
             ResetInput();
             engineOff = gearDown = false;
@@ -631,6 +900,9 @@ namespace Qub3.UnityClient
 
         void OnGUI()
         {
+            // Risk owns all UI while open; keep station/HUD/menu buttons from taking its inputs.
+            if (riskPanel != null && riskPanel.OwnsInput)
+                return;
             // Overlay owns all UI while open: do not draw flight HUD or world labels over services.
             if (stationUI != null && stationUI.Open)
             {
@@ -692,7 +964,31 @@ namespace Qub3.UnityClient
                 GUILayout.EndArea();
                 return;
             }
-            // NativeHUD owns the flight instruments; world labels remain view-owned.
+            bool loadingVisible = Loading.Snapshot.IsVisible || !worldBuilt || !view.VisualReady;
+            if (loadingVisible && !menu && !game.Fatal && !hostFailed)
+            {
+                float width = Mathf.Min(600, Mathf.Max(0, Screen.width - 32));
+                var area = new Rect((Screen.width - width) * .5f, 130, width, 220);
+                if (Loading.Snapshot.IsVisible)
+                    Loading.Draw(area);
+                else
+                {
+                    Panel(area);
+                    GUI.Label(new Rect(area.x + 16, area.y + 12, width - 32, 36),
+                        worldBuilt ? "PREPARING " + SectorTitle(game.Sector) : "RECEIVING AUTHORITATIVE WORLD", label);
+                }
+                if (GUI.Button(new Rect(area.x, area.yMax + 12, 180, 36), "FLIGHT MENU", button))
+                {
+                    menu = true;
+                    ResetInput();
+                }
+                return;
+            }
+            // NativeHUD owns flight readouts; WorldView owns labels, SectorNavigation owns gate cues.
+            bool navigationVisible = FlightControlsReady && game.Hp > 0 && !IsOverlayOpen;
+            sectorNavigation.Update(game.World, game.Sector, visual,
+                game.Predictor.State.Rotation, navigationVisible, Time.realtimeSinceStartupAsDouble);
+            sectorNavigation.Draw(new Rect(Screen.width - 390, 130, 360, 210), navigationVisible);
             if (!IsOverlayOpen)
                 view.Labels(game);
             if (!string.IsNullOrEmpty(error))
@@ -709,7 +1005,7 @@ namespace Qub3.UnityClient
                 settings.Draw();
                 return;
             }
-            if (menu || game.Fatal)
+            if (menu || game.Fatal || hostFailed)
             {
                 float x = Screen.width * .5f - 220,
                     y = Screen.height * .5f - 245;
@@ -726,17 +1022,17 @@ namespace Qub3.UnityClient
                     )
                 );
                 menuScroll = GUILayout.BeginScrollView(menuScroll);
-                if (!game.Fatal && GUILayout.Button((selected == 0 ? "> " : "") + "RESUME", button))
+                if (!game.Fatal && !hostFailed && GUILayout.Button((selected == 0 ? "> " : "") + "RESUME", button))
                 {
                     accounts.Switch(NativeAccountUI.Form.SignIn);
                     menu = false;
                     ResetInput();
                 }
-                if (
-                    !game.Fatal
-                    && GUILayout.Button(
-                        (selected == 1 ? "> " : "") + "RECONNECT TO SAME PILOT",
-                        button
+                if (hostFailed || game.Fatal)
+                    GUILayout.Label("Session closed. Sign out, then sign in to recover.", small);
+                else if (
+                    GUILayout.Button(
+                        (selected == 1 ? "> " : "") + "RECONNECT TO SAME PILOT", button
                     )
                 )
                     Reconnect();
@@ -803,6 +1099,18 @@ namespace Qub3.UnityClient
             }
         }
 
+        static string SectorTitle(string sector)
+        {
+            switch (sector)
+            {
+                case "hub": return "THE HUB";
+                case "haven": return "HAVEN";
+                case "drift": return "THE DRIFT";
+                case "rim": return "BLACK RIM";
+                default: return "SECTOR UNAVAILABLE";
+            }
+        }
+
         async void SignOut()
         {
             if (busy)
@@ -816,6 +1124,8 @@ namespace Qub3.UnityClient
             view.Clear();
             sound.SetFlight(0, false);
             ResetInput();
+            riskPanel?.Reset();
+            stationUI?.Close();
             try
             {
                 if (canLogout)
@@ -842,6 +1152,12 @@ namespace Qub3.UnityClient
             session = null;
             game = null;
             view.Clear();
+            Loading.Clear();
+            loadingGeneration = -1;
+            loadingMid = null;
+            presentationReadyMarked = false;
+            builtWorld = null;
+            worldBuilt = hostFailed = false;
             sound.SetFlight(0, false);
             password = "";
             accounts.ClearSecrets();

@@ -38,10 +38,37 @@ static class AliveChecks
                 1
             );
         }
+        // Sector admission now rejects snapshots until its actual world is assembled.
+        Snapshot(0, 700);
+        Check(
+            game.LocalAlive && game.Hp == 0,
+            "loading snapshot must not update old world presentation"
+        );
+        void LoadRecordedWorld()
+        {
+            foreach (JObject frame in trace.Select(x => x["message"]).OfType<JObject>())
+                if ((string)frame["t"] == "nw")
+                    game.Accept((JObject)frame.DeepClone(), .5);
+            Check(game.World.Ready, "actual recorded world accepted before snapshot assertions");
+        }
+        LoadRecordedWorld();
         Snapshot(0, 700);
         Check(!game.LocalAlive && game.Hp == 700, "alive bit clears despite positive HP");
+        session.Connected = true; // Synthetic transport, no socket: exercise actual Game.Step gate.
+        game.Playing = true;
+        long before = game.Predictor.Sequence;
+        game.Step(new Command { Throttle = .8 });
+        Check(
+            game.Predictor.Sequence == before,
+            "dead server flag prevents pending-input growth and false reconnect"
+        );
         Snapshot(1, 0);
         Check(game.LocalAlive && game.Hp == 0, "alive bit sets despite zero HP");
+        game.Step(new Command { Throttle = .8 });
+        Check(
+            game.Predictor.Sequence == before + 1,
+            "authoritative alive flag permits normal prediction despite HP zero"
+        );
         Snapshot(129, 0);
         Check(game.LocalAlive, "local cloak does not make local pilot dead");
         void Event(JArray e) =>
@@ -69,7 +96,9 @@ static class AliveChecks
                 ship["alive"] = false;
         game.Accept(match, 5);
         Check(!game.LocalAlive, "dead match initializes false");
+        LoadRecordedWorld();
         Snapshot(1, 1);
+        Check(game.LocalAlive, "live snapshot before generation reset is nonvacuous");
         game.Pump(6);
         Check(!game.LocalAlive, "transport generation reset clears presentation");
         Console.WriteLine(

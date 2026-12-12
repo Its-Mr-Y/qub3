@@ -44,12 +44,16 @@ namespace Qub3.Native
         volatile ClientWebSocket socket;
         public volatile string Status = "Signed out";
         public volatile bool Connected;
+        public readonly int RequestedMinor;
         public int Generation;
         public long BytesReceived,
             BytesSent;
 
-        public Session(string address)
+        public Session(string address, int nativeMinor = 2)
         {
+            if (nativeMinor != 2 && nativeMinor != 3)
+                throw new ArgumentOutOfRangeException(nameof(nativeMinor), "Only reviewed native 1.2/1.3 are requestable");
+            RequestedMinor = nativeMinor;
             endpoint = new Uri(address);
             if (
                 !endpoint.IsLoopback
@@ -227,7 +231,7 @@ namespace Qub3.Native
                         {
                             ["name"] = "qub3-native",
                             ["major"] = 1,
-                            ["minor"] = 2,
+                            ["minor"] = RequestedMinor,
                         },
                     };
                     await Write(ws, hello.ToString(Formatting.None), life.Token);

@@ -56,7 +56,8 @@ namespace Qub3.Native
             HandlingBrake = 1,
             Throttle,
             Energy = 1,
-            Cooldown;
+            Cooldown,
+            Free;
         public bool Hub = true,
             Boosting,
             EngineOff,
@@ -73,6 +74,10 @@ namespace Qub3.Native
             LandingHeight = (double?)f["landingHeight"] ?? Radius;
             Hub = (bool)f["hub"];
             Boosting = (bool)f["boosting"];
+            // Hub 1.2 snapshots omit this field. Sector 1.3 cannot silently guess a
+            // transient entitlement; a missing value would corrupt replay under boost.
+            Free = Hub ? (double?)f["free"] ?? 0
+                : (double?)f["free"] ?? throw new InvalidOperationException("Sector flight missing free");
             HandlingTurn = (double)f["handling"]["turn"];
             HandlingBrake = (double)f["handling"]["brake"];
         }
@@ -102,7 +107,7 @@ namespace Qub3.Native
     {
         public const double Step = 1.0 / 60;
 
-        // Port of shared.js fly(), limited to Hub flight/docking, no skills/winch.
+        // Port of shared.js fly() for flight/docking with skills, dash and winch masked.
         // Collision damage, cargo, inventory, fishing and combat are NEVER produced here.
         public static void Advance(FlightState s, Command c)
         {
@@ -114,7 +119,7 @@ namespace Qub3.Native
                 s.Energy = 1;
                 s.Cooldown = 0;
             }
-            else if (s.Energy <= 0 && s.Cooldown == 0)
+            else if (s.Free <= 0 && s.Energy <= 0 && s.Cooldown == 0)
                 s.Cooldown = .8;
             s.EngineOff = c.EngineOff;
             s.GearDown = c.GearDown;
@@ -180,12 +185,13 @@ namespace Qub3.Native
                 }
                 return;
             }
-            s.Boosting = c.Boost && s.Energy > .02 && s.Cooldown <= 0 && s.Throttle > 0;
+            s.Boosting =
+                c.Boost && (s.Free > 0 || (s.Energy > .02 && s.Cooldown <= 0)) && s.Throttle > 0;
             double spd = s.Speed * s.Throttle;
             if (s.Boosting)
             {
                 spd = s.Speed * 1.65;
-                if (!s.Hub)
+                if (!s.Hub && s.Free <= 0)
                 {
                     s.Energy = Math.Max(0, s.Energy - dt * .3);
                     if (s.Energy <= .02)

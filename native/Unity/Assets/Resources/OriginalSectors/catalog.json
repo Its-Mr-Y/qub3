@@ -1,0 +1,129 @@
+{
+  "format": "QUB3-original-sectors-1",
+  "sourceSha256": {
+    "shared.js": "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa",
+    "public/_partA.js": "cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece",
+    "public/media/qub3-skybox-1-starless-d0aab598.jpg": "642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4",
+    "public/media/qub3-skybox-3-unsmooth-315aa31f.jpg": "d2532edb7d2ffd0019ac0cbe639bc142ad7d2af520507f84bb9696ec345f33f7",
+    "public/media/qub3-skybox-4-b9d05f58.jpg": "6e8099b127ddc34ce76bbadaa3d78d43daeefc4b75e35097afccf0869c069e3f",
+    "public/media/qub3-skybox-5-starless-5722bc71.jpg": "39697fceb76ae49de02e3ef675710dcc15d56377bfec2e788456d6bd47d1ed2d"
+  },
+  "voxelMeters": 1.5,
+  "coarseVoxelMeters": 3,
+  "gateTriggerMeters": 42,
+  "gateGeometry": "gate",
+  "clouds": "clouds",
+  "references": "references",
+  "sectors": {
+    "hub": {
+      "name": "The Hub",
+      "seed": 131071,
+      "fieldCount": 0,
+      "hulkCount": 2,
+      "fog": "091523",
+      "sun": "d5edff",
+      "sunIntensity": 1.25,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": null,
+      "gates": [
+        {
+          "to": "haven",
+          "position": [
+            0,
+            160,
+            -2450
+          ],
+          "red": false
+        },
+        {
+          "to": "drift",
+          "position": [
+            2122,
+            160,
+            1225
+          ],
+          "red": false
+        },
+        {
+          "to": "rim",
+          "position": [
+            -2122,
+            160,
+            1225
+          ],
+          "red": true
+        }
+      ]
+    },
+    "haven": {
+      "name": "Haven",
+      "seed": 424242,
+      "fieldCount": 100,
+      "hulkCount": 2,
+      "fog": "08191a",
+      "sun": "ffe6af",
+      "sunIntensity": 1.2,
+      "panoramaFile": "qub3-skybox-1-starless-d0aab598.jpg",
+      "panoramaResource": "qub3-skybox-1-starless-d0aab598",
+      "gasColor": "74b6b0",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            -1750
+          ],
+          "red": false
+        }
+      ]
+    },
+    "drift": {
+      "name": "The Drift",
+      "seed": 977531,
+      "fieldCount": 110,
+      "hulkCount": 3,
+      "fog": "21130c",
+      "sun": "ffbd78",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-3-unsmooth-315aa31f.jpg",
+      "panoramaResource": "qub3-skybox-3-unsmooth-315aa31f",
+      "gasColor": "b69c70",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            1900
+          ],
+          "red": false
+        }
+      ]
+    },
+    "rim": {
+      "name": "Black Rim",
+      "seed": 660613,
+      "fieldCount": 130,
+      "hulkCount": 3,
+      "fog": "170909",
+      "sun": "ff7a5a",
+      "sunIntensity": 0.85,
+      "panoramaFile": "qub3-skybox-5-starless-5722bc71.jpg",
+      "panoramaResource": "qub3-skybox-5-starless-5722bc71",
+      "gasColor": "a56f9e",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            2300
+          ],
+          "red": false
+        }
+      ]
+    }
+  }
+}

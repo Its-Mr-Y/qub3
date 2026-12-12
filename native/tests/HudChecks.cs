@@ -100,6 +100,30 @@ class HudChecks
         game.Predictor.State.Cooldown = 0;
         r = HudReadout.From(game);
         Eq(r.Boost, "34%", "boost percentage");
+        Eq(
+            r.Navigation,
+            "SECTOR · navigation unavailable",
+            "unnegotiated sector label stays unavailable"
+        );
+        game.SectorTravelSupported = true;
+        game.World.Ready = true;
+        game.Sector = "rim";
+        Eq(
+            HudReadout.From(game).Navigation,
+            "BLACK RIM",
+            "accepted Rim label agrees with navigation panel"
+        );
+        game.Sector = "drift";
+        Eq(HudReadout.From(game).Navigation, "THE DRIFT", "accepted Drift label");
+        game.Sector = "haven";
+        Eq(HudReadout.From(game).Navigation, "HAVEN", "accepted Haven label");
+        game.Sector = "unsupported";
+        Eq(
+            HudReadout.From(game).Navigation,
+            "SECTOR · navigation unavailable",
+            "unknown sector is not invented"
+        );
+
         game.Station.Accept(
             new JObject
             {

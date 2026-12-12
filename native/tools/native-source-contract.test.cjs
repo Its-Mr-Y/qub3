@@ -21,7 +21,7 @@ function handler() {
   const sourceBlock = server.slice(start, end);
   assert.match(sourceBlock, /s\.inQ\.push\(cmd\)/);
   // Extract the exact live handler block. Supply synthetic ship and simulation inputs only.
-  return new Function('m', 's', 'S', 'NATIVE', 'num', 'M', sourceBlock);
+  return new Function('m', 's', 'S', 'NATIVE', 'num', 'M', 'c', sourceBlock);
 }
 const inbound = handler();
 function wire(commands, { protocol = negotiated, spawn = 7, packetSpawn = 7, extra = {} } = {}) {
@@ -39,7 +39,8 @@ function wire(commands, { protocol = negotiated, spawn = 7, packetSpawn = 7, ext
     S,
     native,
     x => typeof x === 'number' && Number.isFinite(x),
-    { ships: [] },
+    { id: 37, ships: [] },
+    { native: protocol },
   );
   return s;
 }
@@ -85,7 +86,8 @@ test('features and masks follow negotiated minor, not requested feature list', (
     [0, 0, 0],
     [1, 1, 256],
     [2, 2, 256],
-    [7, 2, 256],
+    [3, 3, 256],
+    [7, 3, 256],
   ]) {
     const p = native.negotiate(
       { name: native.NAME, major: 1, minor: asked, features: ['teleport', 'hub-docking'] },
@@ -99,6 +101,7 @@ test('features and masks follow negotiated minor, not requested feature list', (
       'ack-replay',
       ...(gear ? ['hub-docking'] : []),
       ...(minor >= 2 ? ['hub-services'] : []),
+      ...(minor >= 3 ? ['sector-travel'] : []),
     ]);
     assert.equal(native.inputMask(p), 64 | 128 | 512 | gear);
   }

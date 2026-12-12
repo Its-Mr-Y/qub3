@@ -32,6 +32,15 @@ namespace Qub3.UnityClient.Editor
             FontChecks.Run();
             VisualChecks.Run();
             CockpitChecks.Run();
+            // Reject missing sector imports, geometry, or lifecycle regressions before packaging.
+            SectorArtChecks.Run();
+            SectorSkyChecks.Run();
+            SectorGateChecks.Run();
+            SectorCloudChecks.Run();
+            SectorVoxelMeshChecks.Run();
+            SectorActorChecks.Run();
+            SectorRenderChecks.Run();
+            SectorLifecycleChecks.Run();
             // No web view, Electron, browser runtime or hosted game page is included.
             PlayerSettings.companyName = "QUB3";
             PlayerSettings.productName = "QUB3 Native Preview";
@@ -83,6 +92,7 @@ namespace Qub3.UnityClient.Editor
                     "QUB3/OriginalVertexLit",
                     "QUB3/OriginalVertexGlow",
                     "QUB3/OriginalSky",
+                    "QUB3/SectorCloud",
                     "QUB3/OriginalCockpit",
                     "QUB3/CockpitFlat",
                     "QUB3/CreatureLit",
@@ -132,6 +142,7 @@ namespace Qub3.UnityClient.Editor
                     "QUB3/OriginalVertexLit",
                     "QUB3/OriginalVertexGlow",
                     "QUB3/OriginalSky",
+                    "QUB3/SectorCloud",
                     "QUB3/OriginalCockpit",
                     "QUB3/CockpitFlat",
                     "QUB3/CreatureLit",

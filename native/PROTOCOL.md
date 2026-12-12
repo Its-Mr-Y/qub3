@@ -1,4 +1,4 @@
-# QUB3 native Hub protocol 1.2 (backward-compatible with 1.0/1.1)
+# QUB3 native protocol 1.3 (backward-compatible with 1.0/1.1/1.2)
 
 This is an **additive, opt-in contract** over the reviewed browser protocol, not a replacement production protocol. The server is still authoritative at 30 Hz; input/prediction use shared `STEP = 1/60`; snapshots/self-state are emitted every two ticks (~15 Hz). JSON WebSocket at `/ws`, UTF-8 text. Meters, seconds, radians; right-handed coordinates, +Y up and local -Z forward. Quaternions `[x,y,z,w]`, local intrinsic XYZ Euler increments post-multiply the orientation. Renderer reflection is `(x,y,-z)` and quaternion `(-x,-y,z,w)`; do not change network coordinates to Unity coordinates.
 
@@ -10,12 +10,12 @@ This is an **additive, opt-in contract** over the reviewed browser protocol, not
    { "t": "hello", "protocol": { "name": "qub3-native", "major": 1, "minor": 2 } }
    ```
 3. Preview must be enabled server-side with `QUB3_NATIVE=1`. Unsupported or malformed versions receive `{t:"refused",kind:"protocol",msg:...}` and close 4003. Native negotiation additionally requires a real account, even if guest testing is allowed. Existing account/pilot selection, bans, session revocation and replacement-window handling remain authoritative.
-4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,2);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
+4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,3);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
 5. Native checks returned name/major/minor before entering. `pid` is retained in memory: a different pilot after reconnect stops the client rather than silently starting a new pilot. Session expiry/refusal stops retries and returns control to sign-in. Passwords are not retained for automatic re-login. Native HTTP/WebSocket are restricted to loopback in this development slice. Future production enablement requires HTTPS/WSS, endpoint allow-list/review and separate authorization.
 
 ## Enter and reconnect
 
-`{t:"sector",s:"hub"}` requests normal sector entry; the server chooses the actual sector. The preview refuses a pilot whose saved location is outside Hub rather than clearing that location or inventing a migration. Unnamed accounts must finish name selection in the browser first. Base native post-hello operations are `ping`, `sector`, `in`, `leave`. Negotiated1.2 `hub-services` adds ONLY the dock-gated operations documented below; all other gameplay stays blocked. Hub reconnect uses the same cookie/account/pilot, opens a new socket, repeats negotiation/sector entry and resets sequence/prediction/world queues. The existing server normally removes/re-spawns a Hub ship. Same pilot/progression, **not** same Hub position/ship ID, is the guarantee.
+`{t:"sector",s:"hub"}` requests normal sector entry; the server chooses the actual sector. The default 1.2 client refuses a pilot whose saved location is outside Hub rather than clearing that location or inventing a migration. Unnamed accounts must finish name selection in the browser first. Base native post-hello operations are `ping`, `sector`, `in`, `leave`. Negotiated1.2 `hub-services` adds ONLY the dock-gated operations documented below; all other gameplay stays blocked. Hub reconnect uses the same cookie/account/pilot, opens a new socket, repeats negotiation/sector entry and resets sequence/prediction/world queues. The existing server normally removes/re-spawns a Hub ship. Same pilot/progression, **not** same Hub position/ship ID, is the guarantee.
 
 - `ping:{t:"ping",c:<monotonic client ms>}` → `pong:{t:"pong",c:...}`. Native sends every 3 s; no server data for 12 s aborts a half-open connection. Connect timeout 10 s. Retries back off 1/2/4/8 s (8 s cap). UI can force a reconnect.
 - `match` retains `mid,mode,seed,you,ships,...`. Each ship has `id,name,lo,sp,p,q,v,thr,alive,...`. New `nativeFlight` supplies authoritative `speed,turn,radius,handling:{brake,turn},hub,boosting,landingHeight` for the local ship. It reflects the actual loadout/upgrade/mount/cargo rules; these are not client-chosen stats.
@@ -81,3 +81,84 @@ Allowed service types: `starter,buy,upgrade,lo,mount,craft,fit,sell,refine,postB
 `postOrder` and `workshopItem` use exactly `tradeSeq+1`. A valid-sequence rejected operation can still increment tradeSeq: only authoritative cg resolves it. One request is outstanding at a time; no speculative debit/grant, no timer replay, and no reconnect replay. After disconnect or delayed response, refresh authoritative profile/sequence by reconnect before another transaction. Full pubProf omits transient cg used/cap/st fields; preserve last authoritative cg extensions when merging a profile update. All persistence/escrow remains in store.js/trading.js on Node.
 
 Fixture `recorded-station.json` is a real disposable QUB3_TEST=0 recording:156 bidirectional frames,90 server frames, one receipt,11 books, four1.2 clients, old minor denial and unchanged legacy-browser profile parity. Verify source hashes with `verify-station-recording.cjs`, replay with `--station-recorded`. It contains synthetic public profiles only, not authentication cookies/passwords or real player data.
+
+## Native sector traversal — additive minor 3
+
+The current client **still requests 1.2 by default**. Explicit `--native-sectors`
+(or the development-only sector smoke) requests 1.3. `sector-travel` must be
+negotiated, not inferred from a received mode or supplied by a requested feature
+list. Only `hub`, `haven`, `drift`, and `rim` are admitted; ranked/arena modes,
+weapons, skills, mining requests, and fishing remain unsupported. Automatic
+server gate traversal now observes the same native <=1.2 Hub-only boundary as
+explicit sector entry; the browser path is unchanged.
+
+- 1.3 `match` adds `sector`, which must agree with `mode`. The client allocates a
+  new monotonic local **WorldEpoch** for every accepted match, even when the same
+  socket returns to a previous MID. Transport generation, WorldEpoch, MID, ship
+  and spawn identities must not be substituted for each other.
+- `nw.begin` adds `sector`, exact `bodyCount`, total `voxelIntegers`, and
+  authoritative `clouds:[{id,p,r,kind}]`. Voxel bodies add `sourceKind`
+  (`asteroid`/`hulk`), original `sourceId`, expected `voxelIntegers`, and asteroid
+  `tint`. Native assembles the original server-generated packed cells; no new
+  local terrain generator or collision proxy replaces them. Bounded exact
+  lengths, ordered offsets, material/coordinate/identity validation and aggregate
+  budgets fail closed. Source voxels drive both prediction collisions and meshes.
+- `nativeFlight.free` conveys the server's transient free-boost entitlement. A
+  non-Hub self-state cannot silently guess it. This is a prediction input, not
+  permission to grant an ability, damage, XP or an inventory item.
+- 1.3 input packets additionally require current `mid`; stale queued input from a
+  previous same-socket match is rejected. The existing input flags and budgets
+  are unchanged. `vx`/`vr` events carry original field ID and cell ordinal (not
+  packed-array offset); bounded pending edits apply atomically to source occupancy
+  and update only that body's presentation. No client mining rewards are emitted.
+- `rimwarn` adds current `mid`. Native displays the exact server-authored cargo
+  and rounded value and defaults focus to **Decline**. Explicit acceptance sends
+  `{t:"rimok",mid}` only for the current immutable warning. The server requires
+  negotiated 1.3, alive pilot, matching MID and physical gate occupancy. Native
+  consent resets when leaving the encounter. Closing/declining never sends an
+  acceptance and cannot leak the same button into flight or services.
+- Download completion is not visual readiness: native first validates full world,
+  schedules original meshes, and waits for actual initial geometry, sky, gates,
+  and clouds before releasing normal controls. Mesh scheduling continues while
+  the readiness gate is closed. Any failure leaves sign-out/recovery reachable.
+
+### Original recovery policies, not a stationary-ship guarantee
+
+Hub and Haven disconnects recover through the original Hub entry policy. Drift
+resumes near the saved pose but the original spawn path can then impart forward
+motion; immediate accepted-match comparison is separate from later braking.
+Black Rim may reclaim the **same still-alive ship and spawn** while its original
+server ghost remains; that ghost can move under the unchanged Node simulation.
+Neither an old pose nor a stationary 60-second ghost is promised. Death/expiry
+and cargo-loss scenarios require separate tests and must not be described as
+universal progression/cargo preservation.
+
+Native ghost reclaim now resets only its input ACK with the already-reset
+queue/sequence cursor, before sending match admission. Browser ACK behavior and
+ship/pilot/spawn/position/velocity/loadout/progression are retained. The native
+future-ACK rejection guard is unchanged. This fixes the real deadlock where a
+fresh predictor at sequence zero could never accept the old ACK needed to enable
+its first input.
+
+Regression gates include source-executed browser sector movement (34 cases,
+1,794 steps), original collision/occupancy comparisons (369+18), bounded-world
+adversarial checks, original art/media/source receipts, unchanged Hub recordings,
+and actual authenticated native traversal/recovery. See the latest evidence
+report for which real combined-player routes passed; source tests or a ready
+screenshot alone do not establish a complete route or full feature parity.
+
+### Finite native ghost AI initialization
+
+Original human ships omit the AI `skill` field. The original Black Rim ghost
+step can fall through into `botThink`; with an enemy target, undefined skill can
+produce non-finite commands/transforms, serialized as null. Native clients keep
+rejecting these malformed transforms. For the native ghost transition only,
+missing/non-finite AI skill is initialized with the existing server
+`skillOf(rating)` rule, as the ordinary server AI handoff already does. Existing
+finite AI skill and original ghost movement/killability/duration remain intact.
+No client position fallback, no frozen ghost, and no changed double-step/AI
+policy substitutes for original rules. Browser-created ghosts are deliberately
+unchanged by this development fix; their pre-existing missing-skill defect is
+reproduced and disclosed, not represented as correct behavior or silently fixed
+for the live service. A general browser-server correction requires separate
+review/release authorization.

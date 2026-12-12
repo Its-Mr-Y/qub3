@@ -77,6 +77,20 @@ namespace Qub3.Native
         public bool Playing,
             Welcomed,
             Fatal;
+        public bool SectorTravelSupported;
+        public string Sector = "hub";
+        JObject rimWarning, warningView;
+        // Stable presentation identity across frames; detached from private server-authored payload.
+        public JObject PendingRimWarning => warningView;
+        void ClearRimWarning() { rimWarning = warningView = null; }
+        int warningMid;
+        JArray initialMined;
+        int matchMid = -1;
+        long worldEpoch;
+        public int MatchMid => matchMid;
+        public long WorldEpoch => worldEpoch;
+        V3 lastAuthoritativePosition;
+        bool hasAuthoritativePosition;
         public bool DockingSupported,
             ConfirmedDock,
             ServerParked,
@@ -84,6 +98,7 @@ namespace Qub3.Native
         public bool Docked =>
             Playing
             && Session.Connected
+            && Sector == "hub"
             && DockingSupported
             && ConfirmedDock
             && Predictor.State.GearDown;
@@ -97,6 +112,8 @@ namespace Qub3.Native
 
         // Authoritative presentation signal only; not the browser's speculative kill animation.
         public bool LocalAlive { get; private set; }
+        // Bounded diagnostic only: no raw frames, credentials, or authority/state overrides.
+        public string ProtocolFault { get; private set; }
         public double LastMessage;
         double serverTime,
             serverReceived;
@@ -107,7 +124,15 @@ namespace Qub3.Native
                 : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
         public JObject Whale;
+        // Teardown notification only: incoming match identity is not installed yet.
+        public event Action WorldLoading;
+        // Measurement notifications occur only AFTER the corresponding frame is accepted.
+        public event Action MatchAccepted;
+        public event Action WorldDownloadStarted;
+        public event Action WorldDownloadCompleted;
         public event Action WorldChanged;
+        // Renderer should update this single cell rather than rebuilding a 100-body sector.
+        public event Action<int, int, bool> VoxelChanged;
         readonly List<Command> batch = new List<Command>();
 
         public Game(Session session, string expectedCatalogHash = null)
@@ -128,8 +153,17 @@ namespace Qub3.Native
                 ServerGearDown =
                     false;
             Station.Reset();
+            SectorTravelSupported = false;
+            Sector = "hub";
+            ClearRimWarning();
+            WorldLoading?.Invoke();
+            initialMined = null;
+            matchMid = -1;
+            hasAuthoritativePosition = false;
             batch.Clear();
             Ships.Clear();
+            Whale = null;
+            Hp = Shield = 0;
             World = new World();
             Predictor.World = World;
             Predictor.Reset(0);
@@ -137,12 +171,24 @@ namespace Qub3.Native
 
         public void Pump(double now)
         {
+            if (Fatal)
+            {
+                while (Session.Incoming.TryDequeue(out _)) { }
+                return;
+            }
             if (Generation != Session.Generation)
                 ResetConnection(Session.Generation);
             if (!Session.Connected)
             {
-                Playing = false;
-                batch.Clear();
+                if (Playing || Welcomed || ConfirmedDock || Ships.Count != 0)
+                {
+                    ResetConnection(Session.Generation);
+                    while (Session.Incoming.TryDequeue(out _)) { }
+                    return;
+                }
+                // Fresh, disconnected test harnesses may inject malformed frames directly.
+                // There is no authenticated live world to retain in this branch.
+                if (Session.Incoming.IsEmpty) return;
             }
             Station.Tick(now);
             int count = 0;
@@ -160,6 +206,11 @@ namespace Qub3.Native
                 catch (Exception e) when (!(e is OutOfMemoryException))
                 {
                     // Fail closed: a bad event/world must not leave old flight/dock permission active.
+                    string detail = e.GetType().Name + ": " + e.Message;
+                    JToken kind = frame.Message?["t"];
+                    string messageKind = kind?.Type == JTokenType.String ? (string)kind : "?";
+                    ProtocolFault = messageKind + " · "
+                        + detail.Substring(0, Math.Min(384, detail.Length));
                     ResetConnection(Generation);
                     Fatal = true;
                     Note = "Malformed native protocol message";
@@ -169,11 +220,20 @@ namespace Qub3.Native
             }
         }
 
+        static int WireInteger(JToken value)
+        {
+            if (value == null || value.Type != JTokenType.Integer)
+                throw new InvalidOperationException("Noninteger native identity/index");
+            return (int)value;
+        }
+
         public void Accept(JObject m, double now)
         {
+            if (Fatal) return;
             switch ((string)m["t"])
             {
                 case "refused":
+                    ResetConnection(Generation);
                     Fatal = true;
                     Note = (string)m["msg"];
                     Session.Dispose();
@@ -184,11 +244,15 @@ namespace Qub3.Native
                     if (
                         p == null
                         || (string)p["name"] != "qub3-native"
+                        || p["major"]?.Type != JTokenType.Integer
+                        || p["minor"]?.Type != JTokenType.Integer
                         || (int)p["major"] != 1
                         || (int)p["minor"] < 0
-                        || (int)p["minor"] > 2
+                        || (int)p["minor"] > 3
+                        || (int)p["minor"] > Session.RequestedMinor
                     )
                     {
+                        ResetConnection(Generation);
                         Fatal = true;
                         Note = "Unsupported server protocol";
                         Session.Dispose();
@@ -197,6 +261,7 @@ namespace Qub3.Native
                     string id = (string)m["pid"];
                     if (PilotId != null && PilotId != id)
                     {
+                        ResetConnection(Generation);
                         Fatal = true;
                         Note = "Pilot changed on reconnect; stopped";
                         Session.Dispose();
@@ -207,6 +272,10 @@ namespace Qub3.Native
                         && (p["features"] as JArray)
                             ?.ToObject<List<string>>()
                             .Contains("hub-docking") == true;
+                    SectorTravelSupported = (int)p["minor"] >= 3
+                        && (p["features"] as JArray)?.ToObject<List<string>>().Contains("sector-travel") == true;
+                    if ((int)p["minor"] >= 3 && !SectorTravelSupported)
+                        throw new InvalidOperationException("Missing sector-travel capability");
                     Station.Negotiate((JObject)p, serviceCatalogHash);
                     if (Station.Supported || m["prof"]?["cargo"] is JObject)
                         Station.Accept(m);
@@ -214,30 +283,58 @@ namespace Qub3.Native
                     PilotId = id;
                     Callsign = (string)m["prof"]["callsign"];
                     Welcomed = true;
-                    Session.Status = "Entering Hub";
-                    Session.Send(new JObject { ["t"] = "sector", ["s"] = "hub" });
+                    Session.Status = SectorTravelSupported ? "Resuming authoritative sector" : "Entering Hub";
+                    Session.Send(SectorTravelSupported
+                        ? new JObject { ["t"] = "sector" }
+                        : new JObject { ["t"] = "sector", ["s"] = "hub" });
                     break;
                 case "match":
-                    if ((string)m["mode"] != "hub")
+                    string mode = (string)m["mode"];
+                    if (mode != "hub" && !(SectorTravelSupported
+                        && (mode == "haven" || mode == "drift" || mode == "rim")))
                     {
+                        ResetConnection(Generation);
                         Fatal = true;
                         Note = "This slice supports Hub only";
                         Session.Dispose();
                         return;
                     }
+                    if (SectorTravelSupported && (string)m["sector"] != mode)
+                        throw new InvalidOperationException("Sector match identity mismatch");
+                    WorldLoading?.Invoke(); // Renderer clears prior sector before new chunks arrive.
+                    Sector = mode;
+                    matchMid = SectorTravelSupported ? WireInteger(m["mid"]) : (int)m["mid"];
+                    hasAuthoritativePosition = false;
+                    initialMined = m["mined"] as JArray;
+                    ClearRimWarning();
+                    warningMid = -1;
+                    batch.Clear();
                     Station.LeaveDock();
                     LocalAlive = false;
+                    Hp = Shield = 0;
                     Playing = ConfirmedDock = ServerParked = ServerGearDown = false;
-                    World = new World();
+                    World = new World { StrictSector = SectorTravelSupported };
+                    ++worldEpoch;
+                    if (SectorTravelSupported) World.BeginSectorEpoch(worldEpoch, matchMid);
                     Predictor.World = World;
-                    You = (int)m["you"];
+                    if (SectorTravelSupported && initialMined != null)
+                    {
+                        foreach (JArray row in initialMined)
+                            foreach (JToken index in (JArray)row[1])
+                                World.Mine(WireInteger(row[0]), WireInteger(index), true);
+                        initialMined = null;
+                    }
+                    You = SectorTravelSupported ? WireInteger(m["you"]) : (int)m["you"];
                     Ships.Clear();
+                    bool foundOwnShip = false;
                     foreach (JObject ship in (JArray)m["ships"])
                     {
                         AddShip(ship, now);
                         if ((int)ship["id"] == You)
                         {
-                            Predictor.Reset((int)ship["sp"]);
+                            if (foundOwnShip) throw new InvalidOperationException("Duplicate own ship");
+                            foundOwnShip = true;
+                            Predictor.Reset(SectorTravelSupported ? WireInteger(ship["sp"]) : (int)ship["sp"]);
                             Predictor.State = new FlightState
                             {
                                 Position = FlightState.Vector(ship["p"]),
@@ -247,34 +344,52 @@ namespace Qub3.Native
                                 GearDown = (bool?)ship["gd"] ?? false,
                                 Parked = ((int?)ship["park"] ?? 0) > 0,
                             };
+                            if (SectorTravelSupported && m["nativeFlight"]?["free"] == null)
+                                throw new InvalidOperationException("Missing authoritative flight effects");
                             Predictor.State.Metadata((JObject)m["nativeFlight"]);
                         }
                     }
+                    if (!foundOwnShip) throw new InvalidOperationException("Match is missing own ship");
                     Whale = m["whale"] as JObject;
+                    MatchAccepted?.Invoke();
                     break;
                 case "nw":
+                    if (matchMid < 0 || (int)m["mid"] != matchMid
+                        || (bool?)m["begin"] == true && (string)m["mode"] != Sector)
+                        throw new InvalidOperationException("Stale sector world epoch");
                     World.Read(m);
+                    if ((bool?)m["begin"] == true) WorldDownloadStarted?.Invoke();
                     if ((bool?)m["end"] == true)
                     {
+                        if (SectorTravelSupported && World.Sector != Sector)
+                            throw new InvalidOperationException("World sector mismatch");
                         Predictor.World = World;
+                        WorldDownloadCompleted?.Invoke();
                         WorldChanged?.Invoke();
-                        Session.Status = "Hub · waiting for authoritative state";
+                        Session.Status = Sector + " · waiting for authoritative state";
                     }
                     break;
                 case "m":
+                    if (World.Ready && SectorTravelSupported && m["nativeFlight"]?["free"] == null)
+                        throw new InvalidOperationException("Missing authoritative flight effects");
                     if (World.Ready && Predictor.Reconcile(m))
                     {
+                        lastAuthoritativePosition = FlightState.Vector(m["p"]);
+                        hasAuthoritativePosition = true;
+                        if (rimWarning != null && !NearRimGate(lastAuthoritativePosition))
+                            ClearRimWarning();
                         bool wasDocked = ConfirmedDock;
                         ServerParked = ((int?)m["park"] ?? 0) > 0;
                         ServerGearDown = (bool?)m["gd"] == true;
-                        ConfirmedDock = DockingSupported && ServerParked && ServerGearDown;
+                        ConfirmedDock = Sector == "hub" && DockingSupported && ServerParked && ServerGearDown;
                         if (wasDocked && !ConfirmedDock)
                             Station.LeaveDock();
                         Playing = true;
-                        Session.Status = "Hub · online";
+                        Session.Status = Sector + " · online";
                     }
                     break;
                 case "s":
+                    if (!World.Ready) break;
                     if (m["ts"] != null)
                     {
                         serverTime = (double)m["ts"];
@@ -294,6 +409,7 @@ namespace Qub3.Native
                         if (id2 == You)
                         {
                             LocalAlive = (flags & 1) != 0;
+                            if (!LocalAlive) batch.Clear();
                             Hp = (int)row[11];
                             Shield = (int)row[12];
                             continue;
@@ -317,8 +433,10 @@ namespace Qub3.Native
                     }
                     break;
                 case "e":
+                    if (!World.Ready && !SectorTravelSupported) break;
                     foreach (JArray e in (JArray)m["e"])
                     {
+                        if (!World.Ready && (string)e[0] != "vx" && (string)e[0] != "vr") continue;
                         if ((string)e[0] == "add")
                             AddShip((JObject)e[1], now);
                         else if (
@@ -341,14 +459,28 @@ namespace Qub3.Native
                         {
                             painted.Livery = (string)e[2];
                         }
+                        else if ((string)e[0] == "vx" || (string)e[0] == "vr")
+                        {
+                            bool removed = (string)e[0] == "vx";
+                            int fieldId = SectorTravelSupported ? WireInteger(e[1]) : (int)e[1];
+                            int cellIndex = SectorTravelSupported ? WireInteger(e[2]) : (int)e[2];
+                            if (World.Mine(fieldId, cellIndex, removed))
+                                VoxelChanged?.Invoke(fieldId, cellIndex, removed);
+                        }
                         else if ((string)e[0] == "rem")
                         {
                             if ((int)e[1] == You)
+                            {
                                 LocalAlive = false;
+                                batch.Clear();
+                            }
                             Ships.Remove((int)e[1]);
                         }
                         else if ((string)e[0] == "k" && (int)e[2] == You)
+                        {
                             LocalAlive = false;
+                            batch.Clear();
+                        }
                         else if ((string)e[0] == "sp" && (int)e[1] == You)
                         {
                             LocalAlive = true;
@@ -358,6 +490,18 @@ namespace Qub3.Native
                             batch.Clear();
                             Playing = false;
                         }
+                    }
+                    break;
+                case "rimwarn":
+                    if (SectorTravelSupported && World.Ready && (int?)m["mid"] == matchMid
+                        && m["mid"]?.Type == JTokenType.Integer
+                        && (string)m["to"] == "rim"
+                        && Sector != "rim" && hasAuthoritativePosition
+                        && NearRimGate(lastAuthoritativePosition) && m["cargo"] is JObject && m["v"] != null)
+                    {
+                        rimWarning = (JObject)m.DeepClone();
+                        warningView = (JObject)rimWarning.DeepClone();
+                        warningMid = matchMid;
                     }
                     break;
                 case "cg":
@@ -387,6 +531,7 @@ namespace Qub3.Native
                 case "left":
                     LocalAlive = false;
                     Playing = false;
+                    ClearRimWarning();
                     Note = "Left flight";
                     break;
             }
@@ -398,7 +543,7 @@ namespace Qub3.Native
                 LocalAlive = (bool)j["alive"];
             var s = new RemoteShip
             {
-                Id = (int)j["id"],
+                Id = SectorTravelSupported ? WireInteger(j["id"]) : (int)j["id"],
                 HpMax = (int?)j["st"]?["hp"] ?? 0,
                 ShieldMax = (int?)j["st"]?["sh"] ?? 0,
                 Name = (string)j["name"],
@@ -422,7 +567,7 @@ namespace Qub3.Native
 
         public void Step(Command command)
         {
-            if (!Playing || !Session.Connected)
+            if (!Playing || !Session.Connected || !LocalAlive)
                 return;
             command.GearDown &= DockingSupported;
             if (!command.GearDown)
@@ -443,14 +588,16 @@ namespace Qub3.Native
             var commands = new JArray();
             foreach (var c in batch)
                 commands.Add(c.Wire());
-            Session.Send(
-                new JObject
+            var input = new JObject
                 {
                     ["t"] = "in",
                     ["sp"] = Predictor.Spawn,
+                    // 1.3 only: stale queued commands cannot steer a new match on this socket.
+                    ["mid"] = SectorTravelSupported ? JToken.FromObject(matchMid) : null,
                     ["c"] = commands,
-                }
-            );
+                };
+            if (!SectorTravelSupported) input.Remove("mid");
+            Session.Send(input);
             batch.Clear();
         }
 
@@ -462,9 +609,31 @@ namespace Qub3.Native
             return true;
         }
 
+        bool NearRimGate(V3 position)
+        {
+            foreach (JObject gate in World.Gates)
+                if ((string)gate["to"] == "rim"
+                    && (position - FlightState.Vector(gate["p"])).Length <= 42)
+                    return true;
+            return false;
+        }
+
+        // UI may call only after showing the exact server cargo/value warning. No automatic acceptance.
+        public bool ConfirmRim()
+        {
+            if (!SectorTravelSupported || !Playing || !World.Ready || !Session.Connected
+                || rimWarning == null || warningMid != matchMid
+                || !JToken.DeepEquals(warningView, rimWarning)
+                || (string)rimWarning["to"] != "rim") return false;
+            ClearRimWarning();
+            Session.Send(new JObject { ["t"] = "rimok", ["mid"] = matchMid });
+            return true;
+        }
+
         public void Reconnect()
         {
             Playing = ConfirmedDock = false;
+            ClearRimWarning();
             Station.Reset();
             batch.Clear();
             Session.Reconnect();
