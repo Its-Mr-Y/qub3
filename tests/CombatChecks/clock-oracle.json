@@ -1,0 +1,62 @@
+{
+  "source": "public/_partB.js onSnap/srvNow/frame cmd expressions (executed)",
+  "rows": [
+    {
+      "wall": 100000,
+      "local": 10,
+      "ts": null,
+      "shot": 99870,
+      "offset": null
+    },
+    {
+      "wall": 100015,
+      "local": 10.015,
+      "ts": 200000,
+      "shot": 199870,
+      "offset": 99985
+    },
+    {
+      "wall": 100050,
+      "local": 10.05,
+      "ts": 199990,
+      "shot": 199904,
+      "offset": 99984.1
+    },
+    {
+      "wall": 100080,
+      "local": 10.08,
+      "ts": 200090,
+      "shot": 199960,
+      "offset": 100010
+    },
+    {
+      "wall": 100115,
+      "local": 10.115,
+      "ts": 200030,
+      "shot": 199993,
+      "offset": 100008.1
+    },
+    {
+      "wall": 100145,
+      "local": 10.145,
+      "ts": 200065,
+      "shot": 200021,
+      "offset": 100006.338
+    },
+    {
+      "wall": 100170,
+      "local": 10.17,
+      "ts": null,
+      "shot": 200046,
+      "offset": 100006.338
+    },
+    {
+      "wall": 100210,
+      "local": 10.21,
+      "ts": 200120,
+      "shot": 200084,
+      "offset": 100004.41124
+    }
+  ],
+  "resetShot": 100870
+}

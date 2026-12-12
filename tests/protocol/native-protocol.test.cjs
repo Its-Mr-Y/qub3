@@ -101,7 +101,7 @@ async function stop() {
       { name: 'qub3-native', major: 1, minor: -1 },
     ])
       assert.ok(N.negotiate(p, true).error);
-    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 3);
+    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 4);
     port = await free();
     base = 'http://127.0.0.1:' + port;
     env.PORT = String(port);
@@ -243,6 +243,22 @@ async function stop() {
     assert.equal(retained.prof.credits, welcome.prof.credits);
     afterDock.ws.terminate();
     await sleep(120);
+    // Authenticated 1.2 (Unity default): no sector/fire capability, original snapshot rows.
+    const defaultPeer = await socket(again.cookie, {
+      t: 'hello',
+      protocol: { name: N.NAME, major: 1, minor: 2 },
+    });
+    const defaultWelcome = await until(() => defaultPeer.m.find(m => m.t === 'welcome'));
+    assert.equal(defaultWelcome.protocol.minor, 2);
+    assert.ok(!defaultWelcome.protocol.features.includes('sector-travel'));
+    assert.ok(!defaultWelcome.protocol.features.includes('combat-fire'));
+    assert.equal(N.inputMask(defaultWelcome.protocol) & 3, 0);
+    defaultPeer.send({ t: 'sector', s: 'hub' });
+    await until(() => defaultPeer.m.some(m => m.t === 'nw' && m.end));
+    const defaultSnapshot = await until(() => defaultPeer.m.find(m => m.t === 's' && m.s.length));
+    assert.ok(defaultSnapshot.s.every(row => row.length === 22));
+    defaultPeer.ws.terminate();
+    await sleep(120);
     // Additive actor presentation metadata: real authenticated native1.3 wire,
     // no new commands, synthetic inventory grants, or original browser changes.
     const actorPeer = await socket(again.cookie, {
@@ -252,6 +268,8 @@ async function stop() {
     const actorWelcome = await until(() => actorPeer.m.find(m => m.t === 'welcome'));
     assert.equal(actorWelcome.pid, welcome.pid);
     assert.equal(actorWelcome.protocol.minor, 3);
+    assert.ok(!actorWelcome.protocol.features.includes('combat-fire'));
+    assert.equal(N.inputMask(actorWelcome.protocol) & 3, 0);
     actorPeer.send({ t: 'sector', s: 'hub' });
     const actorMatch = await until(() => actorPeer.m.find(m => m.t === 'match'));
     await until(() => actorPeer.m.some(m => m.t === 'nw' && m.end));
@@ -280,6 +298,34 @@ async function stop() {
     assert.ok(actorChecks > 0, 'actual1.3 metadata assertions must not be vacuous');
     actorPeer.ws.terminate();
     await sleep(120);
+    // Authenticated explicit 1.4: only weapon triggers were added; old actor tail persists.
+    const firePeer = await socket(again.cookie, {
+      t: 'hello',
+      protocol: { name: N.NAME, major: 1, minor: 4 },
+    });
+    const fireWelcome = await until(() => firePeer.m.find(m => m.t === 'welcome'));
+    assert.equal(fireWelcome.protocol.minor, 4);
+    assert.ok(fireWelcome.protocol.features.includes('sector-travel'));
+    assert.ok(fireWelcome.protocol.features.includes('combat-fire'));
+    assert.equal(N.inputMask(fireWelcome.protocol), 64 | 128 | 256 | 512 | 3);
+    assert.equal(N.inputMask(fireWelcome.protocol) & (4 | 8 | 16 | 32), 0);
+    firePeer.send({ t: 'sector', s: 'hub' });
+    const fireMatch = await until(() => firePeer.m.find(m => m.t === 'match'));
+    await until(() => firePeer.m.some(m => m.t === 'nw' && m.end));
+    const fireSnapshot = await until(() => firePeer.m.find(m => m.t === 's' && m.s.length));
+    assert.ok(fireSnapshot.s.every(row => row.length === 23 && row[22].visualHp > 0));
+    const fireSelf = await until(() => firePeer.m.find(m => m.t === 'm'));
+    // ACK is input acceptance, not evidence of a projectile/hit or rendered weapon.
+    firePeer.send({
+      t: 'in',
+      mid: fireMatch.mid,
+      sp: fireSelf.sp,
+      c: [[1, 0, 0, 0, 0, 0, 0.8, false, 3 | 4 | 8 | 16 | 32, 0, 0, 0, -1, 0, 0, -1]],
+      tg: 0,
+    });
+    await until(() => firePeer.m.some(m => m.t === 'm' && m.ack >= 1));
+    firePeer.ws.terminate();
+    await sleep(120);
     const legacy = await socket(again.cookie, { t: 'hello' });
     const wl = await until(() => legacy.m.find(m => m.t === 'welcome'));
     assert.ok(!Object.hasOwn(wl, 'protocol'));
@@ -304,7 +350,7 @@ async function stop() {
     fs.mkdirSync('test-results', { recursive: true });
     fs.writeFileSync('test-results/native-session.json', JSON.stringify({ synthetic: true, trace }));
     console.log(
-      'PASS native v1.0/v1.1 negotiation, native1.3 authoritative/faithful-appearance actor metadata, gear capability mask, real-input Hub docking/takeoff, post-dock same-pilot reconnect, real sign-in, Hub world/movement, stale spawn/sequence rejection, authoritative position, same-pilot reconnect, unchanged progression, legacy compatibility, logout revocation',
+      'PASS native v1.0/v1.1 negotiation, authenticated default1.2/sector1.3/fire1.4 negotiation and rows, native1.3 authoritative/faithful-appearance actor metadata, gear capability mask, real-input Hub docking/takeoff, post-dock same-pilot reconnect, real sign-in, Hub world/movement, stale spawn/sequence rejection, authoritative position, same-pilot reconnect, unchanged progression, legacy compatibility, logout revocation',
     );
   } finally {
     await stop();

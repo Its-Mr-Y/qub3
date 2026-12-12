@@ -13,16 +13,39 @@ namespace Qub3.Native
             Strafe,
             Lift,
             Throttle;
+        public bool FirePrimary,
+            FireSecondary;
+        public V3 FireAimPrimary,
+            FireAimSecondary;
+        public double FireTimeMs;
         public bool Boost,
             Brake,
             EngineOff,
             GearDown,
             Stop;
         public int Flags =>
-            (Brake ? 64 : 0) | (EngineOff ? 128 : 0) | (GearDown ? 256 : 0) | (Stop ? 512 : 0);
+            (FirePrimary ? 1 : 0)
+            | (FireSecondary ? 2 : 0)
+            | (Brake ? 64 : 0)
+            | (EngineOff ? 128 : 0)
+            | (GearDown ? 256 : 0)
+            | (Stop ? 512 : 0);
 
-        public JArray Wire() =>
-            new JArray(Seq, Yaw, Pitch, Roll, Strafe, Lift, Throttle, Boost, Flags);
+        public JArray Wire()
+        {
+            var a = new JArray(Seq, Yaw, Pitch, Roll, Strafe, Lift, Throttle, Boost, Flags);
+            if (FirePrimary || FireSecondary)
+            {
+                // Source server reads c[9] milliseconds and both slot aims at [10..15].
+                // Even one active slot must include both vectors, in network (-Z forward) space.
+                a.Add(FireTimeMs);
+                foreach (double v in FireAimPrimary.Array())
+                    a.Add(v);
+                foreach (double v in FireAimSecondary.Array())
+                    a.Add(v);
+            }
+            return a;
+        }
 
         public static Command From(JArray a) =>
             new Command
@@ -39,6 +62,11 @@ namespace Qub3.Native
                 EngineOff = ((int)a[8] & 128) != 0,
                 GearDown = ((int)a[8] & 256) != 0,
                 Stop = ((int)a[8] & 512) != 0,
+                FirePrimary = ((int)a[8] & 1) != 0,
+                FireSecondary = ((int)a[8] & 2) != 0,
+                FireTimeMs = a.Count >= 16 ? (double)a[9] : 0,
+                FireAimPrimary = a.Count >= 16 ? new V3((double)a[10], (double)a[11], (double)a[12]) : new V3(),
+                FireAimSecondary = a.Count >= 16 ? new V3((double)a[13], (double)a[14], (double)a[15]) : new V3(),
             };
     }
 
@@ -76,8 +104,10 @@ namespace Qub3.Native
             Boosting = (bool)f["boosting"];
             // Hub 1.2 snapshots omit this field. Sector 1.3 cannot silently guess a
             // transient entitlement; a missing value would corrupt replay under boost.
-            Free = Hub ? (double?)f["free"] ?? 0
-                : (double?)f["free"] ?? throw new InvalidOperationException("Sector flight missing free");
+            Free = Hub
+                ? (double?)f["free"] ?? 0
+                : (double?)f["free"]
+                    ?? throw new InvalidOperationException("Sector flight missing free");
             HandlingTurn = (double)f["handling"]["turn"];
             HandlingBrake = (double)f["handling"]["brake"];
         }

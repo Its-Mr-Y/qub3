@@ -14,7 +14,7 @@ test('native handshake rejects unsupported versions and is disabled by default',
     assert.ok(N.negotiate(input, true).error);
   assert.ok(N.negotiate({ name: N.NAME, major: 1, minor: 0 }, false).error);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
-  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol.minor, 3);
+  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol.minor, 4);
 });
 test('native docking is opt-in minor 1 and never enables combat flags', () => {
   const old = N.negotiate({ name: N.NAME, major: 1, minor: 0 }, true).protocol;
@@ -127,4 +127,34 @@ test('native sector world metadata is explicit3 opt-in while legacy wire remains
       Array.from(match.rocks[0].vox),
     );
   }
+});
+
+// 1.4 is an additive trigger capability, not client gameplay authority.
+test('native combat minor4 grants only two ordinary triggers and preserves lower minors', () => {
+  const p = N.negotiate({ name: N.NAME, major: 1, minor: 4 }, true).protocol;
+  assert.equal(p.minor, 4);
+  assert.ok(p.features.includes('combat-fire'));
+  assert.ok(p.features.includes('sector-travel'));
+  assert.equal(N.inputMask(p), 64 | 128 | 256 | 512 | 3);
+  assert.equal(N.inputMask(p) & (4 | 8 | 16 | 32), 0);
+  assert.equal(N.inputMask({ ...p, features: p.features.filter(f => f !== 'combat-fire') }) & 3, 0);
+  for (const minor of [0, 1, 2, 3]) {
+    const old = N.negotiate({ name: N.NAME, major: 1, minor }, true).protocol;
+    assert.equal(old.features.includes('combat-fire'), false);
+    assert.equal(N.inputMask(old) & 3, 0);
+  }
+  for (const operation of [
+    'fire',
+    'hit',
+    'damage',
+    'respawn',
+    'queue',
+    'fishx',
+    'hack',
+    'practice',
+    'chat',
+    'tp',
+    'worldtest',
+  ])
+    assert.equal(N.allows(p, operation), false, operation);
 });

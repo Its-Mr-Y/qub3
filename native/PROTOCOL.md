@@ -1,4 +1,4 @@
-# QUB3 native protocol 1.3 (backward-compatible with 1.0/1.1/1.2)
+# QUB3 native protocol 1.4 (backward-compatible with 1.0–1.3)
 
 This is an **additive, opt-in contract** over the reviewed browser protocol, not a replacement production protocol. The server is still authoritative at 30 Hz; input/prediction use shared `STEP = 1/60`; snapshots/self-state are emitted every two ticks (~15 Hz). JSON WebSocket at `/ws`, UTF-8 text. Meters, seconds, radians; right-handed coordinates, +Y up and local -Z forward. Quaternions `[x,y,z,w]`, local intrinsic XYZ Euler increments post-multiply the orientation. Renderer reflection is `(x,y,-z)` and quaternion `(-x,-y,z,w)`; do not change network coordinates to Unity coordinates.
 
@@ -10,7 +10,7 @@ This is an **additive, opt-in contract** over the reviewed browser protocol, not
    { "t": "hello", "protocol": { "name": "qub3-native", "major": 1, "minor": 2 } }
    ```
 3. Preview must be enabled server-side with `QUB3_NATIVE=1`. Unsupported or malformed versions receive `{t:"refused",kind:"protocol",msg:...}` and close 4003. Native negotiation additionally requires a real account, even if guest testing is allowed. Existing account/pilot selection, bans, session revocation and replacement-window handling remain authoritative.
-4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,3);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
+4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,4);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
 5. Native checks returned name/major/minor before entering. `pid` is retained in memory: a different pilot after reconnect stops the client rather than silently starting a new pilot. Session expiry/refusal stops retries and returns control to sign-in. Passwords are not retained for automatic re-login. Native HTTP/WebSocket are restricted to loopback in this development slice. Future production enablement requires HTTPS/WSS, endpoint allow-list/review and separate authorization.
 
 ## Enter and reconnect
@@ -164,3 +164,49 @@ unchanged by this development fix; their pre-existing missing-skill defect is
 reproduced and disclosed, not represented as correct behavior or silently fixed
 for the live service. A general browser-server correction requires separate
 review/release authorization.
+
+## Native combat intent — additive minor 4
+
+Default clients still request **1.2**; `--native-sectors` requests **1.3**.
+Only explicit `--native-combat` (or the development combat smoke) requests **1.4**.
+It requires both `sector-travel` and `combat-fire`; it never infers permission from
+an event or accepts a server-selected higher minor than requested. Old clients,
+browser coercions, metadata row22 and authoritative simulation remain unchanged.
+
+For negotiated minor4 with `combat-fire`, input adds **1 primary** and **2 secondary**
+to the existing movement/gear mask. Tool/skill bits4/8/16/32 remain blocked. Non-fire
+commands keep the original9 columns. Fire commands append original browser fields:
+`[seq,yaw,pitch,roll,strafe,lift,throttle,boost,flags,timeMs,aim0x,aim0y,aim0z,aim1x,aim1y,aim1z]`.
+Aim vectors use network coordinates; `timeMs` reproduces the original browser
+server-offset smoothing and `Math.round(serverNow-130)` rewind presentation time,
+not raw local UTC. The existing Node rewind limit, aim validation, input budget,
+weapons/heat/cooldowns, hits, damage and rewards remain authoritative.
+
+Minor4 `in.tg` admits only a nonnegative safe integer. Zero explicitly clears the
+old requested target; invalid values cannot replace it. The server still validates
+actual lock eligibility. The current native no-target firing lane sends **tg:0**:
+full target acquisition, lead/assist and lock HUD are not yet integrated. Mouse0
+and pad RT>0.35 request primary; Mouse2 and LT>0.35 request secondary. Current native
+nose aims are prediction-based presentation, not a hit/position authority.
+
+Accepted self `m.w` displays original seven fields
+`[heat0,heat1,overheatFlags,cd0,cd1,side0,side1]`; malformed values cannot partially
+mutate it. Negative cooldown and heat slightly above1 are valid source crossings,
+not reasons to invent a client cooldown clamp. Reset on match/generation/death/spawn.
+
+Original `e` combat records are receive-only:
+
+- `['f',shipId,[origin],[[velocity],...],slot,lockTargetId]` pools kinetic/rocket/mag visuals.
+- `['bz',shipId,slot,dx,dy,dz,length,hitShipId]` pools laser visuals.
+- `['k',killerId,victimId,...]` updates a bounded death feed; snapshot row15 alone
+  supplies the local respawn countdown. The server automatically respawns; the
+  native overlay sends no invented respawn request. Local spawn clears pools,
+  weapon readout, prediction and death state through existing epoch guards.
+
+Native currently renders server-confirmed own shots too (no speculative own shot
+anticipation). Visual homing does not test hits or move authoritative entities.
+Hidden actors remain hidden even with buffered transforms. Pools are bounded512
+projectiles/128 beams, with one shared mesh/five materials and explicit disposal.
+This contract enables firing, not full combat/SFX/death/ranked parity. Actual
+Linux laser+kinetic emit/reconnect smoke does not establish damage, kills or all
+weapons. See the combat evidence report for exact accepted tests and blockers.

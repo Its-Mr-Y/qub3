@@ -28,7 +28,31 @@ static class AliveChecks
         int you = game.You;
         void Snapshot(int flags, int hp)
         {
-            var row = new JArray(you, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, hp, 0, flags);
+            // Full original22-column snapshot; row15 is the authoritative respawn countdown.
+            var row = new JArray(
+                you,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                hp,
+                0,
+                flags,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+            );
             game.Accept(
                 new JObject
                 {

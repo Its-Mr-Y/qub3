@@ -4601,7 +4601,7 @@ function handle(c, m) {
     return;
   }
   if (!c.prof) return;
-  // Additive native capabilities only. Never expose unsupported combat, travel or social controls.
+  // Additive native capabilities only. Combat 1.4 is input-only; respawn stays server-timed.
   if (c.native && !NATIVE.allows(c.native, m.t))
     return send(c, { t: 'note', msg: 'This native preview supports Hub flight only, plus negotiated Hub services.' });
   if (c.native && NATIVE.serviceOperations.has(m.t) && !dockedAtHub(c))
@@ -5208,7 +5208,12 @@ function handle(c, m) {
       s.inQ.push(cmd);
     }
     if (s.inQ.length > 90) s.inQ.splice(0, s.inQ.length - 90);
-    if (num(m.tg)) {
+    if (
+      num(m.tg) &&
+      (!c.native ||
+        c.native.minor < 4 ||
+        (c.native.features.includes('combat-fire') && Number.isSafeInteger(m.tg) && m.tg >= 0))
+    ) {
       const t = M.ships.find(x => x.id === m.tg);
       s.tgt = S.targetable(t) && t.team !== s.team ? t : null;
     }

@@ -1,0 +1,53 @@
+{
+  "fEvent": {
+    "origin": [1000000000, 2, 3],
+    "velocity": [0, 0, -280],
+    "target": 42,
+    "life": 2.15,
+    "color": 16747069
+  },
+  "bzEvent": {
+    "length": 123,
+    "directionLocal": [0, 0, -1],
+    "life": 0.18
+  },
+  "rocketHome": {
+    "target": [100, 0, -200],
+    "dt": 0.2,
+    "velocity": [88.44378650321711, 0, -265.66463187442423]
+  },
+  "source": "shared.js WEAPONS/homeStep + browser newProj/beamSet/f/bz executed",
+  "weapons": [
+    {
+      "name": "laser",
+      "color": 10482943,
+      "size": 0.35,
+      "life": 0.18,
+      "beam": true
+    },
+    {
+      "name": "kinetic",
+      "color": 16765562,
+      "size": 0.5,
+      "life": 0.68,
+      "length": 2.5,
+      "rocket": false
+    },
+    {
+      "name": "rocket",
+      "color": 16747069,
+      "size": 0.9,
+      "life": 2.15,
+      "length": 4.5,
+      "rocket": true
+    },
+    {
+      "name": "mag",
+      "color": 13214463,
+      "size": 0.45,
+      "life": 0.75,
+      "length": 16,
+      "rocket": false
+    }
+  ]
+}

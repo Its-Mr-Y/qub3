@@ -71,6 +71,8 @@ namespace Qub3.Native
     {
         public readonly Session Session;
         public readonly Predictor Predictor = new Predictor();
+        // Receive-only; commands and authoritative combat remain server-owned.
+        public readonly CombatPresentation Combat = new CombatPresentation();
         public readonly Station Station = new Station();
         readonly string serviceCatalogHash;
         public World World = new World();
@@ -79,6 +81,7 @@ namespace Qub3.Native
             Welcomed,
             Fatal;
         public bool SectorTravelSupported;
+        public bool CombatFireSupported { get; private set; }
         public string Sector = "hub";
         JObject rimWarning, warningView;
         // Stable presentation identity across frames; detached from private server-authored payload.
@@ -113,6 +116,8 @@ namespace Qub3.Native
 
         // Authoritative presentation signal only; not the browser's speculative kill animation.
         public bool LocalAlive { get; private set; }
+        public readonly DeathPresentation Death = new DeathPresentation();
+        public readonly WeaponReadout Weapons = new WeaponReadout();
         // Bounded diagnostic only: no raw frames, credentials, or authority/state overrides.
         public string ProtocolFault { get; private set; }
         public double LastMessage;
@@ -123,6 +128,11 @@ namespace Qub3.Native
             serverTime > 0
                 ? serverTime + (now - serverReceived) * 1000
                 : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        readonly CombatClock combatClock = new CombatClock();
+        // Original browser's smoothed server time minus130ms, rounded as JS Math.round.
+        public double ShotMilliseconds(double now) =>
+            combatClock.ShotMilliseconds(now, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
         public JObject Whale;
         // Teardown notification only: incoming match identity is not installed yet.
@@ -144,6 +154,10 @@ namespace Qub3.Native
 
         void ResetConnection(int generation)
         {
+            Death.Reset();
+            Weapons.Reset();
+            Combat.Clear();
+            combatClock.Reset();
             Generation = generation;
             LocalAlive = false;
             Playing =
@@ -155,6 +169,7 @@ namespace Qub3.Native
                     false;
             Station.Reset();
             SectorTravelSupported = false;
+            CombatFireSupported = false;
             Sector = "hub";
             ClearRimWarning();
             WorldLoading?.Invoke();
@@ -192,6 +207,7 @@ namespace Qub3.Native
                 if (Session.Incoming.IsEmpty) return;
             }
             Station.Tick(now);
+            Death.Expire(now);
             int count = 0;
             while (count++ < 2048 && Session.Incoming.TryDequeue(out InboundFrame frame))
             {
@@ -273,7 +289,7 @@ namespace Qub3.Native
                         || p["minor"]?.Type != JTokenType.Integer
                         || (int)p["major"] != 1
                         || (int)p["minor"] < 0
-                        || (int)p["minor"] > 3
+                        || (int)p["minor"] > 4
                         || (int)p["minor"] > Session.RequestedMinor
                     )
                     {
@@ -299,6 +315,12 @@ namespace Qub3.Native
                             .Contains("hub-docking") == true;
                     SectorTravelSupported = (int)p["minor"] >= 3
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("sector-travel") == true;
+                    CombatFireSupported = Session.RequestedMinor == 4
+                        && (int)p["minor"] >= 4
+                        && SectorTravelSupported
+                        && (p["features"] as JArray)?.ToObject<List<string>>().Contains("combat-fire") == true;
+                    if (Session.RequestedMinor == 4 && !CombatFireSupported)
+                        throw new InvalidOperationException("Missing combat-fire capability");
                     if ((int)p["minor"] >= 3 && !SectorTravelSupported)
                         throw new InvalidOperationException("Missing sector-travel capability");
                     Station.Negotiate((JObject)p, serviceCatalogHash);
@@ -327,6 +349,8 @@ namespace Qub3.Native
                     if (SectorTravelSupported && (string)m["sector"] != mode)
                         throw new InvalidOperationException("Sector match identity mismatch");
                     WorldLoading?.Invoke(); // Renderer clears prior sector before new chunks arrive.
+                    Combat.Clear();
+                    Weapons.Reset();
                     Sector = mode;
                     matchMid = SectorTravelSupported ? WireInteger(m["mid"]) : (int)m["mid"];
                     hasAuthoritativePosition = false;
@@ -376,6 +400,10 @@ namespace Qub3.Native
                     }
                     if (!foundOwnShip) throw new InvalidOperationException("Match is missing own ship");
                     Whale = m["whale"] as JObject;
+                    Death.Match(Generation, worldEpoch, You, Predictor.Spawn, LocalAlive);
+                    foreach (JObject ship in (JArray)m["ships"])
+                        if ((int)ship["id"] != You)
+                            Death.Other((int)ship["id"], (bool)ship["alive"]);
                     MatchAccepted?.Invoke();
                     break;
                 case "nw":
@@ -399,6 +427,7 @@ namespace Qub3.Native
                         throw new InvalidOperationException("Missing authoritative flight effects");
                     if (World.Ready && Predictor.Reconcile(m))
                     {
+                        if (LocalAlive) Weapons.Accept(m["w"]);
                         lastAuthoritativePosition = FlightState.Vector(m["p"]);
                         hasAuthoritativePosition = true;
                         if (rimWarning != null && !NearRimGate(lastAuthoritativePosition))
@@ -419,6 +448,7 @@ namespace Qub3.Native
                     {
                         serverTime = (double)m["ts"];
                         serverReceived = now;
+                        combatClock.Observe(serverTime, now);
                     }
                     Whale = m["whale"] as JObject;
                     foreach (JArray row in (JArray)m["s"])
@@ -434,13 +464,16 @@ namespace Qub3.Native
                         if (id2 == You)
                         {
                             LocalAlive = (flags & 1) != 0;
-                            if (!LocalAlive) batch.Clear();
+                            Death.Snapshot(id2, LocalAlive, (double)row[15], (int)row[11], (int)row[12], now);
+                            if (LocalAlive) Death.Spawned(You, Predictor.Spawn);
+                            if (!LocalAlive) { batch.Clear(); Weapons.Reset(); }
                             Hp = (int)row[11];
                             Shield = (int)row[12];
                             continue;
                         }
                         if (Ships.TryGetValue(id2, out RemoteShip ship))
                         {
+                            Death.Other(id2, (flags & 1) != 0);
                             bool hidden = (flags & 128) != 0
                                 && (!Ships.TryGetValue(You, out var viewer) || ship.Team != viewer.Team);
                             if (hidden)
@@ -473,11 +506,16 @@ namespace Qub3.Native
                     foreach (JArray e in (JArray)m["e"])
                     {
                         if (!World.Ready && (string)e[0] != "vx" && (string)e[0] != "vr") continue;
+                        if (Playing && World.Ready)
+                            Combat.Accept(e, now, Ships, You, Predictor.State.Rotation);
                         // All respawns invalidate the old HP sample, without changing local death/input handling.
                         if ((string)e[0] == "sp" && Ships.TryGetValue((int)e[1], out var respawned))
                             respawned.Hp = -1;
                         if ((string)e[0] == "add")
+                        {
                             AddShip((JObject)e[1], now);
+                            Death.Other((int)e[1]["id"], (bool)e[1]["alive"]);
+                        }
                         else if (
                             (string)e[0] == "lo"
                             && Ships.TryGetValue((int)e[1], out var updated)
@@ -509,17 +547,36 @@ namespace Qub3.Native
                             if ((int)e[1] == You)
                             {
                                 LocalAlive = false;
+                                Weapons.Reset();
                                 batch.Clear();
                             }
+                            Death.Removed((int)e[1]);
                             Ships.Remove((int)e[1]);
                         }
-                        else if ((string)e[0] == "k" && (int)e[2] == You)
+                        else if ((string)e[0] == "k")
                         {
-                            LocalAlive = false;
-                            batch.Clear();
+                            int killer = (int)e[1], victim = (int)e[2];
+                            if (Ships.TryGetValue(victim, out var defeated))
+                            {
+                                Ships.TryGetValue(killer, out var attacker);
+                                Death.Kill(killer, victim, attacker?.Name, defeated.Name,
+                                    e.Count > 10 && (string)e[10] == "whale", now);
+                            }
+                            if (victim == You)
+                            {
+                                LocalAlive = false;
+                                Weapons.Reset();
+                                batch.Clear();
+                            }
                         }
+                        else if ((string)e[0] == "gh" && Ships.TryGetValue((int)e[1], out var ghost))
+                            Death.Ghost(ghost.Id, ghost.Name, (int)e[2] != 0, now);
                         else if ((string)e[0] == "sp" && (int)e[1] == You)
                         {
+                            if ((int)e[9] <= Predictor.Spawn) continue; // Reject stale/duplicate spawn.
+                            Death.Spawned(You, (int)e[9]);
+                            Combat.Clear(); // No beam/bolt from the previous local spawn.
+                            Weapons.Reset();
                             LocalAlive = true;
                             Station.LeaveDock();
                             ConfirmedDock = false;
@@ -565,6 +622,9 @@ namespace Qub3.Native
                     Note = (string)m["msg"];
                     break;
                 case "left":
+                    Death.Reset();
+                    Weapons.Reset();
+                    Combat.Clear();
                     LocalAlive = false;
                     Playing = false;
                     ClearRimWarning();
@@ -609,6 +669,8 @@ namespace Qub3.Native
             if (!Playing || !Session.Connected || !LocalAlive)
                 return;
             command.GearDown &= DockingSupported;
+            if (!CombatFireSupported)
+                command.FirePrimary = command.FireSecondary = false;
             if (!command.GearDown)
             {
                 if (ConfirmedDock)
@@ -636,6 +698,9 @@ namespace Qub3.Native
                     ["c"] = commands,
                 };
             if (!SectorTravelSupported) input.Remove("mid");
+            // No native target picker/lead yet. Explicit 0 clears a prior lock on Node.
+            // Never reuse a stale row-19 target or assume optional row-22 actor data.
+            if (CombatFireSupported) input["tg"] = CombatAim.NoSelectedTarget;
             Session.Send(input);
             batch.Clear();
         }

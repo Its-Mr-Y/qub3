@@ -1,0 +1,110 @@
+{
+  "note": "Deterministic recorded-shape frames for Game.Pump; no real socket, server, voxel download or hit authority.",
+  "welcome": {
+    "t": "welcome",
+    "pid": "pilot-fixture",
+    "prof": {
+      "callsign": "Me"
+    },
+    "protocol": {
+      "name": "qub3-native",
+      "major": 1,
+      "minor": 4,
+      "features": ["hub-docking", "sector-travel", "combat-fire"]
+    }
+  },
+  "match": {
+    "t": "match",
+    "mid": 270,
+    "mode": "hub",
+    "sector": "hub",
+    "you": 7,
+    "nativeFlight": {
+      "speed": 80,
+      "turn": 1,
+      "radius": 3,
+      "hub": true,
+      "boosting": false,
+      "free": 0,
+      "handling": {
+        "turn": 1,
+        "brake": 1
+      }
+    },
+    "ships": [
+      {
+        "id": 7,
+        "team": 1,
+        "name": "Me",
+        "alive": true,
+        "sp": 1,
+        "p": [0, 0, 0],
+        "v": [0, 0, 0],
+        "q": [0, 0, 0, 1],
+        "thr": 0,
+        "lo": {
+          "hull": "fighter",
+          "wep": "rocket",
+          "wep2": "laser"
+        }
+      },
+      {
+        "id": 9,
+        "team": 2,
+        "name": "Rival",
+        "alive": true,
+        "sp": 1,
+        "p": [100, 0, -200],
+        "v": [0, 0, 0],
+        "q": [0, 0, 0, 1],
+        "thr": 0,
+        "lo": {
+          "hull": "fighter",
+          "wep": "rocket",
+          "wep2": "laser"
+        }
+      }
+    ]
+  },
+  "beforeSnapshot": [
+    {
+      "t": "e",
+      "e": [["f", 9, [0, 0, 0], [[0, 0, -280]], 0, 7]]
+    }
+  ],
+  "snapshot": {
+    "t": "s",
+    "ts": 200000,
+    "s": [
+      [7, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 5.01],
+      [9, 100, 0, -200, 0, 0, 0, 1, 0, 0, 0, 100, 0, 1, 0, 0]
+    ]
+  },
+  "events": {
+    "t": "e",
+    "e": [
+      ["f", 9, [0, 0, 0], [[0, 0, -280]], 0, 7],
+      ["bz", 9, 1, 0, 0, -1, 200, 0],
+      ["k", 9, 7, 0, 0, 0, 0, 0, 0, 0]
+    ]
+  },
+  "spawn": {
+    "t": "e",
+    "e": [["sp", 7, 0, 0, 0, 0, 0, 0, 0, 2]]
+  },
+  "staleSpawn": {
+    "t": "e",
+    "e": [["sp", 7, 0, 0, 0, 0, 0, 0, 0, 1]]
+  },
+  "left": {
+    "t": "left"
+  },
+  "aliveSnapshot": {
+    "t": "s",
+    "ts": 200000,
+    "s": [
+      [7, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 100, 100, 1, 0, 5.01],
+      [9, 100, 0, -200, 0, 0, 0, 1, 0, 0, 0, 100, 0, 1, 0, 0]
+    ]
+  }
+}

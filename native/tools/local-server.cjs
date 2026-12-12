@@ -39,7 +39,12 @@ const env = {
 };
 // Optional station fixture is seeded OFFLINE in this helper-owned OS temporary database only.
 // It never imports player data, exposes test hooks, or edits the source tree.
-const stationFixture = process.argv.includes('--station-fixture');
+const combatFixture = process.argv.includes('--combat-fixture')
+    ? ['laser', 'kinetic']
+    : process.argv.includes('--combat-rocket-mag-fixture')
+      ? ['rocket', 'mag']
+      : null,
+  stationFixture = process.argv.includes('--station-fixture') || !!combatFixture;
 let log = '',
   created = false,
   server,
@@ -55,6 +60,8 @@ function ready() {
       '\nLocal fixture user: nativefixture / password: fixture-native-password' +
       '\nStation synthetic inventory fixture: ' +
       stationFixture +
+      '\nOffline synthetic combat equipment: ' +
+      (combatFixture ? combatFixture.join('/') : 'none') +
       '\nNo production data. Temporary directory: ' +
       dir,
   );
@@ -108,6 +115,14 @@ function launch() {
       p.cargo[S.REFINE.plate.from] = 15;
       p.cargo.scrap = 2;
       p.haulAcc = 10;
+      // Offline synthetic equipment only, before the restarted authoritative server boots.
+      // No ship health, protection, AI, positions, cooldowns or combat outcomes are injected.
+      if (combatFixture) {
+        p.owned.wep = [...new Set([...p.owned.wep, ...combatFixture])];
+        p.lo = S.cleanLo({ ...p.lo, wep: combatFixture[0], wep2: combatFixture[1] });
+        p.priceV = 1;
+        p.picked = true;
+      }
       // Explicit synthetic collection acceptance only; no imported or live pilot history.
       if (process.argv.includes('--collection-fixture')) p.flog[S.FISH_KEYS[0]] = 1;
       fs.writeFileSync(env.QUB3_DATA, JSON.stringify(db));

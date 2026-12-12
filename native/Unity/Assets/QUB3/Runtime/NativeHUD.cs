@@ -273,9 +273,38 @@ namespace Qub3.UnityClient
                     "SKILL 3",
                     HudReadout.Unavailable
                 );
-                // Safe Hub CSS hides .wrow. No fake weapon/shield names or heat values.
+                // Safe Hub CSS hides .wrow. Names from the negotiated exact source catalog; no guessed heat.
                 if (!r.Hub)
                 {
+                    game.Ships.TryGetValue(game.You, out var localShip);
+                    string primary = WeaponReadout.CatalogName(
+                        localShip?.Loadout,
+                        "wep",
+                        StationUI.Catalog,
+                        "WEAPONS",
+                        game.Station.Supported
+                    );
+                    string secondary = WeaponReadout.CatalogName(
+                        localShip?.Loadout,
+                        "wep2",
+                        StationUI.Catalog,
+                        "WEAPONS",
+                        game.Station.Supported
+                    );
+                    string shield = WeaponReadout.CatalogName(
+                        localShip?.Loadout,
+                        "shd",
+                        StationUI.Catalog,
+                        "SHIELDS",
+                        game.Station.Supported
+                    );
+                    if (game.Weapons.Known)
+                    {
+                        if (game.Weapons.PrimaryHot)
+                            primary += " · hot";
+                        if (game.Weapons.SecondaryHot)
+                            secondary += " · hot";
+                    }
                     Card(
                         new Rect(
                             right - 252,
@@ -283,8 +312,8 @@ namespace Qub3.UnityClient
                             120,
                             (float)FlightHudGeometry.WeaponHeight
                         ),
-                        "WEAPON",
-                        HudReadout.Unavailable
+                        primary,
+                        "RMB " + secondary
                     );
                     Card(
                         new Rect(
@@ -294,7 +323,7 @@ namespace Qub3.UnityClient
                             (float)FlightHudGeometry.WeaponHeight
                         ),
                         "SHIELD",
-                        HudReadout.Unavailable
+                        shield
                     );
                 }
             }

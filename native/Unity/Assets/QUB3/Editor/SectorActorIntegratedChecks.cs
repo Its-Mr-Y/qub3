@@ -64,7 +64,8 @@ namespace Qub3.UnityClient.Editor
                 void SetLocalAlive(bool alive)
                 {
                     // Drive the private-set alive property through its real snapshot ingress.
-                    var row = new JArray(41,0,0,0,0,0,0,1,0,0,0,100,0,alive ? 1 : 0);
+                    // Full original22-column snapshot includes authoritative respawn countdown at15.
+                    var row = new JArray(41,0,0,0,0,0,0,1,0,0,0,100,0,alive ? 1 : 0,0,0,0,0,0,0,0,0);
                     game.Accept(new JObject { ["t"]="s", ["s"]=new JArray { row } }, 1);
                 }
                 SetLocalAlive(true);

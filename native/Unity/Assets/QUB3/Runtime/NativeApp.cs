@@ -23,6 +23,7 @@ namespace Qub3.UnityClient
             || SettingsOpen
             || hostFailed
             || (riskPanel?.OwnsInput ?? false)
+            || !game.LocalAlive
             || !FlightControlsReady
             || (stationUI != null && stationUI.Open);
         public WorldView View => view;
@@ -47,11 +48,18 @@ namespace Qub3.UnityClient
             && view.VisualReady
             && (Loading.Snapshot.Phase == SectorLoadingPhase.Inactive || Loading.Snapshot.IsReady);
         public bool StationInputBlocked =>
-            !FlightControlsReady || menu || SettingsOpen || (riskPanel?.OwnsInput ?? false);
+            !FlightControlsReady
+            || game == null
+            || !game.LocalAlive
+            || menu
+            || SettingsOpen
+            || (riskPanel?.OwnsInput ?? false);
         readonly SectorNavigation sectorNavigation = new SectorNavigation();
+        readonly NativeDeathOverlay deathOverlay = new NativeDeathOverlay();
         bool worldBuilt,
             hostFailed,
-            nativeSectorsRequested;
+            nativeSectorsRequested,
+            nativeCombatRequested;
         World builtWorld;
         int loadingGeneration = -1;
         long loadingWorldEpoch = -1,
@@ -136,10 +144,21 @@ namespace Qub3.UnityClient
             int serverArg = Array.IndexOf(args, "--native-server");
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
+            nativeCombatRequested = Array.IndexOf(args, "--native-combat") >= 0
+                || Array.IndexOf(args, "--native-combat-smoke") >= 0;
             nativeSectorsRequested =
-                Array.IndexOf(args, "--native-sectors") >= 0
+                nativeCombatRequested
+                || Array.IndexOf(args, "--native-sectors") >= 0
                 || Array.IndexOf(args, "--native-sector-smoke") >= 0;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (Array.IndexOf(args, "--native-combat-smoke") >= 0)
+            {
+                SmokeMode = true;
+                password = "fixture-native-password";
+                gameObject.AddComponent<NativeCombatSmoke>();
+                SignIn();
+                return;
+            }
             if (Array.IndexOf(args, "--native-flight-input-smoke") >= 0)
             {
                 SmokeMode = true;
@@ -266,7 +285,12 @@ namespace Qub3.UnityClient
                 loadingMid = null;
                 presentationReadyMarked = false;
                 NativeSectorMetrics.Active?.BeginSession();
-                session = new Session(endpoint, nativeSectorsRequested ? 3 : 2);
+                session = new Session(
+                    endpoint,
+                    nativeCombatRequested ? 4
+                        : nativeSectorsRequested ? 3
+                        : 2
+                );
                 AccountResult result = create
                     ? await session.SignUp(login, pass, name, invite)
                     : await session.SignIn(login, pass);
@@ -596,7 +620,7 @@ namespace Qub3.UnityClient
             riskPanel.Sync(
                 riskGame,
                 riskGame.PendingRimWarning,
-                riskGame.SectorTravelSupported,
+                riskGame.SectorTravelSupported && riskGame.LocalAlive,
                 expected =>
                     ReferenceEquals(riskGame.PendingRimWarning, expected) && riskGame.ConfirmRim(),
                 key =>
@@ -605,6 +629,11 @@ namespace Qub3.UnityClient
                     ?? key
             );
             riskPanel.HandleInput(SmokeMode);
+            if (!game.LocalAlive)
+            {
+                stationUI?.Close();
+                ResetInput();
+            }
             bool riskInput = riskAtFrameStart || riskPanel.OwnsInput;
             menuAtFrameStart |= riskInput;
             if (riskInput)
@@ -643,6 +672,7 @@ namespace Qub3.UnityClient
                 menuAtFrameStart = true;
                 ResetInput();
             }
+            bool menuOpenedThisFrame = false;
             if (
                 !servicesAtFrameStart
                 && !settingsAtFrameStart
@@ -650,15 +680,25 @@ namespace Qub3.UnityClient
                 && (
                     (k?.escapeKey.wasPressedThisFrame ?? false)
                     || (pad?.startButton.wasPressedThisFrame ?? false)
+                    || (!game.LocalAlive && (pad?.buttonEast.wasPressedThisFrame ?? false))
                 )
             )
             {
                 menu = !menu;
+                menuOpenedThisFrame = menu;
+                if (menuOpenedThisFrame && !game.LocalAlive)
+                    selected = 0;
                 if (!menu)
                     accounts.Switch(NativeAccountUI.Form.SignIn);
                 ResetInput();
             }
-            if (menu && !settingsAtFrameStart && !riskInput && (focused || settingsSmokeMode))
+            if (
+                menu
+                && !menuOpenedThisFrame
+                && !settingsAtFrameStart
+                && !riskInput
+                && (focused || settingsSmokeMode)
+            )
             {
                 bool up =
                     (k?.upArrowKey.wasPressedThisFrame ?? false)
@@ -859,7 +899,30 @@ namespace Qub3.UnityClient
             var sectorSmoke = GetComponent<NativeSectorSmoke>();
             if (sectorSmoke && enabled)
                 cmd = sectorSmoke.Drive(cmd);
+
+            var combatSmoke = GetComponent<NativeCombatSmoke>();
+            if (combatSmoke && enabled)
+                cmd = combatSmoke.Drive(cmd);
 #endif
+            // Intent only. Node owns weapon eligibility, heat, lock, hit and damage.
+            var mouse = Mouse.current;
+            var fire = FireInput.Sample(
+                new FireButtons
+                {
+                    MousePrimary = mouse?.leftButton.isPressed ?? false,
+                    MouseSecondary = mouse?.rightButton.isPressed ?? false,
+                    PadPrimary = pad?.rightTrigger.ReadValue() > .35f,
+                    PadSecondary = pad?.leftTrigger.ReadValue() > .35f,
+                },
+                enabled && game.CombatFireSupported,
+                predicted.Rotation,
+                game.ShotMilliseconds(Time.realtimeSinceStartupAsDouble)
+            );
+            cmd.FirePrimary = fire.Primary;
+            cmd.FireSecondary = fire.Secondary;
+            cmd.FireAimPrimary = fire.AimPrimary;
+            cmd.FireAimSecondary = fire.AimSecondary;
+            cmd.FireTimeMs = fire.ClientMilliseconds;
             LastCommand = cmd;
             accumulator += dt;
             try
@@ -1085,6 +1148,17 @@ namespace Qub3.UnityClient
                 }
                 return;
             }
+            // Automatic server respawn only: there is no native respawn request.
+            deathOverlay.Draw(
+                game.Death,
+                menu || SettingsOpen || game.Fatal || hostFailed,
+                Time.realtimeSinceStartupAsDouble,
+                () =>
+                {
+                    menu = true;
+                    ResetInput();
+                }
+            );
             // NativeHUD owns flight readouts; WorldView owns labels, SectorNavigation owns gate cues.
             bool navigationVisible = FlightControlsReady && game.Hp > 0 && !IsOverlayOpen;
             sectorNavigation.Update(

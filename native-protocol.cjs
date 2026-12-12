@@ -2,7 +2,7 @@
 'use strict';
 const NAME = 'qub3-native',
   MAJOR = 1,
-  MINOR = 3;
+  MINOR = 4;
 const catalogHash = require('node:crypto')
   .createHash('sha256')
   .update(require('node:fs').readFileSync(require('node:path').join(__dirname, 'shared.js')))
@@ -56,6 +56,7 @@ function negotiate(request, enabled) {
         ...(request.minor >= 1 ? ['hub-docking'] : []),
         ...(request.minor >= 2 ? ['hub-services'] : []),
         ...(request.minor >= 3 ? ['sector-travel'] : []),
+        ...(request.minor >= 4 ? ['combat-fire'] : []),
       ],
     },
   };
@@ -73,9 +74,15 @@ function flight(S, s, protocol) {
     landingHeight: S.landingHeight(s.lo),
   };
 }
-// Keep v1.0 gear-up behavior and never enable weapons/skills through native flags.
+// Keep v1.0 gear-up behavior. 1.4 grants only ordinary weapon triggers, never tools or skills.
 function inputMask(protocol) {
-  return 64 | 128 | 512 | (protocol.minor >= 1 && protocol.features.includes('hub-docking') ? 256 : 0);
+  return (
+    64 |
+    128 |
+    512 |
+    (protocol.minor >= 1 && protocol.features.includes('hub-docking') ? 256 : 0) |
+    (protocol.minor >= 4 && protocol.features.includes('combat-fire') ? 1 | 2 : 0)
+  );
 }
 function* world(S, M, protocol) {
   const travel = protocol?.minor >= 3 && protocol.features.includes('sector-travel');

@@ -31,6 +31,7 @@ namespace Qub3.UnityClient.Editor
         {
             FontChecks.Run();
             NativeFlightInputChecks.Run();
+            EditorCombatChecks.Run();
             VisualChecks.Run();
             CockpitChecks.Run();
             // Reject missing sector imports, geometry, or lifecycle regressions before packaging.
@@ -100,6 +101,7 @@ namespace Qub3.UnityClient.Editor
                     "QUB3/CreatureGlow",
                     "QUB3/CreatureTransparent",
                     "QUB3/CreatureHalo",
+                    "QUB3/CombatAdditive",
                 }
             )
             {
@@ -150,6 +152,7 @@ namespace Qub3.UnityClient.Editor
                     "QUB3/CreatureGlow",
                     "QUB3/CreatureTransparent",
                     "QUB3/CreatureHalo",
+                    "QUB3/CombatAdditive",
                 }
             )
             foreach (var message in ShaderUtil.GetShaderMessages(Shader.Find(name)))

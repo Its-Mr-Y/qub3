@@ -21,6 +21,7 @@ namespace Qub3.UnityClient
         SectorSky sky;
         SectorClouds cloudView;
         SectorGateVisual gateView;
+        CombatView combatView;
         Game trackedGame;
         readonly Dictionary<Transform, V3> fixedBodies = new Dictionary<Transform, V3>();
         Transform whale;
@@ -104,6 +105,8 @@ namespace Qub3.UnityClient
                 OwnedUnityResources.Release(gateView.gameObject);
             }
             gateView = null;
+            combatView?.Dispose();
+            combatView = null;
             fixedBodies.Clear();
             if (root)
             {
@@ -209,6 +212,7 @@ namespace Qub3.UnityClient
                 cloudView = new SectorClouds();
                 cloudView.Build(transform, exportedClouds, OriginX, OriginY, OriginZ);
                 FlightCamera.clearFlags = CameraClearFlags.Skybox;
+                combatView = new CombatView();
             }
             catch
             {
@@ -345,6 +349,7 @@ namespace Qub3.UnityClient
                 1 - Mathf.Exp(-Time.unscaledDeltaTime * 4)
             );
             cockpitView.Draw(Cockpit, FlightCamera, state.EngineOff, state.GearDown);
+            combatView?.Draw(game, visualPosition, now, this);
             double seconds = game.ServerMilliseconds(now) / 1000;
             for (int i = 0; i < hubMotion.Length; i++)
             {
