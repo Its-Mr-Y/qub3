@@ -15,6 +15,22 @@ namespace Qub3.UnityClient
         readonly float[] proximity = new float[Pool];
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         readonly CombatVoicePcmTap[] taps = new CombatVoicePcmTap[Pool];
+        // Lifetime totals, not reset on reconnect: a failed receipt can distinguish
+        // upstream admission from voice rejection without changing sound selection.
+        readonly long[] ownAttempts = new long[5], ownStarts = new long[5];
+        readonly long[] ownNotReady = new long[5], ownMuted = new long[5];
+        readonly long[] ownDebounced = new long[5], ownDistant = new long[5];
+        long notReady, mutedRejects, debounceRejects, distanceRejects, invalidRejects;
+        long resets, rebuilds;
+
+        public CombatVoiceDispatchDiagnostics ReadDiagnostics() =>
+            new CombatVoiceDispatchDiagnostics(
+                (long[])ownAttempts.Clone(), (long[])ownStarts.Clone(),
+                (long[])ownNotReady.Clone(), (long[])ownMuted.Clone(),
+                (long[])ownDebounced.Clone(), (long[])ownDistant.Clone(),
+                notReady, mutedRejects, debounceRejects, distanceRejects,
+                invalidRejects, resets, rebuilds, ready, rebuildPending
+            );
 #endif
 
         // Main-thread diagnostics only; Play() returning does not prove audible output.
@@ -76,6 +92,9 @@ namespace Qub3.UnityClient
         {
             ready = false;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+            rebuilds++;
+#endif
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
             foreach (var tap in taps)
                 if (tap != null)
                     tap.Disarm();
@@ -105,6 +124,9 @@ namespace Qub3.UnityClient
 
         public void ResetVoices()
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            resets++;
+#endif
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             foreach (var tap in taps)
                 if (tap != null)
@@ -148,19 +170,43 @@ namespace Qub3.UnityClient
         )
         {
             int index = (int)sound;
-            if (
-                !ready
-                || index < 0
-                || index >= clips.Length
-                || busMuted
-                || time - last[index] < .035
-            )
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (ownAccepted && index >= 0 && index < ownAttempts.Length)
+                ownAttempts[index]++;
+            if (index < 0 || index >= clips.Length) { invalidRejects++; return; }
+            if (!ready)
+            {
+                notReady++;
+                if (ownAccepted) ownNotReady[index]++;
                 return;
+            }
+            if (busMuted)
+            {
+                mutedRejects++;
+                if (ownAccepted) ownMuted[index]++;
+                return;
+            }
+            if (time - last[index] < .035)
+            {
+                debounceRejects++;
+                if (ownAccepted) ownDebounced[index]++;
+                return;
+            }
+#else
+            if (!ready || index < 0 || index >= clips.Length || busMuted
+                || time - last[index] < .035) return;
+#endif
             float proximity = position.HasValue
                 ? Mathf.Clamp01(1 - Vector3.Distance(position.Value, camera) / 700f)
                 : 1;
             if (proximity <= .02f)
+            {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                distanceRejects++;
+                if (ownAccepted) ownDistant[index]++;
+#endif
                 return;
+            }
             last[index] = time; // browser lastS is per key, even if no source is available
             int voiceIndex = cursor;
             cursor = (cursor + 1) % Pool;
@@ -175,6 +221,7 @@ namespace Qub3.UnityClient
             source.Play();
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             taps[voiceIndex].MarkStarted();
+            if (ownAccepted) ownStarts[index]++;
 #endif
             AcceptedPlays++;
             LastSound = sound;
@@ -192,3 +239,39 @@ namespace Qub3.UnityClient
         }
     }
 }
+
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+namespace Qub3.UnityClient
+{
+    // A main-thread snapshot; no Unity API, locks or allocations in the PCM callback.
+    public readonly struct CombatVoiceDispatchDiagnostics
+    {
+        public readonly long[] OwnAttempts, OwnStarts;
+        public readonly long[] OwnNotReady, OwnMuted, OwnDebounced, OwnDistant;
+        public readonly long NotReady, Muted, Debounced, Distant, Invalid, Resets, Rebuilds;
+        public readonly bool Ready, RebuildPending;
+
+        public CombatVoiceDispatchDiagnostics(long[] attempts, long[] starts,
+            long[] ownNotReady, long[] ownMuted, long[] ownDebounced, long[] ownDistant,
+            long notReady, long muted, long debounced, long distant, long invalid,
+            long resets, long rebuilds, bool ready, bool rebuildPending)
+        {
+            OwnAttempts = attempts;
+            OwnStarts = starts;
+            OwnNotReady = ownNotReady;
+            OwnMuted = ownMuted;
+            OwnDebounced = ownDebounced;
+            OwnDistant = ownDistant;
+            NotReady = notReady;
+            Muted = muted;
+            Debounced = debounced;
+            Distant = distant;
+            Invalid = invalid;
+            Resets = resets;
+            Rebuilds = rebuilds;
+            Ready = ready;
+            RebuildPending = rebuildPending;
+        }
+    }
+}
+#endif

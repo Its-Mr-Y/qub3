@@ -26,6 +26,7 @@ namespace Qub3.UnityClient
             reason = "did not receive both own callback recordings";
         long receiptArmsBeam,
             receiptArmsBolt;
+        CombatVoiceDispatchDiagnostics? driftDispatchBaseline;
 
         void Awake()
         {
@@ -84,6 +85,8 @@ namespace Qub3.UnityClient
                 inDrift = true;
                 generation = game.Session.Generation;
                 mid = game.MatchMid;
+                if (app.CombatAudio != null)
+                    driftDispatchBaseline = app.CombatAudio.ReadDiagnostics();
                 if (game.Combat.OwnBeamEvents != 0 || game.Combat.OwnBoltEvents != 0)
                 {
                     reason = "observer missed initial own received events";
@@ -207,6 +210,10 @@ namespace Qub3.UnityClient
                     ["pristineKineticSources"] = pristineKinetic,
                     ["laser"] = Row(laser),
                     ["kinetic"] = Row(kinetic),
+                    // Diagnostic ONLY: reused tags are intentionally excluded above.
+                    // These rows never contribute to passed, Valid or pristine counts.
+                    ["dispatch"] = DispatchDiagnostics(),
+                    ["reusedSourceDiagnostics"] = ReusedDiagnostics(),
                     ["unity"] = Application.unityVersion,
                     ["outputSampleRate"] = AudioSettings.outputSampleRate,
                     ["sourceVolumeOrBusGainMeasured"] = false,
@@ -228,6 +235,69 @@ namespace Qub3.UnityClient
             {
                 // No logs/error or exit changes: runner must fail if receipt is absent.
             }
+        }
+
+        JObject DispatchDiagnostics()
+        {
+            var voice = app == null ? null : app.CombatAudio;
+            if (voice == null) return new JObject { ["available"] = false };
+            var d = voice.ReadDiagnostics();
+            var b = driftDispatchBaseline ?? d;
+            return new JObject
+            {
+                ["available"] = true,
+                ["driftBaselineCaptured"] = driftDispatchBaseline.HasValue,
+                ["ownLaserAttempts"] = d.OwnAttempts[0] - b.OwnAttempts[0],
+                ["ownLaserStarts"] = d.OwnStarts[0] - b.OwnStarts[0],
+                ["ownKineticAttempts"] = d.OwnAttempts[1] - b.OwnAttempts[1],
+                ["ownKineticStarts"] = d.OwnStarts[1] - b.OwnStarts[1],
+                ["ownRocketAttempts"] = d.OwnAttempts[2] - b.OwnAttempts[2],
+                ["ownRocketStarts"] = d.OwnStarts[2] - b.OwnStarts[2],
+                ["ownMagAttempts"] = d.OwnAttempts[3] - b.OwnAttempts[3],
+                ["ownMagStarts"] = d.OwnStarts[3] - b.OwnStarts[3],
+                ["ownLaserNotReady"] = d.OwnNotReady[0] - b.OwnNotReady[0],
+                ["ownKineticNotReady"] = d.OwnNotReady[1] - b.OwnNotReady[1],
+                ["ownLaserBusMuted"] = d.OwnMuted[0] - b.OwnMuted[0],
+                ["ownKineticBusMuted"] = d.OwnMuted[1] - b.OwnMuted[1],
+                ["ownLaserDebounced"] = d.OwnDebounced[0] - b.OwnDebounced[0],
+                ["ownKineticDebounced"] = d.OwnDebounced[1] - b.OwnDebounced[1],
+                ["ownLaserDistant"] = d.OwnDistant[0] - b.OwnDistant[0],
+                ["ownKineticDistant"] = d.OwnDistant[1] - b.OwnDistant[1],
+                ["notReady"] = d.NotReady - b.NotReady,
+                ["busMuted"] = d.Muted - b.Muted,
+                ["debounced"] = d.Debounced - b.Debounced,
+                ["distant"] = d.Distant - b.Distant,
+                ["invalidKind"] = d.Invalid - b.Invalid,
+                ["voiceResets"] = d.Resets - b.Resets,
+                ["clipRebuilds"] = d.Rebuilds - b.Rebuilds,
+                ["ready"] = d.Ready,
+                ["rebuildPending"] = d.RebuildPending,
+                ["scope"] = "deltas since first observed Drift frame; rejects include remote events; zero attempts does not identify which upstream gate returned",
+            };
+        }
+
+        JObject ReusedDiagnostics()
+        {
+            int reused = 0, neverArmed = 0;
+            CombatPcmReading laser = default, kinetic = default;
+            if (taps != null)
+                foreach (var tap in taps)
+                {
+                    if (tap == null) continue;
+                    if (tap.TotalArms == 0) { neverArmed++; continue; }
+                    if (tap.TotalArms == 1) continue;
+                    reused++;
+                    laser += tap.ReadLaser();
+                    kinetic += tap.ReadKinetic();
+                }
+            return new JObject
+            {
+                ["reusedSources"] = reused,
+                ["neverArmedSources"] = neverArmed,
+                ["laser"] = Row(laser),
+                ["kinetic"] = Row(kinetic),
+                ["note"] = "cumulative reused-tag readings are ambiguous, never acceptance PCM",
+            };
         }
 
         static JObject Row(CombatPcmReading r) =>

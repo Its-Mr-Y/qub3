@@ -106,6 +106,17 @@ Each accepted own sound requires at least one real callback block,64 frames,
 16 nonzero frames, mean absolute >1e-7 and zero nonfinite frames on pristine sources.
 The observer writes with CreateNew before the smoke finishes.
 
+Development receipts now also include **non-gating diagnostics**, sampled on the
+main thread: per-kind own attempts, successful Play starts and per-kind early
+returns (clip not ready, BUS mute, debounce, distance) as Drift-entry deltas;
+configuration/reconnect resets; and separately labeled reused-source tag
+readings. A zero attempt with positive own received events shows an upstream
+return, but does **not** identify which NativeApp ingress guard returned.
+Aggregate early-return counts can include remote events. Reused readings cannot
+be used as attributed callback PCM; pristine gating and all thresholds remain
+unchanged. Existing positive and extracted refusal receipts predate these fields:
+no newly instrumented player has run, so neither refusal cause nor fix is proven.
+
 Callback placement relative to source.volume, BUS, mixer/listener/device gain is
 **not established**. Zero-volume sources can still have nonzero pre-gain callbacks.
 No audible-mute/post-gain/speaker/browser-PCM assertion is made. A null sink without
