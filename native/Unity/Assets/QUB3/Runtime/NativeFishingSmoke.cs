@@ -199,6 +199,12 @@ namespace Qub3.UnityClient
                 ["ownNearSubmittedLinks"] = draw.NearSubmittedLinks,
                 ["ownFarEnabledVertices"] = draw.FarEnabledVertices,
                 ["ownDrawSubmissionCurrent"] = draw.HasCurrentSubmission,
+                // Passive reads AFTER the existing strict receipt. None is not success.
+                ["ownDrawRefusal"] = view.OwnRopeRefusalForSmoke(g).ToString(),
+                ["ownSceneRefusal"] = view.OwnSceneRefusalForSmoke(g).ToString(),
+                ["ownWorldRefusal"] = view.OwnWorldRefusalForSmoke(g).ToString(),
+                ["ownShipRefusal"] = view.OwnShipRefusalForSmoke(g).ToString(),
+                ["ownFailedShipId"] = view.OwnFailedShipIdForSmoke(g),
                 ["catchCard"] = hud.CatchCardVisibleForSmoke,
                 ["seq"] = g.Predictor.Sequence, ["ack"] = g.Predictor.LastAck });
         }

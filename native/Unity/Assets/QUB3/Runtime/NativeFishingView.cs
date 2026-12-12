@@ -43,6 +43,14 @@ namespace Qub3.UnityClient
         WorldView view;
         // Owned by THIS view, never a static Game/world cache.
         readonly NativeFishingSceneCache sceneCache = new NativeFishingSceneCache();
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        readonly FishingDrawRefusalReceipt ownRefusal = new FishingDrawRefusalReceipt();
+        // Only populated by the already performed TryFrame (no additional world scan).
+        FishingSceneRefusal ownSceneRefusal;
+        WorldRockFailure ownWorldFailure;
+        FishingShipCaptureRefusal ownShipFailure;
+        int ownFailedShipId = -1;
+#endif
 
         static Color Color(int hex) => new Color(((hex >> 16) & 255) / 255f, ((hex >> 8) & 255) / 255f, (hex & 255) / 255f);
         static Material Material(string shaderName, int hex, bool instancing = false)
@@ -126,6 +134,32 @@ namespace Qub3.UnityClient
             return receipt;
         }
 #endif
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // Only diagnostic: a current own line and the SAME guard as the draw receipt
+        // are required. None also means no current attempt; it does NOT imply draw.
+        public FishingDrawRefusal OwnRopeRefusalForSmoke(Game game)
+        {
+            if (game == null || !game.FishingScopeCurrent() || !ReferenceEquals(owner, game)
+                || !ReferenceEquals(world, game.World) || generation != game.Generation
+                || mid != game.MatchMid || epoch != game.WorldEpoch || spawn != game.Predictor.Spawn
+                || !game.LocalAlive || !game.Ships.TryGetValue(game.You, out var actor)
+                || actor.Hidden || game.Fishing.LocalLine(game.You) is not NativeFishingState.Line line
+                || !ReferenceEquals(line.Owner, actor)) return FishingDrawRefusal.None;
+            return ownRefusal.Read(Time.frameCount, actor, line);
+        }
+        public FishingSceneRefusal OwnSceneRefusalForSmoke(Game game)
+            => OwnRopeRefusalForSmoke(game) == FishingDrawRefusal.SceneCaptureRejected
+                ? ownSceneRefusal : FishingSceneRefusal.None;
+        public WorldRockFailure OwnWorldRefusalForSmoke(Game game)
+            => OwnRopeRefusalForSmoke(game) == FishingDrawRefusal.SceneCaptureRejected
+                ? ownWorldFailure : WorldRockFailure.None;
+        public FishingShipCaptureRefusal OwnShipRefusalForSmoke(Game game)
+            => OwnRopeRefusalForSmoke(game) == FishingDrawRefusal.SceneCaptureRejected
+                ? ownShipFailure : FishingShipCaptureRefusal.None;
+        public int OwnFailedShipIdForSmoke(Game game)
+            => OwnRopeRefusalForSmoke(game) == FishingDrawRefusal.SceneCaptureRejected
+                ? ownFailedShipId : -1;
+#endif
         Visual Create(NativeFishingState.Line line)
         {
             var f = new Visual { Line = line };
@@ -170,6 +204,11 @@ namespace Qub3.UnityClient
         void Clear()
         {
             ClearVisuals(); sceneCache.Retire(); owner = null; world = null;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            ownRefusal.Retire(); ownSceneRefusal = FishingSceneRefusal.None;
+            ownWorldFailure = WorldRockFailure.None;
+            ownShipFailure = FishingShipCaptureRefusal.None; ownFailedShipId = -1;
+#endif
         }
         void OnDestroy()
         {
@@ -233,18 +272,48 @@ namespace Qub3.UnityClient
             // Browser frame(): Math.min(.05, raw / 1000) || .016, including a zero frame.
             double dt = Math.Min(.05, Time.unscaledDeltaTime);
             if (dt == 0) dt = .016;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            var ownLine = game.Fishing.LocalLine(game.You);
+            if (ownLine != null && game.Ships.TryGetValue(game.You, out var ownActor)
+                && ReferenceEquals(ownLine.Owner, ownActor))
+                ownRefusal.Begin(Time.frameCount, ownActor, ownLine);
+            else ownRefusal.Retire();
+            ownSceneRefusal = FishingSceneRefusal.None; ownWorldFailure = WorldRockFailure.None;
+            ownShipFailure = FishingShipCaptureRefusal.None; ownFailedShipId = -1;
+#endif
             if (!sceneCache.TryFrame(game, frameSeconds, out var capture, out var rocks, out var sceneShips))
-            { ClearVisuals(); return; }
+            {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                ownSceneRefusal = sceneCache.LastRefusal; ownWorldFailure = sceneCache.LastWorldFailure;
+                ownShipFailure = sceneCache.LastShipFailure; ownFailedShipId = sceneCache.LastFailedShipId;
+                ownRefusal.Record(Time.frameCount, FishingDrawRefusal.SceneCaptureRejected);
+#endif
+                ClearVisuals(); return;
+            }
             if (!resourcesReady) EnsureResources();
             var seen = new HashSet<int>();
             bool firstLine = true;
             foreach (var line in game.Fishing.Lines)
             {
-                if (!game.FishingScopeCurrent() || ((!firstLine || !resourcesReady)
-                    && !capture.TryGetRocks(out rocks, out _))) { Clear(); return; }
+                if (!game.FishingScopeCurrent()) { Clear(); return; }
+                if ((!firstLine || !resourcesReady) && !capture.TryGetRocks(out rocks, out _))
+                {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                    ownRefusal.Record(Time.frameCount, FishingDrawRefusal.SceneRocksRetired);
+#endif
+                    // Preserve the original gameplay/cache teardown. Clear retires this
+                    // diagnostic too; None afterwards is unknown, never draw acceptance.
+                    Clear(); return;
+                }
                 firstLine = false;
                 int id = line.ShipId;
-                if (!game.Ships.TryGetValue(id, out var actor) || !ReferenceEquals(actor, line.Owner)) continue;
+                if (!game.Ships.TryGetValue(id, out var actor) || !ReferenceEquals(actor, line.Owner))
+                {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                    if (id == game.You) ownRefusal.Record(Time.frameCount, FishingDrawRefusal.OwnActorOrLineChanged);
+#endif
+                    continue;
+                }
                 bool mine = id == game.You;
                 RemoteSample pose = null;
                 if (!mine && !game.TryRemotePose(id, frameSeconds, out pose)) continue;
@@ -276,7 +345,13 @@ namespace Qub3.UnityClient
                 visual.Receipt.Begin(Time.frameCount, actor, line);
 #endif
                 var plan = KnownRopePresentation.Prepare(line.Rope, frame);
-                if (plan == null) { visual.Dispose(); active.Remove(id); continue; }
+                if (plan == null)
+                {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                    if (mine) ownRefusal.Record(Time.frameCount, FishingDrawRefusal.OwnRopeRemoved);
+#endif
+                    visual.Dispose(); active.Remove(id); continue;
+                }
                 var scene = new ProposedFishingCollisionScene(rocks, sceneShips, actor);
                 var moved = scene.Move(plan.PreviousBob, plan.DesiredBob, false, 1.6);
                 var prefix = KnownRopePresentation.AcceptMovedBob(line.Rope, plan, moved);
@@ -301,6 +376,9 @@ namespace Qub3.UnityClient
                 visual.Receipt.AfterFarRendererUpdate(Time.frameCount,
                     visual.Group.activeInHierarchy && visual.RouteRenderer.enabled && line.Rope.LineVisible,
                     visual.Route.vertexCount);
+                if (mine) ownRefusal.Record(Time.frameCount, route == null
+                    ? FishingDrawRefusal.RouteBlocked : !line.Rope.GroupVisible
+                    ? FishingDrawRefusal.GroupHidden : FishingDrawRefusal.NoDrawableGeometry);
 #endif
                 if (route != null && line.Rope.GroupVisible && line.Rope.LinksVisible)
                 {
@@ -312,6 +390,10 @@ namespace Qub3.UnityClient
                     visual.Receipt.AfterNearSubmission(Time.frameCount, line.Rope.LinkCount);
 #endif
                 }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                if (mine && visual.Receipt.Read(Time.frameCount, actor, line).HasCurrentSubmission)
+                    ownRefusal.Record(Time.frameCount, FishingDrawRefusal.None); // ONLY the guarded AFTER-call receipt proves submission.
+#endif
             }
             var retired = new List<int>();
             foreach (var pair in active) if (!seen.Contains(pair.Key)) { pair.Value.Dispose(); retired.Add(pair.Key); }

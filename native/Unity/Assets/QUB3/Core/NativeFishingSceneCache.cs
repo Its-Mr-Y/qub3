@@ -13,8 +13,18 @@ namespace Qub3.Native
     /// is restored: a direct public edit is NOT an approved writer revision.
     /// The Unity owner must Retire on world/generation/MID/epoch/spawn/owner change.
     /// </summary>
+    public enum FishingSceneRefusal
+    {
+        None, OwnerChanged, OwnUnknownOrScope, Poisoned, WorldCapture, ShipsUnknown,
+        PostCaptureCurrentnessRejected, RocksRetired
+    }
     public sealed class NativeFishingSceneCache
     {
+        // Passive result of the latest TryFrame, not a probe or an alternate admission.
+        public FishingSceneRefusal LastRefusal { get; private set; }
+        public WorldRockFailure LastWorldFailure { get; private set; }
+        public FishingShipCaptureRefusal LastShipFailure { get; private set; }
+        public int LastFailedShipId { get; private set; } = -1;
         FishingWorldRockCapture capture;
         Game owner;
         World world;
@@ -36,7 +46,9 @@ namespace Qub3.Native
             out IReadOnlyList<FishingRock> currentRocks, out IReadOnlyList<FishingShip> ships)
         {
             rocks = null; currentRocks = null; ships = null;
-            if (game == null) { Retire(); return false; }
+            LastRefusal = FishingSceneRefusal.None; LastWorldFailure = WorldRockFailure.None;
+            LastShipFailure = FishingShipCaptureRefusal.None; LastFailedShipId = -1;
+            if (game == null) { Retire(); LastRefusal = FishingSceneRefusal.OwnUnknownOrScope; return false; }
             var currentWorld = game.World;
             bool ownKnown = game.Ships.TryGetValue(game.You, out var currentOwn);
             // This instance is owned by ONE presentation view and ONE Game. A different
@@ -44,8 +56,9 @@ namespace Qub3.Native
             if (owner != null && (!ReferenceEquals(owner, game) || !ReferenceEquals(world, currentWorld)
                 || generation != game.Generation || mid != game.MatchMid || epoch != game.WorldEpoch
                 || spawn != game.Predictor.Spawn || !ownKnown || !ReferenceEquals(own, currentOwn)))
-            { Retire(); return false; }
-            if (!ownKnown || !game.FishingScopeCurrent() || currentWorld.DeclaredBodyCount < 0) return false;
+            { Retire(); LastRefusal = FishingSceneRefusal.OwnerChanged; return false; }
+            if (!ownKnown || !game.FishingScopeCurrent() || currentWorld.DeclaredBodyCount < 0)
+            { LastRefusal = FishingSceneRefusal.OwnUnknownOrScope; return false; }
             bool changed = !ReferenceEquals(worldWitness, currentWorld.ChangeWitness)
                 || !ReferenceEquals(editsWitness, currentWorld.Edits.ChangeWitness);
             if (capture == null || changed)
@@ -54,10 +67,16 @@ namespace Qub3.Native
                 capture = null;
                 // An accepted writer retires the old index, including edit+undo ABA.
                 // On an unchanged witness, never revive a failed public metadata guard.
-                if (poisoned && !changed) return false;
+                if (poisoned && !changed) { LastRefusal = FishingSceneRefusal.Poisoned; return false; }
                 poisoned = false;
-                if (!NativeFishingScene.TryCapture(game, frameSeconds, out capture, out ships))
+                if (!NativeFishingScene.TryCapture(game, frameSeconds, out capture, out ships, out var worldFailure, out var shipFailure, out var shipId))
                 {
+                    LastWorldFailure = worldFailure;
+                    LastShipFailure = shipFailure; LastFailedShipId = shipId;
+                    LastRefusal = worldFailure != WorldRockFailure.None
+                        ? FishingSceneRefusal.WorldCapture
+                        : shipFailure == FishingShipCaptureRefusal.PostCaptureCurrentnessRejected
+                        ? FishingSceneRefusal.PostCaptureCurrentnessRejected : FishingSceneRefusal.ShipsUnknown;
                     // Unknown ship/pose can become known on a later authoritative snapshot.
                     // A failed world capture cannot be used, but is not evidence of a
                     // persistent invalidity before any successful published capture.
@@ -70,10 +89,16 @@ namespace Qub3.Native
                 editsWitness = currentWorld.Edits.ChangeWitness;
             }
             else if (!NativeFishingScene.TryShips(game, frameSeconds, world, own,
-                generation, mid, epoch, spawn, out ships))
-            { ships = null; return false; }
-            if (!capture.TryGetRocks(out currentRocks, out _))
-            { poisoned = true; capture.Retire(); ships = null; return false; }
+                generation, mid, epoch, spawn, out ships, out var shipFailure, out var shipId))
+            {
+                ships = null; LastRefusal = FishingSceneRefusal.ShipsUnknown;
+                LastShipFailure = shipFailure; LastFailedShipId = shipId; return false;
+            }
+            if (!capture.TryGetRocks(out currentRocks, out var failure))
+            {
+                LastRefusal = FishingSceneRefusal.RocksRetired; LastWorldFailure = failure;
+                poisoned = true; capture.Retire(); ships = null; return false;
+            }
             rocks = capture;
             return true;
         }

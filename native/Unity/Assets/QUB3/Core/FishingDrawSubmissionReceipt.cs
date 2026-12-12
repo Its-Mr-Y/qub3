@@ -31,6 +31,37 @@ namespace Qub3.Native.ProposedFishing
             return new FishingDrawSubmissionSnapshot(Frame, NearSubmittedLinks, FarEnabledVertices);
         }
     }
+    // Passive draw-path triage. Not a submission: only the AFTER-draw receipt above
+    // can attest either Unity path. The view writes once per attempted own draw and
+    // reads through the same current scope/actor/line gate as OwnRopeReceiptForSmoke.
+    public enum FishingDrawRefusal
+    {
+        None, SceneCaptureRejected, SceneRocksRetired, OwnActorOrLineChanged,
+        OwnRopeRemoved, RouteBlocked, GroupHidden, NoDrawableGeometry
+    }
+    public sealed class FishingDrawRefusalReceipt
+    {
+        int frame = -1;
+        object actor, line;
+        FishingDrawRefusal reason;
+        public void Retire() { frame = -1; actor = line = null; reason = FishingDrawRefusal.None; }
+        public void Begin(int currentFrame, object currentActor, object currentLine)
+        {
+            frame = currentFrame; actor = currentActor; line = currentLine;
+            reason = FishingDrawRefusal.None;
+        }
+        public void Record(int currentFrame, FishingDrawRefusal value)
+        {
+            if (frame == currentFrame) reason = value;
+        }
+        public FishingDrawRefusal Read(int currentFrame, object currentActor, object currentLine)
+        {
+            if (frame != currentFrame || currentActor == null || currentLine == null
+                || !object.ReferenceEquals(actor, currentActor) || !object.ReferenceEquals(line, currentLine))
+                return FishingDrawRefusal.None;
+            return reason;
+        }
+    }
     public readonly struct FishingDrawSubmissionSnapshot
     {
         public readonly int Frame, NearSubmittedLinks, FarEnabledVertices;
