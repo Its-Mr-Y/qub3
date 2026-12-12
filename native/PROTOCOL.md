@@ -241,3 +241,52 @@ movement/replay, cockpit recovered gauges and accepted profile.fit ingestion
 **without a protocol change**. Scoped tether-owner binding, active-device glyphs,
 all skill effects/VFX/SFX and full gameplay acceptance remain incomplete. No new
 authority or live service enablement is authorized.
+
+## Composed native mining 1.7, social 1.8 and competitive match 1.9 — opt-in
+
+This isolated composition builds on real lead mining7 (including fishing6), not a
+numeric imitation. `--native-social` opts into **exact 1.8** and inherits the
+mining/fishing/skills/combat/sector host; `--native-matches` opts into **exact
+1.9**, inherits that same actual social+mining+fishing host and enables only
+`competitive-match`. Default 1.2, browser/legacy and <=1.7 masks and request
+paths stay as before. No version 1.10 or 1.11 capability is advertised; those
+belong to independently reviewed ports. `Session.SocialWelcome` and
+`Session.CompetitiveWelcome` each require their exact version and *all* their
+own and earlier host features, including a typed `chatDisabled` flag. Game
+refuses a downgraded or incomplete welcome. Never infer permission from minor
+or a caller-supplied features list without the exact accepted gate.
+
+At **1.8 and 1.9**, server `allows()` adds only the original `chat`, `pcreate`,
+`pjoin`, `pleave`, `pinvite`; see [social contract](parity/SOCIAL-CONTRACT.md).
+Only **1.9** adds `queue`, `cancel`, `practice`, `duelchallenge`, `duelaccept`,
+`duelcancel`. Existing `leave` is still allowed, but a 1.9 competitive leave
+needs its current server MID. Original Node owns teams, party eligibility,
+matchmaking, bots, score, hits, Elo, progression and saves. There is no `ready`
+request, fabricated result/rank, or authority migration. All older mode
+admissions and source input masks remain in force.
+
+The server adds its *own* MID to 1.9 arena `s`/`e`/`end`, and sector identity to
+arena `match`/`nw.begin`, never to the browser or older native peers. Only the
+exact competitive capability can enter `tdm`, `dom`, `solo`, `duel` world chunks;
+StrictSector is still mandatory for all other worlds. The native world uses
+original server cover voxels/collision, source arena torus values and a
+visual-only ring plus the original browser's Hub-panorama fallback. Existing
+ACK, prediction, movement, tether, remote interpolation, combat and mining
+ordering remain in place. Typed match state scopes server queue, duel, scores
+and authoritative result/profile by generation, epoch, MID and Hub/arena
+lifecycle; MID-less lobby and offer messages are accepted only in live Hub.
+Countdown suppresses Step until accepted zero. The sector-only source-death
+notice bridge assumes unknown `G.over` is null; arena notes are **withheld**
+from that bridge rather than faking sector death state. A separate native
+match panel displays *only* accepted score/result/profile data. Match result
+`res`, `practice`, `skirmish`, `forfeit`, each row's `human`, and an offer's
+`incoming` must be present and typed as original Node emits them: missing is
+unknown, never fabricated as loss, ranked, AI or outgoing challenge. The social
+party panel is present at 1.9; group queue eligibility remains Node-owned and
+requires real player validation, not a synthetic client `ready` command.
+
+Source-executed comparisons, actual Core+Runtime C#9 compilation, and
+ordinary authenticated disposable loopback flows prove bounded source paths,
+not Unity Editor/player readiness, completed timed match outcomes, organic
+hits, every mode/objective, input hardware, visual parity or release acceptance.
+See the external `matches-compose` handoff for exact receipts and open gates.

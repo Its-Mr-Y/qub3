@@ -14,7 +14,7 @@ test('native handshake rejects unsupported versions and is disabled by default',
     assert.ok(N.negotiate(input, true).error);
   assert.ok(N.negotiate({ name: N.NAME, major: 1, minor: 0 }, false).error);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
-  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 9 }, true).protocol.minor, 7);
+  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 9 }, true).protocol.minor, 9);
   assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol.minor, 5);
 });
 test('native docking is opt-in minor 1 and never enables combat flags', () => {
@@ -171,4 +171,65 @@ test('native skills minor5 adds only three source request bits', () => {
   assert.equal(N.inputMask({ ...p, features: p.features.filter(f => f !== 'skill-requests') }) & 28, 0);
   for (const operation of ['fishx', 'fishTagKeepMark', 'queue', 'practice'])
     assert.equal(N.allows(p, operation), false);
+});
+
+test('composed exact eight and nine inherit real hosts, never invent competitive permission', () => {
+  const handshake = minor => N.negotiate({ name: N.NAME, major: 1, minor }, true).protocol;
+  const old = handshake(6),
+    mining = handshake(7),
+    social = handshake(8),
+    match = handshake(9);
+  assert.deepEqual(mining.features.slice(0, old.features.length), old.features);
+  assert.deepEqual(social.features.slice(0, mining.features.length), mining.features);
+  assert.deepEqual(match.features.slice(0, social.features.length), social.features);
+  assert.equal(social.features.at(-1), 'sector-social');
+  assert.equal(match.features.at(-1), 'competitive-match');
+  for (const minor of [6, 7, 8, 9]) assert.equal(N.inputMask(handshake(minor)), N.inputMask(old));
+  for (const op of ['queue', 'cancel', 'practice', 'duelchallenge', 'duelaccept', 'duelcancel']) {
+    for (const minor of [6, 7, 8]) assert.equal(N.allows(handshake(minor), op), false, `${minor} ${op}`);
+    assert.equal(N.allows(match, op), true, op);
+    for (const flag of match.features)
+      assert.equal(
+        N.allows({ ...match, features: match.features.filter(x => x !== flag) }, op),
+        false,
+        `${op} without ${flag}`,
+      );
+    assert.equal(N.allows({ ...match, minor: 8 }, op), false, op);
+  }
+  for (const op of ['chat', 'pcreate', 'pjoin', 'pleave', 'pinvite']) {
+    assert.equal(N.allows(mining, op), false, op);
+    assert.equal(N.allows(social, op), true, op);
+    assert.equal(N.allows(match, op), true, op);
+  }
+  for (const op of ['ready', 'rank', 'score', 'over', 'tutorial', 'trial', 'damage', 'admin', 'worldtest'])
+    assert.equal(N.allows(match, op), false, op);
+  assert.equal(N.allows({ minor: 9, features: ['competitive-match'] }, 'queue'), false);
+  assert.equal(N.allows({ ...old, minor: 9 }, 'queue'), false);
+});
+
+test('nine arena serialization is gated without changing sector world or legacy shape', () => {
+  const T = require('three');
+  const S = require('./shared.js')(T);
+  const old = N.negotiate({ name: N.NAME, major: 1, minor: 6 }, true).protocol;
+  const match = N.negotiate({ name: N.NAME, major: 1, minor: 9 }, true).protocol;
+  const rocks = S.genArena(1001);
+  const arena = { id: 1001, mode: 'tdm', sector: undefined, seed: 1001, rocks, beacons: [] };
+  assert.throws(() => [...N.world(S, arena, old)], /Unknown native sector/);
+  const frames = [...N.world(S, arena, match)];
+  assert.equal(frames[0].sector, 'tdm');
+  assert.equal(frames[0].bound, S.ARENA);
+  assert.equal(frames[0].bodyCount, rocks.length);
+  assert.deepEqual(frames[0].clouds, []);
+  assert.deepEqual(frames[0].gates, []);
+  assert.deepEqual(
+    frames.filter(x => x.body).map(x => x.body.sourceId),
+    rocks.map(x => x.id),
+  );
+  for (let i = 0; i < rocks.length; i++)
+    assert.deepEqual(
+      frames.filter(x => x.id === i && x.vox).flatMap(x => x.vox),
+      Array.from(rocks[i].vox),
+    );
+  assert.throws(() => [...N.world(S, { ...arena, mode: 'tut' }, match)], /Unknown native sector/);
+  assert.throws(() => [...N.world(S, { ...arena, sector: 'invented' }, match)], /Unknown native sector/);
 });

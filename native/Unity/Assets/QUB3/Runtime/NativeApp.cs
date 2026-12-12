@@ -14,6 +14,8 @@ namespace Qub3.UnityClient
     public sealed class NativeApp : MonoBehaviour
     {
         public Game CurrentGame => game;
+        public bool MenuOpenForSocial => menu;
+        readonly NativeMatchPanel matchPanel = new NativeMatchPanel();
         public string CurrentStationNotice => sourceNotices?.StationNotice;
         public bool FishingToolMode => nativeFishingRequested && fishingToolMode;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -27,6 +29,7 @@ namespace Qub3.UnityClient
             || !game.Playing
             || game.Fatal
             || menu
+            || (socialPanel?.OwnsInput ?? false)
             || SettingsOpen
             || hostFailed
             || (riskPanel?.OwnsInput ?? false)
@@ -66,6 +69,7 @@ namespace Qub3.UnityClient
             || game == null
             || !game.LocalAlive
             || menu
+            || (socialPanel?.OwnsInput ?? false)
             || SettingsOpen
             || (riskPanel?.OwnsInput ?? false);
         readonly SectorNavigation sectorNavigation = new SectorNavigation();
@@ -83,6 +87,8 @@ namespace Qub3.UnityClient
             nativeSkillsRequested,
             nativeTargetingRequested,
             nativeFishingRequested,
+            nativeSocialRequested,
+            nativeMatchesRequested,
             fishingToolMode,
             nativeMiningRequested,
             toolMode;
@@ -101,6 +107,7 @@ namespace Qub3.UnityClient
         WorldView view;
         MiningView miningView;
         NativeFishingView fishingView;
+        NativeSocialPanel socialPanel;
         EngineAudio sound;
         CombatSfxVoice combatSfx;
         public CombatSfxVoice CombatAudio => combatSfx;
@@ -180,7 +187,9 @@ namespace Qub3.UnityClient
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
             nativeTargetingRequested = Array.IndexOf(args, "--native-targeting") >= 0;
-            nativeMiningRequested = Array.IndexOf(args, "--native-mining") >= 0;
+            nativeMatchesRequested = Array.IndexOf(args, "--native-matches") >= 0;
+            nativeSocialRequested = nativeMatchesRequested || Array.IndexOf(args, "--native-social") >= 0;
+            nativeMiningRequested = nativeSocialRequested || Array.IndexOf(args, "--native-mining") >= 0;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             nativeMiningRequested |= Array.IndexOf(args, "--native-mining-smoke") >= 0;
 #endif
@@ -188,6 +197,7 @@ namespace Qub3.UnityClient
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             nativeFishingRequested |= Array.IndexOf(args, "--native-fishing-smoke") >= 0;
 #endif
+            if (nativeSocialRequested) { socialPanel = gameObject.AddComponent<NativeSocialPanel>(); socialPanel.Attach(this); }
             if (nativeFishingRequested) fishingView = gameObject.AddComponent<NativeFishingView>();
             if (nativeFishingRequested) gameObject.AddComponent<NativeFishingHUD>().Attach(this);
             if (nativeMiningRequested) miningView = gameObject.AddComponent<MiningView>();
@@ -198,7 +208,7 @@ namespace Qub3.UnityClient
                 || Array.IndexOf(args, "--native-combat-smoke") >= 0;
             if (nativeCombatRequested) combatSfx = gameObject.AddComponent<CombatSfxVoice>();
             nativeSectorsRequested =
-                nativeCombatRequested
+                nativeSocialRequested || nativeCombatRequested
                 || Array.IndexOf(args, "--native-sectors") >= 0
                 || Array.IndexOf(args, "--native-sector-smoke") >= 0
                 || Array.IndexOf(args, "--native-death-smoke") >= 0;
@@ -404,7 +414,7 @@ namespace Qub3.UnityClient
                 NativeSectorMetrics.Active?.BeginSession();
                 session = new Session(
                     endpoint,
-                    nativeMiningRequested ? 7 : nativeFishingRequested ? 6
+                    nativeMatchesRequested ? 9 : nativeSocialRequested ? 8 : nativeMiningRequested ? 7 : nativeFishingRequested ? 6
                         : nativeSkillsRequested ? 5 : nativeCombatRequested ? 4
                         : nativeSectorsRequested ? 3
                         : 2
@@ -511,7 +521,8 @@ namespace Qub3.UnityClient
             menu = false; // Original startMatch closes the prior menu before arrival.
             combatSfx?.ResetVoices();
             combatAudioWasAlive = game.LocalAlive;
-            sourceNotices?.Match(sourceNoticeFrameSeconds);
+            if (!CompetitiveMatchState.Arena(game.Sector)) sourceNotices?.Match(sourceNoticeFrameSeconds);
+            else sourceNotices?.Retire();
             fishingToolMode = nativeFishingRequested && game.Sector == "haven"; // source default
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             noticeDiagnostics?.MatchAccepted();
@@ -706,7 +717,7 @@ namespace Qub3.UnityClient
                     "mesh-build",
                     worldEpoch: buildEpoch
                 );
-            ValidatePresentationAssets(game.Sector);
+            ValidatePresentationAssets(game.World.CompetitiveArena ? "hub" : game.Sector);
             view.Build(game.World);
             builtWorld = game.World;
             builtWorldEpoch = buildEpoch;
@@ -783,6 +794,7 @@ namespace Qub3.UnityClient
             }
             if (game == null)
             {
+                socialPanel?.Retire();
                 if (settingsAtFrameStart)
                     settings.ClosePanel();
                 if (
@@ -827,6 +839,7 @@ namespace Qub3.UnityClient
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             noticeDiagnostics?.AfterFrame();
 #endif
+            if (game?.Matches.Finished != null) { menu = true; ResetInput(); }
             if (combatAudioWasAlive && !game.LocalAlive) combatSfx?.ResetVoices();
             combatAudioWasAlive = game.LocalAlive;
             if (game.Playing && !hostFailed)
@@ -872,6 +885,16 @@ namespace Qub3.UnityClient
                     Risks.ActivateForSmoke
                 );
 #endif
+            // Social capture precedes menu/flight dispatch; the opening edge is entirely neutral.
+            if (nativeSocialRequested && socialPanel.Capture(game,
+                servicesAtFrameStart || settingsAtFrameStart || riskInput || hostFailed || !focused || appPaused,
+                k, pad, remoteFrameSeconds))
+            {
+                ResetInput();
+                game.SkillEdges.Clear();
+                sound.SetFlight(0, false);
+                return;
+            }
             // Semantic smoke actions can close a panel too; retain ownership through that frame.
             riskInput |= riskPanel.OwnsInput;
             menuAtFrameStart |= riskInput;
@@ -903,7 +926,7 @@ namespace Qub3.UnityClient
                 )
             )
             {
-                menu = !menu;
+                menu = game.Matches.Finished != null || !menu;
                 menuOpenedThisFrame = menu;
                 if (menuOpenedThisFrame) menuFocusRequested = true;
                 if (menuOpenedThisFrame && !game.LocalAlive)
@@ -946,7 +969,7 @@ namespace Qub3.UnityClient
                     || (pad?.buttonSouth.wasPressedThisFrame ?? false)
                 )
                 {
-                    if (selected == 0)
+                    if (selected == 0 && game.Matches.Finished == null)
                     {
                         menu = false;
                         ResetInput();
@@ -961,7 +984,7 @@ namespace Qub3.UnityClient
                         ResetInput();
                     }
                 }
-                if (pad?.buttonEast.wasPressedThisFrame ?? false)
+                if (game.Matches.Finished == null && (pad?.buttonEast.wasPressedThisFrame ?? false))
                 {
                     menu = false;
                     ResetInput();
@@ -1484,6 +1507,8 @@ namespace Qub3.UnityClient
                     menu, SettingsOpen, FlightControlsReady, hostFailed,
                     stationUI != null && stationUI.Open, riskPanel != null && riskPanel.OwnsInput);
 #endif
+            // Social and risk have exclusive UI input while open.
+            if (socialPanel != null && socialPanel.OwnsInput) return;
             // Risk owns all UI while open; keep station/HUD/menu buttons from taking its inputs.
             if (riskPanel != null && riskPanel.OwnsInput)
                 return;
@@ -1672,16 +1697,20 @@ namespace Qub3.UnityClient
                     GUILayout.Label(NativeRimLossMenu.KeptLabel, small);
                     GUILayout.Label(rimReceipt.Kept, NativeFonts.ForText(small, rimReceipt.Kept));
                 }
+                if (game.Matches.Finished != null)
+                    GUILayout.Label("Server result accepted. Reconnect to return to Hub.", small);
                 if (
                     !game.Fatal
                     && !hostFailed
+                    && game.Matches.Finished == null
                     && GUILayout.Button((selected == 0 ? "> " : "") + "RESUME", button)
                 )
                 {
                     accounts.Switch(NativeAccountUI.Form.SignIn);
-                    menu = false;
+                    menu = game.Matches.Finished != null;
                     ResetInput();
                 }
+                matchPanel.Draw(game);
                 if (!game.Fatal && !hostFailed)
                     MeasureMenuSelection(0);
                 if (hostFailed || game.Fatal)
@@ -1799,6 +1828,7 @@ namespace Qub3.UnityClient
             sourceNotices?.Retire();
             sourceNotices = null;
             if (game != null) game.CombatImpactAccepted -= OnCombatImpact;
+            socialPanel?.Retire();
             game = null;
             combatSfx?.ResetVoices();
             view.Clear();

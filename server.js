@@ -1015,7 +1015,9 @@ class Match {
       nativeFlight: c.native ? NATIVE.flight(S, c.ship, c.native) : undefined,
       mid: this.id,
       mode: this.mode,
-      ...(c.native?.features.includes('sector-travel') && c.native.minor >= 3 ? { sector: this.sector } : {}),
+      ...(c.native?.features.includes('sector-travel') && c.native.minor >= 3
+        ? { sector: this.sector || (NATIVE.competitive(c.native) ? this.mode : undefined) }
+        : {}),
       practice: this.practice,
       trial: this.trial,
       skirmish: !!this.skirmish,
@@ -1051,7 +1053,8 @@ class Match {
     for (const s of this.ships)
       if (s.human && (team === undefined || s.team === team)) {
         const o2 = NATIVE.actorSnapshot(o, this.ships, s.human.native, S);
-        wsSend(s.human.ws, o2 === o ? m : JSON.stringify(o2));
+        const scoped = !this.sector && NATIVE.competitive(s.human.native) && (o.t === 's' || o.t === 'e');
+        wsSend(s.human.ws, scoped ? JSON.stringify({ ...o2, mid: this.id }) : o2 === o ? m : JSON.stringify(o2));
       }
   }
   // a cloaked ship's row goes to the other team blanked out (flag 128 and no position), so a modded client can't see it
@@ -3891,6 +3894,7 @@ class Match {
         partyPing(c);
         send(c, {
           t: 'end',
+          ...(NATIVE.competitive(c.native) ? { mid: this.id } : {}),
           res,
           d,
           cr,
@@ -5176,6 +5180,7 @@ function handle(c, m) {
     return;
   }
   if (m.t === 'leave') {
+    if (NATIVE.competitive(c.native) && (!Number.isSafeInteger(m.mid) || m.mid !== M.id)) return;
     M.leave(c, 'forfeit');
     if (M.humanOnly) return;
     return send(c, { t: 'left', prof: pubProf(p) });

@@ -65,6 +65,7 @@ namespace Qub3.Native
         public int Mid;
         public string Sector;
         public bool StrictSector;
+        public bool CompetitiveArena;
         bool begun;
         long downloadVoxelIntegersReceived;
         int downloadVoxelIntegersExpected = -1;
@@ -192,6 +193,7 @@ namespace Qub3.Native
                 // Generic standalone collision fixtures are not a native capability grant.
                 // Game enforces Hub/negotiated-sector modes for ALL live sessions.
                 if (StrictSector && (Sector != "hub" && Sector != "haven" && Sector != "drift" && Sector != "rim"
+                    && !(CompetitiveArena && CompetitiveMatchState.Arena(Sector))
                     || (m["mode"] != null && (string)m["mode"] != Sector)))
                     throw new InvalidOperationException("Invalid sector identity");
                 Clouds = m["clouds"] as JArray ?? new JArray();

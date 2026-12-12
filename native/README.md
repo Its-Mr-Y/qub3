@@ -296,3 +296,7 @@ and owns hits/damage. [Targeting contract](parity/TARGETING-CONTRACT.md) and
 [installed all-Core / original-source checks](../tests/TargetChecks/README.md)
 record what was actually verified. No new Unity Editor/player/visual/latency or
 hardware acceptance is implied by this source-only continuation.
+
+### Isolated social and matches composition (not release/player acceptance)
+
+`--native-social` requests exact 1.8 with real fishing6+mining7; `--native-matches` requests exact 1.9 with that same full host plus the original Node competitive queue/practice/duel controls. The native menu displays only accepted server scores/results; see [composed wire and admission](PROTOCOL.md#composed-native-mining-17-social-18-and-competitive-match-19--opt-in) and [social contract](parity/SOCIAL-CONTRACT.md). Default 1.2 and older modes remain unchanged. Unity Editor/player, natural timed match outcomes, arena visuals and party grouping are not accepted by source tests.

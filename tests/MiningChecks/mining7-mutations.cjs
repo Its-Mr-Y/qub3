@@ -21,7 +21,11 @@ assert.equal(current.miningFlags(p, 34, null, 'haven', { tool: 'mlaser2' }, S.CR
 assert.equal(current.miningFlags(p, 33, null, 'hub', { tool: null }, S.CRAFT), 33);
 let checks = 0;
 const variants = [
-  [source.replace('MINOR = 7;', 'MINOR = 6;'), n => n.negotiate(req7, true).protocol.minor !== 7, 'downgraded 7'],
+  [
+    source.replace('minor: Math.min(request.minor, MINOR),', 'minor: Math.min(request.minor, 6),'),
+    n => n.negotiate(req7, true).protocol.minor !== 7,
+    'downgraded 7',
+  ],
   [
     source.replace('if (!sector || !(flags & 3))', "if (!sector || sector === 'hub' || !(flags & 3))"),
     n => n.miningFlags(p, 33, null, 'hub', { tool: null }, S.CRAFT) !== 33,

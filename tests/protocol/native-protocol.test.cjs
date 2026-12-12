@@ -101,11 +101,11 @@ async function stop() {
       { name: 'qub3-native', major: 1, minor: -1 },
     ])
       assert.ok(N.negotiate(p, true).error);
-    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 7);
-    port = await free();
+    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 9);
+    port = process.env.COMPOSE9_PROTOCOL_PORT ? Number(process.env.COMPOSE9_PROTOCOL_PORT) : await free();
     base = 'http://127.0.0.1:' + port;
     env.PORT = String(port);
-    env.ADMIN_PORT = String(await free());
+    env.ADMIN_PORT = String(process.env.COMPOSE9_PROTOCOL_PORT ? port + 1 : await free());
     server = spawn(process.execPath, ['server.js'], { cwd: __dirname, env, windowsHide: true });
     server.stdout.on('data', b => (log += b));
     server.stderr.on('data', b => (log += b));

@@ -98,6 +98,9 @@ namespace Qub3.Native
         public event Action<CombatImpactSoundEvent> CombatImpactAccepted;
         public readonly SkillPresentation Skills = new SkillPresentation();
         public readonly NativeFishingState Fishing = new NativeFishingState();
+        public readonly NativeSocial Social = new NativeSocial();
+        public readonly CompetitiveMatchState Matches = new CompetitiveMatchState();
+        public bool CompetitiveSupported { get; private set; }
         public bool FishingSupported { get; private set; }
         readonly FittedPresentation fitted = new FittedPresentation();
         public IFittedFitView Fitted => fitted;
@@ -330,7 +333,10 @@ namespace Qub3.Native
             fitted.Reset();
             SkillEdges.Clear();
             Fishing.Reset();
+            Social.Reset();
             FishingSupported = false;
+            CompetitiveSupported = false;
+            Matches.Reset(generation);
             combatClock.Reset();
             Generation = generation;
             LocalAlive = false;
@@ -532,7 +538,7 @@ namespace Qub3.Native
                         || p["minor"]?.Type != JTokenType.Integer
                         || (int)p["major"] != 1
                         || (int)p["minor"] < 0
-                        || (int)p["minor"] > 7
+                        || (int)p["minor"] > 9
                         || (int)p["minor"] > Session.RequestedMinor
                     )
                     {
@@ -570,9 +576,10 @@ namespace Qub3.Native
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("fishing-intent") == true;
                     if (Session.RequestedMinor >= 6 && !FishingSupported)
                         throw new InvalidOperationException("Missing fishing-intent capability");
-                    MiningSupported = Session.RequestedMinor == 7 && FishingSupported
-                        && Session.MiningWelcome(m) && SectorTravelSupported && CombatFireSupported;
-                    if (Session.RequestedMinor == 7 && !MiningSupported)
+                    MiningSupported = Session.RequestedMinor >= 7 && FishingSupported
+                        && (Session.RequestedMinor == 7 ? Session.MiningWelcome(m) : Session.RequestedMinor == 8 ? Session.SocialWelcome(m) : Session.CompetitiveWelcome(m))
+                        && SectorTravelSupported && CombatFireSupported;
+                    if (Session.RequestedMinor >= 7 && !MiningSupported)
                         throw new InvalidOperationException("Missing mining-intent capability");
                     if (Session.RequestedMinor >= 5 && !SkillRequestsSupported)
                         throw new InvalidOperationException("Missing skill-requests capability");
@@ -580,6 +587,16 @@ namespace Qub3.Native
                         throw new InvalidOperationException("Missing combat-fire capability");
                     if ((int)p["minor"] >= 3 && !SectorTravelSupported)
                         throw new InvalidOperationException("Missing sector-travel capability");
+                    Social.Negotiate(Session.RequestedMinor >= 8 && (int)p["minor"] == Session.RequestedMinor
+                        && MiningSupported && (Session.RequestedMinor == 8 ? Session.SocialWelcome(m)
+                            : Session.CompetitiveWelcome(m)), m["chatDisabled"], id);
+                    if (Session.RequestedMinor == 8 && !Social.Supported)
+                        throw new InvalidOperationException("Missing sector-social capability");
+                    CompetitiveSupported = Session.RequestedMinor == 9 && (int)p["minor"] == 9
+                        && Social.Supported && MiningSupported && SkillRequestsSupported && SectorTravelSupported && CombatFireSupported
+                        && Session.CompetitiveWelcome(m);
+                    if (Session.RequestedMinor == 9 && !CompetitiveSupported)
+                        throw new InvalidOperationException("Missing competitive-match capability");
                     // A welcome replaces even a same-pilot reconnect fit; never retain a prior snapshot.
                     fitted.Reset();
                     Station.Negotiate((JObject)p, serviceCatalogHash);
@@ -597,10 +614,22 @@ namespace Qub3.Native
                         ? new JObject { ["t"] = "sector" }
                         : new JObject { ["t"] = "sector", ["s"] = "hub" });
                     break;
+                case "chat":
+                case "pinv":
+                case "hubpilots":
+                    if (Social.Supported && Welcomed && Playing && Session.Connected
+                        && Generation == Session.Generation && ((string)m["t"] != "hubpilots" || Sector == "hub"))
+                        Social.Accept(m, now);
+                    break;
+                case "party":
+                    if (Social.Supported && Welcomed && Session.Connected && Generation == Session.Generation)
+                        Social.Accept(m, now);
+                    break;
                 case "match":
                     string mode = (string)m["mode"];
                     if (mode != "hub" && !(SectorTravelSupported
-                        && (mode == "haven" || mode == "drift" || mode == "rim")))
+                        && (mode == "haven" || mode == "drift" || mode == "rim"))
+                        && !(CompetitiveSupported && CompetitiveMatchState.Arena(mode)))
                     {
                         ResetConnection(Generation);
                         Fatal = true;
@@ -617,7 +646,9 @@ namespace Qub3.Native
                     Combat.Clear();
                     ImpactSounds.Clear();
                     Weapons.Reset();
+                    Social.ChangeSector();
                     Sector = mode;
+                    Matches.Abandon();
                     matchMid = SectorTravelSupported ? WireInteger(m["mid"]) : (int)m["mid"];
                     hasAuthoritativePosition = false;
                     initialMined = m["mined"] as JArray;
@@ -628,7 +659,7 @@ namespace Qub3.Native
                     LocalAlive = false;
                     Hp = Shield = 0;
                     Playing = ConfirmedDock = ServerParked = ServerGearDown = false;
-                    World = new World { StrictSector = SectorTravelSupported };
+                    World = new World { StrictSector = SectorTravelSupported, CompetitiveArena = CompetitiveSupported && CompetitiveMatchState.Arena(mode) };
                     ++worldEpoch;
                     if (SectorTravelSupported) World.BeginSectorEpoch(worldEpoch, matchMid);
                     Predictor.World = World;
@@ -675,7 +706,9 @@ namespace Qub3.Native
                     foreach (JObject ship in (JArray)m["ships"])
                         if ((int)ship["id"] != You)
                             Death.Other((int)ship["id"], (bool)ship["alive"]);
-                    sourceNoticeMatch = true; // source startMatch state, before first local m ACK
+                    if (CompetitiveSupported && CompetitiveMatchState.Arena(mode))
+                        Matches.Begin(m, Generation, worldEpoch, matchMid, You);
+                    sourceNoticeMatch = !CompetitiveMatchState.Arena(mode); // Arena results never enter sector-only death notices.
                     MatchAccepted?.Invoke();
                     break;
                 case "nw":
@@ -695,6 +728,7 @@ namespace Qub3.Native
                     }
                     break;
                 case "m":
+                    if (Matches.Leaving || CompetitiveSupported && CompetitiveMatchState.Arena(Sector) && !Matches.InMatch) break;
                     if (World.Ready && SectorTravelSupported && m["nativeFlight"]?["free"] == null)
                         throw new InvalidOperationException("Missing authoritative flight effects");
                     int previousSkillSpawn = Predictor.Spawn;
@@ -736,6 +770,12 @@ namespace Qub3.Native
                     }
                     break;
                 case "s":
+                    if (Matches.Leaving) break;
+                    if (CompetitiveSupported && CompetitiveMatchState.Arena(Sector))
+                    {
+                        if (!Matches.InMatch || !Matches.Current(Generation, WorldEpoch, WireInteger(m["mid"]))) break;
+                        Matches.Snapshot(m, Generation, WorldEpoch);
+                    }
                     if (!World.Ready) break;
                     if (m["ts"] != null)
                     {
@@ -812,6 +852,9 @@ namespace Qub3.Native
                     }
                     break;
                 case "e":
+                    if (Matches.Leaving) break;
+                    if (CompetitiveSupported && CompetitiveMatchState.Arena(Sector)
+                        && (!Matches.InMatch || !Matches.Current(Generation, WorldEpoch, WireInteger(m["mid"])))) break;
                     if (!World.Ready && !SectorTravelSupported) break;
                     foreach (JArray e in (JArray)m["e"])
                     {
@@ -1050,13 +1093,38 @@ namespace Qub3.Native
                         lossPilotId = PilotId;
                         lossGeneration = Generation;
                     }
-                    if (hasLoss || m["msg"] != null && (m["msg"].Type == JTokenType.Null
-                        || m["msg"].Type == JTokenType.String))
+                    if (!(CompetitiveSupported && CompetitiveMatchState.Arena(Sector))
+                        && (hasLoss || m["msg"] != null && (m["msg"].Type == JTokenType.Null
+                        || m["msg"].Type == JTokenType.String)))
                         NoticeAccepted?.Invoke(Note, hasLoss,
                             sourceNoticeMatch, now);
                     break;
-                case "left":
+                case "lobby":
+                    // Original lobby/offer frames carry no MID. Never import them from a prior
+                    // Hub or after leave/end before the next accepted Hub match and self ACK.
+                    if (CompetitiveSupported && Welcomed && Playing && LocalAlive && Sector == "hub"
+                        && World.Ready && Session.Connected && Generation == Session.Generation)
+                        Matches.Lobby(m);
+                    break;
+                case "dueloffer":
+                    if (CompetitiveSupported && Welcomed && Playing && LocalAlive && Sector == "hub"
+                        && World.Ready && Session.Connected && Generation == Session.Generation)
+                        Matches.Duel(m);
+                    break;
+                case "end":
+                    if (!CompetitiveSupported || !Matches.End(m, Generation, WorldEpoch)) break;
                     sourceNoticeMatch = false;
+                    Playing = false;
+                    LocalAlive = false;
+                    Death.Reset(); Skills.Reset(null, false); SkillEdges.Clear();
+                    Combat.Clear(); ImpactSounds.Clear(); Fishing.Reset();
+                    batch.Clear();
+                    Station.LeaveDock();
+                    if (Welcomed) { Station.Accept(new JObject { ["t"] = "prof", ["prof"] = m["prof"] });
+                        AcceptFullProfileFit(m["prof"], null); AcceptProfileLoss(m["prof"]); }
+                    break;
+                case "left":
+                    Matches.Abandon();                    sourceNoticeMatch = false;
                     InvalidateRemoteMotion();
                     if (Welcomed) { AcceptFullProfileFit(m["prof"], null); AcceptProfileLoss(m["prof"]); }
                     Skills.Reset(null, false);
@@ -1066,12 +1134,23 @@ namespace Qub3.Native
                     Combat.Clear();
                     LocalAlive = false;
                     Playing = false;
+                    Social.ChangeSector();
                     Fishing.Reset();
                     ClearRimWarning();
                     Note = "Left flight";
                     LeftAccepted?.Invoke();
                     break;
             }
+        }
+
+        // Authenticated original Session.Send, guarded by current accepted social capability.
+        public bool SendSocial(string operation, string text = null, int pilotId = 0)
+        {
+            if (!Welcomed || Fatal || !Session.Connected || Generation != Session.Generation
+                || !Social.Supported || !Social.Command(operation, text, pilotId, Playing, Sector, out JObject wire))
+                return false;
+            Session.Send(wire);
+            return true;
         }
 
         // Only server profile.fit is consumed. Missing keys remain unknown; null is explicitly empty.
@@ -1299,7 +1378,8 @@ namespace Qub3.Native
 
         public void Step(Command command)
         {
-            if (!Playing || !Session.Connected || !LocalAlive)
+            if (!Playing || !Session.Connected || !LocalAlive
+                || (CompetitiveSupported && Matches.InMatch && Matches.Countdown > 0))
                 return;
             if (TargetStep != null) command = TargetStep(command); // admitted, source-ordered picker/lead before prediction
             // The ONLY drain: after real Step admission, never before or during Flush.
@@ -1384,11 +1464,42 @@ namespace Qub3.Native
             return true;
         }
 
+        // Only the original match verbs reach Node; it still decides readiness, bots, hits and outcomes.
+        public bool MatchControl(string action, string mode = null, int pilot = 0)
+        {
+            if (!CompetitiveSupported || !Welcomed || Fatal || !Session.Connected || !Playing
+                || !World.Ready || !LocalAlive || Generation != Session.Generation
+                || string.IsNullOrEmpty(Callsign) || matchMid < 0) return false;
+            if (action == "leave")
+            {
+                if (!Matches.Current(Generation, WorldEpoch, matchMid)) return false;
+                Session.Send(new JObject { ["t"] = "leave", ["mid"] = matchMid });
+                Matches.RequestLeave();
+                batch.Clear(); Playing = false; LocalAlive = false;
+                return true;
+            }
+            if (Matches.InMatch || Matches.Finished != null || Sector != "hub") return false;
+            if (action == "queue" && (mode == "tdm" || mode == "dom" || mode == "any" || mode == "solo")
+                || action == "practice" && (mode == "tdm" || mode == "dom"))
+                Session.Send(new JObject { ["t"] = action, ["mode"] = mode });
+            else if (action == "cancel" && Matches.Queued)
+                Session.Send(new JObject { ["t"] = "cancel" });
+            else if (action == "duelchallenge" && pilot > 0 && !Matches.Queued && Matches.Challenge == null
+                && Ships.TryGetValue(pilot, out var target) && target.Id != You && target.Human == true && (target.SnapshotFlags.GetValueOrDefault() & 1) != 0)
+                Session.Send(new JObject { ["t"] = action, ["id"] = pilot });
+            else if ((action == "duelaccept" && Matches.Challenge?.Incoming == true
+                || action == "duelcancel" && Matches.Challenge != null) && !Matches.Queued)
+                Session.Send(new JObject { ["t"] = action, ["id"] = Matches.Challenge.Id });
+            else return false;
+            return true;
+        }
+
         public void Reconnect()
         {
             lastRimLoss = null;
             lossPilotId = null;
             sourceNoticeMatch = false;
+            Matches.Reset(Generation);
             InvalidateRemoteMotion();
             Playing = ConfirmedDock = false;
             ClearRimWarning();

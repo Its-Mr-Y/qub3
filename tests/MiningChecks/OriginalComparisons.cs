@@ -23,7 +23,9 @@ class Program {
  internal sealed class Harness:IDisposable {
   public readonly Session S;public readonly Game G;public readonly ProposedMiningFrameAdapter Adapter=new ProposedMiningFrameAdapter();public long Frame;public int Notifications;
   public Harness(JObject w,int minor=3){S=new Session("http://127.0.0.1:1",minor){Connected=true,Generation=1};G=new Game(S,SourceMiningCatalog.SharedSha256);G.Pump(0);G.VoxelChanged+=(f,i,r)=>Notifications++;
-   Put(new JObject{["t"]="welcome",["pid"]="root-offline-mining",["prof"]=Profile(0),["protocol"]=new JObject{["name"]="qub3-native",["major"]=1,["minor"]=minor,["catalogHash"]=SourceMiningCatalog.SharedSha256,["features"]=minor==7 ? new JArray("hub-docking","sector-travel","hub-services","combat-fire","skill-requests","fishing-intent","mining-intent") : new JArray("sector-travel","hub-services")}});
+   Put(new JObject{["t"]="welcome",["pid"]="root-offline-mining",["prof"]=Profile(0),["protocol"]=new JObject{["name"]="qub3-native",["major"]=1,["minor"]=minor,["catalogHash"]=SourceMiningCatalog.SharedSha256,["features"]=minor==8 ?
+    new JArray("hub-flight","account-cookie","world-chunks","ack-replay","hub-docking","hub-services","sector-travel","combat-fire","skill-requests","fishing-intent","mining-intent","sector-social") : minor==7 ?
+    new JArray("hub-docking","sector-travel","hub-services","combat-fire","skill-requests","fishing-intent","mining-intent") : new JArray("sector-travel","hub-services")},["chatDisabled"]=false});
    Match(w);
   }
   public void Send(JObject m)=>S.Incoming.Enqueue(new InboundFrame(S.Generation,m));
@@ -48,7 +50,7 @@ class Program {
   var sample=(JObject)w["phases"][0]["cases"].First(x=>x["presentation"].Type!=JTokenType.Null);h.Motion(V(sample["o"]),0,false);var old=h.Capture();previous=old.Evaluate(Known(h,sample));var detached=h.G.World;h.Match(w);Need(detached.Ready&&detached.Edits.IsValid,"actual old world can stay standalone published after replacement");Need(!old.IsCurrent&&!previous.IsCurrent&&previous.Presentation==null,"old result cannot survive actual Game.World replacement");Need(ProposedMiningWorldBridge.TryCapture(detached,out _,out _),"world-only bridge cannot know owner replacement, caller guard matters");
  }
  static JObject Fit(string id){var fit=(JObject)Profile(0)["fit"].DeepClone();fit["tool"]=id==null?JValue.CreateNull():new JValue(id);return fit;}
- static void CommandCase(JObject w){using var h=new Harness(w,7);var p=(JObject)w["phases"][0]["cases"][0];h.Motion(V(p["o"]),0,false);Need(h.G.MiningSupported&&h.G.MiningInputAllowed,"7 accepted world+known empty tool");
+ static void CommandCase(JObject w,int minor){using var h=new Harness(w,minor);var p=(JObject)w["phases"][0]["cases"][0];h.Motion(V(p["o"]),0,false);Need(h.G.MiningSupported&&h.G.MiningInputAllowed,"7 accepted world+known empty tool");
    var queue=(ConcurrentQueue<string>)typeof(Session).GetField("outgoing",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(h.S);
    void AssertWire(Command c,int flags){h.G.Step(c);h.G.Flush();var input=queue.Select(x=>JObject.Parse(x)).Last(x=>(string)x["t"]=="in");var row=(JArray)input["c"][0];Need(((int)row[8]&35)==flags,"actual Game.Step and Flush tool/fire bits: "+row);Need(row.Count==(flags==0?9:16),"source command columns");}
    var cmd=new Command{FirePrimary=true,MiningTool=true,FireTimeMs=1000,FireAimPrimary=new V3(0,0,-1),FireAimSecondary=new V3(0,0,-1)};
@@ -78,7 +80,7 @@ class Program {
  }
  // Strict Hub declaration with no ore/salvage fields tests the *scope* boundary;
  // original Hub source instead has n=0 asteroids and hulk source shapes (JS oracle).
- static void HubCase(JObject original){using var h=new Harness(original,7);int mid=(int)original["mid"]+100;
+ static void HubCase(JObject original,int minor){using var h=new Harness(original,minor);int mid=(int)original["mid"]+100;
   var world=new JObject{["sector"]="hub",["mid"]=mid,["frames"]=new JArray{
    new JObject{["t"]="nw",["begin"]=true,["mid"]=mid,["sector"]="hub",["mode"]="hub",
      ["bound"]=3300,["voxelSize"]=1.5,["torus"]=new JObject{["R"]=81,["r"]=13},
@@ -122,5 +124,5 @@ class Program {
   Need(!h.G.MiningInputAllowed&&!h.G.MiningSupported,"stale generation withdraws Hub tool");
  }
  static int editsFor(JObject w)=>((JArray)w["phases"]).Sum(x=>((JArray)x["edits"]).Count);
- static int Main(string[] args){try{var oracle=JObject.Parse(File.ReadAllText(args[0]));foreach(JObject w in (JArray)oracle["worlds"])WorldCase(w);CommandCase((JObject)oracle["worlds"][0]);HubCase((JObject)oracle["worlds"][0]);var report=new JObject{["status"]="PASS",["assertions"]=checks,["queries"]=queries,["originalPresentations"]=displays,["liveBoundsObservations"]=bounds,["authoritativeEdits"]=edits,["scope"]="actual27Core+offlineSession/Game parser/currentWorld/edits+newbridges+unchangedminingleaves+Game7 guarded command/profile checks; original controlled3asteroids/1hulk fixtures with valid heterogeneous reorder, supplied current callerUI/visual/XP/whale-view knowledge; not normalflight/Match/wholephysics/Unity/renderer/input device/live authority/performance"};File.WriteAllText(args[1],report.ToString()+"\n");Console.WriteLine(report);return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
+ static int Main(string[] args){try{var oracle=JObject.Parse(File.ReadAllText(args[0]));foreach(JObject w in (JArray)oracle["worlds"])WorldCase(w);foreach(int minor in new[]{7,8}){CommandCase((JObject)oracle["worlds"][0],minor);HubCase((JObject)oracle["worlds"][0],minor);}var report=new JObject{["status"]="PASS",["assertions"]=checks,["queries"]=queries,["originalPresentations"]=displays,["liveBoundsObservations"]=bounds,["authoritativeEdits"]=edits,["scope"]="actual installed all-Core+offlineSession/Game parser/currentWorld/edits+newbridges+unchangedminingleaves+Game7/8 guarded command/profile checks; original controlled3asteroids/1hulk fixtures with valid heterogeneous reorder, supplied current callerUI/visual/XP/whale-view knowledge; not normalflight/Match/wholephysics/Unity/renderer/input device/live authority/performance"};File.WriteAllText(args[1],report.ToString()+"\n");Console.WriteLine(report);return 0;}catch(Exception e){Console.Error.WriteLine(e);return 1;}}
 }

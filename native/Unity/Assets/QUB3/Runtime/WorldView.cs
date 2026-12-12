@@ -152,7 +152,8 @@ namespace Qub3.UnityClient
             try
             {
                 sectorName = string.IsNullOrEmpty(world.Sector) ? "hub" : world.Sector;
-                if (sectorName != "hub" && sectorName != "haven" && sectorName != "drift" && sectorName != "rim")
+                bool arena = world.CompetitiveArena && CompetitiveMatchState.Arena(sectorName);
+                if (!arena && sectorName != "hub" && sectorName != "haven" && sectorName != "drift" && sectorName != "rim")
                     throw new InvalidOperationException("Unrecognized authoritative world sector");
                 root = new GameObject("Original " + sectorName + " art");
                 shipRoot = new GameObject("Replicated voxel ships");
@@ -172,7 +173,13 @@ namespace Qub3.UnityClient
                 }
                 else
                     hubMotion = Array.Empty<Transform>();
-                sky.SetSector(sectorName);
+                if (arena)
+                {
+                    var ring = ArenaRingVisual.Build(root.transform);
+                    fixedBodies.Add(ring.transform, new V3());
+                }
+                // Source arena browser falls back to Hub panorama.
+                sky.SetSector(arena ? "hub" : sectorName);
                 foreach (var body in world.Bodies)
                 {
                     if (body.Kind != "voxels" || body.SourceKind == "asteroid")
@@ -221,10 +228,20 @@ namespace Qub3.UnityClient
                     sectorView = new SectorView(world, root, sectorName);
                 gateView = SectorGateVisual.Build(transform, world.Gates,
                     new V3(OriginX, OriginY, OriginZ));
-                var cloudAsset = Resources.Load<TextAsset>("OriginalSectors/clouds");
-                if (!cloudAsset) throw new InvalidOperationException("Missing source cloud layout");
-                var exportedClouds = JObject.Parse(cloudAsset.text)[sectorName] as JArray;
-                ValidateClouds(world.Clouds, exportedClouds, sectorName);
+                JArray exportedClouds;
+                if (arena)
+                {
+                    if (world.Clouds == null || world.Clouds.Count != 0 || world.Gates == null || world.Gates.Count != 0)
+                        throw new InvalidOperationException("Arena has no sector clouds or gates");
+                    exportedClouds = new JArray();
+                }
+                else
+                {
+                    var cloudAsset = Resources.Load<TextAsset>("OriginalSectors/clouds");
+                    if (!cloudAsset) throw new InvalidOperationException("Missing source cloud layout");
+                    exportedClouds = JObject.Parse(cloudAsset.text)[sectorName] as JArray;
+                    ValidateClouds(world.Clouds, exportedClouds, sectorName);
+                }
                 cloudView = new SectorClouds();
                 cloudView.Build(transform, exportedClouds, OriginX, OriginY, OriginZ);
                 FlightCamera.clearFlags = CameraClearFlags.Skybox;

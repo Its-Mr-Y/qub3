@@ -51,10 +51,10 @@ namespace Qub3.Native
 
         public Session(string address, int nativeMinor = 2)
         {
-            if (nativeMinor != 2 && nativeMinor != 3 && nativeMinor != 4 && nativeMinor != 5 && nativeMinor != 6 && nativeMinor != 7)
+            if (nativeMinor != 2 && nativeMinor != 3 && nativeMinor != 4 && nativeMinor != 5 && nativeMinor != 6 && nativeMinor != 7 && nativeMinor != 8 && nativeMinor != 9)
                 throw new ArgumentOutOfRangeException(
                     nameof(nativeMinor),
-                    "Only explicit native 1.2/1.3/1.4/1.5/1.6/1.7 are requestable"
+                    "Only explicit native 1.2/1.3/1.4/1.5/1.6/1.7/1.8/1.9 are requestable"
                 );
             RequestedMinor = nativeMinor;
             endpoint = new Uri(address);
@@ -354,6 +354,48 @@ namespace Qub3.Native
             return true;
         }
 
+        // 1.8 only: actual mining7 and fishing6 plus complete social host capabilities.
+        internal static bool SocialWelcome(JObject frame)
+        {
+            var protocol = frame?["protocol"] as JObject;
+            var features = protocol?["features"] as JArray;
+            if ((string)protocol?["name"] != "qub3-native"
+                || protocol["major"]?.Type != JTokenType.Integer || protocol["minor"]?.Type != JTokenType.Integer
+                || (int)protocol["major"] != 1 || (int)protocol["minor"] != 8
+                || frame["chatDisabled"]?.Type != JTokenType.Boolean || features == null) return false;
+            foreach (string required in new[] { "hub-flight", "account-cookie", "world-chunks", "ack-replay",
+                "hub-docking", "hub-services", "sector-travel", "combat-fire", "skill-requests",
+                "fishing-intent", "mining-intent", "sector-social" })
+            {
+                bool present = false;
+                foreach (var feature in features)
+                    if (feature.Type == JTokenType.String && (string)feature == required) present = true;
+                if (!present) return false;
+            }
+            return true;
+        }
+
+        // Exact 1.9 requires the complete prior real host, not just a numeric minor.
+        internal static bool CompetitiveWelcome(JObject frame)
+        {
+            var protocol = frame?["protocol"] as JObject;
+            var features = protocol?["features"] as JArray;
+            if ((string)protocol?["name"] != "qub3-native"
+                || protocol["major"]?.Type != JTokenType.Integer || protocol["minor"]?.Type != JTokenType.Integer
+                || (int)protocol["major"] != 1 || (int)protocol["minor"] != 9
+                || frame["chatDisabled"]?.Type != JTokenType.Boolean || features == null) return false;
+            foreach (string required in new[] { "hub-flight", "account-cookie", "world-chunks", "ack-replay",
+                "hub-docking", "hub-services", "sector-travel", "combat-fire", "skill-requests",
+                "fishing-intent", "mining-intent", "sector-social", "competitive-match" })
+            {
+                bool present = false;
+                foreach (var feature in features)
+                    if (feature.Type == JTokenType.String && (string)feature == required) present = true;
+                if (!present) return false;
+            }
+            return true;
+        }
+
         async Task Read(ClientWebSocket ws, int generation, CancellationToken token)
         {
             byte[] buffer = new byte[16384];
@@ -401,10 +443,10 @@ namespace Qub3.Native
                     )
                     {
                         var frame = JObject.Load(jr);
-                        if (RequestedMinor == 6 && (string)frame["t"] == "welcome"
-                            && !FishingWelcome(frame))
+                        if ((RequestedMinor == 6 || RequestedMinor == 8) && (string)frame["t"] == "welcome"
+                            && !(RequestedMinor == 6 ? FishingWelcome(frame) : SocialWelcome(frame)))
                         {
-                            Status = "Unsupported native 1.6 welcome";
+                            Status = "Unsupported native 1." + RequestedMinor + " welcome";
                             life.Cancel(); // Stop transport; never hand a downgraded world to Game.
                             return;
                         }
@@ -412,6 +454,13 @@ namespace Qub3.Native
                             && !MiningWelcome(frame))
                         {
                             Status = "Unsupported native 1.7 welcome";
+                            life.Cancel();
+                            return;
+                        }
+                        if (RequestedMinor == 9 && (string)frame["t"] == "welcome"
+                            && !CompetitiveWelcome(frame))
+                        {
+                            Status = "Unsupported native 1.9 welcome";
                             life.Cancel();
                             return;
                         }

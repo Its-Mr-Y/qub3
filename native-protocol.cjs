@@ -2,7 +2,7 @@
 'use strict';
 const NAME = 'qub3-native',
   MAJOR = 1,
-  MINOR = 7;
+  MINOR = 9;
 const catalogHash = require('node:crypto')
   .createHash('sha256')
   .update(require('node:fs').readFileSync(require('node:path').join(__dirname, 'shared.js')))
@@ -25,18 +25,47 @@ const serviceOperations = new Set([
   'license',
 ]);
 const fishingOperations = new Set(['fishx', 'fishTag', 'fishKeep', 'fishMark']);
+// Mining begins at 7; social begins at 8 and is inherited by exact 9.
+const socialOperations = new Set(['chat', 'pcreate', 'pjoin', 'pleave', 'pinvite']);
+const competitiveOperations = new Set(['queue', 'cancel', 'practice', 'duelchallenge', 'duelaccept', 'duelcancel']);
 function fishing(protocol) {
   return !!protocol && protocol.minor >= 6 && protocol.features.includes('fishing-intent');
 }
 function mining(protocol) {
   return fishing(protocol) && protocol.minor >= 7 && protocol.features.includes('mining-intent');
 }
+function social(protocol) {
+  return (
+    !!protocol &&
+    (protocol.minor === 8 || protocol.minor === 9) &&
+    Array.isArray(protocol.features) &&
+    mining(protocol) &&
+    [
+      'hub-flight',
+      'account-cookie',
+      'world-chunks',
+      'ack-replay',
+      'hub-docking',
+      'hub-services',
+      'sector-travel',
+      'combat-fire',
+      'skill-requests',
+      'sector-social',
+    ].every(feature => protocol.features.includes(feature))
+  );
+}
+function competitive(protocol) {
+  return social(protocol) && protocol.minor === 9 && protocol.features.includes('competitive-match');
+}
 function allows(protocol, operation) {
+  if (!protocol || !Array.isArray(protocol.features)) return ['ping', 'sector', 'in', 'leave'].includes(operation);
   return (
     ['ping', 'sector', 'in', 'leave'].includes(operation) ||
     (protocol.minor >= 2 && protocol.features.includes('hub-services') && serviceOperations.has(operation)) ||
     (protocol.minor >= 3 && protocol.features.includes('sector-travel') && operation === 'rimok') ||
-    (fishing(protocol) && fishingOperations.has(operation))
+    (fishing(protocol) && fishingOperations.has(operation)) ||
+    (social(protocol) && socialOperations.has(operation)) ||
+    (competitive(protocol) && competitiveOperations.has(operation))
   );
 }
 function negotiate(request, enabled) {
@@ -68,6 +97,8 @@ function negotiate(request, enabled) {
         ...(request.minor >= 5 ? ['skill-requests'] : []),
         ...(request.minor >= 6 ? ['fishing-intent'] : []),
         ...(request.minor >= 7 ? ['mining-intent'] : []),
+        ...(request.minor >= 8 ? ['sector-social'] : []),
+        ...(request.minor >= 9 ? ['competitive-match'] : []),
       ],
     },
   };
@@ -135,24 +166,26 @@ function fishingAction(protocol, message, match, ship) {
 }
 function* world(S, M, protocol) {
   const travel = protocol?.minor >= 3 && protocol.features.includes('sector-travel');
-  if (travel && !['hub', 'haven', 'drift', 'rim'].includes(M.sector)) throw new Error('Unknown native sector');
+  const arena = competitive(protocol) && !M.sector && ['tdm', 'dom', 'solo', 'duel'].includes(M.mode);
+  if (travel && !['hub', 'haven', 'drift', 'rim'].includes(M.sector) && !arena)
+    throw new Error('Unknown native sector');
   yield {
     t: 'nw',
     begin: true,
     mid: M.id,
     mode: M.mode,
-    ...(M.sector && travel
+    ...((M.sector || arena) && travel
       ? {
-          sector: M.sector,
+          sector: M.sector || (arena ? M.mode : undefined),
           bodyCount: M.rocks.length,
           voxelIntegers: M.rocks.reduce((sum, a) => sum + (a.vox?.length || 0), 0),
-          clouds: M.clouds.map(c => ({ id: c.id, p: c.c.toArray(), r: c.r, kind: c.kind })),
+          clouds: arena ? [] : M.clouds.map(c => ({ id: c.id, p: c.c.toArray(), r: c.r, kind: c.kind })),
         }
       : {}),
-    bound: M.bound,
+    bound: arena ? S.ARENA : M.bound,
     voxelSize: S.AST_V,
     torus: S.RING,
-    gates: M.gates.map(g => ({ p: g.p.toArray(), to: g.to })),
+    gates: arena ? [] : M.gates.map(g => ({ p: g.p.toArray(), to: g.to })),
   };
   for (let id = 0; id < M.rocks.length; id++) {
     const a = M.rocks[id],
@@ -219,6 +252,7 @@ module.exports = {
   flight,
   inputMask,
   fishing,
+  competitive,
   fishingFlags,
   miningFlags,
   fishingAction,

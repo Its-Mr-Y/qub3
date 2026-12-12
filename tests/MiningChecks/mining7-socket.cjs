@@ -8,10 +8,17 @@ const path = require('node:path');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 const WebSocket = require('ws');
+const { isolatedEnvironment } = require('../../test-support/environment.cjs');
 const T = require('three');
 const root = path.join(__dirname, '../..');
 const S = require(path.join(root, 'shared.js'))(T);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-mining7-'));
+// Composition probe uses its own reserved local port and fresh fixture; the reviewed
+// mining7 test still runs unchanged by default when no opt-in env is present.
+const probeMinor =
+  process.env.QUB3_COMPOSE9_MINING_TEST === '1' ? 9 : process.env.QUB3_SOCIAL8_MINING_TEST === '1' ? 8 : 7;
+const gamePort = Number(process.env.QUB3_MINING_TEST_PORT || '18720');
+if (!Number.isInteger(gamePort) || gamePort < 1024 || gamePort > 65534) throw Error('Expected disposable game port');
 let child,
   log = '',
   sockets = [],
@@ -38,10 +45,10 @@ async function free(port) {
   });
 }
 const env = {
-  ...process.env,
+  ...isolatedEnvironment(process.env, tmp),
   HOST: '127.0.0.1',
-  PORT: '18720',
-  ADMIN_PORT: '18721',
+  PORT: String(gamePort),
+  ADMIN_PORT: String(gamePort + 1),
   QUB3_DATA: path.join(tmp, 'db.json'),
   QUB3_LEDGER: path.join(tmp, 'ledger.jsonl'),
   QUB3_NATIVE: '1',
@@ -76,7 +83,7 @@ async function stop() {
   child = null;
 }
 async function api(op, body) {
-  const response = await fetch('http://127.0.0.1:18720/api/account/' + op, {
+  const response = await fetch('http://127.0.0.1:' + gamePort + '/api/account/' + op, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -88,7 +95,7 @@ async function api(op, body) {
   };
 }
 async function connect(cookie, minor) {
-  const ws = new WebSocket('ws://127.0.0.1:18720/ws', { headers: { cookie } });
+  const ws = new WebSocket('ws://127.0.0.1:' + gamePort + '/ws', { headers: { cookie } });
   sockets.push(ws);
   const messages = [];
   ws.on('message', b => messages.push(JSON.parse(b)));
@@ -118,8 +125,8 @@ for (const a of f) {
 }
 (async () => {
   try {
-    await free(18720);
-    await free(18721);
+    await free(gamePort);
+    await free(gamePort + 1);
     check(!!wanted, 'source-generated asteroid ray aligned to spawn');
     await start();
     for (const [user, name] of [
@@ -175,13 +182,13 @@ for (const a of f) {
     await start();
     for (const [minor, user] of [
       [6, 'mining6'],
-      [7, 'mining7'],
+      [probeMinor, 'mining7'],
     ]) {
       const login = await api('login', { user, pass: user + '-disposable-password' });
       check(login.status === 200 && login.cookie, 'real cookie login ' + user);
       const c = await connect(login.cookie, minor);
       check(c.welcome.protocol.minor === minor, `negotiated exact 1.${minor}`);
-      if (minor === 7) check(c.welcome.protocol.features.includes('mining-intent'), 'mining7 explicit feature');
+      if (minor >= 7) check(c.welcome.protocol.features.includes('mining-intent'), 'mining7 explicit feature');
       else check(!c.welcome.protocol.features.includes('mining-intent'), 'fishing6 not mining');
       c.send({ t: 'sector' });
       const match = await until(() => c.messages.find(m => m.t === 'match'), `${user} match`);
@@ -204,7 +211,7 @@ for (const a of f) {
       const before = c.messages.flatMap(m => (m.t === 'e' ? m.e || [] : [])).filter(e => e[0] === 'vx').length;
       write(34, ++seq); // Original non-rig secondary tool fire MUST mine, not shoot.
       await until(() => c.messages.some(m => m.t === 'm' && m.ack >= seq), `${user} tool ACK`);
-      if (minor === 7) {
+      if (minor >= 7) {
         await until(() => c.messages.some(m => m.t === 'cg' && (m.cargo?.ferrite || 0) > 0), 'Node ore cg');
         const ev = c.messages.flatMap(m => (m.t === 'e' ? m.e || [] : []));
         check(
@@ -223,8 +230,8 @@ for (const a of f) {
       c.ws.terminate();
       await sleep(120);
     }
-    for (const minor of [6, 7]) {
-      const user = 'mininghub' + minor;
+    for (const minor of [6, probeMinor]) {
+      const user = minor === 6 ? 'mininghub6' : 'mininghub7';
       const login = await api('login', { user, pass: user + '-disposable-password' });
       check(login.status === 200 && login.cookie, 'disposable Hub cookie ' + user);
       const c = await connect(login.cookie, minor);
@@ -267,10 +274,10 @@ for (const a of f) {
     }
     const rigLogin = await api('login', { user: 'miningrig', pass: 'miningrig-disposable-password' });
     check(rigLogin.status === 200 && rigLogin.cookie, 'real fitted-rig account');
-    const rig = await connect(rigLogin.cookie, 7);
+    const rig = await connect(rigLogin.cookie, probeMinor);
     check(
-      rig.welcome.protocol.minor === 7 && rig.welcome.protocol.features.includes('fishing-intent'),
-      '7 keeps fishing capability',
+      rig.welcome.protocol.minor === probeMinor && rig.welcome.protocol.features.includes('fishing-intent'),
+      '7/8/9 keep fishing capability',
     );
     rig.send({ t: 'sector' });
     const rigMatch = await until(() => rig.messages.find(m => m.t === 'match'), 'rig match');
@@ -289,7 +296,7 @@ for (const a of f) {
     sendRig(0, 2);
     await until(() => rig.messages.some(m => m.t === 'm' && m.ack >= 2), 'rig release ACK');
     sendRig(33, 3);
-    await until(() => rig.messages.some(m => m.t === 'fs' && m.ph === 'wait'), 'rig32|1 cast on7');
+    await until(() => rig.messages.some(m => m.t === 'fs' && m.ph === 'wait'), 'rig32|1 cast on7/8/9');
     check(
       !rig.messages.flatMap(m => (m.t === 'e' ? m.e || [] : [])).some(e => e[0] === 'vx'),
       '7 fitted fishing rig is never mining',
