@@ -1,0 +1,6 @@
+{
+  "native-protocol.cjs": {
+    "beforeSha256": "953eafa70e56ae5ea854efe203616d6edc97bdd625d328943681e604810b2314",
+    "afterSha256": "4aecdedf6ee8c56b68151b3519986b0ed60793c9e1f1d19372cb2c494b74da2d"
+  }
+}

@@ -2,7 +2,7 @@
 'use strict';
 const NAME = 'qub3-native',
   MAJOR = 1,
-  MINOR = 6;
+  MINOR = 7;
 const catalogHash = require('node:crypto')
   .createHash('sha256')
   .update(require('node:fs').readFileSync(require('node:path').join(__dirname, 'shared.js')))
@@ -27,6 +27,9 @@ const serviceOperations = new Set([
 const fishingOperations = new Set(['fishx', 'fishTag', 'fishKeep', 'fishMark']);
 function fishing(protocol) {
   return !!protocol && protocol.minor >= 6 && protocol.features.includes('fishing-intent');
+}
+function mining(protocol) {
+  return fishing(protocol) && protocol.minor >= 7 && protocol.features.includes('mining-intent');
 }
 function allows(protocol, operation) {
   return (
@@ -64,6 +67,7 @@ function negotiate(request, enabled) {
         ...(request.minor >= 4 ? ['combat-fire'] : []),
         ...(request.minor >= 5 ? ['skill-requests'] : []),
         ...(request.minor >= 6 ? ['fishing-intent'] : []),
+        ...(request.minor >= 7 ? ['mining-intent'] : []),
       ],
     },
   };
@@ -99,6 +103,25 @@ function inputMask(protocol) {
 function fishingFlags(protocol, flags, rig, sector) {
   if (!fishing(protocol) || !(flags & 32)) return flags;
   return rig && sector && (flags & 3) === 1 ? flags : flags & ~(32 | 1 | 2);
+}
+// 1.7 only. Original non-rig tool32|1 and 32|2 both mine; never fall through
+// to weapon fire when fit/context is missing or invalid. 1.6's rig-only sanitizer
+// remains byte-for-byte the path for earlier clients. Source CRAFT is server-owned.
+function miningFlags(protocol, flags, rig, sector, fit, catalog) {
+  if (!mining(protocol)) return fishingFlags(protocol, flags, rig, sector);
+  if (!(flags & 32)) return flags;
+  if (!sector || !(flags & 3)) return flags & ~(32 | 1 | 2);
+  if (rig) return catalog?.[fit?.tool]?.fam === 'rig' && (flags & 3) === 1 ? flags : flags & ~(32 | 1 | 2);
+  if (!fit || typeof fit !== 'object' || Array.isArray(fit) || !Object.hasOwn(fit, 'tool'))
+    return flags & ~(32 | 1 | 2);
+  const tool = fit.tool;
+  if (
+    tool != null &&
+    tool !== '' &&
+    !(typeof tool === 'string' && catalog?.[tool]?.slot === 'tool' && catalog[tool].fam === 'mlaser')
+  )
+    return flags & ~(32 | 1 | 2);
+  return flags;
 }
 function fishingAction(protocol, message, match, ship) {
   return (
@@ -197,6 +220,7 @@ module.exports = {
   inputMask,
   fishing,
   fishingFlags,
+  miningFlags,
   fishingAction,
   world,
   allows,

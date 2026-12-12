@@ -15,10 +15,10 @@ static class SessionChecks
     {
         using (var defaultSession = new Session("http://127.0.0.1:18710"))
             Check(defaultSession.RequestedMinor == 2, "default unchanged");
-        foreach (var minor in new[] { 3, 4, 5, 6 })
+        foreach (var minor in new[] { 3, 4, 5, 6, 7 })
             using (var explicitSession = new Session("http://127.0.0.1:18710", minor))
                 Check(explicitSession.RequestedMinor == minor, "explicit version");
-        foreach (var minor in new[] { -1, 0, 1, 7, 99 })
+        foreach (var minor in new[] { -1, 0, 1, 8, 99 })
         {
             bool rejected = false;
             try { using (var invalid = new Session("http://127.0.0.1:18710", minor)) { } }

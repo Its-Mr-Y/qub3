@@ -18,6 +18,7 @@ namespace Qub3.Native
             FishingTool;
         // Three source slots only, set by Game.Step after admission.
         public int SkillMask;
+        public bool MiningTool; // Explicit 1.7 tool32, never an outcome or fishing rig.
         public V3 FireAimPrimary,
             FireAimSecondary;
         public double FireTimeMs;
@@ -30,7 +31,8 @@ namespace Qub3.Native
             (FirePrimary ? 1 : 0)
             | (FireSecondary ? 2 : 0)
             | (SkillMask & 28)
-            | (FishingTool && FirePrimary && !FireSecondary ? 32 : 0)
+            | ((FishingTool && FirePrimary && !FireSecondary)
+                || (MiningTool && (FirePrimary || FireSecondary)) ? 32 : 0)
             | (Brake ? 64 : 0)
             | (EngineOff ? 128 : 0)
             | (GearDown ? 256 : 0)
@@ -70,6 +72,7 @@ namespace Qub3.Native
                 FirePrimary = ((int)a[8] & 1) != 0,
                 FireSecondary = ((int)a[8] & 2) != 0,
                 SkillMask = (int)a[8] & 28,
+                MiningTool = ((int)a[8] & 32) != 0,
                 FireTimeMs = a.Count >= 16 ? (double)a[9] : 0,
                 FireAimPrimary = a.Count >= 16 ? new V3((double)a[10], (double)a[11], (double)a[12]) : new V3(),
                 FireAimSecondary = a.Count >= 16 ? new V3((double)a[13], (double)a[14], (double)a[15]) : new V3(),

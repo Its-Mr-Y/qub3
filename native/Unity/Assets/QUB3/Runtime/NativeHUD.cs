@@ -44,7 +44,8 @@ namespace Qub3.UnityClient
             big,
             center,
             tiny,
-            skillName;
+            skillName,
+            miningText;
         static readonly Color Panel = new Color(6f / 255, 9f / 255, 15f / 255, .6f);
         static readonly Color Line = Hex("#2b3540"),
             Ink = Hex("#e9eff1"),
@@ -105,6 +106,7 @@ namespace Qub3.UnityClient
             targetCenterBright.normal.textColor = Hex("#ffd23d");
             targetLocked = NativeFonts.Apply(new GUIStyle(targetCenterEnemy) { fontSize = 12 }, NativeFonts.Face.OxaniumExtraBold);
             targetLocked.normal.textColor = Hex("#ff2e2e");
+            miningText = NativeFonts.Apply(new GUIStyle(center) { fontSize = 12 }, NativeFonts.Face.ChakraRegular);
         }
 
         static void Fill(Rect r, Color c)
@@ -506,7 +508,9 @@ namespace Qub3.UnityClient
                 Label(new Rect(cargo.x + 8, 15, 304, 20), r.Cargo, center);
                 Fill(new Rect(cargo.x + 10, 37, 300, 6), Line);
                 Fill(new Rect(cargo.x + 10, 37, 300 * (float)r.CargoFill, 6), Ally);
-                Label(new Rect(cargo.x + 10, 44, 300, 15), r.CargoState, tiny);
+                string material = game.TryMiningCargoText(out var acceptedMaterials) ? acceptedMaterials : null;
+                Label(new Rect(cargo.x + 10, 44, 300, 15),
+                    r.CargoFill < 1 && material != null ? material : r.CargoState, tiny);
             }
             Radar(
                 game,
@@ -518,6 +522,14 @@ namespace Qub3.UnityClient
             );
             Reticle(cx, h * .5f);
             TargetReadout(game, scale, w, h);
+            // Original sector target text is at rx, ry + 46: center + 18px.
+            // Unknown XP, fish state or query never becomes a guessed ore readout.
+            string mining = app.MiningReadout;
+            if (!r.Hub && mining != null)
+            {
+                miningText.normal.textColor = Hex(app.MiningReadoutColor ?? "#e9eff1");
+                Label(new Rect(cx - 190, h * .5f + 16, 380, 22), mining, miningText);
+            }
             if (game.LocalAlive)
             {
                 // Source G.cur is local input presentation, not a network-authority field.

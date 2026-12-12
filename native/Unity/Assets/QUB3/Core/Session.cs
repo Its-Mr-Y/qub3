@@ -51,10 +51,10 @@ namespace Qub3.Native
 
         public Session(string address, int nativeMinor = 2)
         {
-            if (nativeMinor != 2 && nativeMinor != 3 && nativeMinor != 4 && nativeMinor != 5 && nativeMinor != 6)
+            if (nativeMinor != 2 && nativeMinor != 3 && nativeMinor != 4 && nativeMinor != 5 && nativeMinor != 6 && nativeMinor != 7)
                 throw new ArgumentOutOfRangeException(
                     nameof(nativeMinor),
-                    "Only explicit native 1.2/1.3/1.4/1.5/1.6 are requestable"
+                    "Only explicit native 1.2/1.3/1.4/1.5/1.6/1.7 are requestable"
                 );
             RequestedMinor = nativeMinor;
             endpoint = new Uri(address);
@@ -333,6 +333,27 @@ namespace Qub3.Native
             return true;
         }
 
+        // Version7 does not infer mining from a fishing-only welcome or accept downgrade.
+        internal static bool MiningWelcome(JObject frame)
+        {
+            var protocol = frame?["protocol"] as JObject;
+            var features = protocol?["features"] as JArray;
+            if ((string)protocol?["name"] != "qub3-native"
+                || protocol["major"]?.Type != JTokenType.Integer
+                || protocol["minor"]?.Type != JTokenType.Integer
+                || (int)protocol["major"] != 1 || (int)protocol["minor"] != 7
+                || features == null) return false;
+            foreach (var feature in new[] { "sector-travel", "combat-fire", "skill-requests",
+                "fishing-intent", "mining-intent" })
+            {
+                bool found = false;
+                foreach (var token in features)
+                    if (token.Type == JTokenType.String && (string)token == feature) found = true;
+                if (!found) return false;
+            }
+            return true;
+        }
+
         async Task Read(ClientWebSocket ws, int generation, CancellationToken token)
         {
             byte[] buffer = new byte[16384];
@@ -385,6 +406,13 @@ namespace Qub3.Native
                         {
                             Status = "Unsupported native 1.6 welcome";
                             life.Cancel(); // Stop transport; never hand a downgraded world to Game.
+                            return;
+                        }
+                        if (RequestedMinor == 7 && (string)frame["t"] == "welcome"
+                            && !MiningWelcome(frame))
+                        {
+                            Status = "Unsupported native 1.7 welcome";
+                            life.Cancel();
                             return;
                         }
                         Incoming.Enqueue(new InboundFrame(generation, frame));

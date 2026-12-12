@@ -100,6 +100,42 @@ namespace Qub3.Native
         public IFittedFitView Fitted => fitted;
         public readonly SkillRequestEdges SkillEdges = new SkillRequestEdges();
         public readonly Station Station = new Station();
+        // Full prof and partial cg are merged by Station. No locally predicted XP or level.
+        // Missing/malformed accepted skills remain unknown, including before the first cg.
+        public bool TryMiningXP(out double xp)
+        {
+            xp = 0;
+            JToken token = Station.Profile?["skills"] is JObject skills ? skills["mining"] : null;
+            if (token == null || (token.Type != JTokenType.Integer && token.Type != JTokenType.Float))
+                return false;
+            double value = (double)token;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0
+                || value > 9007199254740991d)
+                return false;
+            xp = value;
+            return true;
+        }
+        // Purely server-authored inventory feedback. The original Node snapshot always
+        // normalizes these nine material keys; any missing/invalid value is unknown.
+        public bool TryMiningCargoText(out string text)
+        {
+            text = null;
+            if (!MiningSupported || !Station.Supported || !(Station.Profile?["cargo"] is JObject cargo))
+                return false;
+            var contents = new List<string>();
+            foreach (string key in new[] { "ferrite", "lumen", "pyrene", "qubite",
+                "scrap", "circuitry", "core", "prism", "hcore" })
+            {
+                if (cargo[key]?.Type != JTokenType.Integer) return false;
+                long amount = (long)cargo[key];
+                if (amount < 0 || amount > 9007199254740991L) return false;
+                if (amount > 0) contents.Add(key + " ×" + amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            if (contents.Count == 0) return true; // Known empty: keep the original cargo state.
+            text = string.Join(" · ", contents.GetRange(0, Math.Min(2, contents.Count)));
+            if (contents.Count > 2) text += " · …";
+            return true;
+        }
         readonly string serviceCatalogHash;
         public World World = new World();
         public readonly Dictionary<int, RemoteShip> Ships = new Dictionary<int, RemoteShip>();
@@ -112,6 +148,7 @@ namespace Qub3.Native
         public bool SectorTravelSupported;
         public bool CombatFireSupported { get; private set; }
         public bool SkillRequestsSupported { get; private set; }
+        public bool MiningSupported { get; private set; }
         public SkillRequestEdges.Scope SkillScope => new SkillRequestEdges.Scope(
             Generation, WorldEpoch, MatchMid, You, Predictor.Spawn);
         public string Sector = "hub";
@@ -294,6 +331,7 @@ namespace Qub3.Native
             SectorTravelSupported = false;
             CombatFireSupported = false;
             SkillRequestsSupported = false;
+            MiningSupported = false;
             Sector = "hub";
             ClearRimWarning();
             WorldLoading?.Invoke();
@@ -478,7 +516,7 @@ namespace Qub3.Native
                         || p["minor"]?.Type != JTokenType.Integer
                         || (int)p["major"] != 1
                         || (int)p["minor"] < 0
-                        || (int)p["minor"] > 6
+                        || (int)p["minor"] > 7
                         || (int)p["minor"] > Session.RequestedMinor
                     )
                     {
@@ -511,11 +549,15 @@ namespace Qub3.Native
                     SkillRequestsSupported = Session.RequestedMinor >= 5
                         && (int)p["minor"] == Session.RequestedMinor && SectorTravelSupported && CombatFireSupported
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("skill-requests") == true;
-                    FishingSupported = Session.RequestedMinor == 6 && (int)p["minor"] == 6
-                        && SkillRequestsSupported
+                    FishingSupported = Session.RequestedMinor >= 6
+                        && (int)p["minor"] == Session.RequestedMinor && SkillRequestsSupported
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("fishing-intent") == true;
-                    if (Session.RequestedMinor == 6 && !FishingSupported)
+                    if (Session.RequestedMinor >= 6 && !FishingSupported)
                         throw new InvalidOperationException("Missing fishing-intent capability");
+                    MiningSupported = Session.RequestedMinor == 7 && FishingSupported
+                        && Session.MiningWelcome(m) && SectorTravelSupported && CombatFireSupported;
+                    if (Session.RequestedMinor == 7 && !MiningSupported)
+                        throw new InvalidOperationException("Missing mining-intent capability");
                     if (Session.RequestedMinor >= 5 && !SkillRequestsSupported)
                         throw new InvalidOperationException("Missing skill-requests capability");
                     if (Session.RequestedMinor >= 4 && !CombatFireSupported)
@@ -1136,6 +1178,30 @@ namespace Qub3.Native
         }
 
 
+        // Fitted server profile and current admitted world only. A missing slot is unknown,
+        // while a known null slot means the source standard mining laser. Never use a
+        // candidate ray, streamed Body.Radius or server-visible ship text as permission.
+        public bool MiningInputAllowed
+        {
+            get
+            {
+                if (!MiningSupported || !Playing || !Session.Connected || !LocalAlive
+                    || Generation != Session.Generation || !World.Ready || !World.StrictSector
+                    || !ReferenceEquals(Predictor.World, World) || !ReferenceEquals(World, ownScopeWorld)
+                    || (Sector != "hub" && Sector != "haven" && Sector != "drift" && Sector != "rim")
+                    || World.Edits.WorldEpoch != WorldEpoch || World.Edits.MatchId != MatchMid
+                    || World.DeclaredBodyCount != World.Bodies.Count
+                    || (Sector != "hub" && World.Edits.FieldCount == 0)
+                    || !Ships.TryGetValue(You, out var self) || self.Hidden
+                    || !ReferenceEquals(self, ownScopeActor) || self.ScopeGeneration != Generation || self.ScopeMid != MatchMid
+                    || self.ScopeWorldEpoch != WorldEpoch || self.ScopeSpawn != Predictor.Spawn)
+                    return false;
+                var tool = fitted.Get("tool");
+                return fitted.HasAcceptedProfile && tool != null && tool.VerifiedCatalog
+                    && Qub3.Native.Proposed.MiningAdapter.SourceMiningCatalog.IsMiningTool(tool.Id);
+            }
+        }
+
         // Only actual admitted local owner and server fit authorize tool32. A received
         // line/bite/receipt is never an input permission or an authoritative outcome.
         public bool FishingScopeCurrent() => FishingSupported && Playing && Session.Connected
@@ -1192,9 +1258,21 @@ namespace Qub3.Native
             command.GearDown &= DockingSupported;
             if (!CombatFireSupported)
                 command.FirePrimary = command.FireSecondary = false;
-            // Capture requested fishing intent BEFORE scope/fit revocation. Rejected
-            // tool requests must never become ordinary bit1/bit2 weapon fire.
-            command = NativeFishingState.AdmitRequestedTool(command, FishingInputAllowed);
+            // Preserve corrected 1.6 fishing admission and the separate 1.7 mining
+            // discriminator. A denied tool must never silently become a weapon.
+            if (command.FishingTool && command.MiningTool)
+            {
+                command.FirePrimary = command.FireSecondary = false;
+                command.FishingTool = command.MiningTool = false;
+            }
+            else
+                command = NativeFishingState.AdmitRequestedTool(command, FishingInputAllowed);
+            if (command.MiningTool && !MiningInputAllowed)
+            {
+                command.FirePrimary = command.FireSecondary = false;
+                command.MiningTool = false;
+            }
+            command.MiningTool &= MiningInputAllowed && (command.FirePrimary || command.FireSecondary);
             if (!command.GearDown)
             {
                 if (ConfirmedDock)

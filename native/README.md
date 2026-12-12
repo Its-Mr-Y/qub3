@@ -98,6 +98,20 @@ gates. **Do not treat a C# compile, disposable backend socket or source oracle
 as a successful cast in the Unity player.** Use only isolated disposable accounts
 and saves; the lead owns real-player acceptance.
 
+### Opt-in native mining source integration (player acceptance pending)
+
+`--native-mining` requests opt-in native protocol 1.7 on the original Node
+backend and also loads the 1.6 fishing runtime. In sectors, T / unchorded
+D-pad Right toggles tool mode: a known-empty tool slot (source standard laser)
+or supported fitted mining laser may send primary **or secondary** tool intent;
+a fitted fishing rig can send only fishing primary. The Node server alone grants ore, salvage/inventory and
+voxel edits; native visuals are candidate rays, not outcomes. Server-profile
+cargo and XP may be shown only when actually known. Default 1.2, opt-in 1.6
+and all earlier capability masks remain distinct. See
+[bounded mining contract](parity/MINING-CLIENT-CONTRACT.md). Original salvage
+hacking, Unity Editor/build/player visuals, input hardware and full parity are
+**not accepted** by these source and disposable-socket tests.
+
 ### Settings and engine callback acceptance (development only)
 
 Run these flags separately against a disposable server after building. Use a fresh

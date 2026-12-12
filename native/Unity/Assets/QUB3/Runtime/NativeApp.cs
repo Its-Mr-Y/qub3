@@ -30,6 +30,8 @@ namespace Qub3.UnityClient
             || !FlightControlsReady
             || (stationUI != null && stationUI.Open);
         public WorldView View => view;
+        public string MiningReadout => miningView != null && !IsOverlayOpen ? miningView.Readout : null;
+        public string MiningReadoutColor => miningView != null && !IsOverlayOpen ? miningView.ReadoutColor : null;
         public bool SettingsOpen => settings != null && settings.Open;
         public Command LastCommand { get; private set; }
         public AdvisoryResult TargetFrame => nativeTargetingRequested && !IsOverlayOpen ? targetAdapter?.ReadFrameResult() : null;
@@ -68,7 +70,9 @@ namespace Qub3.UnityClient
             nativeSkillsRequested,
             nativeTargetingRequested,
             nativeFishingRequested,
-            fishingToolMode;
+            fishingToolMode,
+            nativeMiningRequested,
+            toolMode;
         ProposedTargetAdapter targetAdapter;
         long targetFrameNumber;
         bool skillPadUpConsumed, skillPadLeftConsumed;
@@ -82,6 +86,7 @@ namespace Qub3.UnityClient
         Game game;
         Task network;
         WorldView view;
+        MiningView miningView;
         NativeFishingView fishingView;
         EngineAudio sound;
         CombatSfxVoice combatSfx;
@@ -160,11 +165,14 @@ namespace Qub3.UnityClient
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
             nativeTargetingRequested = Array.IndexOf(args, "--native-targeting") >= 0;
-            nativeFishingRequested = Array.IndexOf(args, "--native-fishing") >= 0;
+            nativeMiningRequested = Array.IndexOf(args, "--native-mining") >= 0;
+            nativeFishingRequested = nativeMiningRequested || Array.IndexOf(args, "--native-fishing") >= 0;
             if (nativeFishingRequested) fishingView = gameObject.AddComponent<NativeFishingView>();
             if (nativeFishingRequested) gameObject.AddComponent<NativeFishingHUD>().Attach(this);
+            if (nativeMiningRequested) miningView = gameObject.AddComponent<MiningView>();
             nativeSkillsRequested = nativeFishingRequested || Array.IndexOf(args, "--native-skills") >= 0
                 || Array.IndexOf(args, "--native-skills-smoke") >= 0;
+            nativeSkillsRequested |= nativeMiningRequested;
             nativeCombatRequested = nativeTargetingRequested || nativeSkillsRequested || Array.IndexOf(args, "--native-combat") >= 0
                 || Array.IndexOf(args, "--native-combat-smoke") >= 0;
             if (nativeCombatRequested) combatSfx = gameObject.AddComponent<CombatSfxVoice>();
@@ -342,7 +350,8 @@ namespace Qub3.UnityClient
                 NativeSectorMetrics.Active?.BeginSession();
                 session = new Session(
                     endpoint,
-                    nativeFishingRequested ? 6 : nativeSkillsRequested ? 5 : nativeCombatRequested ? 4
+                    nativeMiningRequested ? 7 : nativeFishingRequested ? 6
+                        : nativeSkillsRequested ? 5 : nativeCombatRequested ? 4
                         : nativeSectorsRequested ? 3
                         : 2
                 );
@@ -407,9 +416,11 @@ namespace Qub3.UnityClient
             combatSfx?.ResetVoices();
             combatAudioWasAlive = false;
             fishingToolMode = false;
+            toolMode = false;
             // Core invokes this before teardown/chunks; no old Hub art or held input survives.
             view.Clear();
             worldBuilt = visualReady = false;
+            miningView?.Retire();
             builtWorld = null;
             loadingWorldEpoch = builtWorldEpoch = -1;
             riskPanel?.Reset();
@@ -653,6 +664,9 @@ namespace Qub3.UnityClient
             controlGeneration = session.Generation;
             controlSpawn = game.Predictor.Spawn;
             controlWorldEpoch = game.WorldEpoch;
+            // Original match entry selects tool only in Haven; not retained across world epochs.
+            toolMode = nativeMiningRequested && game.MiningSupported && game.Sector == "haven";
+            miningView?.Retire();
             // New matches may reuse spawn numbers; take host toggles from authoritative flight state.
             gearDown = game.Predictor.State.GearDown;
             engineOff = game.Predictor.State.EngineOff;
@@ -944,6 +958,14 @@ namespace Qub3.UnityClient
                 targetAdapter.CaptureAfterPump(++targetFrameNumber, remoteFrameSeconds);
             else
                 targetAdapter?.Suspend();
+            // Source KeyT / pad mode intent; overlays and loss of admission never toggle.
+            if (nativeMiningRequested && enabled && game.MiningSupported
+                && ((k?.tKey.wasPressedThisFrame ?? false)
+                    || (pad != null && !pad.selectButton.isPressed && pad.dpad.right.wasPressedThisFrame)))
+            {
+                toolMode = !toolMode;
+                miningView?.Retire();
+            }
             // Free-flight collection only; Game.Step/prediction, positive-seq ACK drain,
             // sector readiness, risk, UI, authority and engine m/s hooks stay unchanged.
             FreeFlightCommandAxes axes = flightInput.Poll(
@@ -1102,12 +1124,23 @@ namespace Qub3.UnityClient
                 predicted.Rotation,
                 game.ShotMilliseconds(Time.realtimeSinceStartupAsDouble)
             );
+            // Corrected 1.6 fishing mode never degrades to weapon fire. The 1.7
+            // mining discriminator is independent: a supported laser may use
+            // either slot; an admitted rig uses primary fishing only.
+            bool fishingMode = nativeFishingRequested && fishingToolMode;
+            bool miningMode = nativeMiningRequested && toolMode;
+            bool miningContext = miningMode && game.MiningInputAllowed;
             cmd.FirePrimary = fire.Primary;
             cmd.FireSecondary = fire.Secondary;
-            // Tool MODE must never silently degrade to gun fire when rig/scope
-            // becomes unavailable. Outside tool mode, original guns are unchanged.
-            cmd = NativeFishingState.ModeCommand(cmd, nativeFishingRequested && fishingToolMode,
+            cmd = NativeFishingState.ModeCommand(cmd, fishingMode && !miningContext,
                 enabled && game.FishingInputAllowed);
+            if (miningMode)
+            {
+                bool miningHeld = enabled && miningContext && (fire.Primary || fire.Secondary);
+                cmd.MiningTool = miningHeld;
+                if (!miningHeld && !cmd.FishingTool)
+                    cmd.FirePrimary = cmd.FireSecondary = false;
+            }
             cmd.FireAimPrimary = fire.AimPrimary;
             cmd.FireAimSecondary = fire.AimSecondary;
             cmd.FireTimeMs = fire.ClientMilliseconds;
@@ -1154,6 +1187,12 @@ namespace Qub3.UnityClient
                 // Continue scheduling geometry before readiness; the draw also binds cockpit screens.
                 view.Draw(game, visual, remoteFrameSeconds); // Core uses unrounded srvNow()-130, not ShotMilliseconds.
                 if (nativeFishingRequested) fishingView.Draw(game, view, visual, remoteFrameSeconds);
+                if (nativeMiningRequested)
+                    miningView?.Draw(game, view, visual,
+                        enabled && FlightControlsReady && game.MiningSupported
+                        && ReferenceEquals(builtWorld, game.World) && builtWorldEpoch == game.WorldEpoch,
+                        toolMode, cmd.MiningTool && cmd.FirePrimary, cmd.MiningTool && cmd.FireSecondary,
+                        game.FishingScopeCurrent(), game.Fishing.Phase.Snapshot != null);
                 if (view.Cockpit && !cockpitInstruments)
                 {
                     cockpitInstruments = gameObject.AddComponent<CockpitInstruments>();

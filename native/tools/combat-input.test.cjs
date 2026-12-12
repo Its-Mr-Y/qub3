@@ -9,8 +9,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const root = process.env.QUB3_REVIEW_SOURCE || path.resolve(__dirname, '../..');
 const hashes = {
-  'native-protocol.cjs': '43d549f8491aef8843994c271bd90890241d6e5547c884465a24048a2deedbd7',
-  'server.js': 'd2a1c6344dd76fb45299cb1084539bcbf97d2126a4e3ee314fc7419a9a6a83d1',
+  'native-protocol.cjs': '953eafa70e56ae5ea854efe203616d6edc97bdd625d328943681e604810b2314',
+  'server.js': '2ed160c4cfb9e0ce3ffd5dcd2583480dd2c400d663156d9382969564831eeb62',
   'shared.js': '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa',
 };
 for (const [name, expected] of Object.entries(hashes)) {
@@ -56,7 +56,7 @@ function receive(message = msg(), { minor = 4, native = true, alive = true, end 
   return { s, c, enemy, M };
 }
 test('real negotiation: explicit 1.4, default 1.2 and sector 1.3 stay fire-free', () => {
-  assert.equal(N.MINOR, 6);
+  assert.equal(N.MINOR, 7);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
   for (const bad of [
     null,
@@ -71,7 +71,7 @@ test('real negotiation: explicit 1.4, default 1.2 and sector 1.3 stay fire-free'
   for (const minor of [0, 1, 2, 3, 4, 8]) {
     const n = p(minor),
       fire = minor >= 4;
-    assert.equal(n.minor, Math.min(minor, 6));
+    assert.equal(n.minor, Math.min(minor, 7));
     assert.equal(n.features.includes('combat-fire'), fire);
     assert.equal(
       N.inputMask(n),

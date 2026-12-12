@@ -5194,7 +5194,9 @@ function handle(c, m) {
           ? c[8] & (s.human.native ? NATIVE.inputMask(s.human.native) : 511 | S.THROTTLE_STOP_FLAG)
           : 0,
         // Native tool intent is never mining or an accidental weapon shot.
-        safeFb = s.human.native ? NATIVE.fishingFlags(s.human.native, fb, s.fb?.fish, M.sector) : fb,
+        safeFb = s.human.native
+          ? NATIVE.miningFlags(s.human.native, fb, s.fb?.fish, M.sector, s.human.prof?.fit, S.CRAFT)
+          : fb,
         cmd = [
           c[0],
           cl(c[1]),

@@ -13,7 +13,7 @@ function load(from) {
   return module.exports;
 }
 const variants = [
-  [source.replace('MINOR = 6;', 'MINOR = 5;'), n => n.negotiate(request, true).protocol.minor !== 6, 'minor downgrade'],
+  [source.replace('MINOR = 7;', 'MINOR = 5;'), n => n.negotiate(request, true).protocol.minor !== 6, 'minor downgrade'],
   [
     source.replace("...(request.minor >= 5 ? ['skill-requests'] : []),", '...(request.minor >= 5 ? [] : []),'),
     n => !n.negotiate(request, true).protocol.features.includes('skill-requests'),
