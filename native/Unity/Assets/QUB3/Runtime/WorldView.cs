@@ -25,6 +25,7 @@ namespace Qub3.UnityClient
         SectorGateVisual gateView;
         CombatView combatView;
         ShipFxView shipFx;
+        ShipSurfaceView shipSurface;
         Game trackedGame;
         double remoteFrameSeconds;
         int remoteFrameGeneration, remoteFrameMid, remoteFrameSpawn;
@@ -114,6 +115,8 @@ namespace Qub3.UnityClient
             gateView = null;
             combatView?.Dispose();
             combatView = null;
+            shipSurface?.Dispose();
+            shipSurface = null;
             shipFx?.Dispose();
             shipFx = null;
             whaleView?.Dispose(); // Hide/release owned VFX before Edit-mode parent destruction.
@@ -227,6 +230,7 @@ namespace Qub3.UnityClient
                 FlightCamera.clearFlags = CameraClearFlags.Skybox;
                 combatView = new CombatView();
                 shipFx = new ShipFxView();
+                shipSurface = new ShipSurfaceView();
             }
             catch
             {
@@ -306,6 +310,7 @@ namespace Qub3.UnityClient
                 {
                     combatAudioDrawSpawns.Remove(pair.Key);
                     shipFx?.Hide(pair.Key);
+                    shipSurface?.Hide(pair.Key);
                     if (ships.TryGetValue(pair.Key, out var concealed))
                         concealed.gameObject.SetActive(false);
                     continue;
@@ -322,6 +327,7 @@ namespace Qub3.UnityClient
                     ships.Remove(pair.Key);
                     boundActors.Remove(pair.Key);
                     shipFx?.Hide(pair.Key);
+                    shipSurface?.Hide(pair.Key);
                 }
                 if (!ships.TryGetValue(pair.Key, out var t))
                 {
@@ -361,8 +367,12 @@ namespace Qub3.UnityClient
                 // Never treat a missing remote throttle as zero or derive it from speed.
                 // Own predicted cloak timer and latest typed remote bit128 hide emissions,
                 // including allies whose scoped pose legitimately remains visible.
-                if (t.gameObject.activeSelf && (isLocal || ShipFxRules.RemoteReady(
-                    info.SnapshotFlags, remoteVisible, pose?.Velocity.HasValue == true)))
+                bool surfaceReady = t.gameObject.activeSelf && (isLocal || ShipFxRules.RemoteReady(
+                    info.SnapshotFlags, remoteVisible, pose?.Velocity.HasValue == true));
+                if (surfaceReady)
+                {
+                    shipSurface?.Draw(pair.Key, info, actor, ShipSurfacePolicy.CloakBody(
+                        true, isLocal, state.Skill.Cloak, info.SnapshotFlags));
                     shipFx?.Draw(pair.Key, info, info.ScopeSpawn, actor, t, t.position, t.rotation,
                         FlightCamera, stage, isLocal ? (float)state.Radius :
                         (actor.Capital ? 0 : (float)OriginalArt.Catalog["hulls"][(string)info.Loadout["hull"]]["r"]),
@@ -372,7 +382,8 @@ namespace Qub3.UnityClient
                         isLocal ? ShipFxRules.OwnCloaked(state.Skill.Cloak) :
                             ShipFxRules.RemoteCloaked(info.SnapshotFlags),
                         shipFxFrameSeconds);
-                else shipFx?.Hide(pair.Key);
+                }
+                else { shipSurface?.Hide(pair.Key); shipFx?.Hide(pair.Key); }
             }
             var removed = new List<int>();
             foreach (var item in ships)
@@ -380,6 +391,7 @@ namespace Qub3.UnityClient
                 {
                     item.Value.gameObject.SetActive(false);
                     shipFx?.Hide(item.Key);
+                    shipSurface?.Hide(item.Key);
                     Destroy(item.Value.gameObject);
                     removed.Add(item.Key);
                 }
