@@ -22,7 +22,7 @@ static class Program
     static void CompareOriginalWriters()
     {
         var file = Environment.GetEnvironmentVariable("QUB3_NOTICE_ORACLE");
-        if (file == null || !File.Exists(file)) throw new Exception("Run original-oracle.cjs first and pass QUB3_NOTICE_ORACLE");
+        if (file == null || !File.Exists(file)) throw new Exception("Run notice-original-oracle.cjs first and pass QUB3_NOTICE_ORACLE");
         var rows = (JArray)JObject.Parse(File.ReadAllText(file))["steps"];
         var model = new SourceNoticeState(new SourceNoticeSnapshot("", "", 0, "", 0, null, ""), SourceDeathCenterCache.Undefined);
         var hud = new SourceNoticeHudContext(SourceNoticeGameState.Match, SourceNoticeFact.Yes);

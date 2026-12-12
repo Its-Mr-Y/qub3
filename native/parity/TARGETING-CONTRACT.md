@@ -14,7 +14,7 @@ With Node24 and .NET8 available, from repository root:
 
 ```
 dotnet run --project tests/TargetChecks/TargetChecks.csproj -- /tmp/target-trace.json
-node tests/TargetChecks/tools/original-oracle.cjs /tmp/target-trace.json
+node tests/TargetChecks/tools/target-original-oracle.cjs /tmp/target-trace.json
 node tests/TargetChecks/tools/host-clock-oracle.cjs
 node tests/TargetChecks/tools/host-clock-extracted.cjs /tmp/target-host-clock
 dotnet run --project /tmp/target-host-clock/HostClockExtract.csproj

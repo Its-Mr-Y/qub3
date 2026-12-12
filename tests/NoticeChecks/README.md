@@ -3,7 +3,7 @@
 From the checkout root, with the repository's pinned Node and local .NET 8 SDK:
 
 ```sh
-node tests/NoticeChecks/original-oracle.cjs /tmp/qub3-notice-oracle.json
+node tests/NoticeChecks/notice-original-oracle.cjs /tmp/qub3-notice-oracle.json
 QUB3_NOTICE_ORACLE=/tmp/qub3-notice-oracle.json dotnet run --project tests/NoticeChecks/NoticeChecks.csproj
 QUB3_NOTICE_OUTPUT=/tmp/your-private-notice-output python3 tests/NoticeChecks/mutations.py
 node tests/CombatChecks/tools/pins.cjs

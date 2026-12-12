@@ -6,7 +6,7 @@ root=Path(__file__).resolve().parents[3]
 core=root/'native/Unity/Assets/QUB3/Core'
 out=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else Path('/tmp/qub3-target-mutations')
 project=root/'tests/TargetChecks/TargetChecks.csproj'
-node=root/'tests/TargetChecks/tools/original-oracle.cjs'
+node=root/'tests/TargetChecks/tools/target-original-oracle.cjs'
 dotnet=os.environ.get('DOTNET','dotnet')
 mutants=[
  ('no-target-field','Game.cs','TargetForWire?.Invoke() ?? CombatAim.NoSelectedTarget','CombatAim.NoSelectedTarget','scoped target field'),
