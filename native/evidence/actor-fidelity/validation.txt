@@ -1,0 +1,313 @@
+## source-commit.log
+check: ok (staged files)
+[dev/native-actor-fidelity-20261212 8de5b47] Preserve source-faithful native actor teams, visibility and damage appearance
+ 22 files changed, 2384 insertions(+), 70 deletions(-)
+ create mode 100644 native/Unity/Assets/QUB3/Editor/SectorActorIntegratedChecks.cs
+ create mode 100644 native/Unity/Assets/QUB3/Editor/SectorActorIntegratedChecks.cs.meta
+ create mode 100644 native/fixtures/actor-browser-cases.json
+ create mode 100644 native/parity/ACTOR-PRESENTATION-CONTRACT.md
+ create mode 100644 native/tests/ActorMetadataChecks.cs
+ create mode 100644 native/tests/ActorMetadataChecks/ActorMetadataChecks.csproj
+ create mode 100644 native/tools/actor-metadata.test.cjs
+ create mode 100644 native/tools/actor-oracle.cjs
+
+## check-final.log
+check: ok
+
+## actor-node-tests.log
+(node:289902) [THREE_CJS_DEPRECATED] DeprecationWarning: `require("three")` is deprecated and will be removed.
+Replace `const THREE = require("three")` with `import * as THREE from "three"`.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ actor snapshot is optional, native1.3-only and never mutates original wire (1.433841ms)
+✔ actual Match routing preserves original columns and cloak/object masks in all eight paths (7.734877ms)
+✔ authoritative limits are not reconstructed from rounded current HP or repaired high water (4.245929ms)
+✔ browser pirate stage stays original while authoritative readout maximum stays exact (0.839938ms)
+(node:289903) [THREE_CJS_DEPRECATED] DeprecationWarning: `require("three")` is deprecated and will be removed.
+Replace `const THREE = require("three")` with `import * as THREE from "three"`.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ native original ghost AI gets the ordinary server rating skill and retains finite motion (4.415318ms)
+✔ existing finite native AI skill is preserved (0.686796ms)
+✔ negative control reproduces original missing-skill null wire transforms (1.267265ms)
+✔ legacy browser transition stays unchanged rather than silently fixing all gameplay (0.550435ms)
+✔ native ghost reclaim resets ACK before match admission without replacing ship or profile (4.610912ms)
+✔ browser ghost acknowledgement remains unchanged (0.478979ms)
+✔ negative control reproduces the old future-ACK reconnect stall (0.617491ms)
+source SHA256 native-protocol=fcd24545687db5140efb25e4fdd93342031e71470a23ee9ce14ab8dfa739f21b
+source SHA256 server=6970a881bb0d8d19e89540c06aa3bf94c88bc875e9206701fa8d9434f4f1af26 patched=true
+✔ legacy and disabled negotiation; malformed JSON protocol versions fail closed (1.024897ms)
+✔ features and masks follow negotiated minor, not requested feature list (0.253181ms)
+✔ flight metadata comes from server-provided loadout and not client input (0.185332ms)
+✔ world frames preserve body order, integer quadruples and exact chunk boundaries (6.818316ms)
+✔ actual shared Hub geometry emits 32 boxes, halo, core and ring in collision order (18.874758ms)
+✔ source-derived input strips forged state, masks actions, bounds packets and rejects stale spawn/seq (3.917015ms)
+✔ fractional and huge native sequences cannot poison the next legitimate ack (0.139811ms)
+✔ authoritative -0.45 reverse is preserved and native controls use the full range (32.114597ms)
+✔ native boost requires boolean true; browser coercion stays unchanged (0.179961ms)
+✔ fractional native flags are rejected instead of truncated into docking/gear (0.161966ms)
+✔ negative native flags cannot become all valid actions (0.065177ms)
+PASS extracted server spawn resets only native counters; browser counters retained (synthetic ships)
+✔ native/tools/native-spawn.test.cjs (91.146628ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 402.198173
+
+## actor-core-tests-corrected.log
+PASS 187 actual Core checks; no HTTP/WS/Unity/browser started; 16 source-derived actor cases.
+
+## actor-oracle-final.log
+PASS 16 recorded actors vs actual original browser and current native metadata; no RNG/stat mutation
+(node:298160) [THREE_CJS_DEPRECATED] DeprecationWarning: `require("three")` is deprecated and will be removed.
+Replace `const THREE = require("three")` with `import * as THREE from "three"`.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+## core-regress-status.log
+ACTOR_CORE_REGRESSIONS_PASS
+
+## node-regress-status.log
+ACTOR_NODE_PROTOCOL_UNIT_PASS
+
+## parity-movement.log
+PASS browser movement parity: straight / 600 steps
+PASS browser movement parity: turns / 600 steps
+PASS browser movement parity: boost / 600 steps
+PASS browser movement parity: brake / 600 steps
+PASS browser movement parity: reverse / 600 steps
+PASS browser movement parity: engineoff / 600 steps
+PASS browser movement parity: neutral / 600 steps
+PASS browser movement parity: corecollision / 600 steps
+PASS browser movement parity: halocollision / 600 steps
+PASS browser movement parity: boxcollision / 600 steps
+PASS browser movement parity: voxelcollision / 600 steps
+PASS browser movement parity: boundary / 600 steps
+PASS browser movement parity: collision / 600 steps
+PASS browser movement parity: loaded / 600 steps
+PASS native docking confirmation is server-only, ack-guarded and cleared on reconnect
+PASS transport generation envelopes reject stale connection messages
+{
+  "kind": "C# core parity (NOT a Unity build or frame profile)",
+  "steps": 8400,
+  "checkpoints": 280,
+  "maxPositionErrorMeters": 7.46036036412459E-13,
+  "maxVelocityError": 2.5224267119483557E-13,
+  "maxAngularError": 0.0,
+  "maxQuaternionDotError": 2.220446049250313E-16,
+  "ackReplay": true,
+  "sourceCommit": "2b67c77bc6be24b82cf0e39433f7974e25cbb277",
+  "browserApplySha256": "1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c"
+}
+
+## parity-docking.log
+PASS browser movement parity: settle/interceptor/ / 600 steps
+PASS browser movement parity: settle/interceptor/frog / 600 steps
+PASS browser movement parity: settle/interceptor/bee / 600 steps
+PASS browser movement parity: settle/interceptor/strawberry / 600 steps
+PASS browser movement parity: settle/interceptor/carrot / 600 steps
+PASS browser movement parity: settle/interceptor/eggplant / 600 steps
+PASS browser movement parity: settle/interceptor/pea-pod / 600 steps
+PASS browser movement parity: settle/recon/ / 600 steps
+PASS browser movement parity: settle/recon/frog / 600 steps
+PASS browser movement parity: settle/recon/bee / 600 steps
+PASS browser movement parity: settle/recon/strawberry / 600 steps
+PASS browser movement parity: settle/recon/carrot / 600 steps
+PASS browser movement parity: settle/recon/eggplant / 600 steps
+PASS browser movement parity: settle/recon/pea-pod / 600 steps
+PASS browser movement parity: settle/fighter/ / 600 steps
+PASS browser movement parity: settle/fighter/frog / 600 steps
+PASS browser movement parity: settle/fighter/bee / 600 steps
+PASS browser movement parity: settle/fighter/strawberry / 600 steps
+PASS browser movement parity: settle/fighter/carrot / 600 steps
+PASS browser movement parity: settle/fighter/eggplant / 600 steps
+PASS browser movement parity: settle/fighter/pea-pod / 600 steps
+PASS browser movement parity: settle/engineer/ / 600 steps
+PASS browser movement parity: settle/engineer/frog / 600 steps
+PASS browser movement parity: settle/engineer/bee / 600 steps
+PASS browser movement parity: settle/engineer/strawberry / 600 steps
+PASS browser movement parity: settle/engineer/carrot / 600 steps
+PASS browser movement parity: settle/engineer/eggplant / 600 steps
+PASS browser movement parity: settle/engineer/pea-pod / 600 steps
+PASS browser movement parity: settle/lancer/ / 600 steps
+PASS browser movement parity: settle/lancer/frog / 600 steps
+PASS browser movement parity: settle/lancer/bee / 600 steps
+PASS browser movement parity: settle/lancer/strawberry / 600 steps
+PASS browser movement parity: settle/lancer/carrot / 600 steps
+PASS browser movement parity: settle/lancer/eggplant / 600 steps
+PASS browser movement parity: settle/lancer/pea-pod / 600 steps
+PASS browser movement parity: settle/frigate/ / 600 steps
+PASS browser movement parity: settle/frigate/frog / 600 steps
+PASS browser movement parity: settle/frigate/bee / 600 steps
+PASS browser movement parity: settle/frigate/strawberry / 600 steps
+PASS browser movement parity: settle/frigate/carrot / 600 steps
+PASS browser movement parity: settle/frigate/eggplant / 600 steps
+PASS browser movement parity: settle/frigate/pea-pod / 600 steps
+PASS browser movement parity: settle/harpoon/ / 600 steps
+PASS browser movement parity: settle/harpoon/frog / 600 steps
+PASS browser movement parity: settle/harpoon/bee / 600 steps
+PASS browser movement parity: settle/harpoon/strawberry / 600 steps
+PASS browser movement parity: settle/harpoon/carrot / 600 steps
+PASS browser movement parity: settle/harpoon/eggplant / 600 steps
+PASS browser movement parity: settle/harpoon/pea-pod / 600 steps
+PASS browser movement parity: settle/mirage/ / 600 steps
+PASS browser movement parity: settle/mirage/frog / 600 steps
+PASS browser movement parity: settle/mirage/bee / 600 steps
+PASS browser movement parity: settle/mirage/strawberry / 600 steps
+PASS browser movement parity: settle/mirage/carrot / 600 steps
+PASS browser movement parity: settle/mirage/eggplant / 600 steps
+PASS browser movement parity: settle/mirage/pea-pod / 600 steps
+PASS browser movement parity: settle/aegis/ / 600 steps
+PASS browser movement parity: settle/aegis/frog / 600 steps
+PASS browser movement parity: settle/aegis/bee / 600 steps
+PASS browser movement parity: settle/aegis/strawberry / 600 steps
+PASS browser movement parity: settle/aegis/carrot / 600 steps
+PASS browser movement parity: settle/aegis/eggplant / 600 steps
+PASS browser movement parity: settle/aegis/pea-pod / 600 steps
+PASS browser movement parity: settle/prism/ / 600 steps
+PASS browser movement parity: settle/prism/frog / 600 steps
+PASS browser movement parity: settle/prism/bee / 600 steps
+PASS browser movement parity: settle/prism/strawberry / 600 steps
+PASS browser movement parity: settle/prism/carrot / 600 steps
+PASS browser movement parity: settle/prism/eggplant / 600 steps
+PASS browser movement parity: settle/prism/pea-pod / 600 steps
+PASS browser movement parity: settle/sapper/ / 600 steps
+PASS browser movement parity: settle/sapper/frog / 600 steps
+PASS browser movement parity: settle/sapper/bee / 600 steps
+PASS browser movement parity: settle/sapper/strawberry / 600 steps
+PASS browser movement parity: settle/sapper/carrot / 600 steps
+PASS browser movement parity: settle/sapper/eggplant / 600 steps
+PASS browser movement parity: settle/sapper/pea-pod / 600 steps
+PASS browser movement parity: settle/breaker/ / 600 steps
+PASS browser movement parity: settle/breaker/frog / 600 steps
+PASS browser movement parity: settle/breaker/bee / 600 steps
+PASS browser movement parity: settle/breaker/strawberry / 600 steps
+PASS browser movement parity: settle/breaker/carrot / 600 steps
+PASS browser movement parity: settle/breaker/eggplant / 600 steps
+PASS browser movement parity: settle/breaker/pea-pod / 600 steps
+PASS browser movement parity: settle/breacher/ / 600 steps
+PASS browser movement parity: settle/breacher/frog / 600 steps
+PASS browser movement parity: settle/breacher/bee / 600 steps
+PASS browser movement parity: settle/breacher/strawberry / 600 steps
+PASS browser movement parity: settle/breacher/carrot / 600 steps
+PASS browser movement parity: settle/breacher/eggplant / 600 steps
+PASS browser movement parity: settle/breacher/pea-pod / 600 steps
+PASS browser movement parity: settle/anchor/ / 600 steps
+PASS browser movement parity: settle/anchor/frog / 600 steps
+PASS browser movement parity: settle/anchor/bee / 600 steps
+PASS browser movement parity: settle/anchor/strawberry / 600 steps
+PASS browser movement parity: settle/anchor/carrot / 600 steps
+PASS browser movement parity: settle/anchor/eggplant / 600 steps
+PASS browser movement parity: settle/anchor/pea-pod / 600 steps
+PASS browser movement parity: settle/oracle/ / 600 steps
+PASS browser movement parity: settle/oracle/frog / 600 steps
+PASS browser movement parity: settle/oracle/bee / 600 steps
+PASS browser movement parity: settle/oracle/strawberry / 600 steps
+PASS browser movement parity: settle/oracle/carrot / 600 steps
+PASS browser movement parity: settle/oracle/eggplant / 600 steps
+PASS browser movement parity: settle/oracle/pea-pod / 600 steps
+PASS browser movement parity: settle/furnace/ / 600 steps
+PASS browser movement parity: settle/furnace/frog / 600 steps
+PASS browser movement parity: settle/furnace/bee / 600 steps
+PASS browser movement parity: settle/furnace/strawberry / 600 steps
+PASS browser movement parity: settle/furnace/carrot / 600 steps
+PASS browser movement parity: settle/furnace/eggplant / 600 steps
+PASS browser movement parity: settle/furnace/pea-pod / 600 steps
+PASS browser movement parity: tilted / 600 steps
+PASS browser movement parity: fast / 600 steps
+PASS browser movement parity: inner / 600 steps
+PASS browser movement parity: outer / 600 steps
+PASS browser movement parity: ceiling / 600 steps
+PASS browser movement parity: below / 600 steps
+PASS browser movement parity: takeoff / 600 steps
+PASS browser movement parity: engineoff / 600 steps
+PASS browser movement parity: coast-release / 600 steps
+PASS native docking confirmation is server-only, ack-guarded and cleared on reconnect
+PASS transport generation envelopes reject stale connection messages
+{
+  "kind": "C# core parity (NOT a Unity build or frame profile)",
+  "steps": 72600,
+  "checkpoints": 2420,
+  "maxPositionErrorMeters": 0.0,
+  "maxVelocityError": 0.0,
+  "maxAngularError": 0.0,
+  "maxQuaternionDotError": 2.220446049250313E-16,
+  "ackReplay": true,
+  "sourceCommit": "e639e81d188210a33cd1aabfb690d3dd32f9abf2",
+  "browserApplySha256": "1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c"
+}
+
+## parity-reverse-limit.log
+PASS browser movement parity: reverse-limit / 600 steps
+PASS native docking confirmation is server-only, ack-guarded and cleared on reconnect
+PASS transport generation envelopes reject stale connection messages
+{
+  "kind": "C# core parity (NOT a Unity build or frame profile)",
+  "steps": 600,
+  "checkpoints": 20,
+  "maxPositionErrorMeters": 0.0,
+  "maxVelocityError": 0.0,
+  "maxAngularError": 0.0,
+  "maxQuaternionDotError": 0.0,
+  "ackReplay": true,
+  "sourceCommit": "e639e81d188210a33cd1aabfb690d3dd32f9abf2",
+  "browserApplySha256": "1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c"
+}
+
+## recorded.log
+PASS recorded protocol replay: 102 server frames / 60 inputs / ack 60
+
+## station-recorded.log
+PASS recorded station replay: 90 server frames, 1 receipts, 11 books, 4 service clients
+
+## station.log
+PASS 28 native station assertions (synthetic presentation/security cases, not player acceptance)
+
+## alive.log
+PASS: 18 actual Core local alive presentation checks (not predicted death animation)
+
+## hud.log
+HUD readout/heading/gauge checks passed (pure core, not a rendered player test).
+
+## readouts.log
+16 source-executed browser cases + 8 unknown-state controls; mismatches=0
+
+## flight-input-final.log
+PASS 1000 original JS samples, mappings and lifecycle resets
+PASS 645 rows pointer=85 released=22 keys=89
+
+## wheel-input-final.log
+PASS 23 original browser wheel+throttle rows
+
+## wheel-bursts-final-corrected.log
+PASS 17 original browser ordered bursts; 400791 events; reset/hold/NaN; 200000 records 0 allocated bytes
+
+## real-compile.log
+linux-player-profile: PASS (60 sources, 172 references)
+editor-context-runtime: PASS (60 sources, 218 references)
+editor-tools: PASS (20 sources, 254 references)
+Sector compile verification: PASS; inputs unchanged: true
+Report: /mnt/c/Users/defyd/OneDrive/Desktop/PROJECT QUB3/output/native-actor-fidelity-20261212/real-compile/report.json
+
+## unit.log
+RUN unit
+PASS unit
+RUN build-creature-art
+PASS build-creature-art
+RUN creature-art
+PASS creature-art
+RUN physics
+PASS physics
+RUN world-routes
+PASS world-routes
+Results: /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/.test-runs/run-4t70GD
+Source checkout unchanged
+
+## native-protocol.log
+RUN build-native-protocol
+PASS build-native-protocol
+RUN native-protocol
+PASS native-protocol
+Results: /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/.test-runs/run-W6Oyx6
+Source checkout unchanged

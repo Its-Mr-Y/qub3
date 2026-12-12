@@ -1,0 +1,17 @@
+{
+  "files": 450,
+  "allInputsMatchAfterOnlyApprovedMetadataNormalization": true,
+  "approvedMetadataOnlyChanges": [
+    "native/Unity/Assets/Resources/OriginalArt/drift-sky.jpg.meta",
+    "native/Unity/Assets/Resources/OriginalArt/haven-sky.jpg.meta",
+    "native/Unity/Assets/Resources/OriginalArt/hub-sky.jpg.meta",
+    "native/Unity/Assets/Resources/OriginalArt/rim-sky.jpg.meta",
+    "native/Unity/Assets/Resources/OriginalArt/stars.png.meta",
+    "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-1-starless-d0aab598.jpg.meta",
+    "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-3-unsmooth-315aa31f.jpg.meta",
+    "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-4-b9d05f58.jpg.meta",
+    "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-5-starless-5722bc71.jpg.meta",
+    "native/Unity/ProjectSettings/ProjectSettings.asset"
+  ],
+  "unexpectedChanges": []
+}
