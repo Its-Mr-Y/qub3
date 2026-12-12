@@ -20,7 +20,9 @@ namespace Qub3.UnityClient
         enum Stage { Ready, NoRigArm, NoRigDenied, Travel, Arm, Cast, Wait, Release,
             Retrieve, ReelRelease, End, OptionalCast, OptionalWait, OptionalHook,
             OptionalReel, OptionalCatchProfile, OptionalAbort, Reconnect, Complete }
-        const double LimitSeconds = 240;
+        const double LimitSeconds = 240, TravelLimitSeconds = 155;
+        static double ReadinessLimit(Stage current) => current == Stage.Ready ? 75
+            : current == Stage.Travel ? TravelLimitSeconds : 40;
         readonly JArray observations = new JArray(), captures = new JArray(), checks = new JArray();
         readonly List<V3> route = new List<V3>();
         NativeApp app;
@@ -69,7 +71,13 @@ namespace Qub3.UnityClient
             }
             catch (Exception) { } // Observation must not change a smoke outcome.
             return new JObject {
-                ["gamePresent"] = true, ["generation"] = g.Generation,
+                ["gamePresent"] = true, ["flightControlsReady"] = app.FlightControlsReady,
+                ["visualReady"] = app.View.VisualReady,
+                ["geometryCompleted"] = app.View.InitialGeometryCompleted,
+                ["geometryTotal"] = app.View.InitialGeometryTotal,
+                ["loadingPhase"] = app.Loading.Snapshot.Phase.ToString(),
+                ["loadingReady"] = app.Loading.Snapshot.IsReady,
+                ["generation"] = g.Generation,
                 ["sessionGeneration"] = g.Session.Generation, ["connected"] = g.Session.Connected,
                 ["fatal"] = g.Fatal, ["playing"] = g.Playing, ["localAlive"] = g.LocalAlive,
                 ["sector"] = g.Sector, ["mid"] = g.MatchMid, ["worldEpoch"] = g.WorldEpoch,
@@ -215,7 +223,7 @@ namespace Qub3.UnityClient
                 Game g = app.CurrentGame;
                 if (g == null || !g.Session.Connected || !app.FlightControlsReady || !g.World.Ready)
                 {
-                    Require(stage == Stage.Ready ? Now - entered < 75 : Now - entered < 40,
+                    Require(Now - entered < ReadinessLimit(stage),
                         "sign-in-or-world-readiness-timeout");
                     return;
                 }
@@ -251,7 +259,7 @@ namespace Qub3.UnityClient
                 }
                 if (stage == Stage.Travel)
                 {
-                    Require(Now - entered < 155, "hub-to-drift-normal-gate-timeout");
+                    Require(Now - entered < TravelLimitSeconds, "hub-to-drift-normal-gate-timeout");
                     if (g.Sector == "hub") { Require(g.MatchMid == mid, "hub-identity-changed"); return; }
                     Require(g.Sector == "drift" && g.MatchMid != mid && g.PilotId == pilot
                         && g.FishingScopeCurrent() && g.LocalAlive

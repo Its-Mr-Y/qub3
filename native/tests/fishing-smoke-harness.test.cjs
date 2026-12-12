@@ -116,3 +116,25 @@ test('same-pilot reconnect and distinct screenshot frame wrong variants rejected
     /distinct-frames/,
   );
 });
+
+test('travel readiness uses the full bounded route deadline, never the shorter post-cast deadline', () => {
+  // Actual build3 refused at Travel+40 while accepted Drift scope was valid.
+  // A normal gate flight and its initial geometry must share one bounded deadline.
+  assert.match(smoke, /LimitSeconds = 240, TravelLimitSeconds = 155/);
+  assert.match(
+    smoke,
+    /ReadinessLimit\(Stage current\) => current == Stage.Ready \? 75\s*: current == Stage.Travel \? TravelLimitSeconds : 40/,
+  );
+  assert.match(smoke, /Require\(Now - entered < ReadinessLimit\(stage\),/);
+  assert.match(smoke, /Require\(Now - entered < TravelLimitSeconds, "hub-to-drift-normal-gate-timeout"\)/);
+  assert.doesNotMatch(smoke, /stage == Stage.Ready \? Now - entered < 75 : Now - entered < 40/);
+  for (const field of [
+    'flightControlsReady',
+    'visualReady',
+    'geometryCompleted',
+    'geometryTotal',
+    'loadingPhase',
+    'loadingReady',
+  ])
+    assert.ok(smoke.includes('["' + field + '"]'), field + ' passive diagnostic missing');
+});
