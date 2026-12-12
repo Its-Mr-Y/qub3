@@ -1,0 +1,2884 @@
+{
+  "format": 1,
+  "source": {
+    "fishvox.js": "2908add361a564b122c06fa2a9599f3941e72702417280a91b7b06582dce979d",
+    "shared.js": "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa",
+    "public/_fishart.js": "774c76b0a2bb1dc82a7c369a33aa764114ab832577859132c9b21c3e88173702"
+  },
+  "counts": {
+    "fish": 36,
+    "junk": 9,
+    "total": 45
+  },
+  "order": [
+    "haven_crumbpod",
+    "haven_pillowfin",
+    "haven_buttonwhorl",
+    "haven_peachskip",
+    "haven_lintbell",
+    "haven_teacrest",
+    "haven_mittenray",
+    "haven_nubbock",
+    "haven_lanternloaf",
+    "haven_apronwing",
+    "haven_velvetknuckle",
+    "haven_porchback",
+    "drift_rivetgill",
+    "drift_crookmantle",
+    "drift_sootspindle",
+    "drift_latchling",
+    "drift_tarnishsail",
+    "drift_shimgrazer",
+    "drift_gasketcoil",
+    "drift_offsetdrum",
+    "drift_chimneyfrond",
+    "drift_mottlefork",
+    "drift_pleatstalker",
+    "drift_keelwander",
+    "rim_hushkite",
+    "rim_rednotch",
+    "rim_veilcomb",
+    "rim_siltprism",
+    "rim_palesocket",
+    "rim_foldmorrow",
+    "rim_needlechoir",
+    "rim_umberscreen",
+    "rim_hollowbead",
+    "rim_stillcairn",
+    "rim_vesperglass",
+    "rim_farwake",
+    "junk_cargo_tab",
+    "junk_bent_clip",
+    "junk_packing_block",
+    "junk_blind_gauge",
+    "junk_frayed_sleeve",
+    "junk_loose_spacer",
+    "junk_blank_marker",
+    "junk_split_shroud",
+    "junk_empty_mount"
+  ],
+  "models": {
+    "haven_crumbpod": {
+      "name": "Crumbpod",
+      "sector": "haven",
+      "rarity": "common",
+      "size": "tiny",
+      "palette": {
+        "a": "#c5a679",
+        "b": "#615447",
+        "g": "#615447",
+        "x": "#615447",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -2.5,
+        -5.5
+      ],
+      "max": [
+        5.5,
+        3.5,
+        5.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_crumbpod.bytes",
+      "sha256": "33b22da70712e5c58d0d29d212fa723a612624a034d760d121c58fc5cbc7276f",
+      "voxels": 212,
+      "triangles": 696,
+      "halo": []
+    },
+    "haven_pillowfin": {
+      "name": "Pillowfin",
+      "sector": "haven",
+      "rarity": "common",
+      "size": "small",
+      "palette": {
+        "a": "#e2cfac",
+        "b": "#a88870",
+        "g": "#a88870",
+        "x": "#a88870",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -2.5,
+        -7.5
+      ],
+      "max": [
+        4.5,
+        2.5,
+        5.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_pillowfin.bytes",
+      "sha256": "c63b8615c7a00beb65d68e97a908d2053935dbf9f2b62fe12e921abd750eb7df",
+      "voxels": 276,
+      "triangles": 732,
+      "halo": []
+    },
+    "haven_buttonwhorl": {
+      "name": "Buttonwhorl",
+      "sector": "haven",
+      "rarity": "common",
+      "size": "tiny",
+      "palette": {
+        "a": "#d9c88b",
+        "b": "#666d79",
+        "g": "#fff1bb",
+        "x": "#666d79",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -0.5,
+        -3.5
+      ],
+      "max": [
+        4.5,
+        3.5,
+        3.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_buttonwhorl.bytes",
+      "sha256": "0470d27760790300cd6dce6dd71b45e2f629defdcbb7eb778319950e26be3243",
+      "voxels": 87,
+      "triangles": 368,
+      "halo": [
+        [
+          -1,
+          1,
+          0,
+          "g"
+        ],
+        [
+          0,
+          1,
+          0,
+          "g"
+        ],
+        [
+          -1,
+          1,
+          -1,
+          "g"
+        ],
+        [
+          -1,
+          1,
+          1,
+          "g"
+        ],
+        [
+          0,
+          1,
+          -1,
+          "g"
+        ],
+        [
+          0,
+          1,
+          1,
+          "g"
+        ],
+        [
+          1,
+          1,
+          -1,
+          "g"
+        ],
+        [
+          1,
+          1,
+          0,
+          "g"
+        ],
+        [
+          1,
+          1,
+          1,
+          "g"
+        ]
+      ]
+    },
+    "haven_peachskip": {
+      "name": "Peachskip",
+      "sector": "haven",
+      "rarity": "common",
+      "size": "small",
+      "palette": {
+        "a": "#dca18a",
+        "b": "#796856",
+        "g": "#796856",
+        "x": "#796856",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -3.5,
+        -6.5
+      ],
+      "max": [
+        5.5,
+        4.5,
+        5.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_peachskip.bytes",
+      "sha256": "27ca32438884850bcd256352261a3ac72f37c269e6c57543952ae847d2366c3a",
+      "voxels": 383,
+      "triangles": 952,
+      "halo": []
+    },
+    "haven_lintbell": {
+      "name": "Lintbell",
+      "sector": "haven",
+      "rarity": "common",
+      "size": "small",
+      "palette": {
+        "a": "#c8c2ba",
+        "b": "#807888",
+        "g": "#807888",
+        "x": "#807888",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -4.5,
+        -4.5
+      ],
+      "max": [
+        4.5,
+        4.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_lintbell.bytes",
+      "sha256": "f205c7912f3fe9c59a72705f9a2dc44b48a7d21a73ba63f31ba3ae8e7b4ead31",
+      "voxels": 216,
+      "triangles": 964,
+      "halo": []
+    },
+    "haven_teacrest": {
+      "name": "Teacrest",
+      "sector": "haven",
+      "rarity": "uncommon",
+      "size": "medium",
+      "palette": {
+        "a": "#c9b17b",
+        "b": "#f1ddae",
+        "g": "#f1ddae",
+        "x": "#f1ddae",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -1.5,
+        -9.5
+      ],
+      "max": [
+        5.5,
+        7.5,
+        6.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_teacrest.bytes",
+      "sha256": "9e2c80fc9d369529c6688472b03614148da29676cf8fb335e6f8a75a49199a59",
+      "voxels": 400,
+      "triangles": 1076,
+      "halo": []
+    },
+    "haven_mittenray": {
+      "name": "Mittenray",
+      "sector": "haven",
+      "rarity": "uncommon",
+      "size": "medium",
+      "palette": {
+        "a": "#a7b19a",
+        "b": "#596451",
+        "g": "#596451",
+        "x": "#596451",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -6.5,
+        -3.5,
+        -9.5
+      ],
+      "max": [
+        6.5,
+        4.5,
+        6.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_mittenray.bytes",
+      "sha256": "5e9be743214adf5f38dedc900494eaa2c49c9a4c1d56be364831ef5178eff2bc",
+      "voxels": 333,
+      "triangles": 1004,
+      "halo": []
+    },
+    "haven_nubbock": {
+      "name": "Nubbock",
+      "sector": "haven",
+      "rarity": "uncommon",
+      "size": "medium",
+      "palette": {
+        "a": "#b9a190",
+        "b": "#6f5c50",
+        "g": "#6f5c50",
+        "x": "#6f5c50",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -3.5,
+        -5.5
+      ],
+      "max": [
+        4.5,
+        5.5,
+        5.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_nubbock.bytes",
+      "sha256": "2600c33fc9c57c4d81c7491d136f6d7b051c6490ad7b5d297c3458ea217b27b7",
+      "voxels": 348,
+      "triangles": 880,
+      "halo": []
+    },
+    "haven_lanternloaf": {
+      "name": "Lanternloaf",
+      "sector": "haven",
+      "rarity": "uncommon",
+      "size": "large",
+      "palette": {
+        "a": "#d9bd73",
+        "b": "#86794f",
+        "g": "#fff0b4",
+        "x": "#fff0b4",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -3.5,
+        -8.5
+      ],
+      "max": [
+        5.5,
+        4.5,
+        9.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_lanternloaf.bytes",
+      "sha256": "5cf51c41dedd58aa7206ac9d08e6cb7f1e4bb43bcf99c23e0bc5e38a6ca27bd5",
+      "voxels": 786,
+      "triangles": 1352,
+      "halo": [
+        [
+          -1,
+          3,
+          -3,
+          "g"
+        ],
+        [
+          0,
+          3,
+          -3,
+          "g"
+        ],
+        [
+          1,
+          3,
+          -3,
+          "g"
+        ],
+        [
+          -1,
+          3,
+          -6,
+          "g"
+        ],
+        [
+          0,
+          4,
+          -6,
+          "g"
+        ],
+        [
+          -1,
+          4,
+          -3,
+          "g"
+        ],
+        [
+          -1,
+          4,
+          0,
+          "g"
+        ],
+        [
+          -1,
+          4,
+          3,
+          "g"
+        ],
+        [
+          -1,
+          3,
+          6,
+          "g"
+        ],
+        [
+          0,
+          4,
+          6,
+          "g"
+        ]
+      ]
+    },
+    "haven_apronwing": {
+      "name": "Apronwing",
+      "sector": "haven",
+      "rarity": "rare",
+      "size": "large",
+      "palette": {
+        "a": "#c2b4cc",
+        "b": "#f0d6b7",
+        "g": "#f0d6b7",
+        "x": "#f0d6b7",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -8.5,
+        -1.5,
+        -11.5
+      ],
+      "max": [
+        8.5,
+        1.5,
+        8.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_apronwing.bytes",
+      "sha256": "13713f8d5cb5beacb17ac108b8ae1194c3bf552d3d32b9bd281d412e82ecdf19",
+      "voxels": 352,
+      "triangles": 1080,
+      "halo": []
+    },
+    "haven_velvetknuckle": {
+      "name": "Velvetknuckle",
+      "sector": "haven",
+      "rarity": "rare",
+      "size": "large",
+      "palette": {
+        "a": "#9c829c",
+        "b": "#dcc9bd",
+        "g": "#dcc9bd",
+        "x": "#dcc9bd",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -3.5,
+        -9.5
+      ],
+      "max": [
+        4.5,
+        4.5,
+        12.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_velvetknuckle.bytes",
+      "sha256": "f2f111b90a02e9bcb2fd6c77aa3735fc77cd402ccf0a43697be03873d15352e8",
+      "voxels": 567,
+      "triangles": 1164,
+      "halo": []
+    },
+    "haven_porchback": {
+      "name": "Porchback",
+      "sector": "haven",
+      "rarity": "legendary",
+      "size": "huge",
+      "palette": {
+        "a": "#bda17a",
+        "b": "#736b58",
+        "g": "#ead59b",
+        "x": "#736b58",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -8.5,
+        -3.5,
+        -13.5
+      ],
+      "max": [
+        8.5,
+        5.5,
+        13.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "haven_porchback.bytes",
+      "sha256": "65e65f02db7df1566200deb9db272469737cd02b2db913d3ccbca60628c3e4f4",
+      "voxels": 1759,
+      "triangles": 3380,
+      "halo": [
+        [
+          -5,
+          5,
+          1,
+          "g"
+        ],
+        [
+          -4,
+          5,
+          -5,
+          "g"
+        ],
+        [
+          -3,
+          5,
+          -6,
+          "g"
+        ],
+        [
+          -1,
+          5,
+          6,
+          "g"
+        ],
+        [
+          0,
+          5,
+          5,
+          "g"
+        ],
+        [
+          1,
+          5,
+          0,
+          "g"
+        ],
+        [
+          3,
+          5,
+          -5,
+          "g"
+        ],
+        [
+          4,
+          5,
+          3,
+          "g"
+        ],
+        [
+          5,
+          5,
+          2,
+          "g"
+        ],
+        [
+          6,
+          5,
+          0,
+          "g"
+        ]
+      ]
+    },
+    "drift_rivetgill": {
+      "name": "Rivetgill",
+      "sector": "drift",
+      "rarity": "common",
+      "size": "small",
+      "palette": {
+        "a": "#8c7566",
+        "b": "#b8a598",
+        "g": "#b8a598",
+        "x": "#b8a598",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -2.5,
+        -1.5,
+        -7.5
+      ],
+      "max": [
+        3.5,
+        1.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_rivetgill.bytes",
+      "sha256": "94632930985914c5aede7c956e13b77d3cd0729ee3d900f410cb87b1610bdc91",
+      "voxels": 120,
+      "triangles": 436,
+      "halo": []
+    },
+    "drift_crookmantle": {
+      "name": "Crookmantle",
+      "sector": "drift",
+      "rarity": "common",
+      "size": "small",
+      "palette": {
+        "a": "#73644f",
+        "b": "#b28b45",
+        "g": "#b28b45",
+        "x": "#b28b45",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -8.5,
+        -4.5
+      ],
+      "max": [
+        5.5,
+        5.5,
+        6.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_crookmantle.bytes",
+      "sha256": "12f9291b7698a766f43d99e72e78a3d654f0f7e55023ad54a7043f8dfd713ae7",
+      "voxels": 264,
+      "triangles": 1496,
+      "halo": [
+        [
+          -4,
+          -1,
+          -1,
+          "g"
+        ],
+        [
+          -3,
+          -1,
+          -3,
+          "g"
+        ],
+        [
+          -3,
+          -1,
+          2,
+          "g"
+        ],
+        [
+          -2,
+          -1,
+          3,
+          "g"
+        ],
+        [
+          -1,
+          -1,
+          3,
+          "g"
+        ],
+        [
+          0,
+          -1,
+          3,
+          "g"
+        ],
+        [
+          1,
+          -1,
+          3,
+          "g"
+        ],
+        [
+          2,
+          -1,
+          2,
+          "g"
+        ],
+        [
+          3,
+          -1,
+          -1,
+          "g"
+        ],
+        [
+          3,
+          0,
+          -3,
+          "g"
+        ],
+        [
+          4,
+          0,
+          -1,
+          "g"
+        ]
+      ]
+    },
+    "drift_sootspindle": {
+      "name": "Sootspindle",
+      "sector": "drift",
+      "rarity": "common",
+      "size": "tiny",
+      "palette": {
+        "a": "#494b50",
+        "b": "#a8a18b",
+        "g": "#a8a18b",
+        "x": "#a8a18b",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -3.5,
+        -2.5,
+        -6.5
+      ],
+      "max": [
+        4.5,
+        4.5,
+        6.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_sootspindle.bytes",
+      "sha256": "58b843ce92fcf96ca7053fc7a5825525f3215e880ce6004d803c2a9ee31c3a48",
+      "voxels": 77,
+      "triangles": 392,
+      "halo": []
+    },
+    "drift_latchling": {
+      "name": "Latchling",
+      "sector": "drift",
+      "rarity": "common",
+      "size": "small",
+      "palette": {
+        "a": "#927c55",
+        "b": "#484d4c",
+        "g": "#484d4c",
+        "x": "#484d4c",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -3.5,
+        -3.5,
+        -4.5
+      ],
+      "max": [
+        3.5,
+        2.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_latchling.bytes",
+      "sha256": "54b20319aa6c05eb764734b8c4fc4d74f238846093d6839b41f8e7873bfbd661",
+      "voxels": 184,
+      "triangles": 580,
+      "halo": []
+    },
+    "drift_tarnishsail": {
+      "name": "Tarnishsail",
+      "sector": "drift",
+      "rarity": "common",
+      "size": "medium",
+      "palette": {
+        "a": "#aaa18a",
+        "b": "#605956",
+        "g": "#605956",
+        "x": "#605956",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -6.5,
+        -0.5,
+        -12.5
+      ],
+      "max": [
+        7.5,
+        2.5,
+        7.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_tarnishsail.bytes",
+      "sha256": "d5bbd8d5d9bad0abeced1041945cabd85df8c8bf39eef81191a6ce56ccf40ca0",
+      "voxels": 143,
+      "triangles": 764,
+      "halo": []
+    },
+    "drift_shimgrazer": {
+      "name": "Shimgrazer",
+      "sector": "drift",
+      "rarity": "uncommon",
+      "size": "medium",
+      "palette": {
+        "a": "#9e826d",
+        "b": "#535b64",
+        "g": "#535b64",
+        "x": "#535b64",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -3.5,
+        -6.5
+      ],
+      "max": [
+        5.5,
+        3.5,
+        11.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_shimgrazer.bytes",
+      "sha256": "09fb82ce37768406e2e3227a7acfc83bdf29faa44966badb76d34cf463c18ed4",
+      "voxels": 345,
+      "triangles": 908,
+      "halo": []
+    },
+    "drift_gasketcoil": {
+      "name": "Gasketcoil",
+      "sector": "drift",
+      "rarity": "uncommon",
+      "size": "medium",
+      "palette": {
+        "a": "#67716b",
+        "b": "#b0a889",
+        "g": "#b0a889",
+        "x": "#b0a889",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -6.5,
+        -2.5,
+        -5.5
+      ],
+      "max": [
+        6.5,
+        2.5,
+        7.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_gasketcoil.bytes",
+      "sha256": "caa6e598e4e648191f457f2922df545746617de763ec6b5a8e906996a2a3f6e5",
+      "voxels": 223,
+      "triangles": 848,
+      "halo": []
+    },
+    "drift_offsetdrum": {
+      "name": "Offsetdrum",
+      "sector": "drift",
+      "rarity": "uncommon",
+      "size": "large",
+      "palette": {
+        "a": "#80624c",
+        "b": "#4c4f57",
+        "g": "#c09850",
+        "x": "#c09850",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -8.5,
+        -4.5,
+        -9.5
+      ],
+      "max": [
+        7.5,
+        4.5,
+        9.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_offsetdrum.bytes",
+      "sha256": "1648adbb170fd11ac53ebce7f917dc05ba2726441718ffd9d6aee65f4ad0b39a",
+      "voxels": 558,
+      "triangles": 1304,
+      "halo": [
+        [
+          -6,
+          0,
+          -6,
+          "g"
+        ],
+        [
+          -6,
+          0,
+          -5,
+          "g"
+        ],
+        [
+          -6,
+          0,
+          -4,
+          "g"
+        ],
+        [
+          -6,
+          0,
+          -3,
+          "g"
+        ],
+        [
+          -5,
+          0,
+          -6,
+          "g"
+        ],
+        [
+          -5,
+          0,
+          -5,
+          "g"
+        ],
+        [
+          -5,
+          0,
+          -4,
+          "g"
+        ],
+        [
+          -5,
+          0,
+          -3,
+          "g"
+        ]
+      ]
+    },
+    "drift_chimneyfrond": {
+      "name": "Chimneyfrond",
+      "sector": "drift",
+      "rarity": "uncommon",
+      "size": "large",
+      "palette": {
+        "a": "#6e776b",
+        "b": "#a3a38a",
+        "g": "#a3a38a",
+        "x": "#a3a38a",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -7.5,
+        -6.5,
+        -2.5
+      ],
+      "max": [
+        7.5,
+        8.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_chimneyfrond.bytes",
+      "sha256": "80257add0179274155431aaffb0d9f355e9cc86f53d07155bd91dcd3395bbfa3",
+      "voxels": 535,
+      "triangles": 1564,
+      "halo": []
+    },
+    "drift_mottlefork": {
+      "name": "Mottlefork",
+      "sector": "drift",
+      "rarity": "rare",
+      "size": "large",
+      "palette": {
+        "a": "#8f8b70",
+        "b": "#555261",
+        "g": "#555261",
+        "x": "#555261",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -3.5,
+        -10.5
+      ],
+      "max": [
+        4.5,
+        2.5,
+        12.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_mottlefork.bytes",
+      "sha256": "7b8166ef3d3de71161dc95aa7dceb4a1d7a6fa7b3b95469ac2fa14883adb8a39",
+      "voxels": 396,
+      "triangles": 1148,
+      "halo": []
+    },
+    "drift_pleatstalker": {
+      "name": "Pleatstalker",
+      "sector": "drift",
+      "rarity": "rare",
+      "size": "large",
+      "palette": {
+        "a": "#8d786b",
+        "b": "#beb49c",
+        "g": "#beb49c",
+        "x": "#beb49c",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -3.5,
+        -9.5
+      ],
+      "max": [
+        5.5,
+        4.5,
+        8.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "drift_pleatstalker.bytes",
+      "sha256": "18d90fd518c034af9e4a6bc00395886d65821d290ef80417d8c932b71bb40f43",
+      "voxels": 373,
+      "triangles": 1744,
+      "halo": []
+    },
+    "drift_keelwander": {
+      "name": "Keelwander",
+      "sector": "drift",
+      "rarity": "legendary",
+      "size": "huge",
+      "palette": {
+        "a": "#5b6265",
+        "b": "#94775b",
+        "g": "#b39663",
+        "x": "#94775b",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -4.5,
+        -13.5
+      ],
+      "max": [
+        5.5,
+        8.5,
+        12.5
+      ],
+      "direction": [
+        1,
+        0.35,
+        0.45
+      ],
+      "asset": "drift_keelwander.bytes",
+      "sha256": "dd94b062409e88942407d77b0b68c9a3bc0c4102966310446cacdfe747102616",
+      "voxels": 401,
+      "triangles": 1528,
+      "halo": [
+        [
+          0,
+          3,
+          -13,
+          "g"
+        ],
+        [
+          0,
+          0,
+          -11,
+          "g"
+        ],
+        [
+          0,
+          -2,
+          -8,
+          "g"
+        ],
+        [
+          0,
+          -4,
+          -4,
+          "g"
+        ],
+        [
+          0,
+          -4,
+          -1,
+          "g"
+        ],
+        [
+          0,
+          -3,
+          3,
+          "g"
+        ],
+        [
+          0,
+          -3,
+          7,
+          "g"
+        ],
+        [
+          0,
+          -1,
+          10,
+          "g"
+        ],
+        [
+          0,
+          2,
+          12,
+          "g"
+        ]
+      ]
+    },
+    "rim_hushkite": {
+      "name": "Hushkite",
+      "sector": "rim",
+      "rarity": "common",
+      "size": "small",
+      "palette": {
+        "a": "#30323e",
+        "b": "#8a5cff",
+        "g": "#8a5cff",
+        "x": "#8a5cff",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#d9ccff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -6.5,
+        -1.5,
+        -20.5
+      ],
+      "max": [
+        6.5,
+        3.5,
+        9.5
+      ],
+      "direction": [
+        0.55,
+        1.2,
+        0.8
+      ],
+      "asset": "rim_hushkite.bytes",
+      "sha256": "e0956356e9e634fb1f5193cdc038eb56c77c8e15073225fcc4d3d35f33499da9",
+      "voxels": 137,
+      "triangles": 788,
+      "halo": [
+        [
+          0,
+          0,
+          9,
+          "g"
+        ],
+        [
+          0,
+          0,
+          8,
+          "g"
+        ],
+        [
+          6,
+          0,
+          -5,
+          "g"
+        ],
+        [
+          -6,
+          0,
+          -5,
+          "g"
+        ],
+        [
+          -5,
+          0,
+          -5,
+          "g"
+        ],
+        [
+          5,
+          0,
+          -5,
+          "g"
+        ],
+        [
+          5,
+          2,
+          -4,
+          "w"
+        ],
+        [
+          1,
+          1,
+          -19,
+          "g"
+        ]
+      ]
+    },
+    "rim_rednotch": {
+      "name": "Rednotch",
+      "sector": "rim",
+      "rarity": "common",
+      "size": "tiny",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#a13344",
+        "x": "#4e4550",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#ffe9ea",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -1.5,
+        -3.5
+      ],
+      "max": [
+        4.5,
+        1.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_rednotch.bytes",
+      "sha256": "383c3724eadd5b9858c2b4fa2fb399e58cb4261123248ccaa906461ab8e13645",
+      "voxels": 66,
+      "triangles": 372,
+      "halo": [
+        [
+          -4,
+          1,
+          -1,
+          "g"
+        ],
+        [
+          -3,
+          1,
+          0,
+          "g"
+        ],
+        [
+          -2,
+          1,
+          1,
+          "g"
+        ],
+        [
+          -1,
+          1,
+          2,
+          "g"
+        ],
+        [
+          0,
+          0,
+          4,
+          "w"
+        ],
+        [
+          0,
+          1,
+          4,
+          "g"
+        ],
+        [
+          1,
+          1,
+          3,
+          "g"
+        ],
+        [
+          2,
+          1,
+          2,
+          "g"
+        ],
+        [
+          3,
+          1,
+          1,
+          "g"
+        ],
+        [
+          4,
+          1,
+          0,
+          "g"
+        ]
+      ]
+    },
+    "rim_veilcomb": {
+      "name": "Veilcomb",
+      "sector": "rim",
+      "rarity": "common",
+      "size": "small",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#8a5cff",
+        "x": "#4b415e",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#d9ccff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -0.5,
+        -5.5
+      ],
+      "max": [
+        4.5,
+        2.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_veilcomb.bytes",
+      "sha256": "e0031981a9b22c5cb66c3a605eeafca05656a0d400dbe8d6e0e315d520ffc28d",
+      "voxels": 118,
+      "triangles": 656,
+      "halo": [
+        [
+          -4,
+          1,
+          -5,
+          "g"
+        ],
+        [
+          -2,
+          1,
+          -5,
+          "g"
+        ],
+        [
+          0,
+          1,
+          -5,
+          "g"
+        ],
+        [
+          2,
+          1,
+          -5,
+          "g"
+        ],
+        [
+          4,
+          1,
+          -5,
+          "g"
+        ],
+        [
+          -2,
+          2,
+          4,
+          "w"
+        ],
+        [
+          2,
+          2,
+          4,
+          "w"
+        ]
+      ]
+    },
+    "rim_siltprism": {
+      "name": "Siltprism",
+      "sector": "rim",
+      "rarity": "common",
+      "size": "medium",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#a13344",
+        "x": "#a13344",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#ffe9ea",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -6.5,
+        -4.5
+      ],
+      "max": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_siltprism.bytes",
+      "sha256": "6d580a533d5152fcb96dcb2c3f9eac5c39c9c1c806975ee9b58fe0a7e0209a19",
+      "voxels": 472,
+      "triangles": 1084,
+      "halo": [
+        [
+          -4,
+          -5,
+          -4,
+          "g"
+        ],
+        [
+          -4,
+          -2,
+          -4,
+          "g"
+        ],
+        [
+          -4,
+          1,
+          -4,
+          "g"
+        ],
+        [
+          -4,
+          4,
+          -4,
+          "g"
+        ],
+        [
+          0,
+          -4,
+          4,
+          "g"
+        ],
+        [
+          0,
+          -1,
+          4,
+          "g"
+        ],
+        [
+          0,
+          2,
+          4,
+          "g"
+        ],
+        [
+          0,
+          5,
+          4,
+          "g"
+        ],
+        [
+          4,
+          -3,
+          -4,
+          "g"
+        ],
+        [
+          4,
+          0,
+          -4,
+          "g"
+        ],
+        [
+          4,
+          3,
+          -4,
+          "g"
+        ],
+        [
+          0,
+          1,
+          5,
+          "w"
+        ]
+      ]
+    },
+    "rim_palesocket": {
+      "name": "Palesocket",
+      "sector": "rim",
+      "rarity": "common",
+      "size": "small",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#8a5cff",
+        "x": "#8a5cff",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#d9ccff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -6.5,
+        -2.5,
+        -4.5
+      ],
+      "max": [
+        6.5,
+        2.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        1.3,
+        1
+      ],
+      "asset": "rim_palesocket.bytes",
+      "sha256": "55376aa5fde192ee04a377d99407c58be2586d052b1ef26f86ab258470599768",
+      "voxels": 226,
+      "triangles": 1012,
+      "halo": [
+        [
+          -4,
+          2,
+          -4,
+          "g"
+        ],
+        [
+          -4,
+          2,
+          0,
+          "g"
+        ],
+        [
+          -4,
+          2,
+          4,
+          "g"
+        ],
+        [
+          4,
+          2,
+          -1,
+          "g"
+        ],
+        [
+          4,
+          2,
+          3,
+          "g"
+        ],
+        [
+          -1,
+          2,
+          -4,
+          "g"
+        ],
+        [
+          3,
+          2,
+          -4,
+          "g"
+        ],
+        [
+          0,
+          2,
+          4,
+          "g"
+        ],
+        [
+          -3,
+          1,
+          0,
+          "g"
+        ],
+        [
+          0,
+          -1,
+          0,
+          "w"
+        ]
+      ]
+    },
+    "rim_foldmorrow": {
+      "name": "Foldmorrow",
+      "sector": "rim",
+      "rarity": "uncommon",
+      "size": "medium",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#a13344",
+        "x": "#8a1f2b",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#ffe9ea",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -2.5,
+        -8.5
+      ],
+      "max": [
+        5.5,
+        1.5,
+        7.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_foldmorrow.bytes",
+      "sha256": "ee99b9dfb577c1a19c79cfaa4ee2d038610c3085970b8f4ddc79e0056c28e52f",
+      "voxels": 183,
+      "triangles": 964,
+      "halo": [
+        [
+          -5,
+          0,
+          -3,
+          "g"
+        ],
+        [
+          -2,
+          0,
+          -3,
+          "g"
+        ],
+        [
+          1,
+          0,
+          -3,
+          "g"
+        ],
+        [
+          4,
+          0,
+          -3,
+          "g"
+        ],
+        [
+          -4,
+          0,
+          1,
+          "g"
+        ],
+        [
+          -1,
+          0,
+          1,
+          "g"
+        ],
+        [
+          2,
+          0,
+          1,
+          "g"
+        ],
+        [
+          5,
+          0,
+          1,
+          "g"
+        ],
+        [
+          -3,
+          0,
+          5,
+          "g"
+        ],
+        [
+          0,
+          0,
+          5,
+          "g"
+        ],
+        [
+          3,
+          0,
+          5,
+          "g"
+        ],
+        [
+          -2,
+          -2,
+          4,
+          "w"
+        ]
+      ]
+    },
+    "rim_needlechoir": {
+      "name": "Needlechoir",
+      "sector": "rim",
+      "rarity": "uncommon",
+      "size": "medium",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#8a5cff",
+        "x": "#797187",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#d9ccff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -6.5,
+        -5.5,
+        -7.5
+      ],
+      "max": [
+        8.5,
+        7.5,
+        9.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_needlechoir.bytes",
+      "sha256": "4f5af2e5a23baef2ed40e46a7e5be259f15b8e0612b090c51a5cf5f8a1aa6c11",
+      "voxels": 157,
+      "triangles": 556,
+      "halo": [
+        [
+          8,
+          0,
+          0,
+          "g"
+        ],
+        [
+          -6,
+          0,
+          0,
+          "g"
+        ],
+        [
+          0,
+          7,
+          0,
+          "g"
+        ],
+        [
+          0,
+          -5,
+          0,
+          "g"
+        ],
+        [
+          0,
+          0,
+          9,
+          "g"
+        ],
+        [
+          0,
+          0,
+          -7,
+          "g"
+        ],
+        [
+          -1,
+          1,
+          3,
+          "w"
+        ],
+        [
+          1,
+          1,
+          3,
+          "w"
+        ]
+      ]
+    },
+    "rim_umberscreen": {
+      "name": "Umberscreen",
+      "sector": "rim",
+      "rarity": "uncommon",
+      "size": "large",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#a13344",
+        "x": "#8a1f2b",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#ffe9ea",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -7.5,
+        -5.5,
+        -1.5
+      ],
+      "max": [
+        7.5,
+        7.5,
+        2.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_umberscreen.bytes",
+      "sha256": "f889727bffd821c4ffcba040cc6756b58629d820b90533c25fc62d0b50e2fc03",
+      "voxels": 113,
+      "triangles": 796,
+      "halo": [
+        [
+          -1,
+          -5,
+          -1,
+          "g"
+        ],
+        [
+          -1,
+          -4,
+          -1,
+          "g"
+        ],
+        [
+          -1,
+          -3,
+          -1,
+          "g"
+        ],
+        [
+          0,
+          -5,
+          0,
+          "g"
+        ],
+        [
+          0,
+          -4,
+          0,
+          "g"
+        ],
+        [
+          0,
+          -3,
+          1,
+          "g"
+        ],
+        [
+          1,
+          -5,
+          1,
+          "g"
+        ],
+        [
+          1,
+          -4,
+          1,
+          "g"
+        ],
+        [
+          -1,
+          -3,
+          2,
+          "w"
+        ]
+      ]
+    },
+    "rim_hollowbead": {
+      "name": "Hollowbead",
+      "sector": "rim",
+      "rarity": "uncommon",
+      "size": "medium",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#8a5cff",
+        "x": "#474254",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#d9ccff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -3.5,
+        -2.5,
+        -10.5
+      ],
+      "max": [
+        3.5,
+        2.5,
+        10.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_hollowbead.bytes",
+      "sha256": "5a8fafb8f85382744b9983cbb400b8a878db3198ef7bf4ccde1a4522f4137505",
+      "voxels": 406,
+      "triangles": 1056,
+      "halo": [
+        [
+          0,
+          0,
+          -4,
+          "g"
+        ],
+        [
+          0,
+          0,
+          8,
+          "g"
+        ],
+        [
+          -1,
+          1,
+          -4,
+          "g"
+        ],
+        [
+          1,
+          0,
+          -4,
+          "g"
+        ],
+        [
+          -1,
+          0,
+          2,
+          "g"
+        ],
+        [
+          0,
+          1,
+          2,
+          "g"
+        ],
+        [
+          1,
+          1,
+          2,
+          "g"
+        ],
+        [
+          -1,
+          1,
+          8,
+          "g"
+        ],
+        [
+          1,
+          0,
+          8,
+          "g"
+        ],
+        [
+          0,
+          2,
+          3,
+          "w"
+        ]
+      ]
+    },
+    "rim_stillcairn": {
+      "name": "Stillcairn",
+      "sector": "rim",
+      "rarity": "rare",
+      "size": "large",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#a13344",
+        "x": "#8a1f2b",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#ffe9ea",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -4.5,
+        -4.5
+      ],
+      "max": [
+        7.5,
+        13.5,
+        5.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_stillcairn.bytes",
+      "sha256": "d71abbdad6f3f94b0c274a682c6e74e441edd23f0e07d29e3df0e09a5bed2a44",
+      "voxels": 1152,
+      "triangles": 1584,
+      "halo": [
+        [
+          -4,
+          0,
+          -4,
+          "g"
+        ],
+        [
+          1,
+          0,
+          -1,
+          "g"
+        ],
+        [
+          -3,
+          2,
+          2,
+          "g"
+        ],
+        [
+          3,
+          2,
+          -4,
+          "g"
+        ],
+        [
+          0,
+          4,
+          -1,
+          "g"
+        ],
+        [
+          5,
+          4,
+          2,
+          "g"
+        ],
+        [
+          2,
+          6,
+          -4,
+          "g"
+        ],
+        [
+          -1,
+          8,
+          -1,
+          "g"
+        ],
+        [
+          4,
+          8,
+          2,
+          "g"
+        ],
+        [
+          1,
+          10,
+          -4,
+          "g"
+        ],
+        [
+          6,
+          10,
+          -1,
+          "g"
+        ],
+        [
+          3,
+          12,
+          2,
+          "g"
+        ]
+      ]
+    },
+    "rim_vesperglass": {
+      "name": "Vesperglass",
+      "sector": "rim",
+      "rarity": "rare",
+      "size": "large",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#8a5cff",
+        "x": "#8a5cff",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#d9ccff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -6.5,
+        -8.5,
+        -4.5
+      ],
+      "max": [
+        6.5,
+        7.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_vesperglass.bytes",
+      "sha256": "1d0c7bf3228759a32d1ee70bacc5f8eb19d9c928c6c68deb1b8ffc12d4d060cb",
+      "voxels": 566,
+      "triangles": 1934,
+      "halo": [
+        [
+          -4,
+          -7,
+          -4,
+          "g"
+        ],
+        [
+          -4,
+          7,
+          -3,
+          "g"
+        ],
+        [
+          -3,
+          -6,
+          -3,
+          "g"
+        ],
+        [
+          -2,
+          -7,
+          -4,
+          "g"
+        ],
+        [
+          -1,
+          -3,
+          -1,
+          "g"
+        ],
+        [
+          -1,
+          2,
+          -1,
+          "g"
+        ],
+        [
+          1,
+          -7,
+          -4,
+          "g"
+        ],
+        [
+          1,
+          1,
+          -1,
+          "g"
+        ],
+        [
+          2,
+          -4,
+          -2,
+          "g"
+        ],
+        [
+          3,
+          -5,
+          -3,
+          "g"
+        ],
+        [
+          4,
+          -7,
+          -2,
+          "g"
+        ],
+        [
+          4,
+          7,
+          -1,
+          "g"
+        ]
+      ]
+    },
+    "rim_farwake": {
+      "name": "Farwake",
+      "sector": "rim",
+      "rarity": "legendary",
+      "size": "huge",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#8a5cff",
+        "x": "#8a1f2b",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#ffe9ea",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -8.5,
+        -13.5
+      ],
+      "max": [
+        5.5,
+        7.5,
+        13.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "rim_farwake.bytes",
+      "sha256": "5d148ba22bb3b83bf5a28c40de66b2f8d8978b028a9f900d2bedd17005ef7b89",
+      "voxels": 1249,
+      "triangles": 3412,
+      "halo": [
+        [
+          -4,
+          0,
+          -13,
+          "x"
+        ],
+        [
+          -4,
+          1,
+          3,
+          "x"
+        ],
+        [
+          -4,
+          3,
+          -9,
+          "x"
+        ],
+        [
+          -4,
+          4,
+          7,
+          "x"
+        ],
+        [
+          -2,
+          5,
+          -5,
+          "x"
+        ],
+        [
+          -1,
+          5,
+          11,
+          "x"
+        ],
+        [
+          1,
+          5,
+          -1,
+          "x"
+        ],
+        [
+          3,
+          5,
+          -13,
+          "x"
+        ],
+        [
+          4,
+          0,
+          3,
+          "x"
+        ],
+        [
+          4,
+          2,
+          -9,
+          "x"
+        ],
+        [
+          4,
+          3,
+          7,
+          "x"
+        ],
+        [
+          5,
+          -7,
+          -4,
+          "g"
+        ]
+      ]
+    },
+    "junk_cargo_tab": {
+      "name": "Cargo Tab",
+      "sector": "haven",
+      "rarity": "junk",
+      "size": "tiny",
+      "palette": {
+        "a": "#d7c9a5",
+        "b": "#68635a",
+        "g": "#68635a",
+        "x": "#68635a",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -3.5,
+        -0.5,
+        -3.5
+      ],
+      "max": [
+        3.5,
+        1.5,
+        3.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "junk_cargo_tab.bytes",
+      "sha256": "b2fcf500623b64fbb1452967f46944c10fdaad0376451f2241ab68abf1f35826",
+      "voxels": 55,
+      "triangles": 264,
+      "halo": []
+    },
+    "junk_bent_clip": {
+      "name": "Bent Clip",
+      "sector": "haven",
+      "rarity": "junk",
+      "size": "tiny",
+      "palette": {
+        "a": "#96918b",
+        "b": "#655e56",
+        "g": "#655e56",
+        "x": "#655e56",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -2.5,
+        -0.5,
+        -3.5
+      ],
+      "max": [
+        2.5,
+        2.5,
+        3.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "junk_bent_clip.bytes",
+      "sha256": "2aa8c53f71eeb345eb61d35eb6cc6a9cae5b07e49da0d156a621f95529b43b8a",
+      "voxels": 17,
+      "triangles": 140,
+      "halo": []
+    },
+    "junk_packing_block": {
+      "name": "Packing Block",
+      "sector": "haven",
+      "rarity": "junk",
+      "size": "small",
+      "palette": {
+        "a": "#d6c9b0",
+        "b": "#8d7967",
+        "g": "#8d7967",
+        "x": "#8d7967",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#fbf6ea",
+        "p": "#1d1a18",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -3.5,
+        -3.5,
+        -3.5
+      ],
+      "max": [
+        3.5,
+        3.5,
+        3.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "junk_packing_block.bytes",
+      "sha256": "70aa5e6a69fb9d5ffb6163eac95c5db52c8e43517193183b608794c2952df2ca",
+      "voxels": 340,
+      "triangles": 612,
+      "halo": []
+    },
+    "junk_blind_gauge": {
+      "name": "Blind Gauge",
+      "sector": "drift",
+      "rarity": "junk",
+      "size": "small",
+      "palette": {
+        "a": "#726a5d",
+        "b": "#282e32",
+        "g": "#282e32",
+        "x": "#282e32",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -3.5,
+        -1.5,
+        -3.5
+      ],
+      "max": [
+        3.5,
+        3.5,
+        3.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "junk_blind_gauge.bytes",
+      "sha256": "a653ea8f97e0feb99ea0ef6ff792120af984c58ec5bf81bd331c9f157c29371b",
+      "voxels": 177,
+      "triangles": 428,
+      "halo": []
+    },
+    "junk_frayed_sleeve": {
+      "name": "Frayed Sleeve",
+      "sector": "drift",
+      "rarity": "junk",
+      "size": "small",
+      "palette": {
+        "a": "#8b7767",
+        "b": "#49484d",
+        "g": "#49484d",
+        "x": "#49484d",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -3.5,
+        -3.5,
+        -4.5
+      ],
+      "max": [
+        3.5,
+        3.5,
+        7.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "junk_frayed_sleeve.bytes",
+      "sha256": "b410a5dbac0d3da83cec15949a3708d4ebe7341ca0b3dca80bc2ad15d30ba689",
+      "voxels": 182,
+      "triangles": 880,
+      "halo": []
+    },
+    "junk_loose_spacer": {
+      "name": "Loose Spacer",
+      "sector": "drift",
+      "rarity": "junk",
+      "size": "tiny",
+      "palette": {
+        "a": "#9e7458",
+        "b": "#626166",
+        "g": "#626166",
+        "x": "#626166",
+        "t": "#716882",
+        "k": "#2a2622",
+        "e": "#e6e2cf",
+        "p": "#2a2724",
+        "w": "#e8e4ff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -4.5,
+        -0.5,
+        -4.5
+      ],
+      "max": [
+        4.5,
+        1.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "junk_loose_spacer.bytes",
+      "sha256": "e058a5f7f57ad52d2d6770ce6ca45fe3811cade37ddb8028b52c5512e09bb8df",
+      "voxels": 130,
+      "triangles": 468,
+      "halo": []
+    },
+    "junk_blank_marker": {
+      "name": "Blank Marker",
+      "sector": "rim",
+      "rarity": "junk",
+      "size": "small",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#8a5cff",
+        "x": "#8a5cff",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#d9ccff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -3.5,
+        -0.5,
+        -4.5
+      ],
+      "max": [
+        3.5,
+        1.5,
+        4.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "junk_blank_marker.bytes",
+      "sha256": "30ccb536579093c36b9930923e0d2b8c8d5a419e8859bb05b94c10f67bd1ea9d",
+      "voxels": 66,
+      "triangles": 332,
+      "halo": [
+        [
+          -3,
+          0,
+          -4,
+          "g"
+        ],
+        [
+          3,
+          0,
+          4,
+          "g"
+        ]
+      ]
+    },
+    "junk_split_shroud": {
+      "name": "Split Shroud",
+      "sector": "rim",
+      "rarity": "junk",
+      "size": "medium",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#8a5cff",
+        "x": "#4b4751",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#ffe9ea",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -5.5,
+        -1.5,
+        -5.5
+      ],
+      "max": [
+        5.5,
+        1.5,
+        5.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "junk_split_shroud.bytes",
+      "sha256": "1b3f12b505855a4c0ee87dfcf6d917b881dc7fd4bcda703d9313121aa0004dd9",
+      "voxels": 110,
+      "triangles": 756,
+      "halo": []
+    },
+    "junk_empty_mount": {
+      "name": "Empty Mount",
+      "sector": "rim",
+      "rarity": "junk",
+      "size": "small",
+      "palette": {
+        "a": "#292a36",
+        "b": "#39333f",
+        "g": "#8a5cff",
+        "x": "#8a5cff",
+        "t": "#716882",
+        "k": "#151419",
+        "e": "#d6d0e6",
+        "p": "#1d1a18",
+        "w": "#d9ccff",
+        "r": "#e9a48e"
+      },
+      "min": [
+        -3.5,
+        -0.5,
+        -3.5
+      ],
+      "max": [
+        3.5,
+        3.5,
+        3.5
+      ],
+      "direction": [
+        0.85,
+        0.5,
+        1
+      ],
+      "asset": "junk_empty_mount.bytes",
+      "sha256": "2cca6657863a80c0119d8821b109419eefa3b303e3d3dcd4e6048bcb0f882449",
+      "voxels": 70,
+      "triangles": 372,
+      "halo": [
+        [
+          0,
+          1,
+          0,
+          "g"
+        ]
+      ]
+    }
+  }
+}

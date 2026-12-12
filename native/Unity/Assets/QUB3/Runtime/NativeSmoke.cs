@@ -16,6 +16,12 @@ namespace Qub3.UnityClient
         Keyboard keyboard;
         Gamepad pad;
         bool PadMode => Array.IndexOf(Environment.GetCommandLineArgs(), "--native-pad-smoke") >= 0;
+        bool CockpitSoak =>
+            Array.IndexOf(Environment.GetCommandLineArgs(), "--native-cockpit-soak") >= 0;
+        bool CockpitMode =>
+            Array.IndexOf(Environment.GetCommandLineArgs(), "--native-cockpit-smoke") >= 0
+            || CockpitSoak;
+        bool cockpitToggled;
         bool padThrottle,
             padPitch,
             padLiftUp,
@@ -62,7 +68,7 @@ namespace Qub3.UnityClient
             if (complete)
                 return;
             double now = Time.realtimeSinceStartupAsDouble;
-            if (now - started > 90)
+            if (now - started > (CockpitSoak ? 400 : 90))
             {
                 Finish(false, "timed out");
                 return;
@@ -123,6 +129,11 @@ namespace Qub3.UnityClient
                     state = state.WithButton(GamepadButton.West);
                 InputSystem.QueueStateEvent(pad, state);
             }
+            else if (CockpitMode && !cockpitToggled)
+            {
+                cockpitToggled = true;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.V));
+            }
             else if (t < 3)
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
             else if (t < 5)
@@ -160,7 +171,7 @@ namespace Qub3.UnityClient
                     }.ToString()
                 );
             }
-            if (t > 7 && !reconnecting)
+            if (t > (CockpitSoak ? 307 : 7) && !reconnecting)
             {
                 reconnecting = true;
                 game.Reconnect();
@@ -231,6 +242,12 @@ namespace Qub3.UnityClient
                     ["elapsedSeconds"] = Time.realtimeSinceStartupAsDouble - started,
                     ["physicalInputTested"] = false,
                     ["renderingErrors"] = renderErrors,
+                    ["cockpitMode"] = CockpitMode,
+                    ["cockpitSoakRequestedSeconds"] = CockpitSoak ? 300 : 0,
+                    ["cockpitVisible"] = app.View.Cockpit,
+                    ["nativeSignup"] =
+                        Array.IndexOf(Environment.GetCommandLineArgs(), "--native-signup-smoke")
+                        >= 0,
                 }.ToString()
             );
             Debug.Log("QUB3 native player smoke " + (ok ? "PASS" : "FAIL") + ": " + reason);

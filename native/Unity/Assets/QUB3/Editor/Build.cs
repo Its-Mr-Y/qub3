@@ -30,6 +30,7 @@ namespace Qub3.UnityClient.Editor
         static void Run(BuildTarget target, string relative)
         {
             VisualChecks.Run();
+            CockpitChecks.Run();
             // No web view, Electron, browser runtime or hosted game page is included.
             PlayerSettings.companyName = "QUB3";
             PlayerSettings.productName = "QUB3 Native Preview";
@@ -81,6 +82,12 @@ namespace Qub3.UnityClient.Editor
                     "QUB3/OriginalVertexLit",
                     "QUB3/OriginalVertexGlow",
                     "QUB3/OriginalSky",
+                    "QUB3/OriginalCockpit",
+                    "QUB3/CockpitFlat",
+                    "QUB3/CreatureLit",
+                    "QUB3/CreatureGlow",
+                    "QUB3/CreatureTransparent",
+                    "QUB3/CreatureHalo",
                 }
             )
             {
@@ -124,6 +131,12 @@ namespace Qub3.UnityClient.Editor
                     "QUB3/OriginalVertexLit",
                     "QUB3/OriginalVertexGlow",
                     "QUB3/OriginalSky",
+                    "QUB3/OriginalCockpit",
+                    "QUB3/CockpitFlat",
+                    "QUB3/CreatureLit",
+                    "QUB3/CreatureGlow",
+                    "QUB3/CreatureTransparent",
+                    "QUB3/CreatureHalo",
                 }
             )
             foreach (var message in ShaderUtil.GetShaderMessages(Shader.Find(name)))

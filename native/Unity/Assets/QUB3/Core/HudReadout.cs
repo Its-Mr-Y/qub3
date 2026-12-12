@@ -1,0 +1,111 @@
+using System;
+using System.Globalization;
+using Newtonsoft.Json.Linq;
+
+namespace Qub3.Native
+{
+    // Flight display only. No command generation, guessed inventory, or derived server outcomes.
+    public sealed class HudReadout
+    {
+        public string Shield,
+            Hull,
+            Boost,
+            Speed,
+            Throttle,
+            Cargo,
+            CargoState,
+            Navigation,
+            Engine,
+            Gear;
+        public double ShieldFill,
+            HullFill,
+            BoostFill,
+            CargoFill,
+            Heading;
+        public bool CargoAvailable,
+            Hub,
+            LowHull;
+        public const string Unavailable = "Unavailable";
+
+        public static double Fill(double value, double max) =>
+            max > 0 && !double.IsNaN(value) && !double.IsNaN(max)
+                ? Math.Max(0, Math.Min(1, value / max))
+                : 0;
+
+        // Source forward is local -Z (shared.js + native MathD), 0 = north (-Z), 90 = east (+X).
+        public static double HeadingDegrees(Q4 orientation)
+        {
+            V3 f = orientation.Rotate(new V3(0, 0, -1));
+            return (Math.Atan2(f.X, -f.Z) * 180 / Math.PI + 360) % 360;
+        }
+
+        static string Round(double n) => Math.Floor(n + .5).ToString(CultureInfo.InvariantCulture);
+
+        public static HudReadout From(Game game)
+        {
+            if (game == null || !game.Playing)
+                return null;
+            FlightState s = game.Predictor.State;
+            game.Ships.TryGetValue(game.You, out RemoteShip local);
+            double hpMax = local != null ? local.HpMax : 0;
+            double shieldMax = local != null ? local.ShieldMax : 0;
+            var r = new HudReadout
+            {
+                Hull =
+                    hpMax > 0
+                        ? Math.Max(0, game.Hp).ToString(CultureInfo.InvariantCulture)
+                        : Unavailable,
+                Shield = shieldMax > 0 ? Round(game.Shield) : Unavailable,
+                HullFill = Fill(game.Hp, hpMax),
+                ShieldFill = Fill(game.Shield, shieldMax),
+                LowHull = hpMax > 0 && game.Hp / hpMax < .3,
+                Hub = s.Hub,
+                Boost =
+                    s.Hub ? "∞"
+                    : s.Cooldown > 0
+                        ? s.Cooldown.ToString("0.0", CultureInfo.InvariantCulture) + "s"
+                    : Round(s.Energy * 100) + "%",
+                BoostFill = Fill(s.Energy, 1),
+                Speed = Round(s.Velocity.Length),
+                Throttle = "throttle " + Round(s.Throttle * 100) + "%",
+                Heading = HeadingDegrees(s.Rotation),
+                Engine = s.EngineOff ? "ENGINES OFF · Y to restart" : "ENGINES ON",
+                Gear =
+                    !game.DockingSupported ? "GEAR UNAVAILABLE · server protocol 1.0"
+                    : game.Docked ? "DOCKED · SERVER CONFIRMED"
+                    : s.Parked ? "SECURING · waiting for server"
+                    : s.GearDown ? "GEAR DOWN · level over ring, below 12 m/s"
+                    : "GEAR UP · N / View+D-pad down to deploy",
+                Navigation = s.Hub
+                    ? (game.World.Ready ? "HUB RING" : "HUB · waiting for world")
+                    : "SECTOR · navigation unavailable",
+                Cargo = Unavailable,
+                CargoState = "Hold unavailable",
+            };
+            // Welcome and cg/prof are server-owned. Missing used/cap remains unavailable;
+            // no summing a possibly stale client cargo list or computing a speculative capacity.
+            JObject profile = game.Station.Profile;
+            if (
+                profile?["used"]?.Type == JTokenType.Integer
+                && profile["cap"]?.Type == JTokenType.Integer
+            )
+            {
+                long used = (long)profile["used"],
+                    cap = (long)profile["cap"];
+                if (used >= 0 && cap > 0)
+                {
+                    r.CargoAvailable = true;
+                    r.Cargo =
+                        "Cargo "
+                        + used.ToString(CultureInfo.InvariantCulture)
+                        + "/"
+                        + cap.ToString(CultureInfo.InvariantCulture)
+                        + (used >= cap ? " · full, head to the station" : "");
+                    r.CargoFill = Fill(used, cap);
+                    r.CargoState = used == 0 ? "Hold empty" : "Hold aboard · server-owned";
+                }
+            }
+            return r;
+        }
+    }
+}

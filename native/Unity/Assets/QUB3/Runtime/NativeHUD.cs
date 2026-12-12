@@ -1,0 +1,310 @@
+using System;
+using Qub3.Native;
+using UnityEngine;
+
+namespace Qub3.UnityClient
+{
+    // Native equivalent of _head.html .status/.abil, _partB.js hudDOM/drawHUD.
+    // Pure readout conversion is in Core/HudReadout.cs. IMGUI draws no player controls.
+    public sealed class NativeHUD : MonoBehaviour
+    {
+        NativeApp app;
+        HudReadout cached;
+        Game cachedGame;
+        float nextReadout;
+
+        void Update()
+        {
+            if (app == null || app.IsOverlayOpen)
+            {
+                cached = null;
+                cachedGame = null;
+                return;
+            }
+            if (cachedGame != app.CurrentGame || Time.unscaledTime >= nextReadout)
+            {
+                cachedGame = app.CurrentGame;
+                cached = HudReadout.From(cachedGame);
+                nextReadout = Time.unscaledTime + .1f;
+            }
+        }
+
+        GUIStyle text,
+            dim,
+            number,
+            big,
+            center,
+            tiny;
+        static readonly Color Panel = new Color(6f / 255, 9f / 255, 15f / 255, .6f);
+        static readonly Color Line = Hex("#2b3540"),
+            Ink = Hex("#e9eff1"),
+            Muted = Hex("#93a1ad"),
+            Ally = Hex("#3ee8d2"),
+            ShieldColor = Hex("#5fb4ff"),
+            BoostColor = Hex("#ffb35c"),
+            Enemy = Hex("#ff5a4c");
+
+        static Color Hex(string value)
+        {
+            ColorUtility.TryParseHtmlString(value, out Color color);
+            return color;
+        }
+
+        void Awake()
+        {
+            app = GetComponent<NativeApp>();
+        }
+
+        void Styles()
+        {
+            if (text != null)
+                return;
+            text = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                alignment = TextAnchor.MiddleLeft,
+                clipping = TextClipping.Clip,
+            };
+            text.normal.textColor = Ink;
+            dim = new GUIStyle(text) { fontSize = 12 };
+            dim.normal.textColor = Muted;
+            number = new GUIStyle(text)
+            {
+                fontSize = 14,
+                alignment = TextAnchor.MiddleRight,
+                fontStyle = FontStyle.Bold,
+            };
+            big = new GUIStyle(text) { fontSize = 30, fontStyle = FontStyle.Bold };
+            center = new GUIStyle(text)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+            };
+            tiny = new GUIStyle(center) { fontSize = 11 };
+            tiny.normal.textColor = Muted;
+        }
+
+        static void Fill(Rect r, Color c)
+        {
+            GUI.color = c;
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        static void Border(Rect r)
+        {
+            Fill(new Rect(r.x, r.y, r.width, 1), Line);
+            Fill(new Rect(r.x, r.yMax - 1, r.width, 1), Line);
+            Fill(new Rect(r.x, r.y, 1, r.height), Line);
+            Fill(new Rect(r.xMax - 1, r.y, 1, r.height), Line);
+        }
+
+        static void Box(Rect r)
+        {
+            Fill(r, Panel);
+            Border(r);
+        }
+
+        static void Label(Rect r, string value, GUIStyle style)
+        {
+            GUI.Label(r, value ?? "", style);
+        }
+
+        void Gauge(float x, float y, string name, string value, double fraction, Color color)
+        {
+            Label(new Rect(x, y, 54, 19), name, text);
+            Fill(new Rect(x + 60, y + 5, 175, 9), Hex("#1b2430"));
+            Fill(
+                new Rect(x + 60, y + 5, 175 * (float)Math.Max(0, Math.Min(1, fraction)), 9),
+                color
+            );
+            Label(new Rect(x + 245, y, 41, 19), value, number);
+        }
+
+        static void Stroke(Vector2 a, Vector2 b, Color c, float thickness = 1.5f)
+        {
+            var diff = b - a;
+            if (diff.sqrMagnitude < .0001f)
+                return;
+            Matrix4x4 saved = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg, a);
+            Fill(new Rect(a.x, a.y - thickness / 2, diff.magnitude, thickness), c);
+            GUI.matrix = saved;
+        }
+
+        static void Ring(Vector2 p, float radius, Color color, int segments = 48)
+        {
+            for (int i = 0; i < segments; i++)
+            {
+                float a = i * Mathf.PI * 2 / segments,
+                    b = (i + 1) * Mathf.PI * 2 / segments;
+                Stroke(
+                    p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius,
+                    p + new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * radius,
+                    color
+                );
+            }
+        }
+
+        void Radar(Game game, HudReadout r, float cx, float cy, float width, bool cockpit)
+        {
+            // _partB.js radar(): R0=min(78,W*.09); range=800; -Z forward.
+            float rad = Mathf.Min(78, width * .09f),
+                ry = rad * .6f;
+            var bounds = new Rect(cx - rad, cy - ry, rad * 2, ry * 2);
+            for (int i = 0; i < 48; i++)
+            {
+                float a = i * Mathf.PI * 2 / 48,
+                    b = (i + 1) * Mathf.PI * 2 / 48;
+                Stroke(
+                    new Vector2(cx + rad * Mathf.Cos(a), cy + ry * Mathf.Sin(a)),
+                    new Vector2(cx + rad * Mathf.Cos(b), cy + ry * Mathf.Sin(b)),
+                    new Color(1, 1, 1, .22f),
+                    1
+                );
+            }
+            Stroke(
+                new Vector2(bounds.xMin, cy),
+                new Vector2(bounds.xMax, cy),
+                new Color(1, 1, 1, .22f),
+                1
+            );
+            Stroke(
+                new Vector2(cx, bounds.yMin),
+                new Vector2(cx, bounds.yMax),
+                new Color(1, 1, 1, .22f),
+                1
+            );
+            FlightState s = game.Predictor.State;
+            Q4 q = s.Rotation;
+            Q4 inv = new Q4(-q.X, -q.Y, -q.Z, q.W);
+            foreach (var pair in game.Ships)
+            {
+                if (pair.Key == game.You)
+                    continue;
+                var pose = pair.Value.Pose(Time.realtimeSinceStartupAsDouble);
+                if (pose == null || !pose.Alive)
+                    continue;
+                V3 v = inv.Rotate(pose.P - s.Position) / 800;
+                double length = Math.Sqrt(v.X * v.X + v.Z * v.Z);
+                if (length > 1)
+                {
+                    v.X /= length;
+                    v.Z /= length;
+                    v.Y = Math.Max(-1, Math.Min(1, v.Y)) * .4;
+                }
+                float x = cx + (float)v.X * rad,
+                    y = cy + (float)v.Z * ry - (float)v.Y * rad * .8f;
+                Fill(new Rect(x - 2, y - 2, 4, 4), Muted); // Team/hostility not in native wire: no ally/enemy guess.
+            }
+            Fill(new Rect(cx - 2, cy - 2, 4, 4), Ink);
+            if (!cockpit)
+                Label(
+                    new Rect(cx - 80, cy + ry + 3, 160, 15),
+                    "HDG " + (((int)Math.Floor(r.Heading + .5)) % 360).ToString("000") + "°",
+                    tiny
+                );
+        }
+
+        void Reticle(float cx, float cy)
+        {
+            // Source white forward reticle, radius 15, ticks at 20..27; cursor ring is
+            // intentionally absent: native wire has no browser G.cur cursor position.
+            var p = new Vector2(cx, cy);
+            Ring(p, 15, new Color(1, 1, 1, .9f));
+            Stroke(new Vector2(cx - 27, cy), new Vector2(cx - 20, cy), Ink);
+            Stroke(new Vector2(cx + 20, cy), new Vector2(cx + 27, cy), Ink);
+            Stroke(new Vector2(cx, cy - 27), new Vector2(cx, cy - 20), Ink);
+            Stroke(new Vector2(cx, cy + 20), new Vector2(cx, cy + 27), Ink);
+        }
+
+        void Card(Rect rect, string heading, string body)
+        {
+            Box(rect);
+            Label(new Rect(rect.x + 8, rect.y + 5, rect.width - 16, 20), heading, center);
+            Label(new Rect(rect.x + 8, rect.y + 26, rect.width - 16, rect.height - 30), body, tiny);
+        }
+
+        void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || app == null || app.IsOverlayOpen)
+                return;
+            Game game = app.CurrentGame;
+            HudReadout r = cachedGame == game ? cached : null;
+            if (r == null)
+                return;
+            Styles();
+            // Fixed CSS pixels at 1280×720; letterbox aspect preserves widths on ultrawide.
+            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+            if (scale <= 0)
+                return;
+            Matrix4x4 old = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1)) * old;
+            float w = Screen.width / scale,
+                h = Screen.height / scale,
+                cx = w * .5f;
+            // Browser cockpit CSS hides .status/.abil; lead owns physical cockpit instruments.
+            bool cockpit = app.View != null && app.View.Cockpit;
+            if (!cockpit)
+            {
+                float x = 20,
+                    y = h - 166; // three 19px gauges at 6px gaps + speed row, padding 12/14
+                Box(new Rect(x, y, 330, 146));
+                Gauge(x + 14, y + 12, "Shield", r.Shield, r.ShieldFill, ShieldColor);
+                Gauge(x + 14, y + 37, "Hull", r.Hull, r.HullFill, r.LowHull ? Enemy : Ink);
+                Gauge(x + 14, y + 62, "Boost", r.Boost, r.BoostFill, BoostColor);
+                Label(new Rect(x + 14, y + 92, 90, 38), r.Speed, big);
+                Label(new Rect(x + 98, y + 102, 36, 20), "m/s", dim);
+                Label(new Rect(x + 144, y + 102, 140, 20), r.Throttle, dim);
+                float right = w - 20;
+                Card(new Rect(right - 346, h - 92, 110, 72), "SKILL 1", HudReadout.Unavailable);
+                Card(new Rect(right - 228, h - 92, 110, 72), "SKILL 2", HudReadout.Unavailable);
+                Card(new Rect(right - 110, h - 92, 110, 72), "SKILL 3", HudReadout.Unavailable);
+                // Safe Hub CSS hides .wrow. No fake weapon/shield names or heat values.
+                if (!r.Hub)
+                {
+                    Card(new Rect(right - 252, h - 126, 120, 40), "WEAPON", HudReadout.Unavailable);
+                    Card(new Rect(right - 128, h - 126, 120, 40), "SHIELD", HudReadout.Unavailable);
+                }
+            }
+            // Cargo is browser sector-only; Hub returns from sector and no capacity guess.
+            if (!r.Hub)
+            {
+                var cargo = new Rect(cx - 160, 14, 320, 52);
+                Box(cargo);
+                Label(new Rect(cargo.x + 8, 15, 304, 20), r.Cargo, center);
+                Fill(new Rect(cargo.x + 10, 37, 300, 6), Line);
+                Fill(new Rect(cargo.x + 10, 37, 300 * (float)r.CargoFill, 6), Ally);
+                Label(new Rect(cargo.x + 10, 44, 300, 15), r.CargoState, tiny);
+            }
+            Radar(
+                game,
+                r,
+                cx,
+                cockpit ? h * .62f : h - Mathf.Min(78, w * .09f) * .62f - 22,
+                w,
+                cockpit
+            );
+            Reticle(cx, h * .5f);
+            // Navigation and engine/gear have server-state-backed data; landinghint bottom 148px.
+            string dockHint = game.Docked
+                ? (
+                    game.Station.Supported
+                        ? " · F / pad Y: Hub services"
+                        : " · " + game.Station.Note
+                )
+                : "";
+            if (!cockpit)
+            {
+                string hint = r.Engine.StartsWith("ENGINES OFF", StringComparison.Ordinal)
+                    ? r.Engine
+                    : r.Gear + dockHint;
+                Box(new Rect(cx - 300, h - 192, 600, 30));
+                Label(new Rect(cx - 294, h - 190, 588, 25), r.Navigation + " · " + hint, center);
+            }
+            if (!string.IsNullOrEmpty(game.Note))
+                Label(new Rect(cx - 320, 45, 640, 27), game.Note, center);
+            GUI.matrix = old;
+        }
+    }
+}

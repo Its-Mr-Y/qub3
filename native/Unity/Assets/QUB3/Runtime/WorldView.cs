@@ -12,6 +12,11 @@ namespace Qub3.UnityClient
             shipRoot,
             station;
         public Camera FlightCamera;
+
+        public void BindCockpitScreen(string id, Texture texture) =>
+            cockpitView.BindScreen(id, texture);
+
+        CockpitView cockpitView;
         readonly Dictionary<int, Transform> ships = new Dictionary<int, Transform>();
         readonly Dictionary<int, string> keys = new Dictionary<int, string>();
         Material ownedSkybox,
@@ -50,7 +55,9 @@ namespace Qub3.UnityClient
             FlightCamera.farClipPlane = 12000;
             FlightCamera.fieldOfView = 70;
             FlightCamera.clearFlags = CameraClearFlags.Skybox;
+            FlightCamera.cullingMask &= ~((1 << 28) | (1 << 29)); // Collection preview / cockpit RT layers.
             camera.AddComponent<AudioListener>();
+            cockpitView = camera.AddComponent<CockpitView>();
             // Source colors are deliberately unmanaged, as in Three's LinearSRGB output.
             Shader.SetGlobalVector("_Qub3SunDirection", new Vector4(.6f, .7f, .4f, 0).normalized);
             // Basic browser mode still enables local directional shadows independently of enhanced VFX.
@@ -99,6 +106,8 @@ namespace Qub3.UnityClient
 
         public void Clear()
         {
+            if (cockpitView)
+                cockpitView.Hide();
             if (root)
             {
                 foreach (var owner in root.GetComponentsInChildren<OwnedUnityResources>(true))
@@ -304,6 +313,7 @@ namespace Qub3.UnityClient
                 state.Boosting ? 80 : 70,
                 1 - Mathf.Exp(-Time.unscaledDeltaTime * 4)
             );
+            cockpitView.Draw(Cockpit, FlightCamera, state.EngineOff, state.GearDown);
             double seconds = game.ServerMilliseconds(now) / 1000;
             for (int i = 0; i < hubMotion.Length; i++)
             {

@@ -108,6 +108,8 @@ function launch() {
       p.cargo[S.REFINE.plate.from] = 15;
       p.cargo.scrap = 2;
       p.haulAcc = 10;
+      // Explicit synthetic collection acceptance only; no imported or live pilot history.
+      if (process.argv.includes('--collection-fixture')) p.flog[S.FISH_KEYS[0]] = 1;
       fs.writeFileSync(env.QUB3_DATA, JSON.stringify(db));
       restarting = false;
       seeded = true;

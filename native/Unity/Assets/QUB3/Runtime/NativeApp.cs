@@ -9,9 +9,18 @@ namespace Qub3.UnityClient
     public sealed class NativeApp : MonoBehaviour
     {
         public Game CurrentGame => game;
+
+        // Menu and station own the screen; signed-out and fatal screens suppress flight instruments.
+        public bool IsOverlayOpen =>
+            game == null
+            || !game.Playing
+            || game.Fatal
+            || menu
+            || (stationUI != null && stationUI.Open);
         public WorldView View => view;
         public Command LastCommand { get; private set; }
         public bool SmokeMode;
+        readonly NativeAccountUI accounts = new NativeAccountUI();
         Session session;
         Game game;
         Task network;
@@ -20,6 +29,7 @@ namespace Qub3.UnityClient
         StationUI stationUI;
         public StationUI Services => stationUI;
         NativeMetrics metrics;
+        CockpitInstruments cockpitInstruments;
         string endpoint = "http://127.0.0.1:18080",
             user = "nativefixture",
             password = "",
@@ -43,6 +53,11 @@ namespace Qub3.UnityClient
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            // The offline art inspector must not create a session or display sign-in.
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--creature-gallery") >= 0)
+                return;
+#endif
             if (FindFirstObjectByType<NativeApp>() == null)
             {
                 var root = new GameObject("QUB3 Native");
@@ -60,6 +75,8 @@ namespace Qub3.UnityClient
             sound = gameObject.AddComponent<EngineAudio>();
             metrics = gameObject.AddComponent<NativeMetrics>();
             stationUI = gameObject.AddComponent<StationUI>();
+            gameObject.AddComponent<NativeHUD>();
+            accounts.User = user;
         }
 
         void Start()
@@ -69,24 +86,50 @@ namespace Qub3.UnityClient
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (Array.IndexOf(args, "--native-account-ui-smoke") >= 0)
+            {
+                SmokeMode = true;
+                gameObject.AddComponent<NativeAccountUiSmoke>();
+                return;
+            }
             if (
                 Array.IndexOf(args, "--native-smoke") >= 0
                 || Array.IndexOf(args, "--native-pad-smoke") >= 0
+                || Array.IndexOf(args, "--native-cockpit-smoke") >= 0
+                || Array.IndexOf(args, "--native-cockpit-soak") >= 0
+                || Array.IndexOf(args, "--native-signup-smoke") >= 0
             )
             {
                 SmokeMode = true;
                 password = "fixture-native-password";
                 gameObject.AddComponent<NativeSmoke>();
-                SignIn();
+                if (
+                    Array.IndexOf(args, "--native-cockpit-smoke") >= 0
+                    || Array.IndexOf(args, "--native-cockpit-soak") >= 0
+                )
+                    gameObject.AddComponent<NativeCockpitAcceptance>();
+                if (Array.IndexOf(args, "--native-signup-smoke") >= 0)
+                {
+                    accounts.User = "native" + Guid.NewGuid().ToString("N").Substring(0, 10);
+                    accounts.PilotName = "Native Created";
+                    accounts.Invite = "native-disposable-only";
+                    SignUp();
+                }
+                else
+                    SignIn();
             }
             else if (
                 Array.IndexOf(args, "--native-docking-smoke") >= 0
                 || Array.IndexOf(args, "--native-station-smoke") >= 0
+                || Array.IndexOf(args, "--native-collection-smoke") >= 0
             )
             {
                 SmokeMode = true;
                 password = "fixture-native-password";
-                if (Array.IndexOf(args, "--native-station-smoke") >= 0)
+                if (
+                    Array.IndexOf(args, "--native-station-smoke") >= 0
+                    || Array.IndexOf(args, "--native-collection-smoke") >= 0
+                )
                     gameObject.AddComponent<NativeStationSmoke>();
                 gameObject.AddComponent<NativeDockingSmoke>();
                 SignIn();
@@ -94,22 +137,53 @@ namespace Qub3.UnityClient
 #endif
         }
 
-        async void SignIn()
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public NativeAccountUI AccountFormsForSmoke => accounts;
+        public bool AccountBusyForSmoke => busy;
+
+        public void SubmitAccountForSmoke()
+        {
+            if (!SmokeMode)
+                throw new InvalidOperationException(
+                    "Account automation requires explicit development smoke mode"
+                );
+            SignUp();
+        }
+#endif
+
+        async void SignIn() => await Authenticate(false);
+
+        async void SignUp() => await Authenticate(true);
+
+        async Task Authenticate(bool create)
         {
             if (busy)
                 return;
             busy = true;
             error = "";
+            string pass = password.Length > 0 ? password : accounts.Password;
+            string invite = accounts.Invite;
+            string name = accounts.PilotName;
+            string login = accounts.User;
+            password = "";
+            accounts.ClearSecrets();
             try
             {
                 session?.Dispose();
                 if (network != null)
                     await network;
                 session = new Session(endpoint);
-                string pass = password;
-                password = "";
-                await session.SignIn(user, pass);
-                pass = null;
+                AccountResult result = create
+                    ? await session.SignUp(login, pass, name, invite)
+                    : await session.SignIn(login, pass);
+                accounts.User = result.User;
+                user = result.User;
+                accounts.Message = result.Carried
+                    ? "Your existing tester pilot was carried over."
+                    : "";
+                if (!result.Named)
+                    error =
+                        "Pilot naming is blocked on native protocol 1.2. Use the browser to name this pilot.";
                 game = new Game(session, stationUI.CatalogHash);
                 game.WorldChanged += () =>
                 {
@@ -125,12 +199,15 @@ namespace Qub3.UnityClient
             catch (Exception e)
             {
                 error = e.Message;
+                accounts.Message = e.Message;
+                accounts.Field = (e as AccountException)?.Field ?? "";
                 session?.Dispose();
                 session = null;
                 game = null;
             }
             finally
             {
+                pass = invite = null;
                 busy = false;
             }
         }
@@ -162,7 +239,8 @@ namespace Qub3.UnityClient
                         || (pad?.buttonSouth.wasPressedThisFrame ?? false)
                     )
                 )
-                    SignIn();
+                    if (accounts.Current == NativeAccountUI.Form.SignIn)
+                        SignIn();
                 return;
             }
             try
@@ -184,6 +262,8 @@ namespace Qub3.UnityClient
             )
             {
                 menu = !menu;
+                if (!menu)
+                    accounts.Switch(NativeAccountUI.Form.SignIn);
                 ResetInput();
             }
             if (menu && pad != null)
@@ -407,6 +487,16 @@ namespace Qub3.UnityClient
             else
                 visual += (target - visual) * (1 - Math.Exp(-Time.unscaledDeltaTime * 25));
             view.Draw(game, visual, Time.realtimeSinceStartupAsDouble);
+            if (view.Cockpit && !cockpitInstruments)
+            {
+                cockpitInstruments = gameObject.AddComponent<CockpitInstruments>();
+                cockpitInstruments.Initialize(this);
+                for (int i = 0; i < CockpitInstruments.ScreenIds.Length; i++)
+                    view.BindCockpitScreen(
+                        CockpitInstruments.ScreenIds[i],
+                        cockpitInstruments.Screens[i]
+                    );
+            }
             sound.SetFlight(
                 (float)(state.Velocity.Length / Math.Max(1, state.Speed)),
                 focused && !menu && !state.EngineOff
@@ -435,6 +525,8 @@ namespace Qub3.UnityClient
             }
         }
 
+        Vector2 accountScroll,
+            menuScroll;
         GUIStyle label,
             title,
             small,
@@ -450,18 +542,6 @@ namespace Qub3.UnityClient
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = Teal;
             GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-        }
-
-        void Bar(Rect rect, float value, Color color)
-        {
-            GUI.color = new Color(.1f, .18f, .22f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = color;
-            GUI.DrawTexture(
-                new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(value), rect.height),
-                Texture2D.whiteTexture
-            );
             GUI.color = Color.white;
         }
 
@@ -483,9 +563,9 @@ namespace Qub3.UnityClient
             if (game == null)
             {
                 float x = Screen.width * .5f - 240,
-                    y = Screen.height * .5f - 245;
-                Panel(new Rect(x - 25, y - 20, 530, 510));
-                GUILayout.BeginArea(new Rect(x, y, 480, 470));
+                    y = Screen.height * .5f - 295;
+                Panel(new Rect(x - 25, y - 20, 530, 610));
+                GUILayout.BeginArea(new Rect(x, y, 480, 570));
                 GUI.color = Teal;
                 GUILayout.Label("Q U B 3", title);
                 GUI.color = Color.white;
@@ -493,91 +573,31 @@ namespace Qub3.UnityClient
                 GUILayout.Space(12);
                 GUILayout.Label("Native client · development branch", small);
                 GUILayout.Label("Server", small);
-                endpoint = GUILayout.TextField(endpoint, field);
-                GUILayout.Label("Pilot account", small);
-                user = GUILayout.TextField(user, field);
-                GUILayout.Label("Password", small);
-                password = GUILayout.PasswordField(password, '*', field);
-                GUILayout.Space(15);
                 GUI.enabled = !busy;
-                if (GUILayout.Button(busy ? "CONNECTING…" : "SIGN IN  →", button))
-                    SignIn();
+                endpoint = GUILayout.TextField(endpoint, field);
                 GUI.enabled = true;
-                GUILayout.Label(error, label);
+                accountScroll = GUILayout.BeginScrollView(accountScroll);
+                accounts.Draw(
+                    busy,
+                    form =>
+                    {
+                        if (form == NativeAccountUI.Form.Signup)
+                            SignUp();
+                        else if (form == NativeAccountUI.Form.SignIn)
+                            SignIn();
+                    }
+                );
                 GUILayout.Label(
                     "Local preview only. Your account and flight outcomes remain server-owned.",
                     small
                 );
+                GUILayout.EndScrollView();
                 GUILayout.EndArea();
                 return;
             }
-            GUI.color = Teal;
-            GUI.Label(new Rect(28, 20, 200, 50), "Q U B 3", title);
-            GUI.color = Color.white;
-            GUI.Label(new Rect(30, 65, 300, 26), "THE HUB  /  " + game.Callsign, label);
-            GUI.Label(new Rect(30, 92, 480, 24), session.Status, small);
-            var flight = game.Predictor.State;
-            string landing =
-                !game.DockingSupported ? "GEAR UNAVAILABLE · server protocol 1.0"
-                : game.Docked ? "DOCKED · SERVER CONFIRMED"
-                : flight.Parked ? "SECURING · waiting for server"
-                : flight.GearDown ? "GEAR DOWN · level over ring, below 12 m/s"
-                : "GEAR UP · N / View+D-pad down to deploy";
-            GUI.Label(new Rect(30, 115, 600, 26), landing, small);
-            if (game.Docked)
-                GUI.Label(
-                    new Rect(30, 141, 720, 26),
-                    game.Station.Supported
-                        ? "F / pad Y: Hub services. N / View+D-pad down: retract and lift off."
-                        : game.Station.Note,
-                    small
-                );
-            float y0 = Screen.height - 124;
-            Panel(new Rect(24, y0, 285, 102));
-            GUI.Label(
-                new Rect(38, y0 + 10, 250, 26),
-                string.Format(
-                    "{0:0} m/s     THR {1:0}%",
-                    game.Predictor.State.Velocity.Length,
-                    throttle * 100
-                ),
-                label
-            );
-            float hpMax =
-                (float?)
-                    OriginalArt.Catalog["hulls"][
-                        game.Ships.TryGetValue(game.You, out var local) ? local.Hull : "fighter"
-                    ]["hp"] ?? 700;
-            float shieldMax =
-                (float?)OriginalArt.Catalog["hulls"][local?.Hull ?? "fighter"]["sh"] ?? 450;
-            GUI.Label(
-                new Rect(38, y0 + 42, 220, 20),
-                "HULL " + game.Hp + "    SHIELD " + game.Shield,
-                small
-            );
-            if (local?.HpMax > 0)
-                hpMax = local.HpMax;
-            if (local?.ShieldMax > 0)
-                shieldMax = local.ShieldMax;
-            Bar(new Rect(38, y0 + 67, 120, 5), game.Hp / hpMax, Teal);
-            Bar(new Rect(168, y0 + 67, 120, 5), game.Shield / shieldMax, new Color(.4f, .7f, 1));
-            GUI.Label(
-                new Rect(Screen.width * .5f - 10, Screen.height * .5f - 16, 30, 32),
-                "+",
-                label
-            );
-            GUI.Label(
-                new Rect(Screen.width - 470, Screen.height - 52, 440, 30),
-                "W/S THROTTLE   ARROWS AIM   X BRAKE   ESC MENU",
-                small
-            );
-            if (!string.IsNullOrEmpty(game.Note))
-                GUI.Label(
-                    new Rect(Screen.width * .5f - 300, Screen.height - 85, 600, 48),
-                    game.Note,
-                    label
-                );
-            view.Labels(game);
+            // NativeHUD owns the flight instruments; world labels remain view-owned.
+            if (!IsOverlayOpen)
+                view.Labels(game);
             if (!string.IsNullOrEmpty(error))
                 GUI.Label(new Rect(30, 140, 900, 40), error, label);
             if (stationUI != null && stationUI.Open)
@@ -585,63 +605,127 @@ namespace Qub3.UnityClient
             if (menu || game.Fatal)
             {
                 float x = Screen.width * .5f - 220,
-                    y = Screen.height * .5f - 170;
-                Panel(new Rect(x - 20, y - 20, 480, 350));
-                GUILayout.BeginArea(new Rect(x, y, 440, 320));
+                    y = Screen.height * .5f - 245;
+                Panel(new Rect(x - 20, y - 20, 480, 500));
+                GUILayout.BeginArea(new Rect(x, y, 440, 470));
                 GUILayout.Label(game.Fatal ? "CONNECTION CLOSED" : "FLIGHT MENU", title);
                 GUILayout.Label(
                     game.Fatal ? game.Note : "Online simulation continues while this menu is open.",
                     small
                 );
+                menuScroll = GUILayout.BeginScrollView(menuScroll);
                 if (!game.Fatal && GUILayout.Button("RESUME", button))
                 {
+                    accounts.Switch(NativeAccountUI.Form.SignIn);
                     menu = false;
                     ResetInput();
                 }
                 if (!game.Fatal && GUILayout.Button("RECONNECT TO SAME PILOT", button))
                     Reconnect();
-                if (
-                    GUILayout.Button(
-                        view.Cockpit ? "CHASE CAMERA" : "FIRST-PERSON CAMERA (shell not ported)",
-                        button
-                    )
-                )
+                if (GUILayout.Button(view.Cockpit ? "CHASE CAMERA" : "COCKPIT CAMERA", button))
                 {
                     view.Cockpit = !view.Cockpit;
                     menu = false;
                     ResetInput();
                 }
+                if (!game.Fatal && accounts.Current == NativeAccountUI.Form.Password)
+                    accounts.Draw(
+                        busy,
+                        form =>
+                        {
+                            if (form == NativeAccountUI.Form.Password)
+                                ChangePassword();
+                        }
+                    );
+                else if (!game.Fatal && GUILayout.Button("CHANGE PASSWORD", button))
+                    accounts.Switch(NativeAccountUI.Form.Password);
+                GUI.enabled = !busy;
                 if (GUILayout.Button("SIGN OUT", button))
                     SignOut();
+                GUI.enabled = true;
                 if (GUILayout.Button("QUIT", button))
                     Application.Quit();
+                GUILayout.EndScrollView();
                 GUILayout.EndArea();
+            }
+        }
+
+        async void ChangePassword()
+        {
+            if (busy || session == null || game == null || game.Fatal)
+                return;
+            busy = true;
+            string oldPassword = accounts.OldPassword,
+                next = accounts.Password;
+            accounts.ClearSecrets();
+            try
+            {
+                await session.Accounts.ChangePassword(oldPassword, next);
+                accounts.Message =
+                    "Password updated. Other sessions have been signed out by the server.";
+                accounts.Field = "";
+            }
+            catch (Exception e)
+            {
+                accounts.Message = e.Message;
+                accounts.Field = (e as AccountException)?.Field ?? "";
+            }
+            finally
+            {
+                oldPassword = next = null;
+                busy = false;
             }
         }
 
         async void SignOut()
         {
+            if (busy)
+                return;
+            busy = true;
+            accounts.ClearSecrets();
+            bool canLogout = session != null && game != null;
+            bool logoutFailed = false;
+            // Hide the game before awaiting HTTP: no flight controls during sign-out.
+            game = null;
+            view.Clear();
+            sound.SetFlight(0, false);
+            ResetInput();
             try
             {
-                if (session != null && game != null && !game.Fatal)
+                if (canLogout)
                     await session.SignOut();
                 else
                     session?.Dispose();
             }
-            catch (Exception e)
+            catch (Exception)
             {
-                error = e.Message;
+                logoutFailed = true;
                 session?.Dispose();
             }
             if (network != null)
-                await network;
+            {
+                try
+                {
+                    await network;
+                }
+                catch (Exception)
+                { /* Transport is already stopped; never strand the form. */
+                }
+            }
+            network = null;
             session = null;
             game = null;
             view.Clear();
             sound.SetFlight(0, false);
             password = "";
+            accounts.ClearSecrets();
+            accounts.Switch(NativeAccountUI.Form.SignIn);
+            if (logoutFailed)
+                accounts.Message =
+                    "Server sign-out could not be confirmed. Local session closed; another session may remain active.";
             ResetInput();
             engineOff = gearDown = false;
+            busy = false;
         }
 
         void OnDestroy()

@@ -140,6 +140,8 @@ namespace Qub3.UnityClient
                 return false;
             if (step < 6)
             {
+                if (step == 5 && CollectionMode && !CollectionTick(ui, now))
+                    return false;
                 Capture(
                     new[] { "flight-deck", "hangar", "workshop", "vault", "exchange", "journey" }[
                         step
@@ -264,6 +266,106 @@ namespace Qub3.UnityClient
             Capture("action-" + step);
             step++;
             return false;
+        }
+
+        bool CollectionMode =>
+            Array.IndexOf(Environment.GetCommandLineArgs(), "--native-collection-smoke") >= 0;
+        int collectionPhase;
+        double collectionSince;
+
+        void CaptureTexture(Texture texture, string name)
+        {
+            var previous = RenderTexture.active;
+            var copy = RenderTexture.GetTemporary(
+                texture.width,
+                texture.height,
+                0,
+                RenderTextureFormat.ARGB32
+            );
+            var image = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
+            try
+            {
+                Graphics.Blit(texture, copy);
+                RenderTexture.active = copy;
+                image.ReadPixels(new Rect(0, 0, copy.width, copy.height), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(
+                    Path.Combine(Dir, "collection-" + name + ".png"),
+                    image.EncodeToPNG()
+                );
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(copy);
+                Destroy(image);
+            }
+        }
+
+        bool CollectionTick(StationUI ui, double now)
+        {
+            var preview = ui.CollectionPreview;
+            var keys = (JArray)StationUI.Catalog["FISH_KEYS"];
+            string id = (string)keys[collectionPhase < 2 ? 0 : 1];
+            if (collectionPhase == 0 || collectionPhase == 2)
+            {
+                if (!ui.ActivateForSmoke("collection:" + id))
+                    return false;
+                collectionSince = now;
+                collectionPhase++;
+                return false;
+            }
+            if (collectionPhase == 1 || collectionPhase == 3)
+            {
+                if (
+                    preview.SelectedId != id
+                    || !preview.HasSubject
+                    || preview.PreviewTexture == null
+                    || now - collectionSince < .5
+                )
+                    return false;
+                bool known = collectionPhase == 1;
+                Assert(
+                    N(app.CurrentGame.Station.Profile["flog"]?[id]) == (known ? 1 : 0),
+                    "collection uses explicit server fixture log"
+                );
+                Assert(
+                    preview.IsSilhouette == !known,
+                    known
+                        ? "server-logged species reveals original colors"
+                        : "unlogged species remains silhouette"
+                );
+                Assert(
+                    CreatureArt.ActiveCount == 1
+                        && CreatureArt.CachedCount <= CreatureArt.MaxTemplates,
+                    "collection owns one bounded art lease"
+                );
+                CaptureTexture(preview.PreviewTexture, known ? "known" : "silhouette");
+                Capture(known ? "collection-known" : "collection-silhouette");
+                if (known)
+                {
+                    Assert(
+                        ui.ActivateForSmoke("collection:orbitRight"),
+                        "collection uses same rotation button path"
+                    );
+                    collectionPhase = 2;
+                    return false;
+                }
+                ui.ShowPage(0);
+                collectionPhase = 4;
+                collectionSince = now;
+                return false;
+            }
+            if (now - collectionSince < .25)
+                return false;
+            Assert(
+                preview.SelectedId == null
+                    && preview.PreviewTexture == null
+                    && CreatureArt.ActiveCount == 0,
+                "leaving Journey releases preview texture and art instance"
+            );
+            ui.ShowPage(5); // Restore Journey for its correctly labelled screenshot.
+            return true;
         }
 
         bool capabilityChecked;

@@ -74,31 +74,57 @@ namespace Qub3.Native
             };
         }
 
-        public async Task SignIn(string user, string password)
+        // One Session owns both the HTTP client and the WebSocket cookie container.
+        public AccountApi Accounts => new AccountApi(http, endpoint, life.Token);
+
+        public async Task<AccountResult> SignIn(string user, string password)
         {
             Status = "Signing in";
-            using (
-                var content = new StringContent(
-                    new JObject { ["user"] = user, ["pass"] = password }.ToString(Formatting.None),
-                    Encoding.UTF8,
-                    "application/json"
-                )
-            )
-            using (
-                var response = await http.PostAsync(
-                    new Uri(endpoint, "api/account/login"),
-                    content,
-                    life.Token
-                )
-            )
+            try
             {
-                if (!response.IsSuccessStatusCode)
-                {
-                    Status = "Sign-in refused (" + (int)response.StatusCode + ")";
-                    throw new InvalidOperationException(Status);
-                }
+                var result = await Accounts.Login(user, password);
+                await VerifyAccountCookie(result);
+                Status = "Signed in";
+                return result;
             }
-            Status = "Signed in";
+            catch (AccountException e)
+            {
+                Status = "Sign-in refused (" + e.StatusCode + ")";
+                throw;
+            }
+        }
+
+        public async Task<AccountResult> SignUp(
+            string user,
+            string password,
+            string name,
+            string invite
+        )
+        {
+            Status = "Creating account";
+            try
+            {
+                var result = await Accounts.Signup(user, password, name, invite);
+                await VerifyAccountCookie(result);
+                Status = "Signed in";
+                return result;
+            }
+            catch (AccountException e)
+            {
+                Status = "Account creation refused (" + e.StatusCode + ")";
+                throw;
+            }
+        }
+
+        async Task VerifyAccountCookie(AccountResult result)
+        {
+            var current = await Accounts.Me();
+            if (current.User != result.User || current.Named != result.Named)
+                throw new AccountException(
+                    200,
+                    "Account cookie was not accepted by the server.",
+                    null
+                );
         }
 
         public void Send(JObject value)
@@ -117,9 +143,24 @@ namespace Qub3.Native
         {
             try
             {
+                // A protocol refusal may already have disposed the regular HTTP client.
+                // Reuse only this Session's jar, never create a new identity.
+                using (
+                    var logout = new HttpClient(
+                        new HttpClientHandler
+                        {
+                            CookieContainer = cookies,
+                            AllowAutoRedirect = false,
+                            UseProxy = false,
+                        }
+                    )
+                    {
+                        Timeout = TimeSpan.FromSeconds(12),
+                    }
+                )
                 using (var content = new StringContent("{}", Encoding.UTF8, "application/json"))
                 using (
-                    var response = await http.PostAsync(
+                    var response = await logout.PostAsync(
                         new Uri(endpoint, "api/account/logout"),
                         content
                     )

@@ -26,6 +26,8 @@ namespace Qub3.UnityClient
             "Journey",
         };
         NativeApp app;
+        CreatureCollectionPreview collectionPreview;
+        public CreatureCollectionPreview CollectionPreview => collectionPreview;
         Game game;
         JObject profile;
         int shownRevision = -1;
@@ -64,6 +66,7 @@ namespace Qub3.UnityClient
         void Awake()
         {
             app = GetComponent<NativeApp>();
+            collectionPreview = gameObject.AddComponent<CreatureCollectionPreview>();
             Catalog = JObject.Parse(Resources.Load<TextAsset>("service-catalog").text);
         }
 
@@ -77,6 +80,8 @@ namespace Qub3.UnityClient
 
         void SetTab(int value)
         {
+            if (tab == 5 && value != 5)
+                collectionPreview.Hide();
             tab = value;
             scroll = Vector2.zero;
             focus = 0;
@@ -91,6 +96,8 @@ namespace Qub3.UnityClient
         {
             if (!Open || !ids.Contains(id))
                 return false;
+            focus = ids.IndexOf(id);
+            focusedId = id;
             activate = id;
             return true;
         }
@@ -98,8 +105,15 @@ namespace Qub3.UnityClient
 
         public void Close()
         {
+            collectionPreview.Hide();
             Open = false;
             activate = null;
+        }
+
+        void OnDestroy()
+        {
+            if (collectionPreview)
+                collectionPreview.Hide();
         }
 
         void Update()
@@ -967,17 +981,60 @@ namespace Qub3.UnityClient
                 )
                     Act("license", "hull", hull);
             Label("Creature collection", true);
+            Label(
+                "Only server-logged catches reveal their colors. Select a species to inspect its original voxel art."
+            );
+            if (collectionPreview.SelectedId != null)
+            {
+                string selected = collectionPreview.SelectedId;
+                bool discovered = Number(profile["flog"]?[selected]) > 0;
+                collectionPreview.Show(selected, discovered); // Live server revision can reveal a catch.
+                var selectedDef = Catalog["FISH"][selected];
+                Label(
+                    discovered
+                        ? (string)selectedDef["n"]
+                            + " · "
+                            + selectedDef["r"]
+                            + " · "
+                            + Number(profile["flog"]?[selected])
+                            + " logged"
+                        : "Undiscovered · silhouette"
+                );
+                var image = GUILayoutUtility.GetRect(
+                    220,
+                    220,
+                    GUILayout.Width(220),
+                    GUILayout.Height(220)
+                );
+                if (
+                    Event.current.type == EventType.Repaint
+                    && collectionPreview.PreviewTexture != null
+                )
+                    GUI.DrawTexture(image, collectionPreview.PreviewTexture, ScaleMode.ScaleToFit);
+                RowStart();
+                if (Click("collection:orbitLeft", "Rotate left", true, 120))
+                    collectionPreview.Rotate(-30);
+                if (Click("collection:orbitRight", "Rotate right", true, 120))
+                    collectionPreview.Rotate(30);
+                RowEnd();
+            }
             foreach (string fish in ((JArray)Catalog["FISH_KEYS"]).Values<string>())
             {
                 long catches = Number(profile["flog"]?[fish]);
                 var def = Catalog["FISH"][fish];
-                Label(
-                    (catches > 0 ? (string)def["n"] : "Undiscovered")
-                        + " · "
-                        + catches
-                        + " logged"
-                        + (catches > 0 ? " · " + def["r"] : "")
-                );
+                if (
+                    Click(
+                        "collection:" + fish,
+                        (catches > 0 ? (string)def["n"] : "???")
+                            + " · "
+                            + catches
+                            + " logged"
+                            + (catches > 0 ? " · " + def["r"] : ""),
+                        true,
+                        285
+                    )
+                )
+                    collectionPreview.Show(fish, catches > 0);
             }
             Label("Progression", true);
             Label(
