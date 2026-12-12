@@ -11,6 +11,61 @@ namespace Qub3.UnityClient
     public sealed class NativeHUD : MonoBehaviour
     {
         NativeApp app;
+        // The native-only panel reserves the exact source-sized card drawn below.
+        public bool TryTargetCardBounds(out HudCollisionLayout.Box bounds)
+        {
+            bounds = default;
+            if (app == null || app.IsOverlayOpen || cachedGame != app.CurrentGame || cached == null
+                || Screen.width <= 760 || app.View == null || !app.View.FlightCamera) return false;
+            Game game = cachedGame;
+            var frame = app.TargetFrame;
+            if (!TryTargetShip(game, frame, out var ship) || ship.Name == null) return false;
+            string shield = ship.Loadout?["shd"]?.Type == Newtonsoft.Json.Linq.JTokenType.String
+                ? (string)ship.Loadout["shd"] : null;
+            bool shieldRow = TargetHudGeometry.TryShield(shield, out _);
+            bool throughRow = false;
+            if (game.Ships.TryGetValue(game.You, out var local))
+            {
+                string primary = local.Loadout?["wep"]?.Type == Newtonsoft.Json.Linq.JTokenType.String
+                    ? (string)local.Loadout["wep"] : null;
+                string secondary = local.Loadout?["wep2"]?.Type == Newtonsoft.Json.Linq.JTokenType.String
+                    ? (string)local.Loadout["wep2"] : null;
+                throughRow = TargetHudGeometry.TryThroughPercent(primary, shield, out _)
+                    && TargetHudGeometry.TryThroughPercent(secondary, shield, out _);
+            }
+            bounds = HudCollisionLayout.TargetCard(Screen.width, Screen.height, shieldRow, throughRow);
+            return bounds.Valid;
+        }
+
+        static bool TryTargetShip(Game game, AdvisoryResult frame, out RemoteShip ship)
+        {
+            ship = null;
+            return game != null && frame != null && frame.FrameKnown
+                && frame.SelectionIdentity is TargetActor actor && actor.Alive == true
+                && !actor.Hidden && actor.EngineOff != true && actor.Cloaked != true
+                && game.Ships.TryGetValue(actor.Id, out ship) && !ship.Hidden
+                && ship.ScopeSpawn >= 0;
+        }
+
+        // drawHUD already draws this selected enemy label below its bracket.
+        // Do not suppress WorldView's extra label without the same admitted
+        // projected bracket (including the original 16px screen inset).
+        public int SelectedProjectedLabelId()
+        {
+            if (app == null || app.IsOverlayOpen || cachedGame != app.CurrentGame || cached == null
+                || app.View == null || !app.View.FlightCamera) return -1;
+            var frame = app.TargetFrame;
+            if (!TryTargetShip(cachedGame, frame, out var ship) || ship.Name == null
+                || !(frame.SelectionIdentity is TargetActor actor)) return -1;
+            var camera = app.View.FlightCamera;
+            var point = camera.WorldToScreenPoint(app.View.Relative(actor.Position));
+            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+            if (scale <= 0) return -1;
+            double distance = Vector3.Distance(camera.transform.position, app.View.Relative(actor.Position));
+            return TargetHudGeometry.TryBracket(ship.Hull, distance, point.z, point.x / scale,
+                (Screen.height - point.y) / scale, Screen.width / scale, Screen.height / scale, out _)
+                ? actor.Id : -1;
+        }
         HudReadout cached;
         Game cachedGame;
         float nextReadout;
@@ -266,10 +321,8 @@ namespace Qub3.UnityClient
             // TargetFrame validates the original admitted actor identity/generation/world/MID/spawn
             // and latest typed flags. Selection is browser-local; Node has NOT accepted a hit/lock.
             var frame = app.TargetFrame;
-            if (frame == null || !frame.FrameKnown || !(frame.SelectionIdentity is TargetActor actor)
-                || actor.Alive != true || actor.Hidden || actor.EngineOff == true || actor.Cloaked == true
-                || !game.Ships.TryGetValue(actor.Id, out var ship)
-                || ship.Hidden || ship.ScopeSpawn < 0) return;
+            if (!TryTargetShip(game, frame, out var ship)
+                || !(frame.SelectionIdentity is TargetActor actor)) return;
             var cam = app.View?.FlightCamera;
             if (!cam) return;
             var viewPos = app.View.Relative(actor.Position);
@@ -369,9 +422,9 @@ namespace Qub3.UnityClient
                     ? "Damage through shield: " + a + "% primary · " + b + "% secondary" : null;
             }
             bool knownShield = TargetHudGeometry.TryShield(shield, out string knownName);
-            float height = 20 + 20 + (knownShield ? 20 : 0) + (targetTextThrough != null ? 20 : 0);
-            // CSS width:230 is the content box; padding 12px per side plus 2px border.
-            float x = w - 20 - 256;
+            // CSS width:230 + two 12px pads + 2px border, shared with reservation.
+            var card = HudCollisionLayout.LogicalTargetCard(w, knownShield, targetTextThrough != null);
+            float x = (float)card.X, height = (float)card.Height;
             Fill(new Rect(x, 124, 256, height), TargetPanel);
             Fill(new Rect(x, 124, 2, height), Enemy);
             Label(new Rect(x + 14, 134, 230, 19), targetTextTitle, targetTitle);
@@ -561,13 +614,16 @@ namespace Qub3.UnityClient
                         : " · " + game.Station.Note
                 )
                 : "";
-            if (!cockpit)
+            // Source landinghint is empty in ordinary sector flight. Yield the
+            // extra native banner crossing the chase ship; preserve the source
+            // engine-off warning on small viewports above the protected reticle.
+            bool engineOffHint = r.Engine.StartsWith("ENGINES OFF", StringComparison.Ordinal);
+            if (!cockpit && (engineOffHint || (r.Hub && Screen.width > 760)))
             {
-                string hint = r.Engine.StartsWith("ENGINES OFF", StringComparison.Ordinal)
-                    ? r.Engine
-                    : r.Gear + dockHint;
-                Box(new Rect(cx - 300, h - 192, 600, 30));
-                Label(new Rect(cx - 294, h - 190, 588, 25), r.Navigation + " · " + hint, center);
+                string hint = engineOffHint ? r.Engine : r.Gear + dockHint;
+                float hintY = Screen.width <= 760 ? 70f / scale : h - 192;
+                Box(new Rect(cx - 300, hintY, 600, 30));
+                Label(new Rect(cx - 294, hintY + 2, 588, 25), r.Navigation + " · " + hint, center);
             }
             // Accepted notes render in the source center/big slots, not Game.Note diagnostics.
             GUI.matrix = old;

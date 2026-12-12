@@ -68,6 +68,7 @@ namespace Qub3.UnityClient
             || SettingsOpen
             || (riskPanel?.OwnsInput ?? false);
         readonly SectorNavigation sectorNavigation = new SectorNavigation();
+        NativeHUD hud;
         readonly NativeDeathOverlay deathOverlay = new NativeDeathOverlay();
         NativeSourceNoticeBridge sourceNotices;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -162,7 +163,7 @@ namespace Qub3.UnityClient
             metrics = gameObject.AddComponent<NativeMetrics>();
             stationUI = gameObject.AddComponent<StationUI>();
             settings = new NativeSettingsPanel(view, GetComponent<NativeSoundtrack>());
-            gameObject.AddComponent<NativeHUD>();
+            hud = gameObject.AddComponent<NativeHUD>();
             accounts.User = user;
             riskPanel = gameObject.AddComponent<SectorRiskPanel>();
         }
@@ -1597,9 +1598,17 @@ namespace Qub3.UnityClient
                 navigationVisible,
                 Time.realtimeSinceStartupAsDouble
             );
-            sectorNavigation.Draw(new Rect(Screen.width - 390, 130, 360, 210), navigationVisible);
+            var targetCard = hud != null && hud.TryTargetCardBounds(out var reservedCard)
+                ? reservedCard : default;
+            var nav = HudCollisionLayout.Navigation(Screen.width, Screen.height, targetCard,
+                sectorNavigation.Gates.Count, sectorNavigation.ArrivalVisible);
+            if (nav.CanDraw)
+                // Draw still requires a 48px INPUT budget; it shrinks its painted
+                // heading-only box to 33px after that check. Never drop zero-gate heading.
+                sectorNavigation.Draw(new Rect((float)nav.Bounds.X, (float)nav.Bounds.Y,
+                    (float)nav.Bounds.Width, Mathf.Max(48f, (float)nav.Bounds.Height)), navigationVisible);
             if (!IsOverlayOpen)
-                view.Labels(game);
+                view.Labels(game, hud != null ? hud.SelectedProjectedLabelId() : -1);
             if (!string.IsNullOrEmpty(error))
                 GUI.Label(new Rect(30, 140, 900, 40), error, NativeFonts.ForText(label, error));
             if (stationUI != null && stationUI.Open)

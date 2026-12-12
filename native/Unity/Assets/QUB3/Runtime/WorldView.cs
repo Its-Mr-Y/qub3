@@ -518,7 +518,7 @@ namespace Qub3.UnityClient
             JObject loadout, int stage, Color teamColor, string livery, Transform parent
         ) => OriginalArt.Ship(loadout, stage, parent, teamColor);
 
-        public void Labels(Game game)
+        public void Labels(Game game, int selectedProjectedLabelId = -1)
         {
             if (!FlightCamera || !game.Playing || !remoteFrameReady
                 || !ReferenceEquals(trackedGame, game)
@@ -528,7 +528,7 @@ namespace Qub3.UnityClient
             var occupied = new List<Rect>();
             foreach (var pair in game.Ships)
             {
-                if (pair.Key == game.You)
+                if (pair.Key == game.You || pair.Key == selectedProjectedLabelId)
                     continue;
                 if (!game.TryRemotePose(pair.Key, remoteFrameSeconds, out var s))
                     continue;
