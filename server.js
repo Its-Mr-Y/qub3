@@ -543,7 +543,7 @@ function httpRoute(req, res, u) {
       }),
     );
   }
-  // downloads: the desktop zip, plus installer/update files (exe, yml, blockmap) for a self-updating launcher; byte ranges supported
+  // downloads: desktop installers and update files; byte ranges supported
   const musicPath =
     u.pathname === '/qub3menumusic.wav'
       ? '/music/enigma.wav'
@@ -553,7 +553,7 @@ function httpRoute(req, res, u) {
   const music = S.MUSIC_TRACKS.find(track => track.src === musicPath);
   const dl = music
     ? ['', music.src.slice(1), path.extname(music.src).slice(1)]
-    : /^\/download\/([\w.\-]+\.(zip|exe|yml|blockmap))$/.exec(u.pathname);
+    : /^\/download\/([\w.\-]+\.(zip|exe|dmg|yml|blockmap))$/.exec(u.pathname);
   // QUB3-Setup.exe is a stable link to the newest installer named in latest.yml
   if (dl && dl[1] === 'QUB3-Setup.exe') {
     let cur = null;
@@ -579,11 +579,12 @@ function httpRoute(req, res, u) {
           mp3: 'audio/mpeg',
           zip: 'application/zip',
           exe: 'application/octet-stream',
+          dmg: 'application/x-apple-diskimage',
           yml: 'text/yaml; charset=utf-8',
           blockmap: 'application/octet-stream',
         }[ext],
         h = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
-      if (ext === 'zip' || ext === 'exe') h['content-disposition'] = `attachment; filename="${dl[1]}"`;
+      if (ext === 'zip' || ext === 'exe' || ext === 'dmg') h['content-disposition'] = `attachment; filename="${dl[1]}"`;
       const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
       if (rg && (rg[1] || rg[2])) {
         let a = rg[1] ? +rg[1] : Math.max(0, st.size - +rg[2]),
