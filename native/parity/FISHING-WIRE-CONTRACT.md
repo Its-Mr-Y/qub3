@@ -4,10 +4,10 @@ Native protocol 1.6 is **opt-in**. The server advertises both `skill-requests`
 and `fishing-intent` only in their negotiated minors (>=5 and >=6 respectively).
 The Session constructor defaults to 1.2; selecting 1.6 requires explicit
 construction. Session refuses a downgraded or incomplete 1.6 welcome before
-handing it to Game. The current Game welcome parser still rejects even a valid
-1.6 welcome; its independently reviewed runtime gate is not installed.
-Until a separately tested runtime integrates that parser, this checkpoint is
-**not a playable fishing client**. Host arguments remain <=5.
+handing it to Game. The wire-only commits remain separately tested checkpoints. This fishing branch
+also installs an opt-in Game/Host fishing client; see
+[Fishing client boundaries](FISHING-CLIENT-CONTRACT.md). Real Unity Editor/player
+acceptance remains with the lead; a source/reference compile cannot establish playability.
 
 Input is still the original 9/16-element command with server-controlled match
 and spawn admission. With `fishing-intent`, the additional bit32 reaches the
@@ -31,7 +31,8 @@ mining operation or catch/XP grant exists here.
 Source tests compare all 0..5 welcome/masks with immutable pre-change JS,
 execute actual modified sanitizer/dispatch and assert original fishing authority
 methods unchanged. Disposable authenticated sockets and portable Session checks
-are separately recorded in the lane handoff. Unity Editor/build/player,
-Unity-player casting/input, fishing UI/rope, visual, audio, Windows and consoles
-remain unverified by this wire-only checkpoint. Disposable server socket casts
+are separately recorded in the lane handoff. Unity Editor/build/player, Unity-player casting/input/visual/audio, Windows
+and consoles remain unverified by this wire-only checkpoint. The **later**
+client integration implements UI/rope and Game input but does not make those
+runtime/player gates pass. Disposable server socket casts
 are only backend admission evidence.

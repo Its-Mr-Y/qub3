@@ -28,7 +28,7 @@ namespace Qub3.Native
         // Bound to the exact admitted actor instance/world and its latest spawn lifecycle.
         public int ScopeGeneration, ScopeMid, ScopeSpawn;
         public long ScopeWorldEpoch;
-        public JObject Loadout;
+        public JObject Loadout, Mount;
         public string Npc,
             Livery;
         public int Hp = -1; // Unknown until an authoritative snapshot; no invented initial damage.
@@ -90,6 +90,8 @@ namespace Qub3.Native
         public readonly CombatImpactSound ImpactSounds = new CombatImpactSound();
         public event Action<CombatImpactSoundEvent> CombatImpactAccepted;
         public readonly SkillPresentation Skills = new SkillPresentation();
+        public readonly NativeFishingState Fishing = new NativeFishingState();
+        public bool FishingSupported { get; private set; }
         readonly FittedPresentation fitted = new FittedPresentation();
         public IFittedFitView Fitted => fitted;
         public readonly SkillRequestEdges SkillEdges = new SkillRequestEdges();
@@ -255,6 +257,8 @@ namespace Qub3.Native
             Skills.Reset(null, false);
             fitted.Reset();
             SkillEdges.Clear();
+            Fishing.Reset();
+            FishingSupported = false;
             combatClock.Reset();
             Generation = generation;
             LocalAlive = false;
@@ -441,7 +445,7 @@ namespace Qub3.Native
                         || p["minor"]?.Type != JTokenType.Integer
                         || (int)p["major"] != 1
                         || (int)p["minor"] < 0
-                        || (int)p["minor"] > 5
+                        || (int)p["minor"] > 6
                         || (int)p["minor"] > Session.RequestedMinor
                     )
                     {
@@ -471,10 +475,15 @@ namespace Qub3.Native
                         && (int)p["minor"] >= 4
                         && SectorTravelSupported
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("combat-fire") == true;
-                    SkillRequestsSupported = Session.RequestedMinor == 5
-                        && (int)p["minor"] == 5 && SectorTravelSupported && CombatFireSupported
+                    SkillRequestsSupported = Session.RequestedMinor >= 5
+                        && (int)p["minor"] == Session.RequestedMinor && SectorTravelSupported && CombatFireSupported
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("skill-requests") == true;
-                    if (Session.RequestedMinor == 5 && !SkillRequestsSupported)
+                    FishingSupported = Session.RequestedMinor == 6 && (int)p["minor"] == 6
+                        && SkillRequestsSupported
+                        && (p["features"] as JArray)?.ToObject<List<string>>().Contains("fishing-intent") == true;
+                    if (Session.RequestedMinor == 6 && !FishingSupported)
+                        throw new InvalidOperationException("Missing fishing-intent capability");
+                    if (Session.RequestedMinor >= 5 && !SkillRequestsSupported)
                         throw new InvalidOperationException("Missing skill-requests capability");
                     if (Session.RequestedMinor >= 4 && !CombatFireSupported)
                         throw new InvalidOperationException("Missing combat-fire capability");
@@ -510,6 +519,7 @@ namespace Qub3.Native
                         throw new InvalidOperationException("Sector match identity mismatch");
                     Skills.Reset(null, false);
                     SkillEdges.Clear();
+                    Fishing.Reset();
                     WorldLoading?.Invoke(); // Renderer clears prior sector before new chunks arrive.
                     Combat.Clear();
                     ImpactSounds.Clear();
@@ -566,6 +576,7 @@ namespace Qub3.Native
                         }
                     }
                     if (!foundOwnShip) throw new InvalidOperationException("Match is missing own ship");
+                    if (FishingSupported) Fishing.Begin(m, Ships);
                     Whale = m["whale"] as JObject;
                     Death.Match(Generation, worldEpoch, You, Predictor.Spawn, LocalAlive);
                     foreach (JObject ship in (JArray)m["ships"])
@@ -600,6 +611,7 @@ namespace Qub3.Native
                         if (previousSkillSpawn != Predictor.Spawn
                             && m["sp"]?.Type == JTokenType.Integer)
                             BindAcceptedOwnSpawn(previousSkillSpawn, Predictor.Spawn);
+                        if (FishingSupported && previousSkillSpawn != Predictor.Spawn) Fishing.Reset();
                         if (LocalAlive)
                         {
                             Weapons.Accept(m["w"]);
@@ -737,6 +749,7 @@ namespace Qub3.Native
                             // A repeated same-spawn add cannot re-arm a death sound.
                             if (priorSpawn < 0 || Ships[addedId].ScopeSpawn > priorSpawn)
                                 ImpactSounds.Added(addedId, Ships[addedId].ScopeSpawn);
+                            if (FishingSupported) Fishing.AddShip((int)e[1]["id"]);
                             Death.Other((int)e[1]["id"], (bool)e[1]["alive"]);
                         }
                         else if (
@@ -746,6 +759,7 @@ namespace Qub3.Native
                         {
                             string previousHull = updated.Hull;
                             updated.Loadout = (JObject)e[2];
+                            updated.Mount = e.Count > 4 ? e[4] as JObject : null;
                             updated.Hull = (string)e[2]["hull"];
                             updated.Hp = -1;
                             updated.HpMax = updated.ShieldMax = updated.AppearanceHpMax = 0;
@@ -785,6 +799,7 @@ namespace Qub3.Native
                             ImpactSounds.Removed((int)e[1]);
                             if (Ships.TryGetValue((int)e[1], out var removed)) InvalidateRemoteMotion(removed);
                             Ships.Remove((int)e[1]);
+                            if (FishingSupported) Fishing.RemoveShip((int)e[1]);
                         }
                         else if ((string)e[0] == "k")
                         {
@@ -797,6 +812,7 @@ namespace Qub3.Native
                             }
                             if (victim == You)
                             {
+                                Fishing.Reset();
                                 LocalAlive = false;
                                 Weapons.Reset();
                                 Skills.Destroyed();
@@ -810,6 +826,7 @@ namespace Qub3.Native
                         {
                             if ((int)e[9] <= Predictor.Spawn) continue; // Reject stale/duplicate spawn.
                             Death.Spawned(You, (int)e[9]);
+                            Fishing.Reset();
                             Combat.Clear(); // No beam/bolt from the previous local spawn.
                             Weapons.Reset();
                             LocalAlive = true;
@@ -828,7 +845,31 @@ namespace Qub3.Native
                             batch.Clear();
                             Playing = false;
                         }
+                        if (FishingSupported && FishingScopeCurrent())
+                        {
+                            string fishingEvent = (string)e[0];
+                            if (fishingEvent == "fl" || fishingEvent == "fb" || fishingEvent == "fc")
+                                Fishing.Event(e, Ships);
+                        }
                     }
+                    break;
+                case "fs":
+                    if (FishingSupported && FishingScopeCurrent() && Playing
+                        && Ships.TryGetValue(You, out var fishOwner))
+                        Fishing.State(m, now * 1000, You, fishOwner);
+                    break;
+                case "fcatch":
+                    if (FishingSupported && FishingScopeCurrent() && Playing)
+                        Fishing.Catch(m, You);
+                    break;
+                case "peachTrail":
+                    if (FishingSupported && FishingScopeCurrent() && Playing && Sector == "haven") Fishing.TrailReceived(m);
+                    break;
+                case "peachPocket":
+                    if (FishingSupported && FishingScopeCurrent() && Playing && Sector == "haven") Fishing.PocketReceived(m);
+                    break;
+                case "peachMark":
+                    if (FishingSupported && FishingScopeCurrent() && Playing && Sector == "haven") Fishing.Mark(m);
                     break;
                 case "rimwarn":
                     if (SectorTravelSupported && World.Ready && (int?)m["mid"] == matchMid
@@ -897,6 +938,7 @@ namespace Qub3.Native
                     Combat.Clear();
                     LocalAlive = false;
                     Playing = false;
+                    Fishing.Reset();
                     ClearRimWarning();
                     Note = "Left flight";
                     LeftAccepted?.Invoke();
@@ -973,6 +1015,7 @@ namespace Qub3.Native
                 ScopeMid = MatchMid,
                 ScopeSpawn = (int?)j["sp"] ?? -1,
                 Loadout = (JObject)j["lo"],
+                Mount = j["mount"] as JObject,
                 Npc = (string)j["npc"],
                 Livery = (string)j["livery"],
                 Hull = (string)j["lo"]["hull"],
@@ -1042,6 +1085,52 @@ namespace Qub3.Native
         }
 
 
+        // Only actual admitted local owner and server fit authorize tool32. A received
+        // line/bite/receipt is never an input permission or an authoritative outcome.
+        public bool FishingScopeCurrent() => FishingSupported && Playing && Session.Connected
+            && (Sector == "haven" || Sector == "drift" || Sector == "rim")
+            && LocalAlive && World.Ready && World.StrictSector && World.Edits.Ready
+            && Generation == Session.Generation && MatchMid >= 0 && Predictor.Spawn >= 0
+            && ReferenceEquals(World, ownScopeWorld) && Ships.TryGetValue(You, out var own)
+            && ReferenceEquals(own, ownScopeActor) && own.ScopeGeneration == Generation
+            && own.ScopeWorldEpoch == WorldEpoch && own.ScopeMid == MatchMid
+            && own.ScopeSpawn == Predictor.Spawn;
+
+        public bool FishingRigFitted
+        {
+            get
+            {
+                var tool = fitted.Get("tool");
+                return fitted.HasAcceptedProfile && tool != null && tool.VerifiedCatalog
+                    && tool.Id != null && FishingPolicy.FishingCatalog.RigByCraftId.TryGetValue(tool.Id, out bool rig) && rig;
+            }
+        }
+
+        public bool FishingInputAllowed => FishingScopeCurrent() && FishingRigFitted;
+
+        // fishx/tag/keep/mark remain requests to Node with current MID/SP, never local rewards.
+        public bool FishingRequest(string type, int? tag = null)
+        {
+            if (!FishingScopeCurrent()) return false;
+            if (type == "fishx")
+            {
+                if (!FishingRigFitted || Fishing.Phase.Snapshot == null) return false;
+            }
+            else if (type == "fishTag" || type == "fishKeep")
+            {
+                if (Sector != "haven" || !tag.HasValue || Fishing.OfferedTag != tag.Value) return false;
+            }
+            else if (type == "fishMark")
+            {
+                if (Sector != "haven" || !tag.HasValue || Fishing.PocketTag != tag.Value) return false;
+            }
+            else return false;
+            var request = new JObject { ["t"] = type, ["mid"] = MatchMid, ["sp"] = Predictor.Spawn };
+            if (tag.HasValue) request["tag"] = tag.Value;
+            Session.Send(request);
+            return true;
+        }
+
         public void Step(Command command)
         {
             if (!Playing || !Session.Connected || !LocalAlive)
@@ -1052,6 +1141,9 @@ namespace Qub3.Native
             command.GearDown &= DockingSupported;
             if (!CombatFireSupported)
                 command.FirePrimary = command.FireSecondary = false;
+            // Capture requested fishing intent BEFORE scope/fit revocation. Rejected
+            // tool requests must never become ordinary bit1/bit2 weapon fire.
+            command = NativeFishingState.AdmitRequestedTool(command, FishingInputAllowed);
             if (!command.GearDown)
             {
                 if (ConfirmedDock)

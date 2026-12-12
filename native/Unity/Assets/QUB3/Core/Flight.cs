@@ -14,7 +14,8 @@ namespace Qub3.Native
             Lift,
             Throttle;
         public bool FirePrimary,
-            FireSecondary;
+            FireSecondary,
+            FishingTool;
         // Three source slots only, set by Game.Step after admission.
         public int SkillMask;
         public V3 FireAimPrimary,
@@ -29,6 +30,7 @@ namespace Qub3.Native
             (FirePrimary ? 1 : 0)
             | (FireSecondary ? 2 : 0)
             | (SkillMask & 28)
+            | (FishingTool && FirePrimary && !FireSecondary ? 32 : 0)
             | (Brake ? 64 : 0)
             | (EngineOff ? 128 : 0)
             | (GearDown ? 256 : 0)

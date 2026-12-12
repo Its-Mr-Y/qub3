@@ -86,6 +86,18 @@ Drift compares immediate accepted pose rather than later source braking;
 Rim recovery requires the same still-alive original ship **and spawn**, not an
 incorrect stationary-ghost guarantee. No loss/death/expiry acceptance is implied.
 
+### Opt-in native fishing source integration (player acceptance pending)
+
+The separate fishing branch adds `--native-fishing` to request original Node 1.6,
+with keyboard **T** / D-pad Right tool mode, primary to cast/hook/reel, H / D-pad Down to tag/mark, and
+server-authored catch/Peachskip choices. It composes current World/ship collision,
+source rope/voxel creature presentation and UI; normal 1.2 remains unchanged.
+[Bounded implementation contract](parity/FISHING-CLIENT-CONTRACT.md) lists
+source checks and all remaining Unity Editor/build/player/visual/physical input
+gates. **Do not treat a C# compile, disposable backend socket or source oracle
+as a successful cast in the Unity player.** Use only isolated disposable accounts
+and saves; the lead owns real-player acceptance.
+
 ### Settings and engine callback acceptance (development only)
 
 Run these flags separately against a disposable server after building. Use a fresh

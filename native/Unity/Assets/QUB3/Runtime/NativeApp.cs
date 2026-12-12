@@ -15,6 +15,7 @@ namespace Qub3.UnityClient
     {
         public Game CurrentGame => game;
         public string CurrentStationNotice => sourceNotices?.StationNotice;
+        public bool FishingToolMode => nativeFishingRequested && fishingToolMode;
 
         // Menu and station own the screen; signed-out and fatal screens suppress flight instruments.
         public bool IsOverlayOpen =>
@@ -65,7 +66,9 @@ namespace Qub3.UnityClient
             nativeSectorsRequested,
             nativeCombatRequested,
             nativeSkillsRequested,
-            nativeTargetingRequested;
+            nativeTargetingRequested,
+            nativeFishingRequested,
+            fishingToolMode;
         ProposedTargetAdapter targetAdapter;
         long targetFrameNumber;
         bool skillPadUpConsumed, skillPadLeftConsumed;
@@ -79,6 +82,7 @@ namespace Qub3.UnityClient
         Game game;
         Task network;
         WorldView view;
+        NativeFishingView fishingView;
         EngineAudio sound;
         CombatSfxVoice combatSfx;
         public CombatSfxVoice CombatAudio => combatSfx;
@@ -156,7 +160,10 @@ namespace Qub3.UnityClient
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
             nativeTargetingRequested = Array.IndexOf(args, "--native-targeting") >= 0;
-            nativeSkillsRequested = Array.IndexOf(args, "--native-skills") >= 0
+            nativeFishingRequested = Array.IndexOf(args, "--native-fishing") >= 0;
+            if (nativeFishingRequested) fishingView = gameObject.AddComponent<NativeFishingView>();
+            if (nativeFishingRequested) gameObject.AddComponent<NativeFishingHUD>().Attach(this);
+            nativeSkillsRequested = nativeFishingRequested || Array.IndexOf(args, "--native-skills") >= 0
                 || Array.IndexOf(args, "--native-skills-smoke") >= 0;
             nativeCombatRequested = nativeTargetingRequested || nativeSkillsRequested || Array.IndexOf(args, "--native-combat") >= 0
                 || Array.IndexOf(args, "--native-combat-smoke") >= 0;
@@ -333,7 +340,7 @@ namespace Qub3.UnityClient
                 NativeSectorMetrics.Active?.BeginSession();
                 session = new Session(
                     endpoint,
-                    nativeSkillsRequested ? 5 : nativeCombatRequested ? 4
+                    nativeFishingRequested ? 6 : nativeSkillsRequested ? 5 : nativeCombatRequested ? 4
                         : nativeSectorsRequested ? 3
                         : 2
                 );
@@ -397,6 +404,7 @@ namespace Qub3.UnityClient
             sourceNotices?.Retire();
             combatSfx?.ResetVoices();
             combatAudioWasAlive = false;
+            fishingToolMode = false;
             // Core invokes this before teardown/chunks; no old Hub art or held input survives.
             view.Clear();
             worldBuilt = visualReady = false;
@@ -424,6 +432,7 @@ namespace Qub3.UnityClient
             combatSfx?.ResetVoices();
             combatAudioWasAlive = game.LocalAlive;
             sourceNotices?.Match(sourceNoticeFrameSeconds);
+            fishingToolMode = nativeFishingRequested && game.Sector == "haven"; // source default
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             GetComponent<NativeSectorSmoke>()?.ObserveAcceptedMatch(game);
             GetComponent<NativeDeathSmoke>()?.ObserveAcceptedMatch(game);
@@ -974,6 +983,26 @@ namespace Qub3.UnityClient
                 enabled && game.SkillRequestsSupported && !servicesAtFrameStart
                 && !menuOpenedThisFrame && !hostFailed && !game.Fatal,
                 skillHeld, skillPress);
+            // Source KeyT / unchorded D-pad Right. D-pad Up repair remains 1.5's
+            // existing shortcut and the source repair default even in opt-in6.
+            if (nativeFishingRequested && enabled && game.FishingScopeCurrent()
+                && ((k?.tKey.wasPressedThisFrame ?? false)
+                    || (pad != null && !pad.selectButton.isPressed && pad.dpad.right.wasPressedThisFrame)))
+            {
+                fishingToolMode = !fishingToolMode;
+                if (!fishingToolMode) game.FishingRequest("fishx");
+            }
+            // Source Hack action on H / D-pad Down first resolves a Peachskip
+            // offer, then a discovered pocket. These remain Node requests only.
+            if (nativeFishingRequested && enabled && game.FishingScopeCurrent()
+                && ((k?.hKey.wasPressedThisFrame ?? false)
+                    || (pad != null && !pad.selectButton.isPressed && pad.dpad.down.wasPressedThisFrame)))
+            {
+                if (game.Fishing.OfferedTag.HasValue)
+                    game.FishingRequest("fishTag", game.Fishing.OfferedTag.Value);
+                else if (game.Fishing.PocketTag.HasValue)
+                    game.FishingRequest("fishMark", game.Fishing.PocketTag.Value);
+            }
             if (!enabled)
                 ResetInput(); // host safety neutralization, not browser blur behavior
             else if (flightInput.WheelEvent)
@@ -1073,6 +1102,10 @@ namespace Qub3.UnityClient
             );
             cmd.FirePrimary = fire.Primary;
             cmd.FireSecondary = fire.Secondary;
+            // Tool MODE must never silently degrade to gun fire when rig/scope
+            // becomes unavailable. Outside tool mode, original guns are unchanged.
+            cmd = NativeFishingState.ModeCommand(cmd, nativeFishingRequested && fishingToolMode,
+                enabled && game.FishingInputAllowed);
             cmd.FireAimPrimary = fire.AimPrimary;
             cmd.FireAimSecondary = fire.AimSecondary;
             cmd.FireTimeMs = fire.ClientMilliseconds;
@@ -1118,6 +1151,7 @@ namespace Qub3.UnityClient
             {
                 // Continue scheduling geometry before readiness; the draw also binds cockpit screens.
                 view.Draw(game, visual, remoteFrameSeconds); // Core uses unrounded srvNow()-130, not ShotMilliseconds.
+                if (nativeFishingRequested) fishingView.Draw(game, view, visual, remoteFrameSeconds);
                 if (view.Cockpit && !cockpitInstruments)
                 {
                     cockpitInstruments = gameObject.AddComponent<CockpitInstruments>();

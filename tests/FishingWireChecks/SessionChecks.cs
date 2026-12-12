@@ -46,12 +46,29 @@ static class SessionChecks
             var recordedWelcome = new JObject { ["t"] = "welcome", ["protocol"] = recording["welcome"].DeepClone() };
             Check(Session.FishingWelcome(recordedWelcome), "real authenticated Node 1.6 welcome accepted by Session gate");
         }
-        // Integration gate: this wire lane cannot claim the current Game accepts 1.6.
+        // This branch also installs the Game client. A valid negotiated 1.6 welcome
+        // must be admitted; missing capabilities must fail, not silently downgrade.
         using (var session = new Session("http://127.0.0.1:18710", 6))
         {
             var game = new Game(session);
-            game.Accept(JObject.Parse(valid), 0);
-            Check(game.Fatal && !game.Welcomed, "current Game deliberately rejects 1.6 until fishing runtime installs its gate");
+            var welcome = JObject.Parse(valid);
+            welcome["pid"] = "synthetic-pilot";
+            welcome["prof"] = new JObject { ["callsign"] = "Synthetic", ["fit"] = new JObject() };
+            game.Accept(welcome, 0);
+            Check(game.Welcomed && !game.Fatal && game.FishingSupported && game.SkillRequestsSupported,
+                "Game accepts explicit 1.6 with fishing and skill capabilities");
+            Check(!game.FishingInputAllowed && !game.FishingScopeCurrent(),
+                "welcome alone never admits tool32 without actual world/own spawn");
+        }
+        using (var session = new Session("http://127.0.0.1:18710", 6))
+        {
+            var game = new Game(session);
+            var bad = JObject.Parse(valid.Replace("\"fishing-intent\"", "\"not-fishing\""));
+            bad["pid"] = "synthetic-pilot";
+            bad["prof"] = new JObject { ["callsign"] = "Synthetic", ["fit"] = new JObject() };
+            bool rejected = false;
+            try { game.Accept(bad, 0); } catch (InvalidOperationException) { rejected = true; }
+            Check(rejected && !game.Welcomed && !game.FishingSupported, "Game rejects missing 1.6 capability");
         }
         SessionTransportChecks.Run();
         Console.WriteLine("PASS " + checks + " actual Core Session and welcome gate checks");
