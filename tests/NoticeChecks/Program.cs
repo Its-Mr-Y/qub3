@@ -346,6 +346,7 @@ static class Program
         Need(arrival.DispatchDue(SourceArrivalKnown<string>.Known("haven")).Status == ScopedArrivalDispatchStatus.AlreadyConsumed, "one shot");
         current = false;
         Need(arrival.DispatchDue(SourceArrivalKnown<string>.Known("haven")).Status == ScopedArrivalDispatchStatus.Retired, "stale callback terminal");
+        RegistrationContinuity.Run();
         Console.WriteLine("PASS " + checks + " installed-Core/bridge composition assertions");
     }
 }

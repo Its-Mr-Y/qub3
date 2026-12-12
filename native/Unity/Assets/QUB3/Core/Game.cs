@@ -231,6 +231,9 @@ namespace Qub3.Native
         public event Action WorldLoading;
         // Measurement notifications occur only AFTER the corresponding frame is accepted.
         public event Action MatchAccepted;
+        // Published only for a typed, accepted SAME-LIFE own e:add replacing the
+        // exact previously admitted own actor. No match/spawn/notice clock reset.
+        public event Action<RemoteShip, RemoteShip> OwnRegistrationAccepted;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         // Accepted parser milestones only. Null unless an explicitly enabled observer subscribes.
         public event Action<NoticeIngress> NoticeIngressAccepted;
@@ -847,7 +850,17 @@ namespace Qub3.Native
                             int addedId = (int)e[1]["id"];
                             int priorSpawn = Ships.TryGetValue(addedId, out var priorActor)
                                 ? priorActor.ScopeSpawn : -1;
+                            bool priorAlive = LocalAlive;
+                            bool priorAdmitted = addedId == You && IsAdmittedOwnActor(priorActor);
                             AddShip((JObject)e[1], now);
+                            if (addedId == You && priorActor != null && priorAlive == LocalAlive
+                                && e[1]["id"]?.Type == JTokenType.Integer
+                                && e[1]["sp"]?.Type == JTokenType.Integer
+                                && priorActor.ScopeSpawn == Predictor.Spawn
+                                && priorAdmitted
+                                && Ships.TryGetValue(You, out var newlyAdded)
+                                && IsAdmittedOwnActor(newlyAdded))
+                                OwnRegistrationAccepted?.Invoke(priorActor, newlyAdded);
                             // A repeated same-spawn add cannot re-arm a death sound.
                             if (priorSpawn < 0 || Ships[addedId].ScopeSpawn > priorSpawn)
                                 ImpactSounds.Added(addedId, Ships[addedId].ScopeSpawn);
@@ -1111,6 +1124,19 @@ namespace Qub3.Native
                 || actor.ScopeSpawn < 0
                 || (actor.ScopeSpawn != previousSpawn && actor.ScopeSpawn != spawn)) return;
             actor.ScopeSpawn = spawn;
+        }
+
+        // Read-only private-scope witness; the public ship dictionary alone cannot
+        // authenticate a re-registration (including a manual same-id replacement).
+        public bool IsAdmittedOwnActor(RemoteShip actor)
+        {
+            return actor != null && Session.Connected && !Fatal
+                && Generation == Session.Generation && MatchMid >= 0
+                && ReferenceEquals(ownScopeWorld, World) && ReferenceEquals(ownScopeActor, actor)
+                && Ships.TryGetValue(You, out var current) && ReferenceEquals(current, actor)
+                && actor.Id == You && actor.ScopeGeneration == Generation
+                && actor.ScopeMid == MatchMid && actor.ScopeWorldEpoch == WorldEpoch
+                && actor.ScopeSpawn >= 0 && actor.ScopeSpawn == Predictor.Spawn;
         }
 
         void AddShip(JObject j, double now)

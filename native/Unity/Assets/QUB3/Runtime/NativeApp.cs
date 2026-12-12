@@ -435,6 +435,7 @@ namespace Qub3.UnityClient
                         ProposedBrowserTargetFacts.TryResolve(g, out var facts, out _) ? facts : null);
                 game.WorldLoading += OnWorldLoading;
                 game.MatchAccepted += OnMatchAccepted;
+                game.OwnRegistrationAccepted += sourceNotices.OwnRegistration;
                 game.CombatSoundAccepted += OnCombatSound;
                 game.CombatImpactAccepted += OnCombatImpact;
                 game.WorldDownloadStarted += OnDownloadStarted;

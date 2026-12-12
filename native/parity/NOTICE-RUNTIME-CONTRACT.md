@@ -22,7 +22,18 @@ as if they were known. Source center slots remain scoped to a match across an
 accepted *own spawn*; the pending arrival is **also** pinned to the original
 spawn. Old callbacks cannot write after retirement, even for an A→B→A sector.
 World-loading, reconnect, sign-out and teardown retire the scope; callbacks are
-scheduled once per accepted match. Native sector metadata comes from the four
+scheduled once per accepted match. Original sector `enter` queues its own
+`['add', info(ship)]` before `sendStart`; the new native match/world transfer
+arrives before that same-spawn add, while original browser `onEvent` ignores the
+already-known own ID. Native `Game` constructs a new `RemoteShip` on every add.
+The scoped bridge now follows **only** an accepted typed same-life own add from
+its exact bound prior actor, private admitted Game own scope, matching generation,
+MID, world reference/epoch, actor ID and predictor spawn; it retains notice
+snapshots, deadlines and the single pending arrival instead of re-running Match.
+An unobserved/manual dictionary replacement, contradictory alive/spawn, missing
+prior/typed spawn, stale or retired owner still cannot bind. No frame-by-frame
+repair, notice clock reset, server registration/wire/ACK/flight/input change, or
+new authority is introduced. Native sector metadata comes from the four
 shipped original `shared.js` arrival strings and `SectorNavigation` original
 names at due delivery. Hub uses current supported native **keyboard** defaults
 Y/N/Enter, never pad labels; customizable browser bindings are not ported.
@@ -63,3 +74,9 @@ Full game parity, live damage/automatic-respawn/player visuals and Unity Editor,
 player, Linux/Windows build, physical device, speaker, console acceptance are
 **not** inferred from portable compilation and source execution. Lead owns real
 Editor/build/player/screenshots and integration with other branch hooks.
+
+The same-life registration correction has offline original `server.js`/browser
+writer execution, all-installed-Core replay and semantic wrong-variant controls,
+plus a genuine C#9 Unity-reference compile; **it has not been verified in an
+Editor or player on this branch**. The lead retains real Linux player death,
+GUI placement and automatic Hub return acceptance.

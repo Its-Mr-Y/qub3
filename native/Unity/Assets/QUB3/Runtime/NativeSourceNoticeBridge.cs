@@ -78,6 +78,27 @@ namespace Qub3.UnityClient
             && actor.ScopeMid == mid
             && game.Ships.TryGetValue(game.You, out var live) && ReferenceEquals(live, actor);
 
+        // The original sector enter queues an own add before sendStart, then broadcasts
+        // it AFTER the match/world transfer. Browser onEvent ignores an already-known id.
+        // Keep the existing scoped notice/arrival state only for that accepted same-life
+        // replacement; never follow the dictionary on Frame or repair a retired owner.
+        public void OwnRegistration(RemoteShip prior, RemoteShip next)
+        {
+            if (notices == null || notices.IsRetired || actor == null
+                || !ReferenceEquals(actor, prior) || ReferenceEquals(prior, next)
+                || !game.Session.Connected || game.Fatal || game.Generation != generation
+                || game.Session.Generation != generation || game.MatchMid != mid
+                || game.WorldEpoch != epoch || !ReferenceEquals(game.World, world)
+                || game.You != prior.Id || game.You != next.Id
+                || prior.ScopeGeneration != generation || next.ScopeGeneration != generation
+                || prior.ScopeWorldEpoch != epoch || next.ScopeWorldEpoch != epoch
+                || prior.ScopeMid != mid || next.ScopeMid != mid
+                || prior.ScopeSpawn < 0 || prior.ScopeSpawn != next.ScopeSpawn
+                || prior.ScopeSpawn != game.Predictor.Spawn
+                || !game.IsAdmittedOwnActor(next)) return;
+            actor = next; // preserve the existing writer state, deadlines and due arrival
+        }
+
         // Source center slots persist across respawn; only the delayed callback is
         // pinned to the scheduling spawn, so it cannot cross an accepted new ship life.
         bool ArrivalCurrent() => Current() && game.Predictor.Spawn == spawn

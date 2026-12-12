@@ -4,8 +4,10 @@ From the checkout root, with the repository's pinned Node and local .NET 8 SDK:
 
 ```sh
 node tests/NoticeChecks/notice-original-oracle.cjs /tmp/qub3-notice-oracle.json
-QUB3_NOTICE_ORACLE=/tmp/qub3-notice-oracle.json dotnet run --project tests/NoticeChecks/NoticeChecks.csproj
+node tests/NoticeChecks/registration-original-oracle.cjs /tmp/qub3-registration-oracle.json
+QUB3_REGISTRATION_ORACLE=/tmp/qub3-registration-oracle.json QUB3_NOTICE_ORACLE=/tmp/qub3-notice-oracle.json dotnet run --project tests/NoticeChecks/NoticeChecks.csproj
 QUB3_NOTICE_OUTPUT=/tmp/your-private-notice-output python3 tests/NoticeChecks/mutations.py
+QUB3_REGISTRATION_OUTPUT=/tmp/your-private-notice-output python3 tests/NoticeChecks/registration-mutations.py
 node tests/CombatChecks/tools/pins.cjs
 ```
 
@@ -29,3 +31,12 @@ unknown death data, respawn and reset. Five compiled semantic wrong variants mus
 fail. These tests do not open Unity Editor, a network socket, player, real HUD,
 GUI/font metrics or a live game. See
 [native runtime contract](../../native/parity/NOTICE-RUNTIME-CONTRACT.md).
+
+The registration oracle additionally executes original `server.js` enter/info/
+sendStart/bcast and browser existing-ID add guard under isolated IO/ship stubs. It
+replays match -> nw -> nw -> own e:add into installed Game/bridge (not a copied
+shipping Game), proving exact-b5's first-accepted-own-m owner reference failure
+before the fix. Negatives keep manual/unpublished replacement, retired reuse,
+forged prior, stale transport/ABA, new spawn, malformed ID/spawn scope, death
+and same-text publications from regaining a stale owner. No test claims actual
+server/player frame timing or screen pixels.

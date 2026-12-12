@@ -21,13 +21,13 @@ for name, relative, old, new, expected in variants:
   mutant=d/src.name;mutant.write_text(data.replace(old,new,1))
   cs=[*source.joinpath('Core').glob('*.cs'),source/'Runtime/NativeSourceNoticeBridge.cs',source/'Runtime/NativeNoticeDiagnostics.cs',source/'Runtime/SectorNavigation.cs']
   cs=[mutant if p==src else p for p in cs]
-  items='\n'.join('  <Compile Include="'+html.escape(str(p))+'" />' for p in [root/'tests/NoticeChecks/Program.cs',root/'tests/NoticeChecks/ViewStub.cs',root/'tests/OwnSpawnChecks/Fixture.cs',*cs])
+  items='\n'.join('  <Compile Include="'+html.escape(str(p))+'" />' for p in [root/'tests/NoticeChecks/Program.cs',root/'tests/NoticeChecks/RegistrationContinuity.cs',root/'tests/NoticeChecks/ViewStub.cs',root/'tests/OwnSpawnChecks/Fixture.cs',*cs])
   (d/'Wrong.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9</LangVersion><DefineConstants>DEVELOPMENT_BUILD</DefineConstants><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>\n'+items+'\n<PackageReference Include="Newtonsoft.Json" Version="13.0.3" /></ItemGroup></Project>')
   log=out/(name+'.log')
   with log.open('w') as f:
    restore=subprocess.run([os.environ['DOTNET'],'restore',str(d/'Wrong.csproj'),'--source',str(Path.home()/'.nuget/packages')],stdout=f,stderr=subprocess.STDOUT)
    if restore.returncode:raise RuntimeError('restore failure '+name)
-   env=os.environ.copy();env['QUB3_NOTICE_ORACLE']=str(out/'original-oracle.json')
+   env=os.environ.copy();env['QUB3_NOTICE_ORACLE']=str(out/'notice-original-oracle.json');env['QUB3_REGISTRATION_ORACLE']=str(out/'registration-original-oracle.json')
    run=subprocess.run([os.environ['DOTNET'],'run','--project',str(d/'Wrong.csproj'),'--no-restore'],env=env,stdout=f,stderr=subprocess.STDOUT)
   text=log.read_text()
   if run.returncode == 0 or expected not in text: raise RuntimeError('semantic control did not refuse '+name+'; '+str(log))
