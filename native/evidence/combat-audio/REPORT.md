@@ -194,3 +194,9 @@ Entry`2026-12-12-native-combat-audio-01` was saved and read back at
 [Receipt](JOURNAL-RECEIPT.json). This records substantive local work, failures,
 remaining parity and platform blockers; a journal deposit is not deployment
 permission. Future peer modules remain output-only until separately integrated.
+
+Evidence bookkeeping correction: the initial on-disk manifest also listed seven
+ignored raw `.log` copies which Git correctly did not stage. Those copies are
+preserved in the local output directory, not committed. The corrected manifest
+is checked against **Git-tracked files**, not just on-disk files; logs remain
+excluded per repository policy. No gameplay, receipt values or artifact changed.
