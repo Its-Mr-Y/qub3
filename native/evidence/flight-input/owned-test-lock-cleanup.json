@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-12T09:32:22.601989+00:00",
+  "path": ".test-runs/active.lock",
+  "pid": 286243,
+  "owner": "own native-protocol4 redundant rerun interrupted by20s bash timeout",
+  "pidAbsent": true,
+  "otherTestSupportProcessesObserved": false,
+  "action": "removed only this stale owned lock; retained run-J7tip3 failure data"
+}

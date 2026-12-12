@@ -1,0 +1,1 @@
+[{"conclusion":"failure","databaseId":48958444231,"event":"pull_request","headSha":"ec8293524a82a9e24c89879e30cf60aa7c273573","status":"completed","workflowName":"CI"},{"conclusion":"failure","databaseId":48958444182,"event":"pull_request","headSha":"ec8293524a82a9e24c89879e30cf60aa7c273573","status":"completed","workflowName":"Native core (not Unity build)"}]

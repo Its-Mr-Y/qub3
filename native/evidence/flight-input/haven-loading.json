@@ -1,0 +1,77 @@
+{
+  "schema": "derived-explicit-loading-v1",
+  "source": "native-sectors-20261212-091824-1999804f4f0b4158a10619a6b1d8a98e.json",
+  "limitations": "Explicit transition/download/mesh-ready hooks, not cold first-present or physical interactivity; source fingerprint unspecified in raw capture, linked source freeze and build receipt separately.",
+  "rows": [
+    {
+      "generation": 1,
+      "world_epoch": 1,
+      "match_id": "1",
+      "sector": "hub",
+      "download_ms": 100.4387,
+      "download_complete_to_mesh_ready_ms": 373.5904000000001,
+      "transition_to_mesh_ready_ms": 479.3895000000001
+    },
+    {
+      "generation": 2,
+      "world_epoch": 2,
+      "match_id": "1",
+      "sector": "hub",
+      "download_ms": 114.41630000000025,
+      "download_complete_to_mesh_ready_ms": 311.7700000000001,
+      "transition_to_mesh_ready_ms": 426.3451000000007
+    },
+    {
+      "generation": 2,
+      "world_epoch": 3,
+      "match_id": "2",
+      "sector": "haven",
+      "download_ms": 1938.6348000000025,
+      "download_complete_to_mesh_ready_ms": 2213.0909999999913,
+      "transition_to_mesh_ready_ms": 4152.334299999992
+    },
+    {
+      "generation": 2,
+      "world_epoch": 4,
+      "match_id": "1",
+      "sector": "hub",
+      "download_ms": 83.5284999999999,
+      "download_complete_to_mesh_ready_ms": 311.12419999999474,
+      "transition_to_mesh_ready_ms": 394.75419999999417
+    },
+    {
+      "generation": 3,
+      "world_epoch": 5,
+      "match_id": "1",
+      "sector": "hub",
+      "download_ms": 110.67799999999295,
+      "download_complete_to_mesh_ready_ms": 332.2739999999982,
+      "transition_to_mesh_ready_ms": 443.0725999999936
+    },
+    {
+      "generation": 3,
+      "world_epoch": 6,
+      "match_id": "2",
+      "sector": "haven",
+      "download_ms": 1990.7424000000162,
+      "download_complete_to_mesh_ready_ms": 1627.2044999999764,
+      "transition_to_mesh_ready_ms": 3618.4841999999835
+    },
+    {
+      "generation": 4,
+      "world_epoch": 7,
+      "match_id": "1",
+      "sector": "hub",
+      "download_ms": 63.361299999996845,
+      "download_complete_to_mesh_ready_ms": 302.49800000001414,
+      "transition_to_mesh_ready_ms": 365.98090000001093
+    }
+  ],
+  "dropped": {
+    "frames": 0,
+    "transitions": 0,
+    "phases": 0,
+    "memory_samples": 0,
+    "input_events_without_lateupdate_at_finish": 0
+  }
+}

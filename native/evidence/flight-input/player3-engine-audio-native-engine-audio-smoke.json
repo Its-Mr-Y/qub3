@@ -1,0 +1,121 @@
+{
+  "passed": true,
+  "reason": "native callback PCM and independent soundtrack checks passed",
+  "phase": "soundtrack-independent",
+  "unityErrors": 0,
+  "elapsedSeconds": 10.523762142999999,
+  "unity": "6000.0.62f1",
+  "platform": "LinuxPlayer",
+  "sampleRateHz": 48000,
+  "physicalSpeakerOutputMeasured": false,
+  "nullSinkIsNotPhysicalAudio": true,
+  "fixtureSessionRequired": true,
+  "presentationProbeDoesNotTestFlightEvents": true,
+  "checks": [
+    {
+      "phase": "live-flight",
+      "callbacks": 18,
+      "frames": 18432,
+      "nonzero": 18432,
+      "nonfinite": 0,
+      "meanAbsolute": 0.01601087255859375,
+      "presentationOnly": false
+    },
+    {
+      "phase": "carrier-over-two-seconds",
+      "callbacksAfter": 127,
+      "clipLength": 1.0,
+      "isPlaying": true
+    },
+    {
+      "phase": "presentation-on",
+      "callbacks": 18,
+      "frames": 18432,
+      "nonzero": 18432,
+      "nonfinite": 0,
+      "meanAbsolute": 0.0229890302734375,
+      "presentationOnly": true
+    },
+    {
+      "phase": "first-muted-callbacks",
+      "mutedCallbacks": 2,
+      "mutedNonzero": 0
+    },
+    {
+      "phase": "immediate-bus-mute",
+      "callbacks": 14,
+      "frames": 14336,
+      "nonzero": 0,
+      "nonfinite": 0,
+      "meanAbsolute": 0.0,
+      "presentationOnly": true
+    },
+    {
+      "phase": "unmuted",
+      "callbacks": 19,
+      "frames": 19456,
+      "nonzero": 19456,
+      "nonfinite": 0,
+      "meanAbsolute": 0.03504064854029605,
+      "presentationOnly": true
+    },
+    {
+      "phase": "engine-off-envelope",
+      "earlyMean": 0.004084629348028274,
+      "lateMean": 4.272337239583333e-05,
+      "onMean": 0.0229890302734375
+    },
+    {
+      "phase": "engine-on-return",
+      "callbacks": 18,
+      "frames": 18432,
+      "nonzero": 18432,
+      "nonfinite": 0,
+      "meanAbsolute": 0.0205519931640625,
+      "presentationOnly": true
+    },
+    {
+      "phase": "boost-target-pcm",
+      "callbacks": 18,
+      "frames": 18432,
+      "nonzero": 18432,
+      "nonfinite": 0,
+      "meanAbsolute": 0.027190583224826387,
+      "presentationOnly": true
+    },
+    {
+      "phase": "master-zero",
+      "callbacks": 12,
+      "frames": 12288,
+      "nonzero": 0,
+      "nonfinite": 0,
+      "meanAbsolute": 0.0,
+      "presentationOnly": true
+    },
+    {
+      "phase": "engine-bus-zero",
+      "callbacks": 12,
+      "frames": 12288,
+      "nonzero": 0,
+      "nonfinite": 0,
+      "meanAbsolute": 0.0,
+      "presentationOnly": true
+    },
+    {
+      "phase": "mix-restored",
+      "callbacks": 19,
+      "frames": 19456,
+      "nonzero": 19456,
+      "nonfinite": 0,
+      "meanAbsolute": 0.025132982884457238,
+      "presentationOnly": true
+    },
+    {
+      "phase": "soundtrack-independent",
+      "title": "Enigma",
+      "playheadBefore": 0.0,
+      "playheadAfter": 5.098662,
+      "isPlaying": true
+    }
+  ]
+}

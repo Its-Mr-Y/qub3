@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "meshes": 124,
+  "screens": [
+    {
+      "id": "quest",
+      "bound": true,
+      "width": 768,
+      "height": 351,
+      "brightPixels": 12133
+    },
+    {
+      "id": "nav",
+      "bound": true,
+      "width": 768,
+      "height": 351,
+      "brightPixels": 14963
+    },
+    {
+      "id": "flight",
+      "bound": true,
+      "width": 768,
+      "height": 479,
+      "brightPixels": 33273
+    },
+    {
+      "id": "cargo",
+      "bound": true,
+      "width": 768,
+      "height": 351,
+      "brightPixels": 11038
+    },
+    {
+      "id": "abilities",
+      "bound": true,
+      "width": 768,
+      "height": 351,
+      "brightPixels": 11298
+    }
+  ],
+  "fov": 75.64617,
+  "aspect": 1.77777779,
+  "physicalInputTested": false,
+  "pixelAlignedBrowserComparison": false
+}

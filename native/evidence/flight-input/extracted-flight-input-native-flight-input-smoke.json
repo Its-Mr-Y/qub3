@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "checks": [
+    "initial-zero-no-spin",
+    "mouse-center",
+    "mouse-right-up",
+    "mouse-recenter",
+    "pad-subdeadzone",
+    "pad-second-deadzone",
+    "pad-moderate-raw-axes",
+    "mouse-reclaim",
+    "keyboard-OR-additive-brake-arrows",
+    "arrows-no-steer",
+    "wheel-ten-up-clamp",
+    "wheel-up-then-down-order",
+    "wheel-down",
+    "wheel-65th-down-after-high-clamp",
+    "wheel-65th-up-after-low-clamp",
+    "ack-advance"
+  ],
+  "errors": [],
+  "physical": false,
+  "screenshots": [
+    "native-input-mouse.png",
+    "native-input-pad.png"
+  ],
+  "unity": "6000.0.62f1",
+  "pilot": "23bd0eea91c6",
+  "ackAdvanced": true,
+  "initialAck": 0,
+  "lastAck": 92,
+  "description": "virtual InputSystem states -> NativeApp.LastCommand -> server ACK"
+}

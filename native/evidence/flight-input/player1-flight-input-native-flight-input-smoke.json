@@ -1,0 +1,25 @@
+{
+  "passed": false,
+  "checks": [
+    "initial-zero-no-spin",
+    "mouse-center",
+    "mouse-right-up",
+    "mouse-recenter",
+    "pad-subdeadzone",
+    "pad-second-deadzone",
+    "pad-moderate-raw-axes",
+    "mouse-reclaim",
+    "keyboard-OR-additive-brake-arrows",
+    "arrows-no-steer"
+  ],
+  "errors": [
+    "System.InvalidOperationException: 10 wheel-up events clamp at 1: expected 1, actual 0.100000001490116\n  at Qub3.UnityClient.NativeFlightInputSmoke.Near (System.Double actual, System.Double expected, System.String label) [0x00021] in /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/Unity/Assets/QUB3/Runtime/NativeFlightInputSmoke.cs:100 \n  at Qub3.UnityClient.NativeFlightInputSmoke.Check (System.Int32 p, Qub3.Native.Command c) [0x00248] in /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/Unity/Assets/QUB3/Runtime/NativeFlightInputSmoke.cs:325 \n  at Qub3.UnityClient.NativeFlightInputSmoke.LateUpdate () [0x0020e] in /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/Unity/Assets/QUB3/Runtime/NativeFlightInputSmoke.cs:166 "
+  ],
+  "physical": false,
+  "unity": "6000.0.62f1",
+  "pilot": "0b99728b22a1",
+  "ackAdvanced": false,
+  "initialAck": 0,
+  "lastAck": 54,
+  "description": "System.InvalidOperationException: 10 wheel-up events clamp at 1: expected 1, actual 0.100000001490116\n  at Qub3.UnityClient.NativeFlightInputSmoke.Near (System.Double actual, System.Double expected, System.String label) [0x00021] in /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/Unity/Assets/QUB3/Runtime/NativeFlightInputSmoke.cs:100 \n  at Qub3.UnityClient.NativeFlightInputSmoke.Check (System.Int32 p, Qub3.Native.Command c) [0x00248] in /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/Unity/Assets/QUB3/Runtime/NativeFlightInputSmoke.cs:325 \n  at Qub3.UnityClient.NativeFlightInputSmoke.LateUpdate () [0x0020e] in /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/Unity/Assets/QUB3/Runtime/NativeFlightInputSmoke.cs:166 "
+}
