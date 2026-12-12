@@ -42,7 +42,17 @@ namespace Qub3.Native.Proposed.MiningAdapter
         public World World { get; }
         public long Epoch { get; }
         public int Mid { get; }
-        public bool IsCurrent => Validate(out _);
+        bool retired;
+        public bool IsCurrent => EnsureCurrent(out _);
+        // Failed observation is terminal: a public Body list/position/packed/solid
+        // mutation must not resurrect this capture after the caller observes it.
+        bool EnsureCurrent(out string reason)
+        {
+            if (retired) return Fail("RetiredMiningWorldCapture", out reason);
+            if (Validate(out reason)) return true;
+            retired = true;
+            return false;
+        }
 
         internal MiningWorldCapture(World world)
         {
@@ -105,6 +115,10 @@ namespace Qub3.Native.Proposed.MiningAdapter
                     return Fail("InvalidFieldIdentity", out reason);
                 if (f.CellCount <= 0 || f.Packed.Count != b.Voxels.Count || f.Packed.Count != f.CellCount * 4)
                     return Fail("ChangedPackedLength", out reason);
+                // RegisterField attaches the exact same solid HashSet to the field.
+                // Check that alias once before reading packed ordinals; the two
+                // ContainsSolid/Body.Solid lookups were duplicates for each cell.
+                if (!f.UsesSolid(b.Solid)) return Fail("ChangedFieldSolidBacking", out reason);
                 int live = 0;
                 for (int vi = 0; vi < f.CellCount; vi++)
                 {
@@ -112,8 +126,11 @@ namespace Qub3.Native.Proposed.MiningAdapter
                     for (int j = 0; j < 4; j++)
                         if (b.Voxels[k + j] != f.Packed[k + j]) return Fail("ChangedPackedSourceOrdinal", out reason);
                     int x = f.Packed[k], y = f.Packed[k + 1], z = f.Packed[k + 2];
-                    bool occupied = !f.IsRemoved(vi);
-                    if (b.Solid.Contains((x, y, z)) != occupied || f.ContainsSolid(x, y, z) != occupied)
+                    // Removed is a read-only HashSet adapter; this field's current
+                    // ownership, epoch and witness were checked above. One lookup
+                    // per cell still validates FULL authoritative occupancy.
+                    bool occupied = !f.Removed.Contains(vi);
+                    if (b.Solid.Contains((x, y, z)) != occupied)
                         return Fail("NonAuthoritativeOccupancy", out reason);
                     if (occupied) live++;
                 }
@@ -132,7 +149,7 @@ namespace Qub3.Native.Proposed.MiningAdapter
         public bool TryQuery(V3 origin, V3 direction, double range, out ProposedMiningRay.Result result, out string reason)
         {
             result = null;
-            if (!Validate(out reason)) return false;
+            if (!EnsureCurrent(out reason)) return false;
             var observation = ProposedMiningRay.Evaluate(World, origin, direction, range);
             if (observation.Status != ProposedMiningRay.Outcome.Hit && observation.Status != ProposedMiningRay.Outcome.Miss)
                 return Fail("Ray" + observation.Status, out reason);
@@ -141,10 +158,34 @@ namespace Qub3.Native.Proposed.MiningAdapter
             return true;
         }
 
+        // Synchronous same-thread query + map. A single full publication validation
+        // covers the adjacent Core ray/map transaction: neither step invokes user
+        // code, Pump, an edit callback or Unity. Standalone TryQuery/TryMap remain
+        // independently strict and continue to validate on EVERY public call.
+        internal bool TryQueryMapped(V3 origin, V3 direction, double range,
+            out ProposedMiningRay.Result result, out MiningTargetHit hit, out string reason)
+        {
+            result = null; hit = null;
+            if (!EnsureCurrent(out reason)) return false;
+            result = ProposedMiningRay.Evaluate(World, origin, direction, range);
+            if (result.Status != ProposedMiningRay.Outcome.Hit && result.Status != ProposedMiningRay.Outcome.Miss)
+                return Fail("Ray" + result.Status, out reason);
+            if (result.Status == ProposedMiningRay.Outcome.Hit)
+                return MapValidated(result, out hit, out reason);
+            reason = null;
+            return true;
+        }
+
         public bool TryMap(ProposedMiningRay.Result result, out MiningTargetHit hit, out string reason)
         {
             hit = null;
-            if (!Validate(out reason)) return false;
+            if (!EnsureCurrent(out reason)) return false;
+            return MapValidated(result, out hit, out reason);
+        }
+
+        bool MapValidated(ProposedMiningRay.Result result, out MiningTargetHit hit, out string reason)
+        {
+            hit = null;
             if (result == null || result.Status != ProposedMiningRay.Outcome.Hit || result.Hit == null)
                 return Fail("NotKnownHit", out reason);
             var c = result.Hit;
@@ -164,7 +205,7 @@ namespace Qub3.Native.Proposed.MiningAdapter
         public bool TryLiveBounds(int sourceFieldId, out MiningLiveBounds bounds, out string reason)
         {
             bounds = null;
-            if (!Validate(out reason)) return false;
+            if (!EnsureCurrent(out reason)) return false;
             foreach (var e in entries)
             {
                 if (e.SourceKind != "asteroid" || e.SourceId != sourceFieldId) continue;

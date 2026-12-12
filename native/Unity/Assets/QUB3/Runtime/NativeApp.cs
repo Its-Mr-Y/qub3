@@ -41,6 +41,11 @@ namespace Qub3.UnityClient
         public SectorNavigation NavigationForCues => sectorNavigation;
         public string MiningReadout => miningView != null && !IsOverlayOpen ? miningView.Readout : null;
         public string MiningReadoutColor => miningView != null && !IsOverlayOpen ? miningView.ReadoutColor : null;
+        public bool TryMiningReadout(out string text, out string color)
+        {
+            text = color = null;
+            return miningView != null && !IsOverlayOpen && miningView.TryReadout(out text, out color);
+        }
         public bool SettingsOpen => settings != null && settings.Open;
         // PAD.active is earned by actual InputSystem button/stick activity in Poll,
         // not merely by a paired controller. Keyboard/mouse activity clears it.

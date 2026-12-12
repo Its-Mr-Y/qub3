@@ -836,10 +836,11 @@ namespace Qub3.UnityClient
             DrawProjectedGates(game, scale, w, h);
             // Original sector target text is at rx, ry + 46: center + 18px.
             // Unknown XP, fish state or query never becomes a guessed ore readout.
-            string mining = app.MiningReadout;
-            if (!r.Hub && mining != null)
+            string mining = null, miningColor = null;
+            bool miningKnown = !r.Hub && app.TryMiningReadout(out mining, out miningColor);
+            if (miningKnown && mining != null)
             {
-                miningText.normal.textColor = Hex(app.MiningReadoutColor ?? "#e9eff1");
+                miningText.normal.textColor = Hex(miningColor ?? "#e9eff1");
                 Label(new Rect(cx - 190, h * .5f + 16, 380, 22), mining, miningText);
             }
             if (game.LocalAlive)

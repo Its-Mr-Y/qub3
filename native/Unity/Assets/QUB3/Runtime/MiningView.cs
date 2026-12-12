@@ -18,15 +18,24 @@ namespace Qub3.UnityClient
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         // Renderer state only; neither a GPU-pixel witness nor a server mining outcome.
         public bool BeamRendererEnabledForSmoke => beam && beam.activeInHierarchy
-            && result != null && result.IsCurrent && result.Presentation?.Beam?.Visible == true;
-        public bool FerriteCandidateForSmoke => result != null && result.IsCurrent
-            && result.Status == MiningFrameStatus.Known && result.Presentation?.HitKnown == true
-            && result.Presentation.Hit?.Ore == 0;
+            && result != null && result.TryPresentationSnapshot(out _, out var current)
+            && current?.Beam?.Visible == true;
+        public bool FerriteCandidateForSmoke => result != null
+            && result.TryPresentationSnapshot(out var status, out var current)
+            && status == MiningFrameStatus.Known && current?.HitKnown == true
+            && current.Hit?.Ore == 0;
 #endif
         public string Readout => result != null && result.IsCurrent && result.Status == MiningFrameStatus.Known
             ? result.Presentation?.Readout : null;
         public string ReadoutColor => result != null && result.IsCurrent && result.Status == MiningFrameStatus.Known
             ? result.Presentation?.ReadoutColor : null;
+        // HUD reads a paired text/color snapshot at this OnGUI invocation only;
+        // both values receive the same full source/fit/pose/occupancy validation.
+        public bool TryReadout(out string text, out string color)
+        {
+            text = color = null;
+            return result != null && result.TryKnownReadout(out text, out color);
+        }
 
         void Awake()
         {
@@ -84,9 +93,9 @@ namespace Qub3.UnityClient
                     : MiningWhaleKnowledge.Unknown,
                 OpacityRandom = UnityEngine.Random.value // visual opacity only, never source outcomes
             });
-            if (!result.IsCurrent || result.Status == MiningFrameStatus.Invalidated
-                || result.Status == MiningFrameStatus.Unknown) return;
-            var b = result.Presentation?.Beam;
+            if (!result.TryPresentationSnapshot(out var status, out var presentation)
+                || status == MiningFrameStatus.Invalidated || status == MiningFrameStatus.Unknown) return;
+            var b = presentation?.Beam;
             if (b == null || !b.Visible) return;
             beam.transform.position = view.Relative(b.Midpoint);
             beam.transform.rotation = WorldView.Rotation(b.RotationFromUp);

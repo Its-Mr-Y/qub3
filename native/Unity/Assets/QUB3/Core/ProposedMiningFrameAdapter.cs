@@ -49,6 +49,27 @@ namespace Qub3.Native.Proposed.MiningAdapter
         public string Reason => IsCurrent ? reason : "Frame retired or observation changed";
         public MiningPresentationResult Plan => IsCurrent ? plan : null;
         public MiningPresentationResult Presentation => IsCurrent ? presentation : null;
+        // One full currentness check for one synchronous consumer. Never cache this
+        // result across OnGUI events, edits or frames: old public getters stay strict.
+        public bool TryPresentationSnapshot(out MiningFrameStatus currentStatus,
+            out MiningPresentationResult currentPresentation)
+        {
+            currentStatus = MiningFrameStatus.Invalidated;
+            currentPresentation = null;
+            if (!IsCurrent) return false;
+            currentStatus = status;
+            currentPresentation = presentation;
+            return true;
+        }
+        public bool TryKnownReadout(out string text, out string color)
+        {
+            text = color = null;
+            if (!TryPresentationSnapshot(out var currentStatus, out var currentPresentation)
+                || currentStatus != MiningFrameStatus.Known) return false;
+            text = currentPresentation?.Readout;
+            color = currentPresentation?.ReadoutColor;
+            return true;
+        }
         public int QueryCount { get; }
     }
 
@@ -155,10 +176,8 @@ namespace Qub3.Native.Proposed.MiningAdapter
             if (plan.QueryRequested)
             {
                 queries++;
-                if (!world.TryQuery(plan.QueryOrigin,plan.QueryDirection,plan.QueryRange.Value,out var ray,out var why))
-                    return Unknown(why,queries,plan);
-                MiningTargetHit hit=null;
-                if (ray.Status==ProposedMiningRay.Outcome.Hit && !world.TryMap(ray,out hit,out why))
+                if (!world.TryQueryMapped(plan.QueryOrigin,plan.QueryDirection,plan.QueryRange.Value,
+                    out var ray,out var hit,out var why))
                     return Unknown(why,queries,plan);
                 if (ray.Status!=ProposedMiningRay.Outcome.Hit && ray.Status!=ProposedMiningRay.Outcome.Miss)
                     return Unknown("Query observation unavailable",queries,plan);
