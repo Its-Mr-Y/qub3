@@ -1,0 +1,11 @@
+{
+  "scope": "Only empty-value trailing YAML whitespace after final players; no executable/import semantic changes",
+  "files": [
+    {
+      "path": "native/Unity/ProjectSettings/ProjectSettings.asset",
+      "before": "c6ebaf2a3cf229873b58de30d8da28e9c37de12afa7c54c22149d9cdb5f2e7bd",
+      "after": "6942d377116fc0fc3a83503deaff897d80f78f384946c34db9628e3d94df2d16"
+    }
+  ],
+  "note": "First traversal timed out while scanning excluded Library after normalizing metadata; resumed with bounded input roots and reconstructed complete before/after hashes from frozen manifest."
+}
