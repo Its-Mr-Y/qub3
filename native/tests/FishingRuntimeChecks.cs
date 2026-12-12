@@ -248,6 +248,7 @@ static class FishingRuntimeChecks
         AcceptedStationProfileFacts();
         var source = JObject.Parse(File.ReadAllText(args[0]));
         var fish = new NativeFishingState();
+        Assert(!fish.HasLines, "fresh state has no active visual lines");
         var actor = new RemoteShip { Id = 1, Hull = "fighter" };
         var actors = new Dictionary<int, RemoteShip> { [1] = actor, [2] = new RemoteShip { Id = 2 } };
         fish.Begin(JObject.Parse("{\"ships\":[{\"id\":1},{\"id\":2}],\"lines\":[]}"), actors);
@@ -290,6 +291,7 @@ static class FishingRuntimeChecks
         Assert(fish.Phase.Snapshot == null && fish.OfferedTag == 7, "malformed frames do not undo known receipt");
         fish.Event(new JArray("fl", 2, 1, 2, 3, new JArray(new JArray(0,0,0), new JArray(1,2,3))), actors);
         Assert(fish.Phase.Snapshot == null && fish.LocalLine(2) != null, "public line never creates private bite");
+        Assert(fish.HasLines, "accepted other-pilot line requires scene work");
         fish.Event(new JArray("fb", 2, 1), actors);
         Assert(fish.Phase.Snapshot == null && !fish.CatchCardPending, "splash never grants catch");
         fish.Event(new JArray("fl", 2), actors);
@@ -337,6 +339,7 @@ static class FishingRuntimeChecks
             "source hull radius product");
         Assert(!FishingMountCatalog.TrySourceRadius("unknown", out _), "unknown hull not fighter fallback");
         fish.Reset();
+        Assert(!fish.HasLines, "scope reset removes all active visual scene work");
         Assert(fish.Phase.Snapshot == null && !fish.Phase.Known && fish.OfferedTag == null
             && fish.LocalLine(1) == null && fish.LastCatch == null, "scope reset withdraws line, tag, receipt");
         Console.WriteLine("PASS actual all-Core fishing checks=" + checkedCount + " (JS original 8 frames, malformed/scope/HUD/input negatives)");

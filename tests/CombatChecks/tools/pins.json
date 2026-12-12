@@ -28,7 +28,7 @@
   "native/Unity/Assets/QUB3/Core/MathD.cs": "04cf4fa7b12872d51c501a76b25add7441aa8942cb33d4afd268e166581e43b7",
   "native/Unity/Assets/QUB3/Core/MusicSelector.cs": "218d625db8df3e061c51eb62ba43e8c19a3a1c635bcc979ab45930cd5cce2e87",
   "native/Unity/Assets/QUB3/Core/NativeFishingScene.cs": "78d10ae20296b4739bb83022e27bbc72039a1112282b67ecfe1e7fe84ef346b2",
-  "native/Unity/Assets/QUB3/Core/NativeFishingState.cs": "8c6b58cb3aa3d5f133e1248d8c2dc64d269ec089f819844dedf3e3bc67921183",
+  "native/Unity/Assets/QUB3/Core/NativeFishingState.cs": "d9d700321775016697b0a4ba90c73a8622f834fa9f481c8a235628e7103503e5",
   "native/Unity/Assets/QUB3/Core/NativeSocial.cs": "f4e0f7bb932aade5438ea2ec15b011c9193010422112d6bdb1102de1e6435898",
   "native/Unity/Assets/QUB3/Core/ProposedBrowserTargetFacts.cs": "22acd7abba43cfd5df5b22118b9fa6e047f2ab73d449b7b309db5e247dcc5afc",
   "native/Unity/Assets/QUB3/Core/ProposedFishingCollisionScene.cs": "43f810fd58a27816d5bf613c15816d4f1dfd7657c84c6352a21bc7afca3311ca",

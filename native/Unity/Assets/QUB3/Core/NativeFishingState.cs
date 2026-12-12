@@ -46,6 +46,8 @@ namespace Qub3.Native
         {
             get { foreach (int id in shipOrder) if (lines.TryGetValue(id, out var line)) yield return line; }
         }
+        // Accepted active visual lines only; a private phase alone does not allocate a scene.
+        public bool HasLines => lines.Count != 0;
         public Line LocalLine(int id) => lines.TryGetValue(id, out var line) ? line : null;
         public IEnumerable<int> ShipIdsInOrder => shipOrder.AsReadOnly();
         public JObject LastCatch { get; private set; }

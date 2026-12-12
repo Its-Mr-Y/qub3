@@ -215,6 +215,9 @@ namespace Qub3.UnityClient
         {
             view = presentation;
             if (game == null || view == null || !view.VisualReady || !game.FishingScopeCurrent()) { Clear(); return; }
+            // Original fishLines skips every ship with no fl. Do not scan/index the
+            // entire sector merely because fishing is an inherited host capability.
+            if (!game.Fishing.HasLines) { Clear(); return; }
             if (!ReferenceEquals(owner, game) || !ReferenceEquals(world, game.World)
                 || generation != game.Generation || mid != game.MatchMid
                 || epoch != game.WorldEpoch || spawn != game.Predictor.Spawn)
