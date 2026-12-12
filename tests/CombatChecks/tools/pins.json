@@ -78,5 +78,6 @@
   "fragment: server ticking": "83daaf979656607e007c346f89a4785fb93bf088857cda9a2fada89b78754205",
   "native/Unity/Assets/QUB3/Core/MiningSmokeAdmission.cs": "382d03110dffc544ae4540b84956f0df57dd52d20a3c4c16fcb5e293f4a70128",
   "native/Unity/Assets/QUB3/Core/FirstOutingGuide.cs": "fa84a86a1f64c1667039a74923651f251236de175542fb47a2fb157b38322e81",
-  "native/Unity/Assets/QUB3/Core/FirstOutingRoute.cs": "bd4d027388191ed514ea184a062e65739ec827c24781595f7eed1c6900c3bce5"
+  "native/Unity/Assets/QUB3/Core/FirstOutingRoute.cs": "bd4d027388191ed514ea184a062e65739ec827c24781595f7eed1c6900c3bce5",
+  "native/Unity/Assets/QUB3/Core/FishingDrawSubmissionReceipt.cs": "cb782656455a4974dae43c9017d13d95cda634e2935b16095e044f8936cbbb83"
 }

@@ -35,8 +35,8 @@ function contract(hostSource, smokeSource, viewSource) {
   assert.match(smokeSource, /app\.LastCommand\.FishingTool && \(app\.LastCommand\.Flags & 35\) == 0/);
   assert.match(smokeSource, /g\.Combat\.OwnBeamEvents == 0 && g\.Combat\.OwnBoltEvents == 0/);
   assert.match(smokeSource, /actualScreenshotVisualApproval"] = false/);
-  assert.match(viewSource, /public bool OwnRouteRendererEnabledForSmoke/);
-  assert.match(viewSource, /Unity Renderer\.enabled \+ active object, NOT GPU pixels/);
+  assert.match(viewSource, /public FishingDrawSubmissionSnapshot OwnRopeReceiptForSmoke/);
+  assert.match(viewSource, /Neither path proves any pixels were rendered/);
 }
 test('development-only observer uses regular Input/Command and original server receipts', () => {
   contract(host, smoke, view);

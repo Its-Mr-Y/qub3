@@ -21,6 +21,9 @@ namespace Qub3.UnityClient
             public MeshRenderer RouteRenderer;
             public ProposedFishingRopeState Router = new ProposedFishingRopeState();
             public ProposedHookedCreatureView Creature;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            public readonly FishingDrawSubmissionReceipt Receipt = new FishingDrawSubmissionReceipt();
+#endif
             public void Dispose()
             {
                 Creature?.Dispose(); Creature = null;
@@ -100,19 +103,26 @@ namespace Qub3.UnityClient
             glowMaterial = Material("QUB3/FishingBasic", KnownRopePresentation.HookLightColor);
         }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
-        // Read-only receipt AFTER Draw: Unity Renderer.enabled + active object, NOT GPU pixels.
-        public int EnabledRouteRendererCountForSmoke
+        // Only current accepted line+actor and the same drawn frame can attest a draw path.
+        // Near: after Graphics.DrawMeshInstanced returned; far: live enabled renderer + >=2 vertices.
+        // Neither path proves any pixels were rendered or approved by a human.
+        public FishingDrawSubmissionSnapshot OwnRopeReceiptForSmoke(Game game)
         {
-            get
-            {
-                int n = 0;
-                foreach (var v in active.Values)
-                    if (v.Group && v.Group.activeSelf && v.RouteRenderer && v.RouteRenderer.enabled) n++;
-                return n;
-            }
+            int frame = Time.frameCount;
+            if (game == null || !game.FishingScopeCurrent() || !ReferenceEquals(owner, game)
+                || !ReferenceEquals(world, game.World) || generation != game.Generation
+                || mid != game.MatchMid || epoch != game.WorldEpoch || spawn != game.Predictor.Spawn
+                || !game.LocalAlive || !game.Ships.TryGetValue(game.You, out var actor)
+                || actor.Hidden || !active.TryGetValue(game.You, out var visual)
+                || !visual.Group || !visual.Group.activeInHierarchy || !ReferenceEquals(visual.Line.Owner, actor)
+                || !ReferenceEquals(game.Fishing.LocalLine(game.You), visual.Line))
+                return new FishingDrawSubmissionSnapshot(frame, 0, 0);
+            var receipt = visual.Receipt.Read(frame, actor, visual.Line);
+            // Distant mesh must still be enabled now; a stale desired line state cannot attest draw.
+            if (!visual.RouteRenderer || !visual.RouteRenderer.enabled)
+                return new FishingDrawSubmissionSnapshot(frame, receipt.NearSubmittedLinks, 0);
+            return receipt;
         }
-        public bool OwnRouteRendererEnabledForSmoke(int id) => active.TryGetValue(id, out var v)
-            && v.Group && v.Group.activeSelf && v.RouteRenderer && v.RouteRenderer.enabled;
 #endif
         Visual Create(NativeFishingState.Line line)
         {
@@ -245,6 +255,9 @@ namespace Qub3.UnityClient
                     visual = Create(line); active[id] = visual;
                 }
                 seen.Add(id);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                visual.Receipt.Begin(Time.frameCount, actor, line);
+#endif
                 var plan = KnownRopePresentation.Prepare(line.Rope, frame);
                 if (plan == null) { visual.Dispose(); active.Remove(id); continue; }
                 var scene = new ProposedFishingCollisionScene(rocks, sceneShips, actor);
@@ -267,12 +280,20 @@ namespace Qub3.UnityClient
                 visual.Drum.transform.localRotation = WorldView.Rotation(
                     Q4.EulerXYZ(new V3(line.Rope.DrumX, 0, Math.PI / 2)));
                 DrawRoute(visual, line.Rope, view);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                visual.Receipt.AfterFarRendererUpdate(Time.frameCount,
+                    visual.Group.activeInHierarchy && visual.RouteRenderer.enabled && line.Rope.LineVisible,
+                    visual.Route.vertexCount);
+#endif
                 if (route != null && line.Rope.GroupVisible && line.Rope.LinksVisible)
                 {
                     for (int i = 0; i < line.Rope.LinkCount; i++)
                         matrices[i] = ReflectedMatrix(line.Rope.LinkMatrices, i * 16, view);
                     Graphics.DrawMeshInstanced(chain, 0, chainMaterial, matrices, line.Rope.LinkCount,
                         null, ShadowCastingMode.Off, false, 0, view.FlightCamera);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+                    visual.Receipt.AfterNearSubmission(Time.frameCount, line.Rope.LinkCount);
+#endif
                 }
             }
             var retired = new List<int>();

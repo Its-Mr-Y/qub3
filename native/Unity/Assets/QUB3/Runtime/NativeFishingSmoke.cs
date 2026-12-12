@@ -187,6 +187,7 @@ namespace Qub3.UnityClient
             }
             if (acceptedCatch != null && g.Station.Profile != null)
                 acceptedCatchProfile = (JObject)g.Station.Profile.DeepClone(); // may arrive after fcatch
+            var draw = view.OwnRopeReceiptForSmoke(g);
             observations.Add(new JObject { ["stage"] = stage.ToString(), ["seconds"] = Now - started,
                 ["sector"] = g.Sector, ["generation"] = g.Generation, ["mid"] = g.MatchMid,
                 ["spawn"] = g.Predictor.Spawn, ["worldEpoch"] = g.WorldEpoch,
@@ -194,8 +195,10 @@ namespace Qub3.UnityClient
                 ["rig"] = g.FishingRigFitted, ["mode"] = app.FishingToolMode,
                 ["phaseKnown"] = g.Fishing.Phase.Known, ["phase"] = phase?.Phase.ToString(),
                 ["ownLine"] = g.Fishing.LocalLine(g.You) != null,
-                ["enabledRouteRenderers"] = view.EnabledRouteRendererCountForSmoke,
-                ["ownRouteRendererEnabled"] = view.OwnRouteRendererEnabledForSmoke(g.You),
+                ["ownDrawFrame"] = draw.Frame,
+                ["ownNearSubmittedLinks"] = draw.NearSubmittedLinks,
+                ["ownFarEnabledVertices"] = draw.FarEnabledVertices,
+                ["ownDrawSubmissionCurrent"] = draw.HasCurrentSubmission,
                 ["catchCard"] = hud.CatchCardVisibleForSmoke,
                 ["seq"] = g.Predictor.Sequence, ["ack"] = g.Predictor.LastAck });
         }
@@ -318,11 +321,14 @@ namespace Qub3.UnityClient
                     Require(Now - entered < 4, "cast-ack-or-render-refusal");
                     var phase = g.Fishing.Phase.Snapshot;
                     if (phase?.Phase == FishingPhase.Bite) sawBite = true;
-                    if (g.Predictor.LastAck < castSequence || !view.OwnRouteRendererEnabledForSmoke(g.You)) return;
+                    // The source switches to near chain for a chase camera <500; distant line is then disabled.
+                    // Require a CURRENT accepted own line and actual near draw submission OR live far renderer.
+                    var draw = view.OwnRopeReceiptForSmoke(g);
+                    if (g.Predictor.LastAck < castSequence || !draw.HasCurrentSubmission) return;
                     Require(g.Fishing.LocalLine(g.You) != null, "line-lost-before-reel-input");
                     if (Now - entered < .6) return; // source fishIn: wait press only after t0 + .4
-                    checks.Add("cast-ack-and-own-route-renderer-enabled");
-                    Capture("route-renderer-enabled");
+                    checks.Add("cast-ack-and-current-own-near-submission-or-far-renderer");
+                    Capture("own-rope-draw-submission");
                     Queue(true); StageTo(Stage.Release);
                     return;
                 }
@@ -363,8 +369,10 @@ namespace Qub3.UnityClient
                 if (stage == Stage.End)
                 {
                     if (Now - entered < .45) return;
-                    Require(!view.OwnRouteRendererEnabledForSmoke(g.You), "ended-route-renderer-retained-own-line");
-                    checks.Add("rendered-rope-retired-after-node-end");
+                    var retiredDraw = view.OwnRopeReceiptForSmoke(g);
+                    Require(retiredDraw.NearSubmittedLinks == 0 && retiredDraw.FarEnabledVertices == 0,
+                        "ended-rope-draw-retained-own-line");
+                    checks.Add("own-near-and-far-rope-receipts-retired-after-node-end");
                     // Optional ordinary second cast: source gas exposure and RNG may not bite.
                     // Record refusal honestly, never weaken required cast/retrieve gates.
                     Queue(true); StageTo(Stage.OptionalCast);
@@ -494,7 +502,7 @@ namespace Qub3.UnityClient
                     File.WriteAllText(Path.Combine(captureDir, "native-fishing-smoke.json"),
                         new JObject { ["passed"] = passed, ["scope"] = noRig ? "no-rig-denial" : "cast-retrieve-clear",
                             ["reasonCode"] = reason, ["seconds"] = Now - started,
-                            ["scopeFacts"] = ScopeFacts(g), ["diagnosticVersion"] = 1,
+                            ["scopeFacts"] = ScopeFacts(g), ["diagnosticVersion"] = 2,
                             ["checks"] = checks, ["observations"] = observations, ["screenshots"] = captures,
                             ["unityErrorCount"] = errors, ["samePilotReconnect"] = success,
                             ["observedPrivateBite"] = sawBite, ["observedPrivateReel"] = sawReel,
