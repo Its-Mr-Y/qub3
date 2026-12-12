@@ -46,14 +46,24 @@ const hud = fs.readFileSync(path.join(root, 'native/Unity/Assets/QUB3/Runtime/Na
 const bindingRow = panel.match(/static readonly int\[\] Bindable = \{([^}]*)\}/);
 assert(bindingRow, 'real capture row list');
 const rows = bindingRow[1].split(',').map(x => +x.trim());
-assert.equal(rows.length, 21);
+assert.equal(rows.length, 26);
 assert.equal(
-  rows[20],
+  rows[23],
+  source.ACTIONS.findIndex(x => x[0] === 'freecam'),
+  'freecam is wired only now',
+);
+assert.deepEqual(
+  rows.filter(x => [16, 17, 18, 24].includes(x)),
+  [16, 17, 18, 24],
+  'only four newly wired social actions',
+);
+assert.equal(
+  rows[25],
   source.ACTIONS.findIndex(x => x[0] === 'menu'),
 );
-assert.equal(18 + rows.indexOf(25) * 2, 58, 'menu keyboard row');
-assert.equal(18 + rows.indexOf(25) * 2 + 1, 59, 'menu pad capture row');
-assert.equal(18 + rows.length * 2, 60, 'reset input reachable below menu row');
+assert.equal(18 + rows.indexOf(25) * 2, 68, 'menu keyboard row');
+assert.equal(18 + rows.indexOf(25) * 2 + 1, 69, 'menu pad capture row');
+assert.equal(18 + rows.length * 2, 70, 'reset input reachable below menu row');
 assert(
   panel.includes('11 + 7 + Bindable.Length * 2 + 1') && panel.includes('selected = (selected + 1) % count'),
   'nav wraps across all rows',
@@ -70,8 +80,13 @@ assert(
 
 assert(
   app.includes('flightInput.PadPressed("menu", pad)') &&
-    !app.includes('(pad?.startButton.wasPressedThisFrame ?? false)'),
-  'mapped menu host',
+    !app
+      .slice(
+        app.indexOf('bool menuOpenedThisFrame = false'),
+        app.indexOf('            if (\n                menu\n', app.indexOf('bool menuOpenedThisFrame = false')),
+      )
+      .includes('(pad?.startButton.wasPressedThisFrame ?? false)'),
+  'mapped ordinary menu host; physical Start is freecam-only source exit',
 );
 assert(
   app.includes('!settings.Input.KeyOwnedByOtherAction("KeyG", "invite")'),
@@ -82,7 +97,7 @@ assert(
   'custom menu and physical Escape',
 );
 assert(
-  panel.includes('19, 20, 21, 22, 25 }') && panel.includes('StartCapture(Bindable['),
+  panel.includes('19, 20, 21, 22, 23, 24, 25 }') && panel.includes('StartCapture(Bindable['),
   'menu reachable by settings capture',
 );
 assert(

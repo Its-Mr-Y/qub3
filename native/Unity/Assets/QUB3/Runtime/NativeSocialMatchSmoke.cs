@@ -16,7 +16,7 @@ namespace Qub3.UnityClient
     [DefaultExecutionOrder(1000)]
     public sealed class NativeSocialMatchSmoke : MonoBehaviour
     {
-        enum Phase { Hub, Panel, PanelClose, ChatOpen, Type, Submit, Echo, Menu,
+        enum Phase { Hub, PanelMenu, Panel, PanelClose, PanelFlight, PanelExit, ChatOpen, Type, Submit, Echo, Menu,
             Practice, Arena, RecoveryMenu, Recover, Done }
         const double TotalLimit = 210;
         const string Message = "native social match smoke"; // valid original Node chat text
@@ -27,6 +27,7 @@ namespace Qub3.UnityClient
         Gamepad pad, oldPad;
         InputSettings.BackgroundBehavior previousBackground;
         bool backgroundChanged, done, passed, echo, practiceSent, scrollRequested;
+        bool osVirtualText, osTextReady;
         int errors, frameCaptured = -1, initialGeneration, hubMid, hubSpawn, ownShip;
         int arenaMid = -1, arenaSpawn = -1, recoveryGeneration = -1;
         long hubEpoch, arenaEpoch;
@@ -101,6 +102,13 @@ namespace Qub3.UnityClient
                     "explicit-loopback-1.9-flags-required-before-host-start");
                 Need(!string.IsNullOrEmpty(dir), "capture-directory-required");
                 Directory.CreateDirectory(dir);
+                osVirtualText = Flag("--native-social-match-os-text"); // development observer only
+                if (osVirtualText)
+                {
+                    Need(Array.FindAll(rawArgs, a => a == "--native-social-match-os-text").Length == 1,
+                        "duplicate-os-virtual-text-flag");
+                    Need(Directory.GetFileSystemEntries(dir).Length == 0, "os-virtual-text-needs-empty-capture-dir");
+                }
                 previousBackground = InputSystem.settings.backgroundBehavior;
                 InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
                 backgroundChanged = true;
@@ -159,13 +167,14 @@ namespace Qub3.UnityClient
         }
         void Log(string message, string stack, LogType type)
         { if (type == LogType.Exception || type == LogType.Error || type == LogType.Assert) errors++; }
-        void Queue(Key key = Key.None, float scroll = 0)
+        void Queue(Key key = Key.None, float scroll = 0, bool socialShoulder = false)
         {
             if (keyboard == null || !keyboard.added) return;
             keyboard.MakeCurrent(); mouse.MakeCurrent(); pad.MakeCurrent();
             InputSystem.QueueStateEvent(keyboard, key == Key.None ? new KeyboardState() : new KeyboardState(key));
             InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(Screen.width / 2f, Screen.height / 2f), scroll = new Vector2(0, scroll) });
-            InputSystem.QueueStateEvent(pad, new GamepadState());
+            InputSystem.QueueStateEvent(pad, socialShoulder
+                ? new GamepadState().WithButton(GamepadButton.LeftShoulder) : new GamepadState());
         }
         void To(Phase next)
         {
@@ -291,17 +300,32 @@ namespace Qub3.UnityClient
                             && g.Session.RequestedMinor == 9 && g.PilotId != null, "1.9-chat-not-admitted");
                         initialGeneration = g.Generation; hubMid = g.MatchMid; hubEpoch = g.WorldEpoch;
                         hubSpawn = g.Predictor.Spawn; ownShip = g.You; pilot = g.PilotId;
-                        Capture("hub"); To(Phase.Panel); Queue(Key.Tab); break;
+                        Capture("hub"); To(Phase.PanelMenu); Queue(Key.Escape); break;
+                    case Phase.PanelMenu:
+                        if (!app.MenuOpenForSocial) { Need(age < 4, "social-menu-open-timeout"); break; }
+                        Need(Neutral() && !app.IsOverlayOpen, "social-menu-leaked-flight-or-fire");
+                        if (age < .18) break;
+                        To(Phase.Panel); Queue(socialShoulder: true); break;
                     case Phase.Panel:
                         Need(age < 4, "social-panel-open-timeout");
                         if (age < .18) break;
                         Need(GetComponent<NativeSocialPanel>()?.OwnsInput == true
-                            && app.IsOverlayOpen && !app.MenuOpenForSocial && Neutral(), "tab-panel-leaked-flight-or-fire");
+                            && app.IsOverlayOpen && app.MenuOpenForSocial && Neutral(), "menu-shoulder-panel-leaked-flight-or-fire");
                         Capture("social-open"); To(Phase.PanelClose); Queue(Key.Escape); break;
                     case Phase.PanelClose:
                         if (age < .18) break;
                         Need(GetComponent<NativeSocialPanel>()?.OwnsInput == false
-                            && !app.IsOverlayOpen && Neutral(), "social-close-leaked-flight-or-fire");
+                            && app.MenuOpenForSocial && Neutral(), "social-close-leaked-flight-or-fire");
+                        To(Phase.PanelFlight); break;
+                    case Phase.PanelFlight:
+                        if (age < .18) break; // release the closing Escape on the player clock
+                        Need(app.MenuOpenForSocial && !GetComponent<NativeSocialPanel>().OwnsInput,
+                            "social-panel-must-return-to-menu");
+                        To(Phase.PanelExit); Queue(Key.Escape); break;
+                    case Phase.PanelExit:
+                        if (age < .18) break;
+                        Need(!app.MenuOpenForSocial && !app.IsOverlayOpen && Neutral(),
+                            "social-menu-close-leaked-flight-or-fire");
                         To(Phase.ChatOpen); Queue(Key.Enter); break;
                     case Phase.ChatOpen:
                         if (age < .24) break;
@@ -310,7 +334,11 @@ namespace Qub3.UnityClient
                         Capture("chat-open"); To(Phase.Type); break;
                     case Phase.Type:
                         if (age < .2) { Queue(); break; } // IMGUI field must receive focus first
-                        if (age > 5) throw new InvalidOperationException("virtual-chat-text-not-accepted-by-imgui");
+                        if (age > 5) throw new InvalidOperationException(osVirtualText
+                            ? "os-virtual-chat-field-focus-timeout" : "virtual-chat-text-not-accepted-by-imgui");
+                        // OS-virtual mode waits for an actual IMGUI focus observation in OnGUI.
+                        // The observer never sends text or edits the panel in this mode.
+                        if (osVirtualText) break;
                         // QueueTextEvent reaches the normal Unity IMGUI TextField. No direct
                         // SendSocial call or synthetic packet; if the field rejects it, refuse.
                         if (age < .8)
@@ -325,7 +353,8 @@ namespace Qub3.UnityClient
                         var panel = GetComponent<NativeSocialPanel>();
                         var field = typeof(NativeSocialPanel).GetField("message", BindingFlags.Instance | BindingFlags.NonPublic);
                         if (panel == null || field == null || (string)field.GetValue(panel) != Message)
-                        { Need(age < 4, "imgui-did-not-receive-virtual-chat-text"); break; }
+                        { Need(age < 4, osVirtualText ? "imgui-did-not-receive-os-virtual-text"
+                            : "imgui-did-not-receive-virtual-chat-text"); break; }
                         Capture("chat-typed"); To(Phase.Echo); Queue(Key.Enter); break;
                     case Phase.Echo:
                         foreach (var line in g.Social.Lines)
@@ -388,6 +417,35 @@ namespace Qub3.UnityClient
             }
             catch (Exception ex) { Finish(false, ex is InvalidOperationException ? ex.Message : ex.GetType().Name); }
         }
+        // Development-only OS-virtual-text observation. The installed Social panel
+        // must own the *actual named IMGUI field* on a repaint before external input
+        // is permitted. No synthetic UI writes, Event.KeyboardEvent, or chat send.
+        void OnGUI()
+        {
+            if (done || !osVirtualText || osTextReady || phase != Phase.Type
+                || Now - entered < .2 || Now - entered > 5
+                || Event.current.type != EventType.Repaint || app?.CurrentGame == null
+                || !app.CurrentGame.Social.Supported || app.MenuOpenForSocial) return;
+            var panel = GetComponent<NativeSocialPanel>();
+            if (panel == null || !panel.OwnsInput) return;
+            var chatField = typeof(NativeSocialPanel).GetField("chatEntry",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            if (chatField == null || !(bool)chatField.GetValue(panel)
+                || GUI.GetNameOfFocusedControl() != "sectorChatEntry") return;
+            try
+            {
+                To(Phase.Submit); // release managed keys before the external runner sees readiness
+                File.WriteAllText(Path.Combine(dir, "native-social-match-os-text-ready.json"),
+                    new JObject { ["ready"] = true, ["osVirtualInputOnly"] = true,
+                        ["physicalHardwareAccepted"] = false, ["focusedControl"] = "sectorChatEntry",
+                        ["phase"] = "Submit", ["frame"] = Time.frameCount,
+                        ["processId"] = System.Diagnostics.Process.GetCurrentProcess().Id }.ToString());
+                osTextReady = true;
+                checks.Add("actual-imgui-chat-field-focused-os-virtual-text-pending");
+            }
+            catch (Exception ex) { Finish(false, "os-virtual-text-readiness-write-" + ex.GetType().Name); }
+        }
+
         void Finish(bool success, string code)
         {
             if (done) return;
@@ -402,6 +460,8 @@ namespace Qub3.UnityClient
                             ["developmentOnly"] = true, ["virtualInputOnly"] = true,
                             ["physicalHardwareOrPixelsAccepted"] = false,
                             ["syntheticChatText"] = Message, ["serverEcho"] = echo,
+                            ["chatTextSource"] = osVirtualText ? "OS-virtual-unverified" : "managed-virtual",
+                            ["osVirtualTextReady"] = osTextReady,
                             ["practiceUiSemanticFallback"] = practiceSent,
                             ["requestedMinor"] = app?.CurrentGame != null
                                 ? app.CurrentGame.Session.RequestedMinor : -1,

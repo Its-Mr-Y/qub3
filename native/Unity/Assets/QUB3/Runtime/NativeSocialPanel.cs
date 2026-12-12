@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Qub3.Native;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -10,20 +11,22 @@ namespace Qub3.UnityClient
     public sealed class NativeSocialPanel : MonoBehaviour
     {
         NativeApp app;
-        bool open, chatEntry;
+        bool open, chatEntry, boardHeld;
         string message = "", joinCode = "";
-        Vector2 scroll, outerScroll;
+        Vector2 scroll, outerScroll, boardScroll;
         GUIStyle plain, heading, button, field;
         int pendingReveal = -1;
         int capturedGeneration = -1, selected, codeLetter;
         const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         public bool OwnsInput => open;
+        public bool BoardHeld => boardHeld;
         public void Attach(NativeApp host) { app = host; }
-        void Close() { open = chatEntry = false; message = joinCode = ""; selected = pendingReveal = 0; outerScroll = scroll = Vector2.zero; }
+        void Close() { open = chatEntry = boardHeld = false; message = joinCode = ""; selected = pendingReveal = 0; outerScroll = scroll = boardScroll = Vector2.zero; }
         public void Retire() { Close(); capturedGeneration = -1; }
 
         // Called after Game.Pump, before flight/menu key dispatch. The opening/closing frame is neutral.
-        public bool Capture(Game game, bool blocked, Keyboard keyboard, Gamepad pad, double now)
+        public bool Capture(Game game, bool blocked, Keyboard keyboard, Gamepad pad, double now,
+            NativeFlightInput input)
         {
             if (game == null || game.Fatal || !game.Welcomed || !game.Session.Connected
                 || !game.Social.Supported || game.Generation != game.Session.Generation || blocked)
@@ -34,26 +37,40 @@ namespace Qub3.UnityClient
             }
             if (capturedGeneration != game.Generation) { Close(); capturedGeneration = game.Generation; }
             game.Social.Expire(now);
-            bool toggle = (keyboard?.tabKey.wasPressedThisFrame ?? false)
-                || (app.MenuOpenForSocial && (pad?.leftShoulder.wasPressedThisFrame ?? false));
+            // Tab / View is the original held scoreboard action. The native-only
+            // social panel remains a SEPARATE optional menu+LB shortcut.
+            boardHeld = !open && !app.MenuOpenForSocial && game.Playing && app.FlightControlsReady
+                && (input.Held("board", keyboard, Mouse.current) || input.PadHeld("board", pad));
+            bool toggle = app.MenuOpenForSocial && (pad?.leftShoulder.wasPressedThisFrame ?? false);
             bool enter = keyboard?.enterKey.wasPressedThisFrame ?? false;
             bool escape = keyboard?.escapeKey.wasPressedThisFrame ?? false;
             bool accept = pad?.buttonSouth.wasPressedThisFrame ?? false;
             if (!open && toggle) { open = true; return true; }
             // Original U accepts only an unexpired server invitation; the server still owns membership.
-            if (!open && (keyboard?.uKey.wasPressedThisFrame ?? false) && !app.MenuOpenForSocial
+            if (!open && (input.Pressed("accept", keyboard, Mouse.current)
+                || input.PadPressed("accept", pad)) && !app.MenuOpenForSocial
                 && app.FlightControlsReady && game.LocalAlive && game.Social.InvitationCode != null)
             {
                 game.SendSocial("pjoin", game.Social.InvitationCode);
                 return true; // do not reinterpret this input as flight intent
             }
             // Original Enter opens chat directly from admitted flight, not Tab then Enter.
-            if (!open && enter && !app.MenuOpenForSocial && app.FlightControlsReady && game.LocalAlive
+            if (!open && (input.Pressed("chat", keyboard, Mouse.current)
+                || input.PadPressed("chat", pad))
+                && !app.MenuOpenForSocial && app.FlightControlsReady && game.LocalAlive
                 && game.Playing && !game.Social.ChatDisabled)
             {
                 open = chatEntry = true;
                 pendingReveal = 0;
                 return true; // neutralize the opening edge before menu, gun and flight input
+            }
+            if (!open && (input.Pressed("invite", keyboard, Mouse.current)
+                || input.PadPressed("invite", pad)) && !app.MenuOpenForSocial
+                && app.FlightControlsReady && game.LocalAlive && game.Playing && game.Sector == "hub")
+            {
+                int aimed = AimedAvailablePilot(game, now);
+                if (aimed > 0) game.SendSocial("pinvite", pilotId: aimed);
+                return true; // do not let the mapped invite key also fly/fire
             }
             if (!open) return false;
             if (escape || (toggle && !chatEntry) || (pad?.buttonEast.wasPressedThisFrame ?? false)) { Close(); return true; }
@@ -79,6 +96,35 @@ namespace Qub3.UnityClient
                 else if (enter && game.Playing && !game.Social.ChatDisabled) chatEntry = true;
             }
             return true;
+        }
+
+        // The original crosshair cone/fallback is evaluated only against accepted
+        // current actors corroborated by server Hub presence; never a nearest
+        // arbitrary actor, enemy-only target lock or made-up PID conversion.
+        static int AimedAvailablePilot(Game game, double now)
+        {
+            if (!game.World.Ready || game.Generation != game.Session.Generation
+                || !game.Ships.TryGetValue(game.You, out var own)
+                || !game.IsAdmittedOwnActor(own)) return 0;
+            var candidates = new List<SocialAimPilot>();
+            foreach (var ship in game.Ships.Values.OrderBy(s => s.AdmissionOrder))
+            {
+                if (ship.Id <= 0 || ship.Id == game.You || ship.Human != true || ship.Hidden
+                    || ship.ScopeGeneration != game.Generation || ship.ScopeWorldEpoch != game.WorldEpoch
+                    || ship.ScopeMid != game.MatchMid || ship.ScopeSpawn < 0 || ship.Samples.Count == 0
+                    || !ship.SnapshotFlags.HasValue || (ship.SnapshotFlags.Value & 1) == 0
+                    || ship.Samples[ship.Samples.Count - 1].ScopeSpawn != ship.ScopeSpawn) continue;
+                var pose = ship.Pose(now);
+                if (pose == null || !pose.Alive) continue;
+                bool present = false;
+                foreach (var pilot in game.Social.HubPilots)
+                    if (pilot.Id == ship.Id && pilot.Available) { present = true; break; }
+                if (!present) continue;
+                candidates.Add(new SocialAimPilot { Id = ship.Id, Position = pose.P,
+                    Human = true, Alive = true, Present = true, Scoped = true });
+            }
+            return NativeSocialAim.Pick(game.Predictor.State.Position,
+                game.Predictor.State.Rotation.Rotate(new V3(0, 0, -1)), candidates);
         }
 
         // Index 0 is always a safe no-op when chat is unavailable; no invented invite targets.
@@ -127,9 +173,46 @@ namespace Qub3.UnityClient
             pendingReveal = -1;
         }
 
+        // Held, read-only board: current accepted scores and scoped human roster;
+        // live K/A/D rows are unavailable until the authoritative result arrives.
+        void DrawBoard(Game game)
+        {
+            EnsureStyles();
+            float w = Mathf.Min(485, Screen.width - 24), h = Mathf.Min(360, Screen.height - 24);
+            int old = GUI.depth; GUI.depth = -119;
+            try {
+                GUILayout.BeginArea(new Rect(Screen.width - w - 12, 12, w, h), GUI.skin.box);
+                GUILayout.Label("SCOREBOARD · HOLD BOUND BOARD KEY", heading);
+                var match = game.Matches;
+                if (match.Current(game.Generation, game.WorldEpoch, game.MatchMid))
+                    GUILayout.Label(match.Mode.ToUpperInvariant() + " · " + match.Score0 + "–" + match.Score1
+                        + " · " + match.Seconds + "s (server)", plain);
+                else if (match.Finished != null)
+                    GUILayout.Label(match.Finished.Mode.ToUpperInvariant() + " · " + match.Finished.Score0
+                        + "–" + match.Finished.Score1 + " (accepted result)", plain);
+                else GUILayout.Label("Sector pilot roster · no current arena scores", plain);
+                boardScroll = GUILayout.BeginScrollView(boardScroll);
+                if (match.Finished != null)
+                    foreach (var row in match.Finished.Rows)
+                        GUILayout.Label(row.Name + "  K " + row.Kills + "  A " + row.Assists
+                            + "  D " + row.Deaths + " (result)", plain);
+                else {
+                    foreach (var ship in game.Ships.Values.OrderBy(s => s.AdmissionOrder))
+                        if (ship.Id > 0 && ship.Human == true && !ship.Hidden
+                            && ship.ScopeGeneration == game.Generation && ship.ScopeWorldEpoch == game.WorldEpoch
+                            && ship.ScopeMid == game.MatchMid && ship.Samples.Count > 0)
+                            GUILayout.Label(ship.Name + " · team " + ship.Team + " · K/A/D unavailable", plain);
+                }
+                GUILayout.EndScrollView();
+                GUILayout.EndArea();
+            }
+            finally { GUI.depth = old; }
+        }
+
         void OnGUI()
         {
             var game = app?.CurrentGame;
+            if (!open && boardHeld && game != null && game.Session.Connected) DrawBoard(game);
             if (!open || game == null || !game.Social.Supported || !game.Session.Connected) return;
             var social = game.Social;
             EnsureStyles();
@@ -138,7 +221,7 @@ namespace Qub3.UnityClient
             {
                 float w = Mathf.Min(485, Screen.width - 24), h = Mathf.Min(530, Screen.height - 24);
                 GUILayout.BeginArea(new Rect(12, 12, w, h), GUI.skin.box);
-                GUILayout.Label("SECTOR CHAT & PARTY  ·  TAB / ESC close", heading);
+                GUILayout.Label("SECTOR CHAT & PARTY  ·  ESC / B close", heading);
                 float viewport = Mathf.Max(96f, h - 48f);
                 outerScroll = GUILayout.BeginScrollView(outerScroll, GUILayout.Height(viewport));
                 GUILayout.Label("Server-authored messages · same-sector chat · maximum 8 / 15 s", plain);

@@ -125,7 +125,8 @@ namespace Qub3.UnityClient.Editor
                 cmd = host.Poll(true, false, true, 1280, 720);
                 Near(cmd.PadThrottleY, 0, "overlay reset cannot waive hotplug release");
                 State(0, 0, 0, 0);
-                host.Poll(true, false, true, 1280, 720);
+                cmd = host.Poll(true, false, true, 1280, 720);
+                Near(cmd.PadThrottleY, 0, "hotplug neutral release frame cannot steer");
                 State(0, .7f, 0, 0);
                 cmd = host.Poll(true, false, true, 1280, 720);
                 if (Math.Abs(cmd.PadThrottleY) < .1)

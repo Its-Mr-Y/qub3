@@ -20,6 +20,15 @@ function guard(o = observer, m = match, s = social, h = host, g = game) {
   assert.match(h, /nativeMatchesRequested \? 9 : nativeSocialRequested \? 8 : nativeMiningRequested \? 7/);
   assert.match(o, /InputSystem\.QueueStateEvent\(keyboard, key == Key\.None/);
   assert.match(o, /InputSystem\.QueueTextEvent\(keyboard, ch\)/);
+  assert.match(o, /To\(Phase\.PanelMenu\); Queue\(Key\.Escape\)/);
+  assert.match(o, /if \(!app\.MenuOpenForSocial\).*social-menu-open-timeout/);
+  assert.match(o, /To\(Phase\.Panel\); Queue\(socialShoulder: true\)/);
+  assert.match(o, /new GamepadState\(\)\.WithButton\(GamepadButton\.LeftShoulder\)/);
+  assert.match(o, /GetComponent<NativeSocialPanel>\(\)\?\.OwnsInput == true/);
+  assert.match(o, /To\(Phase\.PanelFlight\);[\s\S]*To\(Phase\.PanelExit\); Queue\(Key\.Escape\)/);
+  assert.match(o, /To\(Phase\.ChatOpen\); Queue\(Key\.Enter\)/);
+  assert.doesNotMatch(o, /Queue\(Key\.Tab\)/);
+  assert.match(s, /app\.MenuOpenForSocial && \(pad\?\.leftShoulder\.wasPressedThisFrame/);
   assert.match(o, /line\.Text == Message && line\.From == g\.Callsign && !line\.Bot/);
   assert.match(o, /Need\(echo && practiceSent && arenaSpawn >= 0 && g\.Matches\.Mode == "tdm"/);
   assert.match(o, /g\.Matches\.Current\(g\.Generation, g\.WorldEpoch, g\.MatchMid\)/);
@@ -39,7 +48,7 @@ function guard(o = observer, m = match, s = social, h = host, g = game) {
     m,
     /if \(GUILayout\.Button\("PRACTICE \(AI\)"\)\) game\.MatchControl\("practice", mode == "dom" \? "dom" : "tdm"\);/,
   );
-  assert.match(s, /if \(!open && enter && !app\.MenuOpenForSocial && app\.FlightControlsReady/);
+  assert.match(s, /input\.Pressed\("chat", keyboard, Mouse\.current\)/);
   assert.match(s, /game\.SendSocial\("chat", message\)/);
   assert.match(g, /Matches\.Begin\(m, Generation, worldEpoch, matchMid, You\)/);
   assert.doesNotMatch(o, /\b(?:g|app\.CurrentGame)\.(?:Step|Flush|Pump|Receive|SendSocial|MatchControl|Send)\(/);
@@ -72,6 +81,21 @@ test('observer requires real GUI text, admitted echo and arena; preserves existi
     ],
     [observer, match, social.replaceAll('game.SendSocial("chat", message)', 'game.SendSocial("pcreate")'), host, game],
     [observer.replaceAll('SelfScope(g) && PrivateOwn(g)', 'SelfScope(g) && true'), match, social, host, game],
+    [observer.replace('Queue(socialShoulder: true)', 'Queue(Key.Tab)'), match, social, host, game],
+    [
+      observer.replace('To(Phase.PanelExit); Queue(Key.Escape)', 'To(Phase.ChatOpen); Queue(Key.Enter)'),
+      match,
+      social,
+      host,
+      game,
+    ],
+    [
+      observer,
+      match,
+      social.replace('app.MenuOpenForSocial && (pad?.leftShoulder.wasPressedThisFrame ?? false)', 'false'),
+      host,
+      game,
+    ],
     [
       observer.replace('g.Predictor.LastAck > 0 && g.Predictor.LastAck <= g.Predictor.Sequence', 'true'),
       match,
@@ -130,5 +154,43 @@ test('actual pure C#9 scope gate rejects wrong generation/MID/epoch/spawn and di
     }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('opt-in OS-virtual text waits for the real focused IMGUI field without inventing chat or relaxing deadlines', () => {
+  const check = o => {
+    const type = o.split('case Phase.Type:')[1]?.split('case Phase.Submit:')[0];
+    const submit = o.split('case Phase.Submit:')[1]?.split('case Phase.Echo:')[0];
+    const gui = o.split('void OnGUI()')[1]?.split('void Finish(')[0];
+    assert.ok(type && submit && gui, 'real observer branches');
+    assert.match(o, /osVirtualText = Flag\("--native-social-match-os-text"\)/);
+    assert.match(o, /Directory\.GetFileSystemEntries\(dir\)\.Length == 0/);
+    assert.match(type, /age > 5/);
+    assert.match(type, /if \(osVirtualText\) break;/);
+    assert.ok(type.indexOf('if (osVirtualText) break;') < type.indexOf('InputSystem.QueueTextEvent(keyboard, ch)'));
+    assert.match(submit, /age < 4/);
+    assert.match(submit, /\(string\)field\.GetValue\(panel\) != Message/);
+    assert.match(gui, /phase != Phase.Type/);
+    assert.match(gui, /Now - entered < \.2 \|\| Now - entered > 5/);
+    assert.match(gui, /Event\.current\.type != EventType\.Repaint/);
+    assert.match(gui, /panel == null \|\| !panel\.OwnsInput/);
+    assert.match(gui, /\(bool\)chatField\.GetValue\(panel\)/);
+    assert.match(gui, /GUI\.GetNameOfFocusedControl\(\) != "sectorChatEntry"/);
+    assert.match(gui, /To\(Phase\.Submit\);[^\n]*\n\s*File\.WriteAllText/);
+    assert.match(gui, /native-social-match-os-text-ready\.json/);
+    assert.match(gui, /\["osVirtualInputOnly"\] = true/);
+    assert.doesNotMatch(gui, /QueueTextEvent|SendSocial|SetValue|KeyboardEvent|message\s*=/);
+    assert.doesNotMatch(o, /field\.SetValue\(panel|message\s*=\s*Message/);
+  };
+  check(observer);
+  for (const [from, to] of [
+    ['if (osVirtualText) break;', 'if (false) break;'],
+    ['panel == null || !panel.OwnsInput', 'panel == null'],
+    ['GUI.GetNameOfFocusedControl() != "sectorChatEntry"', 'false'],
+    ['(string)field.GetValue(panel) != Message', 'false'],
+    ['To(Phase.Submit); // release managed keys before the external runner sees readiness', '/* no state handoff */'],
+  ]) {
+    assert.ok(observer.includes(from));
+    assert.throws(() => check(observer.replace(from, to)), `wrong OS observation: ${from}`);
   }
 });

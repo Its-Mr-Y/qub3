@@ -46,7 +46,7 @@ namespace Qub3.UnityClient
         public readonly NativeSettings Model;
         public readonly NativeInputOptions Input = new NativeInputOptions();
         public Action OnInputChanged;
-        static readonly int[] Bindable = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21, 22, 25 };
+        static readonly int[] Bindable = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 };
         int binding = -1;
         string bindingMessage;
         bool bindingPad, waitRelease;
@@ -406,12 +406,17 @@ namespace Qub3.UnityClient
             InputRow(16, "Stick deadzone", Input.PadDeadzone.ToString("F2"));
             InputRow(17, "Invert controller pitch", Input.PadInvert ? "On" : "Off");
             InputRow(18, "Swap sticks", Input.PadSwap ? "On" : "Off");
-            GUILayout.Label("Steer with mouse or aim stick; wheel changes throttle. Rebinding waits for release; Escape or View+B cancels. Move Menu first before reassigning its pad button; controller Menu always stays reachable. Physical Escape is also a safety exit. Docked F/Y service shortcuts remain reserved.", text);
+            GUILayout.Label("Steer with mouse or aim stick; wheel changes throttle. Freecam B/mapped control opens a local camera in a ready match (not tutorial); drag mouse or use aim stick to look, mapped flight movement translates, boost accelerates, mapped freecam returns to the ship; Menu opens the flight deck. Chat opens in flight, Invite is Hub-only and requires current accepted pilot presence and aim, Accept requires a current invitation; Board is held for a read-only roster or accepted match score. Social panel is a separate Flight Menu + LB shortcut. Rebinding waits for release; Escape or View+B cancels. Move Menu first before reassigning its pad button; controller Menu always stays reachable; physical Escape remains a safety exit. Docked F/Y services remain reserved.", text);
             if (bindingMessage != null) GUILayout.Label(bindingMessage, text);
             for (int row = 0; row < Bindable.Length; row++) {
                 int i = Bindable[row];
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(i == Input.Index("menu") ? "Menu (Esc safe)" : NativeInputOptions.Actions[i], text, GUILayout.Width(110));
+                string actionLabel = i == Input.Index("menu") ? "Menu (Esc safe)"
+                    : i == Input.Index("invite") ? "Invite (Hub aim)"
+                    : i == Input.Index("board") ? "Board (hold)"
+                    : i == Input.Index("freecam") ? "Freecam (local)"
+                    : NativeInputOptions.Actions[i];
+                GUILayout.Label(actionLabel, text, GUILayout.Width(110));
                 int kIndex = 19 + row * 2, pIndex = kIndex + 1;
                 if (GUILayout.Button((selected == kIndex ? "> " : "") + (binding == i && !bindingPad ? "Press key..." : NativeInputOptions.KeyLabel(Input.Key(i))), control)) {
                     selected = kIndex; StartCapture(i, false, Keyboard.current, Gamepad.current);

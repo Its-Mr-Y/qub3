@@ -12,19 +12,20 @@ function need(ok, why) {
   checks++;
 }
 function admitted(code) {
-  const start = code.indexOf('if (!open && enter &&');
-  const end = code.indexOf('if (!open) return false;', start);
+  const start = code.indexOf('if (!open && (input.Pressed("chat", keyboard, Mouse.current)');
+  const end = code.indexOf('if (!open && (input.Pressed("invite", keyboard, Mouse.current)', start);
   const direct = code.slice(start, end);
   return (
     start >= 0 &&
     end > start &&
+    direct.includes('input.PadPressed("chat", pad)') &&
     direct.includes('!app.MenuOpenForSocial && app.FlightControlsReady && game.LocalAlive') &&
     direct.includes('&& game.Playing && !game.Social.ChatDisabled') &&
     direct.includes('open = chatEntry = true;') &&
     direct.includes('return true; // neutralize the opening edge')
   );
 }
-need(admitted(panel), 'source Enter directly opens chat from admitted flight');
+need(admitted(panel), 'source-bound chat key or pad directly opens admitted flight chat');
 need(
   !admitted(panel.replace('&& game.Playing && !game.Social.ChatDisabled', '&& game.Playing && true')),
   'disabled-chat opening mutation rejected',
@@ -32,18 +33,24 @@ need(
 need(
   !admitted(
     panel.replace(
-      'if (!open && enter && !app.MenuOpenForSocial && app.FlightControlsReady && game.LocalAlive',
-      'if (!open && enter && !app.MenuOpenForSocial && true && game.LocalAlive',
+      '!app.MenuOpenForSocial && app.FlightControlsReady && game.LocalAlive',
+      '!app.MenuOpenForSocial && true && game.LocalAlive',
     ),
   ),
   'pre-world chat opening mutation rejected',
 );
 need(
-  panel.includes('(keyboard?.uKey.wasPressedThisFrame ?? false)') &&
+  panel.includes('input.Pressed("accept", keyboard, Mouse.current)') &&
+    panel.includes('input.PadPressed("accept", pad)') &&
     panel.includes('game.SendSocial("pjoin", game.Social.InvitationCode)'),
-  'original U requires accepted invite code',
+  'mapped accepted invite requires current invitation code',
 );
-need(!panel.includes('keyboard?.gKey.wasPressedThisFrame'), 'unknown camera-aim target never guessed');
+need(
+  !panel.includes('keyboard?.gKey.wasPressedThisFrame') &&
+    panel.includes('game.IsAdmittedOwnActor(own)') &&
+    panel.includes('game.Social.HubPilots'),
+  'aim invite requires admitted current actor and Hub presence',
+);
 const gui = panel.slice(panel.indexOf('        void OnGUI()'));
 need(
   gui.includes('GUILayout.BeginScrollView(outerScroll') &&
@@ -69,4 +76,4 @@ need(
   'plaintext rendered only through cached richText-false styles',
 );
 need(app.indexOf('socialPanel.Capture(game,') < app.indexOf('game.Step('), 'host captures social before flight step');
-console.log('social8 installed text/font/Enter/U/viewport/neutralization checks=' + checks);
+console.log('social8 installed text/font/mapped-chat/accept/aim/viewport/neutralization checks=' + checks);

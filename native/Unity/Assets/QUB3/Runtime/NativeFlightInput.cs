@@ -1,5 +1,6 @@
 using System;
 using Qub3.Native;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -36,6 +37,21 @@ namespace Qub3.UnityClient
         public double CursorX => map.CursorX;
         public double CursorY => map.CursorY;
         public bool PadActive => map.PadActive;
+        public bool PadInputReady => !padAwaitRelease;
+        public bool PhysicalStartPressed(Gamepad pad) => !padAwaitRelease && pad != null
+            && releaseGate.PadAllowed(9, pad.startButton.isPressed) && pad.startButton.wasPressedThisFrame;
+        // Camera uses the SAME retained-control snapshot as flight, not unrestricted raw sticks.
+        public void FreecamSticks(Gamepad pad, out Vector2 left, out Vector2 right)
+        {
+            left = right = Vector2.zero;
+            if (pad == null || padAwaitRelease) return;
+            var l = pad.leftStick.ReadUnprocessedValue();
+            var r = pad.rightStick.ReadUnprocessedValue();
+            left = new Vector2(releaseGate.StickAllowed(0, l.x) ? l.x : 0,
+                releaseGate.StickAllowed(1, l.y) ? l.y : 0);
+            right = new Vector2(releaseGate.StickAllowed(2, r.x) ? r.x : 0,
+                releaseGate.StickAllowed(3, r.y) ? r.y : 0);
+        }
         public bool PadSteer => map.PadSteer;
         public double WheelDelta { get; private set; }
         public bool WheelEvent { get; private set; }
@@ -90,6 +106,8 @@ namespace Qub3.UnityClient
             if (browserDeltaY != 0 && !double.IsNaN(browserDeltaY))
                 wheelActivity = true;
         }
+
+        public void DiscardWheels() { wheelBurst.Reset(); wheelActivity = WheelEvent = false; WheelDelta = 0; }
 
         public void ApplyWheels(ThrottleInput throttle)
         {

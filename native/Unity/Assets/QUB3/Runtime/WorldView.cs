@@ -12,6 +12,7 @@ namespace Qub3.UnityClient
             shipRoot,
             station;
         public Camera FlightCamera;
+        public SourceFreecam Freecam { get; set; }
 
         public void BindCockpitScreen(string id, Texture texture) =>
             cockpitView.BindScreen(id, texture);
@@ -403,7 +404,7 @@ namespace Qub3.UnityClient
                     );
                 if (pair.Key == game.You)
                 {
-                    t.gameObject.SetActive(game.LocalAlive && !Cockpit);
+                    t.gameObject.SetActive(game.LocalAlive && (!Cockpit || (Freecam?.Active ?? false)));
                     t.position = local;
                     t.rotation = Rotation(state.Rotation);
                 }
@@ -482,7 +483,15 @@ namespace Qub3.UnityClient
                 state.Boosting ? Mathf.Min(110, BaseFov + 10) : BaseFov,
                 1 - Mathf.Exp(-Time.unscaledDeltaTime * 4)
             );
-            cockpitView.Draw(Cockpit, FlightCamera, state.EngineOff, state.GearDown);
+            if (Freecam != null && Freecam.Active)
+            {
+                // Source camera stays in wire-space doubles; subtract the same origin as every actor.
+                FlightCamera.transform.position = Relative(Freecam.Position);
+                FlightCamera.transform.rotation = Rotation(Freecam.Rotation);
+                FlightCamera.fieldOfView = BaseFov; // no boost FOV while in freecam
+            }
+            cockpitView.Draw(Cockpit && (Freecam == null || !Freecam.Active), FlightCamera,
+                state.EngineOff, state.GearDown);
             combatView?.Draw(game, visualPosition, now, this);
             double seconds = game.ServerMilliseconds(now) / 1000;
             for (int i = 0; i < hubMotion.Length; i++)

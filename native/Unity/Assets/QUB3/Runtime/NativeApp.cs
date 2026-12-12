@@ -29,6 +29,7 @@ namespace Qub3.UnityClient
             || !game.Playing
             || game.Fatal
             || menu
+            || freecam.Active // original #hud.freecam hides flight HUD/cockpit/UI overlays
             || (socialPanel?.OwnsInput ?? false)
             || (salvageView?.Open ?? false)
             || SettingsOpen
@@ -85,6 +86,7 @@ namespace Qub3.UnityClient
             || game == null
             || !game.LocalAlive
             || menu
+            || freecam.Active
             || (socialPanel?.OwnsInput ?? false)
             || SettingsOpen
             || (riskPanel?.OwnsInput ?? false);
@@ -149,6 +151,7 @@ namespace Qub3.UnityClient
         double accumulator, sourceNoticeFrameSeconds;
         readonly ThrottleInput throttleInput = new ThrottleInput();
         readonly NativeFlightInput flightInput = new NativeFlightInput();
+        readonly SourceFreecam freecam = new SourceFreecam();
         float throttle;
         int selected;
         int controlGeneration = -1,
@@ -186,6 +189,7 @@ namespace Qub3.UnityClient
             QualitySettings.vSyncCount = 1;
             flightInput.Attach(); // native wheel event signs; detach on teardown
             view = gameObject.AddComponent<WorldView>();
+            view.Freecam = freecam;
             sound = gameObject.AddComponent<EngineAudio>();
             metrics = gameObject.AddComponent<NativeMetrics>();
             stationUI = gameObject.AddComponent<StationUI>();
@@ -514,6 +518,7 @@ namespace Qub3.UnityClient
 
         void OnWorldLoading()
         {
+            freecam.Stop();
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             noticeDiagnostics?.WorldLoading();
 #endif
@@ -575,6 +580,7 @@ namespace Qub3.UnityClient
 
         void OnLeftAccepted()
         {
+            freecam.Stop();
             // Browser `left` switches to menu before its subsequent note. UI only:
             // authoritative flight, automatic respawn and ACK remain in Core/Node.
             sourceNotices?.Retire();
@@ -591,6 +597,7 @@ namespace Qub3.UnityClient
             var route = sourceNotices?.Accepted(message, loss, match, frameSeconds);
             if (route == Qub3.Native.NoticeAssist.SourceNoticeRoute.LossIntent)
             {
+                freecam.Stop();
                 // Original opens the menu after accepting the server loss. The menu
                 // draws only CurrentRimLoss, never a reconstructed cargo ledger.
                 stationUI?.Close();
@@ -778,6 +785,7 @@ namespace Qub3.UnityClient
             controlGeneration = session.Generation;
             controlSpawn = game.Predictor.Spawn;
             controlWorldEpoch = game.WorldEpoch;
+            freecam.Stop(); // a new spawn or world never inherits the prior camera
             // Original match entry selects tool only in Haven; not retained across world epochs.
             toolMode = nativeMiningRequested && game.MiningSupported && game.Sector == "haven";
             miningView?.Retire();
@@ -826,6 +834,7 @@ namespace Qub3.UnityClient
             }
             if (game == null)
             {
+                freecam.Stop();
                 socialPanel?.Retire();
                 if (settingsAtFrameStart)
                     settings.ClosePanel();
@@ -871,7 +880,7 @@ namespace Qub3.UnityClient
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             noticeDiagnostics?.AfterFrame();
 #endif
-            if (game?.Matches.Finished != null) { menu = true; ResetInput(); }
+            if (game?.Matches.Finished != null) { freecam.Stop(); menu = true; ResetInput(); }
             if (combatAudioWasAlive && !game.LocalAlive) combatSfx?.ResetVoices();
             combatAudioWasAlive = game.LocalAlive;
             if (game.Playing && !hostFailed)
@@ -893,6 +902,7 @@ namespace Qub3.UnityClient
             riskPanel.HandleInput(SmokeMode);
             if (!game.LocalAlive)
             {
+                freecam.Stop();
                 stationUI?.Close();
                 ResetInput();
             }
@@ -900,6 +910,7 @@ namespace Qub3.UnityClient
             menuAtFrameStart |= riskInput;
             if (riskInput)
             {
+                freecam.Stop();
                 settings.ClosePanel();
                 stationUI.Close();
                 menu = false;
@@ -918,15 +929,19 @@ namespace Qub3.UnityClient
                 );
 #endif
             // Social capture precedes menu/flight dispatch; the opening edge is entirely neutral.
-            if (nativeSocialRequested && socialPanel.Capture(game,
+            if (!freecam.Active && nativeSocialRequested && socialPanel.Capture(game,
                 servicesAtFrameStart || settingsAtFrameStart || riskInput || hostFailed || !focused || appPaused,
-                k, pad, remoteFrameSeconds))
+                k, pad, remoteFrameSeconds, flightInput))
             {
                 ResetInput();
                 game.SkillEdges.Clear();
                 sound.SetFlight(0, false);
                 return;
             }
+            // _freecam.js is public match camera control, not a new server capability.
+            bool freecamFrameOwned = HandleFreecam(k, pad, servicesAtFrameStart,
+                settingsAtFrameStart, riskInput, hackModal: salvageView?.Open ?? false);
+            if (freecamFrameOwned) menuAtFrameStart = true; // opening/closing edge never leaks to a menu or flight
             // Semantic smoke actions can close a panel too; retain ownership through that frame.
             riskInput |= riskPanel.OwnsInput;
             menuAtFrameStart |= riskInput;
@@ -936,6 +951,7 @@ namespace Qub3.UnityClient
             // so simultaneous throttle/gear/engine input cannot reach Game.Step first.
             if (
                 !menuAtFrameStart
+                && !freecam.Active
                 && FlightControlsReady
                 && game.Docked
                 && game.Station.Supported
@@ -950,7 +966,9 @@ namespace Qub3.UnityClient
             }
             bool menuOpenedThisFrame = false;
             if (
-                !servicesAtFrameStart
+                !freecamFrameOwned
+                && !freecam.Active
+                && !servicesAtFrameStart
                 && !settingsAtFrameStart
                 && !riskInput
                 && !hackModal
@@ -973,6 +991,7 @@ namespace Qub3.UnityClient
             }
             if (
                 menu
+                && !freecamFrameOwned
                 && !menuOpenedThisFrame
                 && !settingsAtFrameStart
                 && !riskInput
@@ -1026,12 +1045,13 @@ namespace Qub3.UnityClient
                     ResetInput();
                 }
             }
-            if (!game.SkillRequestsSupported && !settingsAtFrameStart && !riskInput
+            if (!freecam.Active && !freecamFrameOwned && !game.SkillRequestsSupported && !settingsAtFrameStart && !riskInput
                 && (k?.rKey.wasPressedThisFrame ?? false)
                 && !settings.Input.KeyOwnedByOtherAction("KeyR", "repair"))
                 Reconnect();
             if (
-                !settingsAtFrameStart
+                !freecam.Active
+                && !settingsAtFrameStart
                 && !riskInput
                 && !servicesAtFrameStart
                 && !menu
@@ -1047,6 +1067,7 @@ namespace Qub3.UnityClient
                 )
                 && !menu
                 && !menuAtFrameStart
+                && !freecam.Active
                 && (focused || SmokeMode)
                 && !appPaused
                 && FlightControlsReady
@@ -1055,6 +1076,7 @@ namespace Qub3.UnityClient
                 engineOff = !engineOff;
             if (!game.Playing || hostFailed)
             {
+                freecam.Stop();
                 targetAdapter?.Suspend();
                 game.SkillEdges.Clear();
                 ResetInput();
@@ -1066,6 +1088,7 @@ namespace Qub3.UnityClient
             if (
                 !menu
                 && !menuAtFrameStart
+                && !freecam.Active
                 && (focused || SmokeMode)
                 && game.DockingSupported
                 && FlightControlsReady
@@ -1088,7 +1111,9 @@ namespace Qub3.UnityClient
                 && !menuAtFrameStart
                 && !SettingsOpen
                 && !riskInput
-                && (stationUI == null || !stationUI.Open);
+                && (stationUI == null || !stationUI.Open)
+                && !freecam.Active
+                && !freecamFrameOwned;
             // Same captured unrounded frame clock as WorldView; interpolation precedes
             // every admitted Step. Never acquire or send a target through an overlay.
             // Source HUD clock is separate from the existing .1s-capped flight dt.
@@ -1112,8 +1137,8 @@ namespace Qub3.UnityClient
             // Free-flight collection only; Game.Step/prediction, positive-seq ACK drain,
             // sector readiness, risk, UI, authority and engine m/s hooks stay unchanged.
             FreeFlightCommandAxes axes = flightInput.Poll(
-                enabled,
-                !enabled,
+                enabled || freecam.Active,
+                !enabled && !freecam.Active,
                 (focused || SmokeMode) && !appPaused,
                 Screen.width,
                 Screen.height,
@@ -1122,6 +1147,7 @@ namespace Qub3.UnityClient
             if (flightInput.PointerLockReleased)
             {
                 // Browser pointerlockchange releases on a formerly locked exit.
+                if (freecam.Active) { freecam.Stop(); ResetInput(); }
                 menu = true;
                 enabled = false;
                 targetAdapter?.Suspend();
@@ -1161,8 +1187,15 @@ namespace Qub3.UnityClient
                 else if (nativeSalvageRequested && game.SalvageScopeCurrent())
                     game.TryHackWreck(); // Peachskip retains first refusal.
             }
-            if (!enabled)
+            if (!enabled && !freecam.Active)
                 ResetInput(); // host safety neutralization, not browser blur behavior
+            else if (freecam.Active)
+            {
+                throttleInput.Reset(); // _freecam.js P.thr=0: discard accumulated wheel, not a ship command
+                throttle = 0;
+                flightInput.DiscardWheels();
+                game.SkillEdges.Clear();
+            }
             else if (flightInput.WheelEvent)
                 flightInput.ApplyWheels(throttleInput);
             float yaw = (float)axes.Yaw,
@@ -1287,6 +1320,8 @@ namespace Qub3.UnityClient
             cmd.FireAimPrimary = fire.AimPrimary;
             cmd.FireAimSecondary = fire.AimSecondary;
             cmd.FireTimeMs = fire.ClientMilliseconds;
+            if (freecam.Active || freecamFrameOwned)
+                cmd = SourceFreecam.Neutral(engineOff, gearDown); // before LAST command and every Game.Step
             LastCommand = cmd;
             accumulator += dt;
             try
@@ -1327,6 +1362,9 @@ namespace Qub3.UnityClient
                 visual += (target - visual) * (1 - Math.Exp(-Time.unscaledDeltaTime * 25));
             try
             {
+                if (freecam.Active && freecam.SameScope(game.Generation, game.WorldEpoch,
+                    game.MatchMid, game.Predictor.Spawn, game.Sector) && game.LocalAlive)
+                    AdvanceFreecam(Time.unscaledDeltaTime, k, pad);
                 // Continue scheduling geometry before readiness; the draw also binds cockpit screens.
                 view.Draw(game, visual, remoteFrameSeconds); // Core uses unrounded srvNow()-130, not ShotMilliseconds.
                 if (nativeSalvageRequested) salvageView?.Draw(game, view);
@@ -1367,8 +1405,95 @@ namespace Qub3.UnityClient
             metrics.SetNetwork(session.BytesReceived, session.BytesSent, game.Predictor.Correction);
         }
 
+        bool FreecamAdmission => FlightControlsReady && game.LocalAlive && !game.Fatal
+            && game.Playing && game.World.Ready && game.Sector != "tut"
+            && !(game.Matches.InMatch && game.Matches.Countdown > 0)
+            && !(salvageView?.Open ?? false) && !(riskPanel?.OwnsInput ?? false);
+
+        bool HandleFreecam(Keyboard k, Gamepad pad, bool services, bool settingsOpen, bool risk, bool hackModal)
+        {
+            if (freecam.Active && (!FreecamAdmission || !freecam.SameScope(game.Generation,
+                game.WorldEpoch, game.MatchMid, game.Predictor.Spawn, game.Sector)))
+            {
+                freecam.Stop(); ResetInput(); // source sector/death/reconnect exit: no menu
+                return true;
+            }
+            if (!focused || appPaused || services || settingsOpen || risk || hackModal) return false;
+            var mouse = Mouse.current;
+            bool mappedMouse = settings.Input.Key(settings.Input.Index("freecam")).StartsWith("Mouse", StringComparison.Ordinal);
+            // Source mousedown only accepts canvas/HUD, not a menu or the freecam exit panel.
+            bool overFreecamPanel = freecam.Active && mouse != null
+                && mouse.position.ReadValue().y < 112 && mouse.position.ReadValue().x < 790;
+            bool toggle = (flightInput.Pressed("freecam", k, mouse)
+                && (!mappedMouse || (!menu && !overFreecamPanel))
+                && (mappedMouse || (!(k?.ctrlKey.isPressed ?? false) && !(k?.altKey.isPressed ?? false)
+                    && !(k?.leftMetaKey.isPressed ?? false) && !(k?.rightMetaKey.isPressed ?? false))))
+                || flightInput.PadPressed("freecam", pad);
+            if (freecam.Active)
+            {
+                if (toggle) // toggleFreecam -> takeStick(false): return to flight, NOT menu
+                {
+                    freecam.Stop(); menu = false; ResetInput(); game.SkillEdges.Clear();
+                    return true;
+                }
+                if ((k?.escapeKey.wasPressedThisFrame ?? false)
+                    || flightInput.Pressed("menu", k, mouse)
+                    || flightInput.PadPressed("menu", pad)
+                    || flightInput.PhysicalStartPressed(pad))
+                {
+                    freecam.Stop(); menu = true; menuFocusRequested = true;
+                    ResetInput(); game.SkillEdges.Clear();
+                    return true;
+                }
+                return false;
+            }
+            if (!toggle || !FreecamAdmission || (GUIUtility.keyboardControl != 0 && !menu)) return false;
+            var state = game.Predictor.State;
+            if (!freecam.Start(true, state.Position, state.Rotation, state.Radius,
+                game.Generation, game.WorldEpoch, game.MatchMid, game.Predictor.Spawn, game.Sector)) return false;
+            socialPanel?.Retire(); // held board must not persist under the exclusive camera
+            menu = false; ResetInput(); game.SkillEdges.Clear();
+            // The source unlocks on entry. The native host never acquires a lock here.
+            if (Cursor.lockState == CursorLockMode.Locked) Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            return true;
+        }
+
+        void AdvanceFreecam(double dt, Keyboard k, Gamepad pad)
+        {
+            if (!focused || appPaused) return;
+            var options = settings.Input;
+            var mouse = Mouse.current;
+            if (mouse != null && (mouse.leftButton.isPressed || mouse.rightButton.isPressed
+                || mouse.middleButton.isPressed || mouse.backButton.isPressed || mouse.forwardButton.isPressed
+                || Cursor.lockState == CursorLockMode.Locked))
+            {
+                var delta = mouse.delta.ReadValue(); // source browser movementY is down-positive
+                freecam.MouseLook(delta.x, -delta.y, options.MouseSensitivity, options.InvertY);
+            }
+            double lx = 0, ly = 0, rx = 0, ry = 0;
+            if (pad != null && flightInput.PadInputReady)
+            {
+                flightInput.FreecamSticks(pad, out var left, out var right);
+                var a = options.PadSwap ? right : left;
+                var b = options.PadSwap ? left : right;
+                SourceFreecam.Dead(a.x, -a.y, options.PadDeadzone, out lx, out ly);
+                SourceFreecam.Dead(b.x, -b.y, options.PadDeadzone, out rx, out ry);
+            }
+            bool Act(string name) => flightInput.Held(name, k, mouse) || flightInput.PadHeld(name, pad);
+            // _partC.js frame dt = min(.05, raw seconds) || .016; not the host's .1 flight cap.
+            double cameraDt = Math.Min(.05, dt);
+            if (cameraDt <= 0) cameraDt = .016;
+            freecam.Update(cameraDt, rx, ry, options.PadSensitivity, options.PadInvert,
+                Act("strafeR") ? 1 : 0, Act("strafeL") ? 1 : 0,
+                Act("up") ? 1 : 0, Act("down") ? 1 : 0,
+                Act("thrDown") ? 1 : 0, Act("thrUp") ? 1 : 0,
+                lx, ly, Act("boost"), game.World.Bound > 0 ? game.World.Bound : 1000);
+        }
+
         void Reconnect()
         {
+            freecam.Stop();
             // Dispose cancels the transport permanently, and Core Fatal is latched.
             if (hostFailed || game?.Fatal == true)
             {
@@ -1462,6 +1587,7 @@ namespace Qub3.UnityClient
 
         void OnApplicationFocus(bool focus)
         {
+            if (!focus && freecam.Active) { freecam.Stop(); menu = true; }
             focused = focus;
             ApplyAudioPolicy();
             if (!focus)
@@ -1474,6 +1600,7 @@ namespace Qub3.UnityClient
 
         void OnApplicationPause(bool pause)
         {
+            if (pause && freecam.Active) { freecam.Stop(); menu = true; }
             appPaused = pause;
             if (pause)
             {
@@ -1560,6 +1687,32 @@ namespace Qub3.UnityClient
                     new GUIStyle(GUI.skin.textField) { fontSize = 18, fixedHeight = 34 },
                     NativeFonts.Face.ChakraRegular
                 );
+            }
+            if (freecam.Active && game != null && game.LocalAlive)
+            {
+                var ship = game.Predictor.State;
+                double distance = (freecam.Position - ship.Position).Length;
+                string range = distance < 1000 ? Math.Round(distance).ToString("F0", CultureInfo.InvariantCulture) + " m"
+                    : (distance / 1000).ToString("F1", CultureInfo.InvariantCulture) + " km";
+                bool padHint = flightInput.PadActive;
+                string Hint(string action) => settings.Input.BindingHint(action, padHint);
+                var panel = new Rect(12, Mathf.Max(12, Screen.height - 112),
+                    Mathf.Min(Screen.width - 24, 790), 104);
+                Panel(panel);
+                GUI.Label(new Rect(panel.x + 8, panel.y + 4, panel.width - 16, 23),
+                    "FREE CAMERA · " + range + " from ship · world keeps running", label);
+                GUI.Label(new Rect(panel.x + 8, panel.y + 28, panel.width - 16, 42),
+                    "Drag mouse / aim stick look · " + Hint("thrUp") + "/" + Hint("thrDown")
+                    + " forward/back · " + Hint("strafeL") + "/" + Hint("strafeR")
+                    + " strafe · " + Hint("up") + "/" + Hint("down")
+                    + " rise/lower · " + Hint("boost") + " faster", small);
+                if (GUI.Button(new Rect(panel.x + 8, panel.y + 74, Mathf.Min(220, panel.width - 16), 27),
+                    Hint("freecam") + " / MENU · FLIGHT DECK", button))
+                {
+                    freecam.Stop(); menu = true; menuFocusRequested = true;
+                    ResetInput(); game.SkillEdges.Clear();
+                }
+                return;
             }
             if (game == null)
             {
@@ -1909,6 +2062,7 @@ namespace Qub3.UnityClient
 
         void OnDestroy()
         {
+            freecam.Stop();
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             noticeDiagnostics?.Finish();
 #endif

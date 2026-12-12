@@ -23,6 +23,16 @@ function handler() {
   // Extract the exact live handler block. Supply synthetic ship and simulation inputs only.
   return new Function('m', 's', 'S', 'NATIVE', 'num', 'M', 'c', sourceBlock);
 }
+// Exact current per-control release gate: independently guarded raw Y axes,
+// with Unity-positive-up converted to the source browser-positive-down sign.
+// Keep the token sequence narrow so a wrong sign, gate index, axis or bypass fails.
+const nativeInputPath = path.join(source, 'native/Unity/Assets/QUB3/Runtime/NativeFlightInput.cs');
+const leftY = 'LeftY = releaseGate.StickAllowed(1, left.y) ? -left.y : 0,';
+const rightY = 'RightY = releaseGate.StickAllowed(3, right.y) ? -right.y : 0,';
+function assertNativeVerticalAxes(runtimeInput) {
+  assert.ok(runtimeInput.includes(leftY), 'LeftY must gate raw left.y with axis 1 and invert sign');
+  assert.ok(runtimeInput.includes(rightY), 'RightY must gate raw right.y with axis 3 and invert sign');
+}
 const inbound = handler();
 function wire(commands, { protocol = negotiated, spawn = 7, packetSpawn = 7, extra = {} } = {}) {
   const s = { spawnN: spawn, inLast: 0, inQ: [], human: { native: protocol }, team: 1 };
@@ -303,15 +313,21 @@ test('authoritative -0.45 reverse is preserved and native controls use the full 
   assert.match(ui, /throttleInput\.Update\(/);
   assert.match(ui, /Stop = stop,/);
   // Flight axes now live in the reviewed InputSystem adapter; keep the host gate checked.
-  const runtimeInput = fs.readFileSync(
-    path.join(source, 'native/Unity/Assets/QUB3/Runtime/NativeFlightInput.cs'),
-    'utf8',
+  const runtimeInput = fs.readFileSync(nativeInputPath, 'utf8');
+  assertNativeVerticalAxes(runtimeInput);
+  // Public freecam samples local controls but must never send them as ship input.
+  // Require the exact narrow sampling lane AND the neutral command before dispatch.
+  assert.match(ui, /flightInput\.Poll\(\s*enabled \|\| freecam\.Active,\s*!enabled && !freecam\.Active,/);
+  const neutralDispatch =
+    /if \(freecam\.Active \|\| freecamFrameOwned\)\s*cmd = SourceFreecam\.Neutral\(engineOff, gearDown\);[^\n]*\n\s*LastCommand = cmd;[\s\S]*game\.Step\(cmd\)/;
+  assert.match(ui, neutralDispatch);
+  assert.doesNotMatch(
+    ui.replace('cmd = SourceFreecam.Neutral(engineOff, gearDown);', 'cmd = cmd;'),
+    neutralDispatch,
+    'freecam sampling cannot waive neutral authoritative ship commands',
   );
-  assert.match(ui, /flightInput\.Poll\(\s*enabled,/);
   assert.match(ui, /FlightControlsReady\s*&&\s*game\.LocalAlive/);
   assert.match(ui, /flightInput\.ApplyWheels\(throttleInput\)/);
-  assert.match(runtimeInput, /LeftY = -left\.y/);
-  assert.match(runtimeInput, /RightY = -right\.y/); // Unity-positive-up -> browser-positive-down.
   assert.match(runtimeInput, /InputSystem\.onEvent \+= OnInputEvent/);
   assert.match(runtimeInput, /scroll\.ReadValueFromEvent\(inputEvent,/);
   assert.match(runtimeInput, /ScrollYToBrowserDelta\(m\.scroll\.ReadValue\(\)\.y\)/);
@@ -332,6 +348,25 @@ test('authoritative -0.45 reverse is preserved and native controls use the full 
   assert.equal(wire([cmd]).inQ[0][6], -0.45);
   assert.equal(wire([cmd], { protocol: legacy }).inQ[0][6], -0.45);
 });
+
+// Wrong-source text controls are deliberately separate cases so the all-16 run
+// proves each exact sign/index/bypass assertion can actually refuse its mutant.
+for (const [label, from, to] of [
+  ['left sign', leftY, 'LeftY = releaseGate.StickAllowed(1, left.y) ? left.y : 0,'],
+  ['right sign', rightY, 'RightY = releaseGate.StickAllowed(3, right.y) ? right.y : 0,'],
+  ['left gate index', leftY, 'LeftY = releaseGate.StickAllowed(0, left.y) ? -left.y : 0,'],
+  ['right gate axis', rightY, 'RightY = releaseGate.StickAllowed(3, left.y) ? -right.y : 0,'],
+  ['left release bypass', leftY, 'LeftY = -left.y,'],
+]) {
+  test('reject vertical input wrong source: ' + label, () => {
+    const input = fs.readFileSync(nativeInputPath, 'utf8');
+    assertNativeVerticalAxes(input);
+    assert.ok(input.includes(from), label + ' must mutate installed source');
+    const wrong = input.replace(from, to);
+    assert.notEqual(wrong, input, label + ' wrong source was not made');
+    assert.throws(() => assertNativeVerticalAxes(wrong), assert.AssertionError);
+  });
+}
 
 test('native boost requires boolean true; browser coercion stays unchanged', () => {
   const cmd = [1, 0, 0, 0, 0, 0, 0, 'false', 0];
