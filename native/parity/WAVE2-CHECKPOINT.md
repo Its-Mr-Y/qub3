@@ -2,6 +2,80 @@
 
 December12 local development on `dev/native-parity-wave2-20261212`, draft PR45. Reviewed main last refreshed `2b67c77bc6be24b82cf0e39433f7974e25cbb277`; no main merge, deployment, live account/save operation or store submission. Node still owns outcomes, accounts, progression and persistence. Original voxel hulls/gear/asteroids/creatures remain voxel-derived meshes; Unity has not replaced them with primitive placeholder art.
 
+## Latest actual build6b — current source is newer
+
+**Actual compiled source:** `02c9d169f48cc3d94b4a9ba96b549d76beeb1f2e`,
+Unity6000.0.62f1 Linux Mono development player. Full source check/unit/native
+protocol checks,93 selectively reviewed source pins,167 genuine Runtime/Core
+sources against172 Linux/218 Editor-context refs,22 Editor tools/254 refs passed.
+Actual licensed Editor preflights/build passed, including physical retained-control
+release, digit/Backquote decode, genuine manual/player-clock fixture restoration,
+original voxel geometry, typed shield proxy wrong controls and16 lifecycle cycles.
+All753 build inputs were read back;10 proven trailing-space/EOL-only importer
+changes were normalized, not accepted as new product settings. Six subsequent
+players froze763 Unity/server/helper inputs and exact readback found0 changes.
+An accidental duplicate initial launcher was refused by Unity's project-instance
+guard; its collided log/snapshot receipts are explicitly invalidated and retained.
+The separately named clean6b build is the accepted build receipt.
+
+| Actual build6b player | Outcome and scope                                                                                                                                                                                                                                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Combat                | PASS52.455s: ordinary Hub→Drift, virtual mouse/trigger laser+kinetic, own authoritative events/positive ACK/same-pilot reconnect. Strict callback PCM separately PASS. Remote13570 comparisons, interpolation/extrapolation and0 observed transform error. Local selection is not an accepted server target lock/hit. |
+| No rig                | PASS50.920s: tool mode cannot fire gun/tool/line without rig, ACK and same-pilot reconnect,0 Unity errors.                                                                                                                                                                                                            |
+| Controller            | PASS10.550s:16 virtual InputSystem phases, positive-up/default buttons/ACK/reconnect. No physical device acceptance.                                                                                                                                                                                                  |
+| Settings/Video        | PASS10.530s:33 actions/253 checks, actual same-process PlayerPrefs persistence/reset/scroll/back, default-on shield-impact toggle and fixture key restoration. Not shader/pixel/physical acceptance.                                                                                                                  |
+| Fishing rig           | REFUSED48.314s: ordinary gate, correct rig/private Wait/ownLine/cast ACK, then0 current near/far submissions.0 Unity errors; no rope/retrieve/reconnect/catch acceptance. The old fresh-T blocker is fixed; this is a distinct remaining draw refusal.                                                                |
+| Social9               | REFUSED15.677s runner: correct explicit disposable18882/protocol9/37-body Hub/private own/ACK and real panels, then managed virtual text failed to reach IMGUI. No server chat echo/practice/recovery acceptance. Startup isolation/configuration fix now exercised successfully, not full social acceptance.         |
+
+**Runnable private copy:** `output/native-parallel-20261212/lead/build6-runnable/`
+in the shared project output.197 runtime files, all original/copy hashes match,
+only two debug symbol files omitted and font licenses preserved. The copied
+binary separately passed actual640x360 virtual-controller/sector3 flight/ACK/
+same-pilot reconnect, followed by197-file hash readback. `RUN-LINUX.md` requires
+an explicit own disposable endpoint; do not use live accounts/services.
+
+**Current newer source:** `cf42a87` adds a bounded supplemental HUD repair:
+ordinary Hub gear strip hidden, docked/engines-off hints retained, gate label
+backing/contrast and clearance above native panels. Pure640/1280/1920 bounds,
+five genuinely compiled wrong production helpers, original2531 collision/8607
+projected checks and genuine167-source Unity-reference compiles pass. Initial
+worker wrong-expectation switches were removed and are NOT counted as production
+mutants. No post-fix graphical player or browser pixel-aligned acceptance yet.
+
+Source now has default2/explicit3–11, local rebinding/retained-release/digit
+fixes, full-guard fishing scan reduction and source-derived shields/liveries/
+bounded Video control. Isolated mapped social/freecam, tutorial12, turret/phase
+and owned-world performance candidates are NOT installed at this checkpoint.
+No full feature checklist row is closed by source compilation or these partial
+player receipts. Mining was NOT rerun in6b; build5b80's actual~0.87s terminal
+main-thread frames remain a blocker, with no accepted native ore receipt.
+
+### Actual build6b performance scope
+
+Same shared i9-13900F/WSL2 Ubuntu24.04/Linux6.18 software llvmpipe/OpenGLCore/
+VSync1 development environment, private virtual display/null audio/concurrent
+workers. `lead/PROFILE-BUILD6.json` retains all six CSV metadata, full distributions,
+terminal25 and worst20 frames. No controlled cross-build speedup claim.
+
+| Scenario        | Frame p50/p95/p99 ms     | CPU-frame p50/p95/p99 ms | Peak Unity / process working bytes |
+| --------------- | ------------------------ | ------------------------ | ---------------------------------- |
+| Combat          | 17.7173/31.2209/41.6732  | 17.6806/31.0560/41.4645  | 131919152/1061044224               |
+| No rig          | 16.9710/31.6299/49.5119  | 16.9589/31.3984/49.2471  | 131270064/1083498496               |
+| Controller      | 15.7812/25.9552/94.0298  | 15.6908/25.8771/64.1906  | 107067501/761847808                |
+| Settings        | 20.9542/37.3260/275.9013 | 20.7365/34.0869/137.9619 | 108887651/770199552                |
+| Fishing REFUSED | 18.2610/25.9062/81.7819  | 18.2582/25.8069/48.3388  | 130403619/1093787648               |
+| Social9 REFUSED | 24.6579/31.3246/369.8450 | 24.6455/30.9414/149.6759 | 107405804/709734400                |
+
+Fishing terminal25 main-thread p50/p95/p99 **272.0104/297.8471/339.8318ms**:
+normal-flight percentiles do not make active fishing playable. Combat maximum
+whole frame3409.11ms remains included. GPU/render timing is **unavailable, not0**.
+Combat login/world data-ready markers4.141/4.801s are not first-present loading;
+software input sample→LateUpdate p50/p95/p99 **6.0177/15.9749/20.8896ms** is
+not physical input-to-photon. Source callback PCM is not speaker/browser-waveform
+parity. Real hardware/release-like full scene/GC/jitter/loss/soak gates remain.
+
+## Historical build4 checkpoint (scope retained)
+
 ## Actual runnable build versus current source
 
 **Build4:** exact compiled source `d877750403fb0c7af90c3038d895bd4f1b307206`, real Unity6000.0.62f1 Linux Mono development player. All648 Assets/Packages/ProjectSettings input hashes unchanged across five players, and again across separate mining;10 Editor imports were independently verified trailing-space/EOL-only and normalized after evidence. Genuine140 runtime/Core,172 Linux/218 Editor-context references,22 tools/254 refs and licensed Editor asset/shader/lifecycle preflights passed. Unit5groups, native-protocol and focused checks passed. Scope does not extend to newer source below.
