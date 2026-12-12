@@ -10,16 +10,16 @@ namespace Qub3.UnityClient
         const int Pool = 16;
         const string Pref = "qub3.native.soundtrack.";
         readonly AudioSource[] voices = new AudioSource[Pool];
-        readonly AudioClip[] clips = new AudioClip[5];
-        readonly double[] last = new double[5];
+        readonly AudioClip[] clips = new AudioClip[8];
+        readonly double[] last = new double[8];
         readonly float[] proximity = new float[Pool];
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         readonly CombatVoicePcmTap[] taps = new CombatVoicePcmTap[Pool];
         // Lifetime totals, not reset on reconnect: a failed receipt can distinguish
         // upstream admission from voice rejection without changing sound selection.
-        readonly long[] ownAttempts = new long[5], ownStarts = new long[5];
-        readonly long[] ownNotReady = new long[5], ownMuted = new long[5];
-        readonly long[] ownDebounced = new long[5], ownDistant = new long[5];
+        readonly long[] ownAttempts = new long[8], ownStarts = new long[8];
+        readonly long[] ownNotReady = new long[8], ownMuted = new long[8];
+        readonly long[] ownDebounced = new long[8], ownDistant = new long[8];
         long notReady, mutedRejects, debounceRejects, distanceRejects, invalidRejects;
         long resets, rebuilds;
 

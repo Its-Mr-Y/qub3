@@ -86,6 +86,9 @@ namespace Qub3.Native
         public readonly CombatPresentation Combat = new CombatPresentation();
         // Synchronous main-thread receive-only notification, only AFTER visual admission.
         public event Action<JArray> CombatSoundAccepted;
+        // A separate scoped, typed sound fact. Never publish unvalidated raw k/b arrays.
+        public readonly CombatImpactSound ImpactSounds = new CombatImpactSound();
+        public event Action<CombatImpactSoundEvent> CombatImpactAccepted;
         public readonly SkillPresentation Skills = new SkillPresentation();
         readonly FittedPresentation fitted = new FittedPresentation();
         public IFittedFitView Fitted => fitted;
@@ -248,6 +251,7 @@ namespace Qub3.Native
             Death.Reset();
             Weapons.Reset();
             Combat.Clear();
+            ImpactSounds.Clear();
             Skills.Reset(null, false);
             fitted.Reset();
             SkillEdges.Clear();
@@ -508,6 +512,7 @@ namespace Qub3.Native
                     SkillEdges.Clear();
                     WorldLoading?.Invoke(); // Renderer clears prior sector before new chunks arrive.
                     Combat.Clear();
+                    ImpactSounds.Clear();
                     Weapons.Reset();
                     Sector = mode;
                     matchMid = SectorTravelSupported ? WireInteger(m["mid"]) : (int)m["mid"];
@@ -701,6 +706,10 @@ namespace Qub3.Native
                             long beforeSound = Combat.AcceptedSoundEvents;
                             Combat.Accept(e, now, Ships, You, Predictor.State.Rotation);
                             if (Combat.AcceptedSoundEvents != beforeSound) CombatSoundAccepted?.Invoke(e);
+                            if (CombatFireSupported && MatchMid >= 0 && Generation == Session.Generation
+                                && ImpactSounds.TryAccept(e, Ships, You, LocalAlive,
+                                    Generation, WorldEpoch, MatchMid, out var impact))
+                                CombatImpactAccepted?.Invoke(impact);
                         }
                         // All respawns invalidate the old HP sample, without changing local death/input handling.
                         if ((string)e[0] == "sp" && Ships.TryGetValue((int)e[1], out var respawned))
@@ -709,13 +718,25 @@ namespace Qub3.Native
                             InvalidateRemoteMotion(respawned);
                             // This event is the only remote spawn identity supplied by the wire.
                             if ((int)e[1] != You && e.Count > 9 && e[9].Type == JTokenType.Integer)
-                                respawned.ScopeSpawn = Math.Max(-1, (int)e[9]);
+                            {
+                                int nextSpawn = (int)e[9];
+                                int previousSpawn = respawned.ScopeSpawn;
+                                respawned.ScopeSpawn = Math.Max(-1, nextSpawn); // existing remote scope behavior
+                                if (nextSpawn > previousSpawn)
+                                    ImpactSounds.Spawned(respawned.Id, nextSpawn);
+                            }
                         }
                         if ((string)e[0] == "k" && Ships.TryGetValue((int)e[2], out var killed))
                             InvalidateRemoteMotion(killed);
                         if ((string)e[0] == "add")
                         {
+                            int addedId = (int)e[1]["id"];
+                            int priorSpawn = Ships.TryGetValue(addedId, out var priorActor)
+                                ? priorActor.ScopeSpawn : -1;
                             AddShip((JObject)e[1], now);
+                            // A repeated same-spawn add cannot re-arm a death sound.
+                            if (priorSpawn < 0 || Ships[addedId].ScopeSpawn > priorSpawn)
+                                ImpactSounds.Added(addedId, Ships[addedId].ScopeSpawn);
                             Death.Other((int)e[1]["id"], (bool)e[1]["alive"]);
                         }
                         else if (
@@ -761,6 +782,7 @@ namespace Qub3.Native
                                 batch.Clear();
                             }
                             Death.Removed((int)e[1]);
+                            ImpactSounds.Removed((int)e[1]);
                             if (Ships.TryGetValue((int)e[1], out var removed)) InvalidateRemoteMotion(removed);
                             Ships.Remove((int)e[1]);
                         }
@@ -796,7 +818,10 @@ namespace Qub3.Native
                             int previousOwnSpawn = Predictor.Spawn;
                             Predictor.Reset((int)e[9]);
                             if (e[1].Type == JTokenType.Integer && e[9].Type == JTokenType.Integer)
+                            {
                                 BindAcceptedOwnSpawn(previousOwnSpawn, Predictor.Spawn);
+                                ImpactSounds.Spawned(You, Predictor.Spawn);
+                            }
                             Skills.Spawn();
                             Predictor.State.Skill = new FlightSkillState { Hull = Ships.TryGetValue(You, out var skillLifeOwner) ? skillLifeOwner.Hull : null };
                             SkillEdges.Clear();

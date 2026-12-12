@@ -123,6 +123,34 @@ No audible-mute/post-gain/speaker/browser-PCM assertion is made. A null sink wit
 real callback blocks fails. Real results and failures belong in the checkpoint
 report, not inferred from offline compile or generated DSP buffers.
 
+## Received impact/death increment (source-only, not player accepted)
+
+`CombatImpactSound` publishes a separate **typed** `Game.CombatImpactAccepted`
+only after ready/playing/current 1.4+ receive. Original `public/_partB.js`
+`onEvent('b')` plays `pop` at the server's finite wire impact position;
+`onEvent('k')` calls `killLocal`, which plays `boom` for an already-known live
+non-swallowed victim, and also nonpositional `kill` only for a known own killer.
+This native increment requires an exact victim actor/generation/world/MID,
+known nonnegative spawn and latest typed alive, non-Hidden flags, full finite
+position and velocity, typed slot, and rejects duplicate deaths until a typed
+later spawn or new actor registration. Removal releases that actor's dedupe row,
+keeping bookkeeping limited to the live actor set. It suppresses remote death without that
+provenance; it withholds own death boom because the existing post-Pump death
+lifecycle intentionally stops voices, and withholds swallowed whale boom. A
+server snapshot received before `k` can clear alive; native then withholds sound
+rather than infer a previous life. `b` is an authoritative position-only event;
+it has no actor scope to invent. Other effects (`gx`, rockets/hit collisions,
+player damage snapshot, turrets, abilities) remain uninstalled.
+
+Existing 0–4 sound IDs/first-use callback gate remain unchanged; source `pop`,
+`boom`, `kill` are appended as IDs 5–7, generated on the main thread into the
+existing 16-voice pool. The four original random boom stutter offsets use a
+fixed midpoint in native dry synthesis; original runtime RNG is untouched. The
+source-executed original event/sound oracle and installed-Core negatives are in
+[impact checks](../../tests/CombatImpactChecks/README.md). No real Unity callback,
+post-gain, speaker, full WebAudio filter/reverb/compressor or visual/death-player
+acceptance is inferred. The previously refused PCM gate remains refused.
+
 ## Still open
 
 Own predicted shot timing, overheat hooks; rocket/mag actual socket/audio acceptance;

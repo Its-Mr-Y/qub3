@@ -360,6 +360,7 @@ namespace Qub3.UnityClient
                 game.WorldLoading += OnWorldLoading;
                 game.MatchAccepted += OnMatchAccepted;
                 game.CombatSoundAccepted += OnCombatSound;
+                game.CombatImpactAccepted += OnCombatImpact;
                 game.WorldDownloadStarted += OnDownloadStarted;
                 game.WorldDownloadCompleted += OnDownloadCompleted;
                 game.WorldChanged += OnWorldChanged;
@@ -380,6 +381,7 @@ namespace Qub3.UnityClient
                 sourceNotices = null;
                 targetAdapter?.Dispose();
                 targetAdapter = null;
+                if (game != null) game.CombatImpactAccepted -= OnCombatImpact;
                 game = null;
                 combatSfx?.ResetVoices();
             }
@@ -1219,6 +1221,26 @@ namespace Qub3.UnityClient
                 AudioSettings.dspTime, EngineBusMuted, own);
         }
 
+        // Typed impact fact was admitted inside the same ready/current event Pump.
+        // Remote death uses the server's finite event coordinate, never a pose fallback.
+        void OnCombatImpact(CombatImpactSoundEvent impact)
+        {
+            if (combatSfx == null || game == null || !game.Playing || !game.World.Ready
+                || game.Fatal || !game.Session.Connected || game.Generation != game.Session.Generation
+                || !game.CombatFireSupported || view?.FlightCamera == null) return;
+            var camera = view.FlightCamera.transform.position;
+            bool busMuted = EngineBusMuted;
+            combatSfx.SetBus(busMuted);
+            if (impact.Kind != CombatImpactKind.KillOnly)
+                combatSfx.Play(impact.Kind == CombatImpactKind.Pop
+                    ? Qub3.Native.AudioPreview.CombatSound.Pop
+                    : Qub3.Native.AudioPreview.CombatSound.Boom,
+                    view.Relative(impact.Position), camera, AudioSettings.dspTime, busMuted, false);
+            if (impact.OwnKill)
+                combatSfx.Play(Qub3.Native.AudioPreview.CombatSound.Kill,
+                    null, camera, AudioSettings.dspTime, busMuted, false);
+        }
+
         void OnApplicationFocus(bool focus)
         {
             focused = focus;
@@ -1524,6 +1546,7 @@ namespace Qub3.UnityClient
             if (game != null) { game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
             sourceNotices = null;
+            if (game != null) game.CombatImpactAccepted -= OnCombatImpact;
             game = null;
             combatSfx?.ResetVoices();
             view.Clear();
@@ -1583,6 +1606,7 @@ namespace Qub3.UnityClient
             if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
             targetAdapter?.Dispose();
+            if (game != null) game.CombatImpactAccepted -= OnCombatImpact;
             combatSfx?.ResetVoices();
             session?.Dispose();
         }

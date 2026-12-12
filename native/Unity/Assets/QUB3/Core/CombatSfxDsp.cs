@@ -11,6 +11,9 @@ namespace Qub3.Native.AudioPreview
         Rocket,
         Mag,
         Overheat,
+        Pop,
+        Boom,
+        Kill,
     }
 
     public enum SoundWave
@@ -19,6 +22,7 @@ namespace Qub3.Native.AudioPreview
         Sawtooth,
         Square,
         Noise,
+        Triangle,
     }
 
     public enum SoundFilter
@@ -123,6 +127,28 @@ namespace Qub3.Native.AudioPreview
                 ),
             },
             new[] { new SoundPart(SoundWave.Square, SoundFilter.None, 300, 120, .3, .05) },
+            // Received projectile/obstacle burst, source SFX.pop.
+            new[]
+            {
+                new SoundPart(SoundWave.Noise, SoundFilter.Lowpass, 1800, 120, .5, .32, send: .3),
+                new SoundPart(SoundWave.Sine, SoundFilter.None, 100, 35, .4, .22),
+            },
+            // Source boom has four Math.random() delays in [base,base+.05).
+            // Fixed midpoint is a documented dry approximation, never source RNG.
+            new[]
+            {
+                new SoundPart(SoundWave.Noise, SoundFilter.Lowpass, 1400, 60, 1.4, .55, send: .5),
+                new SoundPart(SoundWave.Sine, SoundFilter.None, 75, 22, 1.1, .42),
+                new SoundPart(SoundWave.Noise, SoundFilter.Highpass, 3000, 1500, .05, .15, delay: .125, send: .3),
+                new SoundPart(SoundWave.Noise, SoundFilter.Highpass, 3000, 1500, .05, .15, delay: .215, send: .3),
+                new SoundPart(SoundWave.Noise, SoundFilter.Highpass, 3000, 1500, .05, .15, delay: .305, send: .3),
+                new SoundPart(SoundWave.Noise, SoundFilter.Highpass, 3000, 1500, .05, .15, delay: .395, send: .3),
+            },
+            new[]
+            {
+                new SoundPart(SoundWave.Triangle, SoundFilter.None, 660, 660, .1, .1, send: .2),
+                new SoundPart(SoundWave.Triangle, SoundFilter.None, 990, 990, .14, .1, delay: .08, send: .2),
+            },
         };
 
         // Deterministic noise is solely for offline repeatability. Browser noise uses
@@ -169,6 +195,7 @@ namespace Qub3.Native.AudioPreview
                         x =
                             part.Wave == SoundWave.Sine ? Math.Sin(phase)
                             : part.Wave == SoundWave.Square ? (phase < Math.PI ? 1 : -1)
+                            : part.Wave == SoundWave.Triangle ? 2 / Math.PI * Math.Asin(Math.Sin(phase))
                             : 1 - phase / Math.PI;
                         phase += 2 * Math.PI * f / rate;
                         if (phase >= 2 * Math.PI)
