@@ -8,14 +8,19 @@ const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
 const smoke = fs.readFileSync(path.join(root, 'native/Unity/Assets/QUB3/Runtime/NativeMiningSmoke.cs'), 'utf8');
 const host = fs.readFileSync(path.join(root, 'native/Unity/Assets/QUB3/Runtime/NativeApp.cs'), 'utf8');
 const gate = fs.readFileSync(path.join(root, 'native/Unity/Assets/QUB3/Core/MiningSmokeAdmission.cs'), 'utf8');
-function contract(o = smoke, h = host, a = gate) {
+const planner = fs.readFileSync(
+  path.join(root, 'native/Unity/Assets/QUB3/Core/NativeMiningApproachPlanner.cs'),
+  'utf8',
+);
+function contract(o = smoke, h = host, a = gate, p = planner) {
   assert.match(o, /^#if DEVELOPMENT_BUILD \|\| UNITY_EDITOR/);
   assert.match(h, /nativeMiningRequested \|= Array\.IndexOf\(args, "--native-mining-smoke"\) >= 0;/);
   assert.match(h, /if \(miningSmoke && enabled\)\s*cmd = miningSmoke\.Drive\(cmd\);/);
   assert.match(h, /public void ReconnectForMiningSmoke\(\)[\s\S]*?Reconnect\(\);/);
   assert.match(o, /InputSystem\.QueueStateEvent\(mouse, pointer\);/);
   assert.match(o, /return NativeSectorSmoke\.Steer\(command, g\.Predictor\.State, route\[waypoint\]\);/);
-  assert.match(o, /if \(b\.SourceKind == "asteroid"\)[\s\S]*?bound\.CurrentCenteredRadius/);
+  assert.match(o, /NativeMiningApproachPlanner\.TryStart\(g\.World/);
+  assert.match(p, /b\.SourceKind == "asteroid" \? LiveRadius\(b\.Field\) : b\.Radius/);
   assert.doesNotMatch(o, /\b(?:game|g|app\.CurrentGame|subscribed)\.(?:Step|Flush|Pump|Receive|Send|Mine)\(/);
   assert.match(o, /if \(phase == Phase\.Hold && subscribed == app\.CurrentGame/);
   assert.match(o, /if \(removed\) edited = true;/);
@@ -87,10 +92,7 @@ test('observer wrong variants cannot replace server receipt/ACK with sent beam o
       contract(smoke.replace('ray.Hit.SourceOrdinal == ordinal && ray.Hit.Ore == 0', 'ray.Hit.Ore == 0'), host, gate),
     /SourceOrdinal/,
   );
-  assert.throws(
-    () => contract(smoke.replace('bound.CurrentCenteredRadius', 'b.Radius'), host, gate),
-    /CurrentCenteredRadius/,
-  );
+  assert.throws(() => contract(smoke, host, gate, planner.replace('LiveRadius(b.Field)', 'b.Radius')), /LiveRadius/);
   assert.throws(
     () => contract(smoke.replace('Time.frameCount > captureFrame', 'Time.frameCount >= captureFrame'), host, gate),
     /captureFrame/,

@@ -36,6 +36,11 @@ namespace Qub3.UnityClient
         string pilot, captureDir, failure;
         V3 stand, cell;
         Phase phase;
+        NativeMiningApproachPlanner approachPlan;
+        Game planningGame;
+        World planningWorld;
+        int planningFitRevision, planningProfileRevision;
+        bool planningRetired;
         Game subscribed;
         JObject latestScopeFacts;
         double Now => Time.realtimeSinceStartupAsDouble;
@@ -134,87 +139,45 @@ namespace Qub3.UnityClient
             subscribed = g;
             if (g != null) g.VoxelChanged += OnVoxel;
         }
-        static double SegmentDistance(V3 a, V3 b, V3 center)
+        // The full admission and source publication are validated at plan start. Between
+        // render calls use the immutable lifecycle/fit lease and planner's world/edit witness;
+        // the full published validation and original ray run again before accepting a cell.
+        bool PlanningLease(Game g)
         {
-            V3 d = b - a;
-            double t = d.Dot(d) > 0 ? Math.Max(0, Math.Min(1, (center - a).Dot(d) / d.Dot(d))) : 0;
-            return (center - a - d * t).Length;
+            bool current = !planningRetired && g != null && ReferenceEquals(g, planningGame)
+                && ReferenceEquals(g.World, planningWorld) && g.Generation == generation
+                && g.Session.Generation == generation && g.Session.Connected
+                && g.MatchMid == mid && g.WorldEpoch == epoch && g.World.Edits.WorldEpoch == epoch
+                && g.Predictor.Spawn == spawn && g.You == ship && g.PilotId == pilot
+                && g.Sector == "haven" && g.LocalAlive && !g.Fatal
+                && g.MiningSupported && g.Session.RequestedMinor == 7
+                && g.MiningInputAllowed && g.Fitted.HasAcceptedProfile
+                && g.Station.Revision == planningProfileRevision
+                && g.Fitted.AcceptedFitRevision == planningFitRevision && !app.IsOverlayOpen;
+            if (!current) planningRetired = true;
+            return current;
         }
-        sealed class Obstacle
+        NativeMiningApproachPlanner.Progress FindApproach(Game g, out NativeMiningApproachPlanner.Selection selected)
         {
-            public Body Body;
-            public double Radius;
-        }
-        // Query the published source-indexed live bounds ONCE per candidate selection,
-        // not once per voxel-ray/path pair. World edits cannot arrive mid-LateUpdate on the main thread.
-        static bool TryObstacles(MiningWorldCapture published, out List<Obstacle> obstacles)
-        {
-            obstacles = new List<Obstacle>();
-            foreach (var b in published.World.Bodies)
+            selected = null;
+            if (approachPlan == null)
             {
-                double radius;
-                if (b.SourceKind == "asteroid")
-                {
-                    if (!published.TryLiveBounds(b.SourceId, out var bound, out _)) return false;
-                    radius = bound.CurrentCenteredRadius;
-                }
-                else radius = b.Radius; // non-asteroid: voxel edits do not change this body
-                obstacles.Add(new Obstacle { Body = b, Radius = radius });
+                // Arrival may still carry gate-travel velocity. Brake through ordinary
+                // Host input first; never capture a soon-to-be-stale moving approach.
+                if (g.Predictor.State.Velocity.Length > .2)
+                    return NativeMiningApproachPlanner.Progress.Searching;
+                if (!MiningSmokeAdmission.TryTake(g, out _)
+                    || !NativeMiningApproachPlanner.TryStart(g.World, g.Predictor.State.Position,
+                        g.Predictor.State.Radius, out approachPlan))
+                    return NativeMiningApproachPlanner.Progress.Refused;
             }
-            return published.IsCurrent;
-        }
-        static bool PathClear(List<Obstacle> obstacles, V3 from, V3 to, Body selected, double hull)
-        {
-            foreach (var b in obstacles)
-                if (b.Body != selected && b.Radius > 0
-                    && SegmentDistance(from, to, b.Body.Position) < b.Radius + hull + 12) return false;
-            return true;
-        }
-        // Read-only prospective geometry from accepted occupancy. Re-checked on arrival.
-        bool FindApproach(Game g)
-        {
-            if (!ProposedMiningWorldBridge.TryCapture(g.World, out var published, out _)
-                || !TryObstacles(published, out var obstacles)) return false;
-            V3 start = g.Predictor.State.Position;
-            double hull = g.Predictor.State.Radius;
-            int attempts = 0;
-            // Planning order only: original ray always queries the unmodified published World order.
-            var rocks = new List<Body>();
-            foreach (var b in g.World.Bodies) if (b.SourceKind == "asteroid") rocks.Add(b);
-            rocks.Sort((a,b) => (a.Position - start).Length.CompareTo((b.Position - start).Length));
-            foreach (var body in rocks)
-            {
-                int fieldProbes = 0;
-                if (body.Field == null) continue;
-                Obstacle selected = null;
-                foreach (var obstacle in obstacles)
-                    if (obstacle.Body == body) { selected = obstacle; break; }
-                if (selected == null || selected.Radius <= 0) continue;
-                var f = body.Field;
-                // Source ore id 0 is ferrite, level 1. Probe front/accessible original cells only.
-                for (int vi = 0; vi < f.CellCount && attempts < 240 && fieldProbes < 24; vi++)
-                {
-                    int k = vi * 4;
-                    if (f.Packed[k + 3] != 0 || f.IsRemoved(vi)) continue;
-                    attempts++; fieldProbes++;
-                    V3 point = body.Position + new V3(f.Packed[k], f.Packed[k + 1], f.Packed[k + 2]) * ProposedMiningRay.AstV;
-                    V3 away = start - body.Position;
-                    if (away.Length < 1) continue;
-                    V3 proposed = body.Position + away / away.Length
-                        * Math.Max(selected.Radius + hull + 28, 55);
-                    if (SegmentDistance(start, proposed, body.Position) < selected.Radius + hull + 8
-                        || !PathClear(obstacles, start, proposed, body, hull)) continue;
-                    var dir = point - proposed;
-                    if (dir.Length < 1 || dir.Length > 165) continue;
-                    var ray = ProposedMiningRay.Evaluate(g.World, proposed, dir / dir.Length, 170);
-                    if (ray.Status != ProposedMiningRay.Outcome.Hit || ray.Hit?.BodyId != body.Id
-                        || ray.Hit.SourceOrdinal != vi || ray.Hit.Ore != 0) continue;
-                    if (!published.IsCurrent) return false;
-                    stand = proposed; cell = point; fieldId = f.FieldId; ordinal = vi;
-                    return true;
-                }
-            }
-            return false; // honest refusal; never move through an unverified obstacle
+            if (!PlanningLease(g)) return NativeMiningApproachPlanner.Progress.Stale;
+            var progress = approachPlan.Advance(g.World, g.Predictor.State.Position,
+                g.Predictor.State.Radius, out selected);
+            if (progress == NativeMiningApproachPlanner.Progress.Found
+                && (!PlanningLease(g) || !MiningSmokeAdmission.TryTake(g, out _)))
+                return NativeMiningApproachPlanner.Progress.Stale;
+            return progress;
         }
         bool SameHaven(Game g) => g != null && g.Generation == generation && g.MatchMid == mid
             && g.WorldEpoch == epoch && g.Predictor.Spawn == spawn && g.You == ship
@@ -259,7 +222,12 @@ namespace Qub3.UnityClient
             samples.Add(new JObject { ["seconds"] = Now - started, ["phase"] = phase.ToString(),
                 ["sector"] = g.Sector, ["generation"] = g.Generation, ["mid"] = g.MatchMid,
                 ["worldEpoch"] = g.WorldEpoch, ["spawn"] = g.Predictor.Spawn,
-                ["miningFitAdmitted"] = MiningSmokeAdmission.TryTake(g, out _),
+                // Select has a validated immutable planner lease; do not recapture the
+                // 364k-cell Haven publication on every passive diagnostic sample.
+                ["miningFitAdmitted"] = phase == Phase.Select
+                    ? PlanningLease(g) && (approachPlan == null || approachPlan.Current(g.World,
+                        g.Predictor.State.Position, g.Predictor.State.Radius))
+                    : MiningSmokeAdmission.TryTake(g, out _),
                 ["mode"] = app.MiningToolModeForSmoke, ["beamRendererEnabled"] = app.MiningViewForSmoke?.BeamRendererEnabledForSmoke,
                 ["candidateFerrite"] = app.MiningViewForSmoke?.FerriteCandidateForSmoke,
                 ["seq"] = g.Predictor.Sequence, ["ack"] = g.Predictor.LastAck });
@@ -311,12 +279,31 @@ namespace Qub3.UnityClient
                     ship = g.You; spawn = g.Predictor.Spawn;
                     Require(g.TryMiningXP(out beforeXp) && Count(g.Station.Profile, "ferrite", out beforeCargo),
                         "accepted-mining-xp-or-cargo-unknown");
+                    // Gate acceptance already verified mining scope/full publication.
+                    // Anchor the cheap lease before braking down to an immutable start.
+                    planningGame = g; planningWorld = g.World;
+                    planningFitRevision = g.Fitted.AcceptedFitRevision;
+                    planningProfileRevision = g.Station.Revision;
                     Capture("haven-arrival"); Change(Phase.Select); return;
                 }
-                Require(SameHaven(g), "haven-world-life-fit-or-generation-changed");
+                Require(phase == Phase.Select
+                    ? PlanningLease(g) && (approachPlan == null || approachPlan.Current(g.World,
+                        g.Predictor.State.Position, g.Predictor.State.Radius))
+                    : SameHaven(g), "haven-world-life-fit-or-generation-changed");
                 if (phase == Phase.Select)
                 {
-                    Require(Now - entered < 20 && FindApproach(g), "no-natural-safe-reachable-ferrite-cell");
+                    // 240 attempts / 24 per field remain unchanged; one original ray per
+                    // render call. A slower software-renderer now has time for that work.
+                    Require(Now - entered < 65, "bounded-ferrite-selection-timeout");
+                    var progress = FindApproach(g, out var found);
+                    Require(progress != NativeMiningApproachPlanner.Progress.Refused,
+                        "no-natural-safe-reachable-ferrite-cell");
+                    Require(progress != NativeMiningApproachPlanner.Progress.Stale,
+                        "stale-haven-planning-lease");
+                    if (progress == NativeMiningApproachPlanner.Progress.Searching) return;
+                    stand = found.Stand; cell = found.Cell;
+                    fieldId = found.FieldId; ordinal = found.Ordinal;
+                    approachPlan = null;
                     Capture("fresh-ferrite-cell"); Change(Phase.Approach); return;
                 }
                 if (phase == Phase.Approach)

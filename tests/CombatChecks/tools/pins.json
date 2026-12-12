@@ -13,7 +13,7 @@
   "native/Unity/Assets/QUB3/Core/FishingMountCatalog.g.cs": "968da4db67a93f36ec99db115bf5a9729693bb06bca884f3db3a7830acfbcfcc",
   "native/Unity/Assets/QUB3/Core/FishingPhasePolicy.cs": "3db5c070809c389f2f1538e60aca65b65c340c7a19c9887c362af24419057230",
   "native/Unity/Assets/QUB3/Core/FishingProfileFacts.cs": "3283648f1af15acf1bebe82f13d7e3c4d7385b5c3a8bc3d0990091dc25f9e60c",
-  "native/Unity/Assets/QUB3/Core/FittedPresentation.cs": "48b270fe97f1ff9fb965f86184a1ea93a602e4dd5252c09baee4918cde0b4812",
+  "native/Unity/Assets/QUB3/Core/FittedPresentation.cs": "43cfed38fa8d91c4835830d72354369088bb1f5b13bce7beed2b372d6e02f430",
   "native/Unity/Assets/QUB3/Core/Flight.cs": "de93976a4a88e674d829089de0721a66658c4cf470a2b2bd8ec23e9c12217057",
   "native/Unity/Assets/QUB3/Core/FlightHudGeometry.cs": "e002fa9b9718d8fb7c2ba9c5deadd46893a0620842d02cd8d67050af0b62f411",
   "native/Unity/Assets/QUB3/Core/FlightSkillState.cs": "db14b4a8f7060c6c4b5cf60be3b550fc6bad6116f9971a6c27f47017be85ae29",
@@ -85,5 +85,6 @@
   "native/Unity/Assets/QUB3/Core/NativeFishingSceneCache.cs": "8acdb65dab449e0d7bc07ac92ea90e222e1e5c739385569c8a7e1e74f7f0e95c",
   "native/Unity/Assets/QUB3/Core/NativeInputOptions.cs": "b9d59a732b2236d8c327777d04a70cfdefcf02daa861f0b7179a53ede85f27d0",
   "native/Unity/Assets/QUB3/Core/NativeSalvage.cs": "5616cf77fdc24bc16ab5f451e9f66120fdc1b30e94769bc5c8e9c33b0167336c",
-  "native/Unity/Assets/QUB3/Core/SourceRace.cs": "d97cd4f4052811ef230b60773fae890d906a4b0cffeee458e6a69811d8da42d7"
+  "native/Unity/Assets/QUB3/Core/SourceRace.cs": "d97cd4f4052811ef230b60773fae890d906a4b0cffeee458e6a69811d8da42d7",
+  "native/Unity/Assets/QUB3/Core/NativeMiningApproachPlanner.cs": "9070bfcca270a453ad2c77877799f3465afe8ff392d38801ccb04c6fc956aab6"
 }

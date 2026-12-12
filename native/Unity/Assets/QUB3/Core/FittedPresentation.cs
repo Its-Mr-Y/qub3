@@ -7,6 +7,9 @@ namespace Qub3.Native
     public interface IFittedFitView
     {
         bool HasAcceptedProfile { get; }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        int AcceptedFitRevision { get; } // dev observer lease only, never a fit/input grant
+#endif
         FittedPresentation.Item Get(string slot);
     }
 
@@ -47,9 +50,15 @@ namespace Qub3.Native
         );
         readonly HashSet<string> knownSlots = new HashSet<string>(StringComparer.Ordinal);
         public bool HasAcceptedProfile { get; private set; }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public int AcceptedFitRevision { get; private set; }
+#endif
 
         internal void Reset()
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            AcceptedFitRevision++;
+#endif
             equipped.Clear();
             knownSlots.Clear();
             HasAcceptedProfile = false;
@@ -62,6 +71,9 @@ namespace Qub3.Native
         {
             if (serverFit == null)
                 throw new ArgumentNullException(nameof(serverFit));
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            AcceptedFitRevision++;
+#endif
             equipped.Clear();
             knownSlots.Clear();
             foreach (string slot in Slots)

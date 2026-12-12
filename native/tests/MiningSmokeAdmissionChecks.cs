@@ -94,11 +94,18 @@ static class MiningSmokeAdmissionChecks
                 "old MID retired, accepted Haven voxel field admitted");
             Check(game.World.Edits.FieldCount == 1 && game.World.Bodies[0].Field.Packed[3] == 0,
                 "source ferrite ordinal 0 published, not Body.Radius as edit bound");
+            int priorFitRevision = game.Fitted.AcceptedFitRevision;
             var variant = Clone(originalFit); variant["fit"]["tool"] = "mlaser2";
             game.Accept(new JObject { ["t"] = "prof", ["prof"] = variant },3.08);
+            Check(game.Fitted.AcceptedFitRevision > priorFitRevision,
+                "accepted mining tool refit rotates developer planning lease");
+            int upgradedFitRevision = game.Fitted.AcceptedFitRevision;
             bool upgradedTaken = MiningSmokeAdmission.TryTake(game,out var upgraded);
             Check(!haven.IsCurrent && upgradedTaken,
                 "old refit retired, accepted source mining laser admitted");
+            game.Accept(new JObject { ["t"] = "prof", ["prof"] = Clone(variant) },3.081);
+            Check(game.Fitted.AcceptedFitRevision > upgradedFitRevision && game.MiningInputAllowed,
+                "same-tool accepted refit retires planning lease even when mining is permitted");
             game.Step(new Command { MiningTool = true, FirePrimary = true });
             Check(game.Predictor.Pending.Count == 1 && (game.Predictor.Pending[0].Flags & 33) == 33,
                 "actual Haven Step tool32");
