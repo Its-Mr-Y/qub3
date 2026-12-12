@@ -6,6 +6,12 @@ using UnityEngine.Rendering;
 
 namespace Qub3.UnityClient
 {
+    // Explicit view-owned proxy, not part of the immutable source hull mesh.
+    public sealed class ShipShieldProxy : MonoBehaviour
+    {
+        public SectorActorVisual Owner { get; internal set; }
+    }
+
     // Source _visualfx.js visualShipEffects / visualCombatSync (enhanced combat mode).
     // Draw only already-admitted visible actors; there is no synthetic hit point or damage.
     public sealed class ShipShieldView : IDisposable
@@ -102,6 +108,7 @@ namespace Qub3.UnityClient
                 slot = new Slot { Actor = actor, Spawn = actor.ScopeSpawn, Geometry = visual.GeometryKey };
                 var obj = new GameObject("Original shield impact", typeof(MeshFilter), typeof(MeshRenderer));
                 obj.transform.SetParent(visual.Model.transform, false);
+                obj.AddComponent<ShipShieldProxy>().Owner = visual;
                 obj.transform.localPosition = bounds.center;
                 obj.transform.localScale = bounds.size * .6f;
                 obj.GetComponent<MeshFilter>().sharedMesh = sphere;

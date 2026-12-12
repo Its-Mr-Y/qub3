@@ -134,6 +134,22 @@ namespace Qub3.UnityClient.Editor
             {
                 if (actor.Gear && f.transform.IsChildOf(actor.Gear.Assembly))
                     continue; // original reference is shipGeo, gear has its own existing source checks
+                var shield = f.GetComponent<ShipShieldProxy>();
+                if (shield)
+                {
+                    // Only this exact view-owned FX is outside source hull geometry.
+                    // Every original triangle/color/bounds assertion below is unchanged.
+                    var proxyMesh = f.sharedMesh;
+                    var proxyRenderer = f.GetComponent<MeshRenderer>();
+                    Require(shield.Owner == actor && f.transform.parent == actor.Model.transform
+                        && f.name == "Original shield impact" && proxyMesh
+                        && proxyMesh.name == "Shared source 32x20 shield sphere"
+                        && proxyMesh.vertexCount == 693 && proxyMesh.triangles.Length == 3648
+                        && proxyRenderer && proxyRenderer.sharedMaterial
+                        && proxyRenderer.sharedMaterial.shader.name == "QUB3/ShipShieldRipple",
+                        "unowned or malformed shield proxy cannot bypass source geometry checks");
+                    continue;
+                }
                 var mesh = f.sharedMesh;
                 Require(mesh, "missing imported mesh");
                 var vertices = mesh.vertices;

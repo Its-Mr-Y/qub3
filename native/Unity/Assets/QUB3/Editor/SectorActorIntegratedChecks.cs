@@ -98,6 +98,28 @@ namespace Qub3.UnityClient.Editor
                 SectorActorChecks.CheckGeometry(actors[41], allyCase);
                 SectorActorChecks.CheckGeometry(actors[42], allyCase);
                 SectorActorChecks.CheckGeometry(actors[43], enemyCase);
+                var shieldProxy = actors[41].Model.GetComponentInChildren<ShipShieldProxy>(true);
+                Require(shieldProxy, "draw did not create the typed shield proxy");
+                var proxyFilter = shieldProxy.GetComponent<MeshFilter>();
+                var sharedSphere = proxyFilter.sharedMesh;
+                var sourceBody = actors[41].Model.transform.GetChild(0).GetComponent<MeshFilter>();
+                try
+                {
+                    proxyFilter.sharedMesh = sourceBody.sharedMesh;
+                    Reject(() => SectorActorChecks.CheckGeometry(actors[41], allyCase),
+                        "unowned or malformed shield proxy");
+                }
+                finally { proxyFilter.sharedMesh = sharedSphere; }
+                var impostor = sourceBody.gameObject.AddComponent<ShipShieldProxy>();
+                try
+                {
+                    Reject(() => SectorActorChecks.CheckGeometry(actors[41], allyCase),
+                        "unowned or malformed shield proxy");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(impostor); }
+                SectorActorChecks.CheckGeometry(actors[41], allyCase);
+                Debug.Log("PASS shield proxy ownership negatives: wrong mesh and marker on source body refused; original source geometry rechecked");
+
                 Require(actors[41].gameObject.activeSelf && actors[42].gameObject.activeSelf
                     && actors[43].gameObject.activeSelf, "admitted typed remote actors were hidden at first draw");
                 SetLocalAlive(false); view.Draw(game, new V3(), 2.1);
