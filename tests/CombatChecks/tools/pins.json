@@ -62,7 +62,7 @@
   "native/Unity/Assets/QUB3/Core/WeaponReadout.cs": "b3c70843237f5d8f54038b44403efcde2bca916e1fe85670a768ed4edaec0987",
   "native/Unity/Assets/QUB3/Core/WheelBurst.cs": "1001843c55caf163d27ecc3a4609cd525cfdaaf5ce567b0065b3e417326bdcd4",
   "native/Unity/Assets/QUB3/Core/World.cs": "fd1945efd9dc23c7668a5ef20eec5d2a41c2101216370d1031e1dc6d9c45f4b2",
-  "native/Unity/Assets/QUB3/Editor/Build.cs": "aa61a2f8db19eef282490661c1dd7d60b3dd9dae12ae262d3d5e147c59345980",
+  "native/Unity/Assets/QUB3/Editor/Build.cs": "394411a9f06dbb81ea9dc6616bb09047eb83a8c030bbd4dff0a926315cd219f6",
   "native/Unity/Assets/QUB3/Runtime/CockpitReadoutModel.cs": "6a10c18a3a8de14acbd9f24c798b78a878baf69603e8899d77ca98c39b523697",
   "native/Unity/Assets/QUB3/Runtime/CombatView.cs": "a0501c056236649aee705f4368e7564bcb7030739e60c510d52cbd6005709662",
   "native/Unity/Assets/QUB3/Runtime/Resources/CombatAdditive.shader": "9369b64c401b3cca8897ac07cf461123d2f54f2a8c584f9c76cbe634ed20fddb",
