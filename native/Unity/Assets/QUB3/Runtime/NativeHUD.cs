@@ -225,6 +225,31 @@ namespace Qub3.UnityClient
             Label(new Rect(rect.x + 8, rect.y + 26, rect.width - 16, rect.height - 30), body, tiny);
         }
 
+        // Source flight card: named action + server-observed seconds; the vertical dark
+        // layer represents REMAINING cooldown (not the cockpit recovered fraction).
+        void SkillCard(Rect rect, SkillPresentation.Card card, string binding)
+        {
+            Box(rect);
+            if (card == null)
+            {
+                Label(new Rect(rect.x + 4, rect.y + 4, rect.width - 8, 19), binding, center);
+                Label(new Rect(rect.x + 4, rect.y + 27, rect.width - 8, 18), "UNKNOWN", tiny);
+                return;
+            }
+            if (card.Fill.HasValue && card.Remaining > 0)
+            {
+                float height = (float)(rect.height * card.Fill.Value);
+                Fill(new Rect(rect.x + 1, rect.yMax - height, rect.width - 2, height),
+                    new Color(0, 0, 0, .4f));
+            }
+            string seconds = card.Countdown;
+            Label(new Rect(rect.x + 4, rect.y + 4, rect.width - 8, 19),
+                seconds.Length == 0 ? binding : binding + " · " + seconds, center);
+            Label(new Rect(rect.x + 4, rect.y + 27, rect.width - 8, rect.height - 30),
+                card.State == "UNKNOWN" || card.State == "DESTROYED"
+                    ? card.State : card.Skill.Name, tiny);
+        }
+
         void OnGUI()
         {
             if (Event.current.type != EventType.Repaint || app == null || app.IsOverlayOpen)
@@ -258,21 +283,9 @@ namespace Qub3.UnityClient
                 Label(new Rect(x + 144, y + 102, 140, 20), r.Throttle, dim);
                 float right = w - 20;
                 float skillY = (float)FlightHudGeometry.SkillTop(h, r.Hub);
-                Card(
-                    new Rect(right - 346, skillY, 110, (float)FlightHudGeometry.SkillHeight),
-                    "SKILL 1",
-                    HudReadout.Unavailable
-                );
-                Card(
-                    new Rect(right - 228, skillY, 110, (float)FlightHudGeometry.SkillHeight),
-                    "SKILL 2",
-                    HudReadout.Unavailable
-                );
-                Card(
-                    new Rect(right - 110, skillY, 110, (float)FlightHudGeometry.SkillHeight),
-                    "SKILL 3",
-                    HudReadout.Unavailable
-                );
+                SkillCard(new Rect(right - 346, skillY, 110, (float)FlightHudGeometry.SkillHeight), game.Skills.Get(0), game.SkillRequestsSupported ? "F / Y" : "READ ONLY");
+                SkillCard(new Rect(right - 228, skillY, 110, (float)FlightHudGeometry.SkillHeight), game.Skills.Get(1), game.SkillRequestsSupported ? "R / UP" : "READ ONLY");
+                SkillCard(new Rect(right - 110, skillY, 110, (float)FlightHudGeometry.SkillHeight), game.Skills.Get(2), game.SkillRequestsSupported ? "C / LEFT" : "READ ONLY");
                 // Safe Hub CSS hides .wrow. Names from the negotiated exact source catalog; no guessed heat.
                 if (!r.Hub)
                 {

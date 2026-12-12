@@ -61,3 +61,7 @@ No main merge, service deployment, live save/account migration, Steam upload or 
 [Native free-flight input contract](FLIGHT-INPUT-CONTRACT.md) bounds executed-source cursor/command and ordered wheel behavior; it does not accept target-assisted combat or physical devices.
 
 [Combat checkpoint](../evidence/combat/REPORT.md) bounds the real Linux emit/reconnect acceptance and remaining hit/death/target/skills/audio gaps. It does not mark combat complete.
+
+[Skill request checkpoint](SKILL-REQUEST-CONTRACT.md) adds only opt-in1.5 original
+slot intents and accepted timer cards. It does not complete skill-aware flight,
+all abilities, VFX/SFX, fitted UI or cockpit gauges; no full-parity row is closed.

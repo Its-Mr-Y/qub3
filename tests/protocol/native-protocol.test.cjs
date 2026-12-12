@@ -101,7 +101,7 @@ async function stop() {
       { name: 'qub3-native', major: 1, minor: -1 },
     ])
       assert.ok(N.negotiate(p, true).error);
-    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 4);
+    assert.equal(N.negotiate({ name: 'qub3-native', major: 1, minor: 9 }, true).protocol.minor, 5);
     port = await free();
     base = 'http://127.0.0.1:' + port;
     env.PORT = String(port);
@@ -326,6 +326,32 @@ async function stop() {
     await until(() => firePeer.m.some(m => m.t === 'm' && m.ack >= 1));
     firePeer.ws.terminate();
     await sleep(120);
+    // Explicit1.5 uses original9-column requests, never a client effect/result.
+    const skillPeer = await socket(again.cookie, {
+      t: 'hello',
+      protocol: { name: N.NAME, major: 1, minor: 5 },
+    });
+    const skillWelcome = await until(() => skillPeer.m.find(m => m.t === 'welcome'));
+    assert.equal(skillWelcome.protocol.minor, 5);
+    assert.ok(skillWelcome.protocol.features.includes('skill-requests'));
+    assert.equal(N.inputMask(skillWelcome.protocol), 991);
+    assert.equal(N.inputMask(skillWelcome.protocol) & 32, 0);
+    skillPeer.send({ t: 'sector', s: 'hub' });
+    const skillMatch = await until(() => skillPeer.m.find(m => m.t === 'match'));
+    await until(() => skillPeer.m.some(m => m.t === 'nw' && m.end));
+    const skillSelf = await until(() => skillPeer.m.find(m => m.t === 'm'));
+    assert.ok(
+      skillSelf.sk.slice(0, 3).every(n => n === 0),
+      'fresh normal ship starts ready',
+    );
+    skillPeer.send({ t: 'in', mid: skillMatch.mid, sp: skillSelf.sp, tg: 0, c: [[1, 0, 0, 0, 0, 0, 0, false, 28]] });
+    const skillResult = await until(() =>
+      skillPeer.m.find(m => m.t === 'm' && m.ack >= 1 && m.sk?.slice(0, 3).every(n => n > 0)),
+    );
+    assert.equal(skillResult.sp, skillSelf.sp);
+    assert.ok(skillResult.sk.slice(0, 3).every(Number.isFinite));
+    skillPeer.ws.terminate();
+    await sleep(120);
     const legacy = await socket(again.cookie, { t: 'hello' });
     const wl = await until(() => legacy.m.find(m => m.t === 'welcome'));
     assert.ok(!Object.hasOwn(wl, 'protocol'));
@@ -350,7 +376,7 @@ async function stop() {
     fs.mkdirSync('test-results', { recursive: true });
     fs.writeFileSync('test-results/native-session.json', JSON.stringify({ synthetic: true, trace }));
     console.log(
-      'PASS native v1.0/v1.1 negotiation, authenticated default1.2/sector1.3/fire1.4 negotiation and rows, native1.3 authoritative/faithful-appearance actor metadata, gear capability mask, real-input Hub docking/takeoff, post-dock same-pilot reconnect, real sign-in, Hub world/movement, stale spawn/sequence rejection, authoritative position, same-pilot reconnect, unchanged progression, legacy compatibility, logout revocation',
+      'PASS native v1.0/v1.1 negotiation, authenticated default1.2/sector1.3/fire1.4/skill1.5 negotiation, actual server cooldowns and rows, native1.3 authoritative/faithful-appearance actor metadata, gear capability mask, real-input Hub docking/takeoff, post-dock same-pilot reconnect, real sign-in, Hub world/movement, stale spawn/sequence rejection, authoritative position, same-pilot reconnect, unchanged progression, legacy compatibility, logout revocation',
     );
   } finally {
     await stop();

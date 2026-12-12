@@ -14,7 +14,7 @@ test('native handshake rejects unsupported versions and is disabled by default',
     assert.ok(N.negotiate(input, true).error);
   assert.ok(N.negotiate({ name: N.NAME, major: 1, minor: 0 }, false).error);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
-  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol.minor, 4);
+  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 9 }, true).protocol.minor, 5);
 });
 test('native docking is opt-in minor 1 and never enables combat flags', () => {
   const old = N.negotiate({ name: N.NAME, major: 1, minor: 0 }, true).protocol;
@@ -157,4 +157,17 @@ test('native combat minor4 grants only two ordinary triggers and preserves lower
     'worldtest',
   ])
     assert.equal(N.allows(p, operation), false, operation);
+});
+
+test('native skills minor5 adds only three source request bits', () => {
+  for (const minor of [0, 1, 2, 3, 4, 5]) {
+    const p = N.negotiate({ name: N.NAME, major: 1, minor }, true).protocol;
+    assert.equal(p.features.includes('skill-requests'), minor >= 5);
+    assert.equal(N.inputMask(p) & 28, minor >= 5 ? 28 : 0);
+    assert.equal(N.inputMask(p) & 32, 0);
+  }
+  const p = N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol;
+  assert.equal(N.inputMask({ ...p, features: p.features.filter(f => f !== 'skill-requests') }) & 28, 0);
+  for (const operation of ['fishx', 'fishTagKeepMark', 'queue', 'practice'])
+    assert.equal(N.allows(p, operation), false);
 });

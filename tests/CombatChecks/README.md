@@ -9,7 +9,7 @@ From the checkout root, with Node24 and .NET8 installed:
 DOTNET=dotnet bash tests/CombatChecks/run.sh
 ```
 
-The runner verifies34 exact source/fragment pins before and after, executes
+The runner verifies37 exact source/fragment pins before and after, executes
 immutable original-browser weapon/clock/death oracles and geometry/mount checks,
 and runs220 actual Core assertions:83 combat,35 death,29 client fire,
 13 clock,20 received-frame/reconnect,40 weapon-readout/intent checks.

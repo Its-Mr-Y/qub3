@@ -93,4 +93,8 @@ jobs:
       - run: dotnet build tests/CombatChecks/CombatChecks.csproj -t:Rebuild
       - run: dotnet tests/CombatChecks/bin/net8.0/CombatChecks.dll
       - run: node tests/CombatChecks/tools/pins.cjs
+      - name: Skill request admission and accepted presentation (actual Core)
+        run: |
+          dotnet build tests/SkillChecks/SkillChecks.csproj -t:Rebuild
+          dotnet tests/SkillChecks/bin/Debug/net8.0/SkillChecks.dll
       # Licensed editor builds are a separate gate; no desktop or console certification claim.

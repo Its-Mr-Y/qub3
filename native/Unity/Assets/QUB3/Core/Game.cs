@@ -73,6 +73,9 @@ namespace Qub3.Native
         public readonly Predictor Predictor = new Predictor();
         // Receive-only; commands and authoritative combat remain server-owned.
         public readonly CombatPresentation Combat = new CombatPresentation();
+        public readonly SkillPresentation Skills = new SkillPresentation();
+        public readonly FittedPresentation Fitted = new FittedPresentation();
+        public readonly SkillRequestEdges SkillEdges = new SkillRequestEdges();
         public readonly Station Station = new Station();
         readonly string serviceCatalogHash;
         public World World = new World();
@@ -82,6 +85,9 @@ namespace Qub3.Native
             Fatal;
         public bool SectorTravelSupported;
         public bool CombatFireSupported { get; private set; }
+        public bool SkillRequestsSupported { get; private set; }
+        public SkillRequestEdges.Scope SkillScope => new SkillRequestEdges.Scope(
+            Generation, WorldEpoch, MatchMid, You, Predictor.Spawn);
         public string Sector = "hub";
         JObject rimWarning, warningView;
         // Stable presentation identity across frames; detached from private server-authored payload.
@@ -157,6 +163,9 @@ namespace Qub3.Native
             Death.Reset();
             Weapons.Reset();
             Combat.Clear();
+            Skills.Reset(null, false);
+            Fitted.Reset();
+            SkillEdges.Clear();
             combatClock.Reset();
             Generation = generation;
             LocalAlive = false;
@@ -170,6 +179,7 @@ namespace Qub3.Native
             Station.Reset();
             SectorTravelSupported = false;
             CombatFireSupported = false;
+            SkillRequestsSupported = false;
             Sector = "hub";
             ClearRimWarning();
             WorldLoading?.Invoke();
@@ -289,7 +299,7 @@ namespace Qub3.Native
                         || p["minor"]?.Type != JTokenType.Integer
                         || (int)p["major"] != 1
                         || (int)p["minor"] < 0
-                        || (int)p["minor"] > 4
+                        || (int)p["minor"] > 5
                         || (int)p["minor"] > Session.RequestedMinor
                     )
                     {
@@ -315,11 +325,16 @@ namespace Qub3.Native
                             .Contains("hub-docking") == true;
                     SectorTravelSupported = (int)p["minor"] >= 3
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("sector-travel") == true;
-                    CombatFireSupported = Session.RequestedMinor == 4
+                    CombatFireSupported = Session.RequestedMinor >= 4
                         && (int)p["minor"] >= 4
                         && SectorTravelSupported
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("combat-fire") == true;
-                    if (Session.RequestedMinor == 4 && !CombatFireSupported)
+                    SkillRequestsSupported = Session.RequestedMinor == 5
+                        && (int)p["minor"] == 5 && SectorTravelSupported && CombatFireSupported
+                        && (p["features"] as JArray)?.ToObject<List<string>>().Contains("skill-requests") == true;
+                    if (Session.RequestedMinor == 5 && !SkillRequestsSupported)
+                        throw new InvalidOperationException("Missing skill-requests capability");
+                    if (Session.RequestedMinor >= 4 && !CombatFireSupported)
                         throw new InvalidOperationException("Missing combat-fire capability");
                     if ((int)p["minor"] >= 3 && !SectorTravelSupported)
                         throw new InvalidOperationException("Missing sector-travel capability");
@@ -348,6 +363,8 @@ namespace Qub3.Native
                     }
                     if (SectorTravelSupported && (string)m["sector"] != mode)
                         throw new InvalidOperationException("Sector match identity mismatch");
+                    Skills.Reset(null, false);
+                    SkillEdges.Clear();
                     WorldLoading?.Invoke(); // Renderer clears prior sector before new chunks arrive.
                     Combat.Clear();
                     Weapons.Reset();
@@ -425,9 +442,21 @@ namespace Qub3.Native
                 case "m":
                     if (World.Ready && SectorTravelSupported && m["nativeFlight"]?["free"] == null)
                         throw new InvalidOperationException("Missing authoritative flight effects");
+                    int previousSkillSpawn = Predictor.Spawn;
                     if (World.Ready && Predictor.Reconcile(m))
                     {
-                        if (LocalAlive) Weapons.Accept(m["w"]);
+                        if (LocalAlive)
+                        {
+                            Weapons.Accept(m["w"]);
+                            if (Ships.TryGetValue(You, out var skillOwner))
+                            {
+                                if (previousSkillSpawn != Predictor.Spawn)
+                                { Skills.Reset(skillOwner.Hull, true); SkillEdges.Clear(); }
+                                // Original optional m.sk retains unknown/last accepted telemetry.
+                                if (m["sk"] != null && m["sk"].Type != JTokenType.Null)
+                                    Skills.AcceptSelfSkillState(ReadSelfSkills(m["sk"]));
+                            }
+                        }
                         lastAuthoritativePosition = FlightState.Vector(m["p"]);
                         hasAuthoritativePosition = true;
                         if (rimWarning != null && !NearRimGate(lastAuthoritativePosition))
@@ -466,9 +495,10 @@ namespace Qub3.Native
                             LocalAlive = (flags & 1) != 0;
                             Death.Snapshot(id2, LocalAlive, (double)row[15], (int)row[11], (int)row[12], now);
                             if (LocalAlive) Death.Spawned(You, Predictor.Spawn);
-                            if (!LocalAlive) { batch.Clear(); Weapons.Reset(); }
+                            if (!LocalAlive) { batch.Clear(); Weapons.Reset(); SkillEdges.Clear(); }
                             Hp = (int)row[11];
                             Shield = (int)row[12];
+                            Skills.AcceptSnapshot(LocalAlive, flags, ReadSkillNumber(row[15]), OwnedTurretSeconds(m["tu"]));
                             continue;
                         }
                         if (Ships.TryGetValue(id2, out RemoteShip ship))
@@ -526,6 +556,7 @@ namespace Qub3.Native
                             updated.Hp = -1;
                             updated.HpMax = updated.ShieldMax = updated.AppearanceHpMax = 0;
                             if (e.Count > 5) ReadShipLimits(updated, e[5]);
+                            if ((int)e[1] == You) { Skills.Reset(updated.Hull, LocalAlive); SkillEdges.Clear(); }
                         }
                         else if (
                             (string)e[0] == "livery"
@@ -548,6 +579,8 @@ namespace Qub3.Native
                             {
                                 LocalAlive = false;
                                 Weapons.Reset();
+                                Skills.Destroyed();
+                                SkillEdges.Clear();
                                 batch.Clear();
                             }
                             Death.Removed((int)e[1]);
@@ -566,6 +599,8 @@ namespace Qub3.Native
                             {
                                 LocalAlive = false;
                                 Weapons.Reset();
+                                Skills.Destroyed();
+                                SkillEdges.Clear();
                                 batch.Clear();
                             }
                         }
@@ -581,6 +616,8 @@ namespace Qub3.Native
                             Station.LeaveDock();
                             ConfirmedDock = false;
                             Predictor.Reset((int)e[9]);
+                            Skills.Spawn();
+                            SkillEdges.Clear();
                             batch.Clear();
                             Playing = false;
                         }
@@ -622,6 +659,8 @@ namespace Qub3.Native
                     Note = (string)m["msg"];
                     break;
                 case "left":
+                    Skills.Reset(null, false);
+                    SkillEdges.Clear();
                     Death.Reset();
                     Weapons.Reset();
                     Combat.Clear();
@@ -662,12 +701,54 @@ namespace Qub3.Native
                 }
             );
             Ships[s.Id] = s;
+            if (s.Id == You) { Skills.Reset(s.Hull, LocalAlive); SkillEdges.Clear(); }
         }
+
+        // Strict consumed-field parsing; no coercion of strings/bools into seconds.
+        static double ReadSkillNumber(JToken token)
+        {
+            if (token == null || (token.Type != JTokenType.Float && token.Type != JTokenType.Integer))
+                throw new InvalidOperationException("Nonnumeric skill telemetry");
+            double value = (double)token;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0)
+                throw new InvalidOperationException("Invalid skill telemetry");
+            return value;
+        }
+        static double[] ReadSelfSkills(JToken token)
+        {
+            if (!(token is JArray row) || row.Count < 8 || row.Count > 16)
+                throw new InvalidOperationException("Malformed self skill state");
+            var result = new double[row.Count];
+            for (int i = 0; i < row.Count; i++) result[i] = ReadSkillNumber(row[i]);
+            if (row.Count == 16 && (row[15].Type != JTokenType.Integer || result[15] > 9007199254740991d))
+                throw new InvalidOperationException("Invalid tether owner identity");
+            return result;
+        }
+        double OwnedTurretSeconds(JToken token)
+        {
+            // Complete snapshot resets to zero; the LAST matching owner wins.
+            if (token == null || token.Type == JTokenType.Null) return 0;
+            if (!(token is JArray rows)) throw new InvalidOperationException("Malformed turret telemetry");
+            double timer = 0;
+            foreach (JToken entry in rows)
+            {
+                if (!(entry is JArray row) || row.Count < 8)
+                    throw new InvalidOperationException("Malformed turret row");
+                int owner = WireInteger(row[7]);
+                if (owner < 0) throw new InvalidOperationException("Negative turret owner");
+                double remaining = ReadSkillNumber(row[6]);
+                if (owner == You) timer = remaining;
+            }
+            return timer;
+        }
+
 
         public void Step(Command command)
         {
             if (!Playing || !Session.Connected || !LocalAlive)
                 return;
+            // The ONLY drain: after real Step admission, never before or during Flush.
+            command.SkillMask = SkillRequestsSupported ? SkillEdges.Consume(SkillScope) << 2 : 0;
             command.GearDown &= DockingSupported;
             if (!CombatFireSupported)
                 command.FirePrimary = command.FireSecondary = false;

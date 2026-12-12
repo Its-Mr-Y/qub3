@@ -59,7 +59,9 @@ namespace Qub3.UnityClient
         bool worldBuilt,
             hostFailed,
             nativeSectorsRequested,
-            nativeCombatRequested;
+            nativeCombatRequested,
+            nativeSkillsRequested;
+        bool skillPadUpConsumed, skillPadLeftConsumed;
         World builtWorld;
         int loadingGeneration = -1;
         long loadingWorldEpoch = -1,
@@ -144,13 +146,23 @@ namespace Qub3.UnityClient
             int serverArg = Array.IndexOf(args, "--native-server");
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
-            nativeCombatRequested = Array.IndexOf(args, "--native-combat") >= 0
+            nativeSkillsRequested = Array.IndexOf(args, "--native-skills") >= 0
+                || Array.IndexOf(args, "--native-skills-smoke") >= 0;
+            nativeCombatRequested = nativeSkillsRequested || Array.IndexOf(args, "--native-combat") >= 0
                 || Array.IndexOf(args, "--native-combat-smoke") >= 0;
             nativeSectorsRequested =
                 nativeCombatRequested
                 || Array.IndexOf(args, "--native-sectors") >= 0
                 || Array.IndexOf(args, "--native-sector-smoke") >= 0;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (Array.IndexOf(args, "--native-skills-smoke") >= 0)
+            {
+                SmokeMode = true;
+                password = "fixture-native-password";
+                gameObject.AddComponent<NativeSkillsSmoke>();
+                SignIn();
+                return;
+            }
             if (Array.IndexOf(args, "--native-combat-smoke") >= 0)
             {
                 SmokeMode = true;
@@ -241,6 +253,13 @@ namespace Qub3.UnityClient
         }
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public void ReconnectForSkillsSmoke()
+        {
+            if (!SmokeMode || !nativeSkillsRequested)
+                throw new InvalidOperationException("Skills smoke recovery requires explicit 1.5 smoke mode");
+            Reconnect();
+        }
+
         public NativeSettingsPanel SettingsForSmoke => settings;
         public NativeAccountUI AccountFormsForSmoke => accounts;
         public bool AccountBusyForSmoke => busy;
@@ -287,7 +306,7 @@ namespace Qub3.UnityClient
                 NativeSectorMetrics.Active?.BeginSession();
                 session = new Session(
                     endpoint,
-                    nativeCombatRequested ? 4
+                    nativeSkillsRequested ? 5 : nativeCombatRequested ? 4
                         : nativeSectorsRequested ? 3
                         : 2
                 );
@@ -576,6 +595,8 @@ namespace Qub3.UnityClient
                 // Browser pollPad removes pad axes but retains the cursor;
                 // host safety reset on overlays/focus loss is intentionally separate.
                 throttleInput.Reset();
+                game?.SkillEdges.Clear();
+                skillPadUpConsumed = skillPadLeftConsumed = false;
                 throttle = 0;
                 // Pad removal never toggles the persistent engine state.
             }
@@ -742,7 +763,8 @@ namespace Qub3.UnityClient
                     ResetInput();
                 }
             }
-            if (!settingsAtFrameStart && !riskInput && (k?.rKey.wasPressedThisFrame ?? false))
+            if (!game.SkillRequestsSupported && !settingsAtFrameStart && !riskInput
+                && (k?.rKey.wasPressedThisFrame ?? false))
                 Reconnect();
             if (
                 !settingsAtFrameStart
@@ -773,6 +795,7 @@ namespace Qub3.UnityClient
                 engineOff = !engineOff;
             if (!game.Playing || hostFailed)
             {
+                game.SkillEdges.Clear();
                 ResetInput();
                 accumulator = 0;
                 visualReady = false;
@@ -825,6 +848,29 @@ namespace Qub3.UnityClient
                 enabled = false;
                 axes = default(FreeFlightCommandAxes);
             }
+            // The pad View+Up engine chord owns Up; dock services own F/Y. R is
+            // repair only after explicit skill negotiation; menu retains reconnect.
+            bool upHeld = pad?.dpad.up.ReadValue() > .35f;
+            bool leftHeld = pad?.dpad.left.ReadValue() > .35f;
+            if (!upHeld) skillPadUpConsumed = false;
+            if (!leftHeld) skillPadLeftConsumed = false;
+            if (pad?.selectButton.isPressed == true)
+            {
+                if (upHeld) skillPadUpConsumed = true;
+                if (leftHeld) skillPadLeftConsumed = true;
+            }
+            bool padUp = upHeld && !skillPadUpConsumed;
+            bool padLeft = leftHeld && !skillPadLeftConsumed;
+            int skillHeld = (k?.fKey.isPressed == true || pad?.buttonNorth.isPressed == true ? 1 : 0)
+                | (k?.rKey.isPressed == true || padUp ? 2 : 0)
+                | (k?.cKey.isPressed == true || padLeft ? 4 : 0);
+            int skillPress = (k?.fKey.wasPressedThisFrame == true || pad?.buttonNorth.wasPressedThisFrame == true ? 1 : 0)
+                | (k?.rKey.wasPressedThisFrame == true || (padUp && pad?.dpad.up.wasPressedThisFrame == true) ? 2 : 0)
+                | (k?.cKey.wasPressedThisFrame == true || (padLeft && pad?.dpad.left.wasPressedThisFrame == true) ? 4 : 0);
+            game.SkillEdges.Observe(game.SkillScope,
+                enabled && game.SkillRequestsSupported && !servicesAtFrameStart
+                && !menuOpenedThisFrame && !hostFailed && !game.Fatal,
+                skillHeld, skillPress);
             if (!enabled)
                 ResetInput(); // host safety neutralization, not browser blur behavior
             else if (flightInput.WheelEvent)
@@ -1024,6 +1070,7 @@ namespace Qub3.UnityClient
             ApplyAudioPolicy();
             if (!focus)
             {
+                game?.SkillEdges.Clear();
                 ResetInput();
                 engineOff = false;
             }
@@ -1033,7 +1080,10 @@ namespace Qub3.UnityClient
         {
             appPaused = pause;
             if (pause)
+            {
+                game?.SkillEdges.Clear();
                 ResetInput();
+            }
             ApplyAudioPolicy();
         }
 

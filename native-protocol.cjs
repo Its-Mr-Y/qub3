@@ -2,7 +2,7 @@
 'use strict';
 const NAME = 'qub3-native',
   MAJOR = 1,
-  MINOR = 4;
+  MINOR = 5;
 const catalogHash = require('node:crypto')
   .createHash('sha256')
   .update(require('node:fs').readFileSync(require('node:path').join(__dirname, 'shared.js')))
@@ -57,6 +57,7 @@ function negotiate(request, enabled) {
         ...(request.minor >= 2 ? ['hub-services'] : []),
         ...(request.minor >= 3 ? ['sector-travel'] : []),
         ...(request.minor >= 4 ? ['combat-fire'] : []),
+        ...(request.minor >= 5 ? ['skill-requests'] : []),
       ],
     },
   };
@@ -74,14 +75,15 @@ function flight(S, s, protocol) {
     landingHeight: S.landingHeight(s.lo),
   };
 }
-// Keep v1.0 gear-up behavior. 1.4 grants only ordinary weapon triggers, never tools or skills.
+// Keep <=1.4 masks exact. 1.5 admits only three source skill slots, never tool32.
 function inputMask(protocol) {
   return (
     64 |
     128 |
     512 |
     (protocol.minor >= 1 && protocol.features.includes('hub-docking') ? 256 : 0) |
-    (protocol.minor >= 4 && protocol.features.includes('combat-fire') ? 1 | 2 : 0)
+    (protocol.minor >= 4 && protocol.features.includes('combat-fire') ? 1 | 2 : 0) |
+    (protocol.minor >= 5 && protocol.features.includes('skill-requests') ? 4 | 8 | 16 : 0)
   );
 }
 function* world(S, M, protocol) {

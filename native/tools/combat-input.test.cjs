@@ -9,7 +9,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const root = process.env.QUB3_REVIEW_SOURCE || path.resolve(__dirname, '../..');
 const hashes = {
-  'native-protocol.cjs': 'fb20989326cf0f10834b2718c91f237df78e55f58db7759dba4a981c6afa6307',
+  'native-protocol.cjs': 'cf89a3876c857b23bdfd9683498a9ded1080e142f10e6009d7de44568658f769',
   'server.js': '28ff652d2659f1934bcd106a1ab71c2206d507a1dc4a865af874074254c594ed',
   'shared.js': '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa',
 };
@@ -56,7 +56,7 @@ function receive(message = msg(), { minor = 4, native = true, alive = true, end 
   return { s, c, enemy, M };
 }
 test('real negotiation: explicit 1.4, default 1.2 and sector 1.3 stay fire-free', () => {
-  assert.equal(N.MINOR, 4);
+  assert.equal(N.MINOR, 5);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
   for (const bad of [
     null,
@@ -71,10 +71,11 @@ test('real negotiation: explicit 1.4, default 1.2 and sector 1.3 stay fire-free'
   for (const minor of [0, 1, 2, 3, 4, 8]) {
     const n = p(minor),
       fire = minor >= 4;
-    assert.equal(n.minor, Math.min(minor, 4));
+    assert.equal(n.minor, Math.min(minor, 5));
     assert.equal(n.features.includes('combat-fire'), fire);
-    assert.equal(N.inputMask(n), 64 | 128 | 512 | (minor >= 1 ? 256 : 0) | (fire ? 3 : 0));
-    assert.equal(N.inputMask(n) & (4 | 8 | 16 | 32), 0);
+    assert.equal(N.inputMask(n), 64 | 128 | 512 | (minor >= 1 ? 256 : 0) | (fire ? 3 : 0) | (minor >= 5 ? 28 : 0));
+    assert.equal(N.inputMask(n) & (4 | 8 | 16), minor >= 5 ? 28 : 0);
+    assert.equal(N.inputMask(n) & 32, 0);
     for (const operation of ['in', 'ping', 'sector', 'leave']) assert.equal(N.allows(n, operation), true);
     for (const operation of ['respawn', 'hack', 'queue', 'fishx', 'shot', 'tp'])
       assert.equal(N.allows(n, operation), false);

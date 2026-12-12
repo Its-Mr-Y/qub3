@@ -23,6 +23,8 @@ Current actor source `8de5b47` ([report](evidence/actor-fidelity/REPORT.md), dra
 
 Current combat source `18bc287` ([report](evidence/combat/REPORT.md), draft PR37) adds explicit1.4 native fire intent, received pooled weapon visuals, accepted weapon telemetry and server-countdown overlay. Actual Linux15-phase mouse/trigger input→ACK→ordinary Drift flight→own server laser/kinetic emission→same-pilot reconnect and all seven Hub regressions passed, with471 frozen Unity inputs unchanged. This is not hit/damage/death/all-weapon/target/skills/SFX or full combat acceptance.
 
+Skill-request continuation on combat evidence `6489bcd` adds only explicit1.5 request bits and accepted cooldown cards; [bounded contract](parity/SKILL-REQUEST-CONTRACT.md). Default1.2/1.3/1.4 stay unchanged. Actual virtual-keyboard input, positive server timers, pre-reconnect ACK and same-pilot recovery are separate from missing skill-aware flight replay, original icons/cockpit gauges, VFX/SFX and all16-hull acceptance. These remaining gates are **not checked off**.
+
 ## Full game parity — remain on authoritative Node server
 
 1. **Account/service hardening:** account creation/recovery/name flows in native UI; approved production endpoint/HTTPS/WSS and trust policy, durable session handling through each platform's secure credential storage (never plaintext cookies/passwords), force sign-out and ban coverage, account/pilot linking/recovery, protocol migration and rollout/rollback compatibility. No existing player migration should occur before recovery tests and separate authorization.

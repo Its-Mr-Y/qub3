@@ -1,4 +1,4 @@
-# QUB3 native protocol 1.4 (backward-compatible with 1.0–1.3)
+# QUB3 native protocol 1.5 (backward-compatible with 1.0–1.4)
 
 This is an **additive, opt-in contract** over the reviewed browser protocol, not a replacement production protocol. The server is still authoritative at 30 Hz; input/prediction use shared `STEP = 1/60`; snapshots/self-state are emitted every two ticks (~15 Hz). JSON WebSocket at `/ws`, UTF-8 text. Meters, seconds, radians; right-handed coordinates, +Y up and local -Z forward. Quaternions `[x,y,z,w]`, local intrinsic XYZ Euler increments post-multiply the orientation. Renderer reflection is `(x,y,-z)` and quaternion `(-x,-y,z,w)`; do not change network coordinates to Unity coordinates.
 
@@ -10,7 +10,7 @@ This is an **additive, opt-in contract** over the reviewed browser protocol, not
    { "t": "hello", "protocol": { "name": "qub3-native", "major": 1, "minor": 2 } }
    ```
 3. Preview must be enabled server-side with `QUB3_NATIVE=1`. Unsupported or malformed versions receive `{t:"refused",kind:"protocol",msg:...}` and close 4003. Native negotiation additionally requires a real account, even if guest testing is allowed. Existing account/pilot selection, bans, session revocation and replacement-window handling remain authoritative.
-4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,4);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
+4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,5);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
 5. Native checks returned name/major/minor before entering. `pid` is retained in memory: a different pilot after reconnect stops the client rather than silently starting a new pilot. Session expiry/refusal stops retries and returns control to sign-in. Passwords are not retained for automatic re-login. Native HTTP/WebSocket are restricted to loopback in this development slice. Future production enablement requires HTTPS/WSS, endpoint allow-list/review and separate authorization.
 
 ## Enter and reconnect
@@ -210,3 +210,27 @@ projectiles/128 beams, with one shared mesh/five materials and explicit disposal
 This contract enables firing, not full combat/SFX/death/ranked parity. Actual
 Linux laser+kinetic emit/reconnect smoke does not establish damage, kills or all
 weapons. See the combat evidence report for exact accepted tests and blockers.
+
+## Native skill intent — additive minor 5
+
+Only explicit `--native-skills` (or development `--native-skills-smoke`) requests
+**1.5**, requiring `sector-travel`, `combat-fire` and `skill-requests`. Default1.2,
+sector1.3 and fire1.4 remain unchanged. The three original skill requests add
+**4 / 8 / 16** to flags; the exact mask is991. Tool32 remains blocked. Skill-only
+inputs keep9 columns; combined fire keeps16. No extra client effect/health/target
+payload is introduced, and all outcomes use the existing Node skill methods.
+
+F/Y, R/D-pad Up and C/D-pad Left are gated input intents, not effect decisions.
+Dock/services and View chords own their existing actions. R on1.5 repairs;
+Reconnect remains in the native menu. Coalesced edges drain only in the admitted
+Game.Step; never on Flush, a refused Step or each catch-up command. Identity,
+focus, overlays, readiness and life transitions clear pending ownership.
+
+Native own cards consume accepted `m.sk` and the last own turret row of complete
+`s.tu`, not remote timer flags. Unknown/missing optional data is not ready/zero;
+no local countdown or heal is invented. Recall READY is advisory, not a request
+veto. [Skill request contract](parity/SKILL-REQUEST-CONTRACT.md) bounds parsing,
+input safety, real-player smoke and pure tests. **Skill-aware movement replay,
+glyph/cockpit gauge rendering, skill VFX/SFX and all16-hull runtime acceptance are
+not complete in this request/telemetry checkpoint.** No new authority or live
+service enablement is authorized.

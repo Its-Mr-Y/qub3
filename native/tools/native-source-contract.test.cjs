@@ -88,7 +88,8 @@ test('features and masks follow negotiated minor, not requested feature list', (
     [2, 2, 256],
     [3, 3, 256],
     [4, 4, 256],
-    [7, 4, 256],
+    [5, 5, 256],
+    [7, 5, 256],
   ]) {
     const p = native.negotiate(
       { name: native.NAME, major: 1, minor: asked, features: ['teleport', 'hub-docking'] },
@@ -104,8 +105,9 @@ test('features and masks follow negotiated minor, not requested feature list', (
       ...(minor >= 2 ? ['hub-services'] : []),
       ...(minor >= 3 ? ['sector-travel'] : []),
       ...(minor >= 4 ? ['combat-fire'] : []),
+      ...(minor >= 5 ? ['skill-requests'] : []),
     ]);
-    assert.equal(native.inputMask(p), 64 | 128 | 512 | gear | (minor >= 4 ? 3 : 0));
+    assert.equal(native.inputMask(p), 64 | 128 | 512 | gear | (minor >= 4 ? 3 : 0) | (minor >= 5 ? 28 : 0));
   }
   assert.equal(native.inputMask({ minor: 1, features: [] }), 704);
   const unsafe = native.negotiate({ name: native.NAME, major: 1, minor: Number.MAX_SAFE_INTEGER + 1 }, true);
