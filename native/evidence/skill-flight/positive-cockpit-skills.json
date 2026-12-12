@@ -1,0 +1,633 @@
+{
+  "passed": true,
+  "reason": "real virtual skill edges, accepted self timers, ACK and same-pilot recovery",
+  "checks": [
+    "signed-in-ready-hub-1.5-known-authoritative-hull-cards",
+    "slot-0-single-admitted-mask-and-server-self-timer",
+    "slot-1-single-admitted-mask-and-server-self-timer",
+    "slot-2-positive-predictor-flight-field-and-independent-server-timer",
+    "slot-2-single-admitted-mask-and-server-self-timer",
+    "last-skill-seq-server-acknowledged-no-R-reconnect",
+    "ordinary-same-pilot-reconnect-known-metadata",
+    "no-observed-pending-edge-replay-after-reconnect"
+  ],
+  "masks": [
+    {
+      "seq": 14,
+      "mask": 4,
+      "phase": 1,
+      "generation": 1,
+      "spawn": 1
+    },
+    {
+      "seq": 41,
+      "mask": 8,
+      "phase": 3,
+      "generation": 1,
+      "spawn": 1
+    },
+    {
+      "seq": 68,
+      "mask": 16,
+      "phase": 5,
+      "generation": 1,
+      "spawn": 1
+    }
+  ],
+  "observedPerSlot": [1, 1, 1],
+  "acceptedTimers": [true, true, true],
+  "cards": [
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.2210571199999998
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.2211161969999993
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.221128037
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.2393407799999996
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.239352745
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.2393603339999992
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.2644677609999992
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.264478427999999
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.264487158
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.950000000000003,
+      "active": 2.95,
+      "seconds": 2.287614195
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.287626836
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.2876348290000004
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.950000000000003,
+      "active": 2.95,
+      "seconds": 2.310580574
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.3105894930000006
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.3105969660000008
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.85000000000001,
+      "active": 2.8500000000000005,
+      "seconds": 2.4028271469999987
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.4028373309999993
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.402847640999998
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.816666666666677,
+      "active": 2.8166666666666673,
+      "seconds": 2.4233813419999977
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.4233903719999987
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.423400300999998
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.816666666666677,
+      "active": 2.8166666666666673,
+      "seconds": 2.447475898999999
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.447486103999998
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.447493445999998
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.750000000000014,
+      "active": 2.750000000000001,
+      "seconds": 2.4717360719999992
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.4717496729999984
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.4717600649999985
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.750000000000014,
+      "active": 2.750000000000001,
+      "seconds": 2.4942720889999976
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.494281109999998
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.4942883829999993
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.61666666666669,
+      "active": 2.616666666666668,
+      "seconds": 2.6540033689999984
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.6540118469999983
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.654020765999999
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.550000000000026,
+      "active": 2.5500000000000016,
+      "seconds": 2.6783595709999983
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.6783680519999984
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.6783752579999978
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.550000000000026,
+      "active": 2.5500000000000016,
+      "seconds": 2.7006516359999986
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.7006617489999987
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.7006688769999987
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.550000000000026,
+      "active": 2.5500000000000016,
+      "seconds": 2.7231549839999993
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.723163577999998
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.723175737999999
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.483333333333363,
+      "active": 2.483333333333335,
+      "seconds": 2.7463517109999978
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "ACTIVE",
+      "remaining": 29.933333333333337,
+      "active": 3.9333333333333336,
+      "seconds": 2.7463727899999992
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.746381427999998
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.4166666666667,
+      "active": 2.4166666666666687,
+      "seconds": 2.8404947089999983
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "ACTIVE",
+      "remaining": 29.866666666666674,
+      "active": 3.866666666666667,
+      "seconds": 2.8405074209999985
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.8405155669999993
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.38333333333337,
+      "active": 2.3833333333333355,
+      "seconds": 2.8613988629999985
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "ACTIVE",
+      "remaining": 29.833333333333343,
+      "active": 3.833333333333334,
+      "seconds": 2.8614226409999977
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.8614360919999986
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.38333333333337,
+      "active": 2.3833333333333355,
+      "seconds": 2.8841878669999983
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "ACTIVE",
+      "remaining": 29.833333333333343,
+      "active": 3.833333333333334,
+      "seconds": 2.8841968989999978
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.884206273999999
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.38333333333337,
+      "active": 2.3833333333333355,
+      "seconds": 2.907257275999998
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "ACTIVE",
+      "remaining": 29.833333333333343,
+      "active": 3.833333333333334,
+      "seconds": 2.9072661389999976
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.9072755839999993
+    },
+    {
+      "slot": 0,
+      "key": "flare",
+      "state": "ACTIVE",
+      "remaining": 17.316666666666706,
+      "active": 2.316666666666669,
+      "seconds": 2.9278569819999984
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "state": "ACTIVE",
+      "remaining": 29.76666666666668,
+      "active": 3.7666666666666675,
+      "seconds": 2.927866028999999
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "state": "READY",
+      "remaining": 0.0,
+      "active": 0.0,
+      "seconds": 2.9278733729999993
+    }
+  ],
+  "acceptedCards": [
+    {
+      "slot": 0,
+      "key": "flare",
+      "remaining": 17.950000000000003,
+      "active": 2.95,
+      "generation": 1,
+      "ack": 16,
+      "seconds": 2.2876006849999997
+    },
+    {
+      "slot": 1,
+      "key": "repair",
+      "remaining": 29.933333333333337,
+      "active": 3.9333333333333336,
+      "generation": 1,
+      "ack": 44,
+      "seconds": 2.746361482999998
+    },
+    {
+      "slot": 2,
+      "key": "dash",
+      "remaining": 11.949999999999998,
+      "active": 0.9499999999999998,
+      "generation": 1,
+      "ack": 70,
+      "seconds": 3.181225640999998
+    }
+  ],
+  "acceptedHull": "interceptor",
+  "acceptedHullSkill": "dash",
+  "cockpitCaptureRequested": true,
+  "fitProfileAccepted": true,
+  "acceptedFit": [
+    {
+      "slot": "tool",
+      "state": "id",
+      "id": "mlaser2",
+      "verifiedCatalog": true
+    },
+    {
+      "slot": "util",
+      "state": "empty",
+      "id": null,
+      "verifiedCatalog": true
+    },
+    {
+      "slot": "mod",
+      "state": "empty",
+      "id": null,
+      "verifiedCatalog": true
+    },
+    {
+      "slot": "gun1",
+      "state": "empty",
+      "id": null,
+      "verifiedCatalog": true
+    },
+    {
+      "slot": "gun2",
+      "state": "empty",
+      "id": null,
+      "verifiedCatalog": true
+    }
+  ],
+  "flightRequestSeq": 68,
+  "flightAtFirstMask": {
+    "seq": 68,
+    "lastAck": 66,
+    "beforeAck": true,
+    "dash": 0.9833333333333333,
+    "siege": 0.0,
+    "ram": 0.0,
+    "active": 0.0
+  },
+  "flightFieldSamples": [
+    {
+      "phase": 5,
+      "seq": 68,
+      "lastAck": 66,
+      "beforeAck": true,
+      "timer": 0.9833333333333333,
+      "field": "Dash",
+      "seconds": 3.1145959149999993
+    },
+    {
+      "phase": 5,
+      "seq": 68,
+      "lastAck": 70,
+      "beforeAck": false,
+      "timer": 0.9166666666666664,
+      "field": "Dash",
+      "seconds": 3.1812130689999987
+    }
+  ],
+  "flightTimerPositiveInInputPhase": true,
+  "flightTimerPositiveBeforeAck": true,
+  "flightTimerPositiveAfterAck": true,
+  "preAckPredictionProven": true,
+  "preReconnectAck": 94,
+  "lastSkillSeq": 68,
+  "lastAck": 48,
+  "reconnected": true,
+  "phase": 9,
+  "seconds": 9.320718131999998,
+  "errors": [],
+  "screenshot": "native-skills-cards.png",
+  "physicalInputTested": false,
+  "fullWireCoverageClaimed": false,
+  "overlayPhaseTested": false,
+  "nodeEffectsInjected": false,
+  "unity": "6000.0.62f1"
+}

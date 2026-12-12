@@ -1,0 +1,29 @@
+{
+  "directory": "C:/Users/defyd/OneDrive/Desktop/PROJECT QUB3/output/native-skill-flight-20261212",
+  "privateRawLogsNotCommitted": true,
+  "files": {
+    "unity-build1.log": "e6b756807d3979ed4c8cba6a69910c8c4723d64e4f96339c6faea9d167fa61e7",
+    "unity-build2.log": "2d37358d35bfcdea88b77fad8db8ed6d866818b09e483fbb9f40663bddf0d42c",
+    "unity-build3.log": "ef11becceb3e9f082dc00c781539a5cbadbd4e2620743971326af6d7b3564ff9",
+    "source-freeze1.json": "112d390da73a4449e437e6de9caab53cf7962655fe7f6c6ed36002624cf1bf69",
+    "source-freeze2.json": "10a653ac85c8bae7c5d00342c557ef64826edc97fc10c9f2f38afb446443bb79",
+    "source-freeze3.json": "c53a167e57bc7395f8cf94f1db760fe7fc7de6ffc15f7f4d1baffcd594dd3bcc",
+    "unit2.log": "a1e4155864afc62f5522eaab1b43412a0ed2f4f30c3f48a7afc0bdf8214c339c",
+    "unit3.log": "685feba87c66d52031ed68d148184cc88c29210b493b213868f98a745fed4bcc",
+    "auth3.log": "187b8acb8685dc96e42d2aebf5a456f2045469153b0238d3919bd3e07523c05c",
+    "source-commit.log": "a1d4a76c0e0925940b4c571d116f7f3b4ca144d728eacab8590374ae3968b6f6",
+    "push-source-status.log": "63529102cda508115f881c52196838e340ac562026a4a625c98d7b77dc8b253d",
+    "regress3-status.log": "08a82230d4a92432aafa5fb2d4675ea29c7c1630133573b28bfe89901cc99258",
+    "regress4-tail-status.log": "69266762c9cfe5c41b4e99692e6acf945b1a936ef1af9ea66d1e7becad8bdd64",
+    "final-core8-tail-status.log": "22ceb865a330dd98dc0b2a63a801233f780b256ae879d640d4ea1a1e93d0543c",
+    "fixture-safety5.log": "bffbb4a6ad1480547b6433725f7d0e92a58f009e0dbb53b0df5b8aaca432f5a0",
+    "real-compile3/report.json": "3de49bfbc6d58961b51e1935c50f7736212520a4f013595f5ba1f1fd0c1e532b",
+    "matrix-players2-status.log": "1adfae98e04c25d138f7ff38a015307c5017b1954e3022967af22a9d850ed532",
+    "matrix-players3-status.log": "551ab38bda842786f7b28ee40e5b4c261d63f8b4b80e0609383b675a1826702e",
+    "continuation-players3-status.log": "629904b70ee175632775d699a68ad4a6cdd09a1e08f50b5f729499369316c0e0",
+    "extracted-players-status.log": "857e7c6462d691c3dd498d8b544027d53da96d4bb23d6fec4a23828c6f2a0fb5",
+    "package-status.log": "f2e88595c9c977279381db1ae7951c2cd9e126f5105cad776492d9b84d9697aa",
+    "ci-runs.json": "8b486302197c33177d867845f8267b687968a50daa4e2a63b9f87f10fbd12726",
+    "journal-status.log": "db8b6b5e93d96b61f72e800eb8a36e594d6c1b62e713d5fe39fbff7cbf0d7686"
+  }
+}
