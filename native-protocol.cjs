@@ -2,7 +2,7 @@
 'use strict';
 const NAME = 'qub3-native',
   MAJOR = 1,
-  MINOR = 5;
+  MINOR = 6;
 const catalogHash = require('node:crypto')
   .createHash('sha256')
   .update(require('node:fs').readFileSync(require('node:path').join(__dirname, 'shared.js')))
@@ -24,11 +24,16 @@ const serviceOperations = new Set([
   'project',
   'license',
 ]);
+const fishingOperations = new Set(['fishx', 'fishTag', 'fishKeep', 'fishMark']);
+function fishing(protocol) {
+  return !!protocol && protocol.minor >= 6 && protocol.features.includes('fishing-intent');
+}
 function allows(protocol, operation) {
   return (
     ['ping', 'sector', 'in', 'leave'].includes(operation) ||
     (protocol.minor >= 2 && protocol.features.includes('hub-services') && serviceOperations.has(operation)) ||
-    (protocol.minor >= 3 && protocol.features.includes('sector-travel') && operation === 'rimok')
+    (protocol.minor >= 3 && protocol.features.includes('sector-travel') && operation === 'rimok') ||
+    (fishing(protocol) && fishingOperations.has(operation))
   );
 }
 function negotiate(request, enabled) {
@@ -58,6 +63,7 @@ function negotiate(request, enabled) {
         ...(request.minor >= 3 ? ['sector-travel'] : []),
         ...(request.minor >= 4 ? ['combat-fire'] : []),
         ...(request.minor >= 5 ? ['skill-requests'] : []),
+        ...(request.minor >= 6 ? ['fishing-intent'] : []),
       ],
     },
   };
@@ -75,7 +81,7 @@ function flight(S, s, protocol) {
     landingHeight: S.landingHeight(s.lo),
   };
 }
-// Keep <=1.4 masks exact. 1.5 admits only three source skill slots, never tool32.
+// Keep <=1.5 masks exact. 1.5 admits only three source skill slots; 1.6 adds tool32.
 function inputMask(protocol) {
   return (
     64 |
@@ -83,7 +89,25 @@ function inputMask(protocol) {
     512 |
     (protocol.minor >= 1 && protocol.features.includes('hub-docking') ? 256 : 0) |
     (protocol.minor >= 4 && protocol.features.includes('combat-fire') ? 1 | 2 : 0) |
-    (protocol.minor >= 5 && protocol.features.includes('skill-requests') ? 4 | 8 | 16 : 0)
+    (protocol.minor >= 5 && protocol.features.includes('skill-requests') ? 4 | 8 | 16 : 0) |
+    (fishing(protocol) ? 32 : 0)
+  );
+}
+// Only a primary press with the original fitted rig and a sector may reach fishIn.
+// A malformed tool combination must not fall through into mining or weapon fire.
+// The browser command path never calls this helper.
+function fishingFlags(protocol, flags, rig, sector) {
+  if (!fishing(protocol) || !(flags & 32)) return flags;
+  return rig && sector && (flags & 3) === 1 ? flags : flags & ~(32 | 1 | 2);
+}
+function fishingAction(protocol, message, match, ship) {
+  return (
+    !protocol ||
+    (fishing(protocol) &&
+      Number.isSafeInteger(message.mid) &&
+      Number.isSafeInteger(message.sp) &&
+      message.mid === match.id &&
+      message.sp === ship.spawnN)
   );
 }
 function* world(S, M, protocol) {
@@ -163,4 +187,18 @@ function actorSnapshot(snapshot, ships, protocol, S) {
     }),
   };
 }
-module.exports = { actorSnapshot, NAME, MAJOR, MINOR, negotiate, flight, inputMask, world, allows, serviceOperations };
+module.exports = {
+  actorSnapshot,
+  NAME,
+  MAJOR,
+  MINOR,
+  negotiate,
+  flight,
+  inputMask,
+  fishing,
+  fishingFlags,
+  fishingAction,
+  world,
+  allows,
+  serviceOperations,
+};

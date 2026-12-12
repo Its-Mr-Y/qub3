@@ -51,10 +51,10 @@ namespace Qub3.Native
 
         public Session(string address, int nativeMinor = 2)
         {
-            if (nativeMinor != 2 && nativeMinor != 3 && nativeMinor != 4 && nativeMinor != 5)
+            if (nativeMinor != 2 && nativeMinor != 3 && nativeMinor != 4 && nativeMinor != 5 && nativeMinor != 6)
                 throw new ArgumentOutOfRangeException(
                     nameof(nativeMinor),
-                    "Only explicit native 1.2/1.3/1.4/1.5 are requestable"
+                    "Only explicit native 1.2/1.3/1.4/1.5/1.6 are requestable"
                 );
             RequestedMinor = nativeMinor;
             endpoint = new Uri(address);

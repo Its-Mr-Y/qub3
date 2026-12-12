@@ -5157,14 +5157,17 @@ function handle(c, m) {
     return;
   }
   if (m.t === 'fishx') {
+    if (!NATIVE.fishingAction(c.native, m, M, s)) return;
     if (M.sector) M.fishEnd(s, 'reel');
     return;
   }
   if (m.t === 'fishTag' || m.t === 'fishKeep') {
+    if (!NATIVE.fishingAction(c.native, m, M, s)) return;
     if (M.peachSites) M.peachDecision(s, m.tag, m.t === 'fishTag');
     return;
   }
   if (m.t === 'fishMark') {
+    if (!NATIVE.fishingAction(c.native, m, M, s)) return;
     if (M.peachSites) M.peachMark(s, m.tag);
     return;
   }
@@ -5190,6 +5193,8 @@ function handle(c, m) {
       const fb = (s.human.native ? Number.isSafeInteger(c[8]) && c[8] >= 0 : num(c[8]))
           ? c[8] & (s.human.native ? NATIVE.inputMask(s.human.native) : 511 | S.THROTTLE_STOP_FLAG)
           : 0,
+        // Native tool intent is never mining or an accidental weapon shot.
+        safeFb = s.human.native ? NATIVE.fishingFlags(s.human.native, fb, s.fb?.fish, M.sector) : fb,
         cmd = [
           c[0],
           cl(c[1]),
@@ -5199,9 +5204,9 @@ function handle(c, m) {
           cl(c[5]),
           num(c[6]) ? S.clamp(c[6], S.THR_MIN, 1) : 0.8,
           s.human.native ? c[7] === true : !!c[7],
-          fb,
+          safeFb,
         ];
-      if (fb) {
+      if (safeFb) {
         cmd.push(num(c[9]) ? c[9] : 0);
         for (let i = 10; i < 16; i++) cmd.push(num(c[i]) ? c[i] : 0);
       }
