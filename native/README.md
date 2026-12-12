@@ -241,3 +241,12 @@ timers, the predictor field/ACK boundary and received default fit slots; add
 projected textures after positive cooldowns through an ordinary V key edge.
 These probes do not grant ability/equipment authority or physical-device acceptance.
 See the [contract](parity/SKILL-FLIGHT-CONTRACT.md) for all remaining limits.
+
+### Own-spawn identity regression
+
+[OwnSpawnChecks](../tests/OwnSpawnChecks/README.md) compiles all installed Core
+sources and checks that accepted own-spawn transitions preserve the registered
+actor identity without letting stale spawn events regress it. See the
+[bounded lifecycle contract](parity/OWN-SPAWN-CONTRACT.md). This is metadata-only:
+it does not enable targeting, change Node authority, resurrect pilots, or prove
+actual death/respawn or full feature parity.

@@ -78,3 +78,9 @@ rewritten to claim the later implementation.
 Received weapon audio remains partial; see [bounded sound contract](COMBAT-AUDIO-CONTRACT.md). Actual source callback PCM is not audible speaker, post-gain or browser-waveform parity evidence. Full feature acceptance is still **NOT COMPLETE**.
 
 Native HUD drawing continuation separates current cargo/notice rectangles and compacts the supplemental navigation panel while preserving old row admission; [contract](HUD-LAYOUT-CONTRACT.md). This is not original center/bignote routing, complete CSS/visibility/wrapping, other world-label/banner overlap, or pixel parity.
+
+[Own-spawn lifecycle correction](OWN-SPAWN-CONTRACT.md) aligns admitted own actor
+scope after successful newer-spawn reconciliation/events and prevents rejected
+stale events from regressing it. All-Core controlled lifecycle tests and pinned
+browser counterexamples do not close the real death/respawn, targeting, or
+full-game acceptance rows above.

@@ -91,6 +91,9 @@ namespace Qub3.Native
         readonly string serviceCatalogHash;
         public World World = new World();
         public readonly Dictionary<int, RemoteShip> Ships = new Dictionary<int, RemoteShip>();
+        // Retain the admitted own registration, not an arbitrary public dictionary replacement.
+        RemoteShip ownScopeActor;
+        World ownScopeWorld;
         public bool Playing,
             Welcomed,
             Fatal;
@@ -257,6 +260,8 @@ namespace Qub3.Native
             batch.Clear();
             InvalidateRemoteMotion();
             Ships.Clear();
+            ownScopeActor = null;
+            ownScopeWorld = null;
             Whale = null;
             Hp = Shield = 0;
             World = new World();
@@ -513,6 +518,8 @@ namespace Qub3.Native
                     You = SectorTravelSupported ? WireInteger(m["you"]) : (int)m["you"];
                     InvalidateRemoteMotion();
                     Ships.Clear();
+                    ownScopeActor = null;
+                    ownScopeWorld = null;
                     bool foundOwnShip = false;
                     foreach (JObject ship in (JArray)m["ships"])
                     {
@@ -567,6 +574,10 @@ namespace Qub3.Native
                     int previousSkillSpawn = Predictor.Spawn;
                     if (World.Ready && Predictor.Reconcile(m))
                     {
+                        // A successful NEW lifecycle only; same-spawn ACKs cannot repair scope.
+                        if (previousSkillSpawn != Predictor.Spawn
+                            && m["sp"]?.Type == JTokenType.Integer)
+                            BindAcceptedOwnSpawn(previousSkillSpawn, Predictor.Spawn);
                         if (LocalAlive)
                         {
                             Weapons.Accept(m["w"]);
@@ -676,7 +687,7 @@ namespace Qub3.Native
                             respawned.Hp = -1;
                             InvalidateRemoteMotion(respawned);
                             // This event is the only remote spawn identity supplied by the wire.
-                            if (e.Count > 9 && e[9].Type == JTokenType.Integer)
+                            if ((int)e[1] != You && e.Count > 9 && e[9].Type == JTokenType.Integer)
                                 respawned.ScopeSpawn = Math.Max(-1, (int)e[9]);
                         }
                         if ((string)e[0] == "k" && Ships.TryGetValue((int)e[2], out var killed))
@@ -720,6 +731,8 @@ namespace Qub3.Native
                         {
                             if ((int)e[1] == You)
                             {
+                                ownScopeActor = null;
+                                ownScopeWorld = null;
                                 LocalAlive = false;
                                 Weapons.Reset();
                                 Skills.Destroyed();
@@ -759,7 +772,10 @@ namespace Qub3.Native
                             LocalAlive = true;
                             Station.LeaveDock();
                             ConfirmedDock = false;
+                            int previousOwnSpawn = Predictor.Spawn;
                             Predictor.Reset((int)e[9]);
+                            if (e[1].Type == JTokenType.Integer && e[9].Type == JTokenType.Integer)
+                                BindAcceptedOwnSpawn(previousOwnSpawn, Predictor.Spawn);
                             Skills.Spawn();
                             Predictor.State.Skill = new FlightSkillState { Hull = Ships.TryGetValue(You, out var skillLifeOwner) ? skillLifeOwner.Hull : null };
                             SkillEdges.Clear();
@@ -865,6 +881,21 @@ namespace Qub3.Native
             fitted.AcceptProfileFit(slots, labels);
         }
 
+        // Metadata only, AFTER existing reconciliation/spawn admission. No actor is created,
+        // no missing identity is inferred, and no life/pose/input state is changed here.
+        void BindAcceptedOwnSpawn(int previousSpawn, int spawn)
+        {
+            if (spawn < 0 || !Session.Connected || !World.Ready
+                || Generation != Session.Generation || MatchMid < 0
+                || !ReferenceEquals(World, ownScopeWorld)
+                || !Ships.TryGetValue(You, out var actor) || !ReferenceEquals(actor, ownScopeActor)
+                || actor.Id != You || actor.ScopeGeneration != Generation
+                || actor.ScopeWorldEpoch != WorldEpoch || actor.ScopeMid != MatchMid
+                || actor.ScopeSpawn < 0
+                || (actor.ScopeSpawn != previousSpawn && actor.ScopeSpawn != spawn)) return;
+            actor.ScopeSpawn = spawn;
+        }
+
         void AddShip(JObject j, double now)
         {
             int team = WireInteger(j["team"]);
@@ -901,6 +932,13 @@ namespace Qub3.Native
             );
             if (Ships.TryGetValue(s.Id, out var replaced)) InvalidateRemoteMotion(replaced);
             Ships[s.Id] = s;
+            if (s.Id == You)
+            {
+                // Preserve legacy parsing/lifecycle, but bind only a known typed registration.
+                ownScopeActor = j["id"]?.Type == JTokenType.Integer
+                    && j["sp"]?.Type == JTokenType.Integer && s.ScopeSpawn >= 0 ? s : null;
+                ownScopeWorld = ownScopeActor != null ? World : null;
+            }
             if (s.Id == You) { Skills.Reset(s.Hull, LocalAlive); SkillEdges.Clear(); }
         }
 
