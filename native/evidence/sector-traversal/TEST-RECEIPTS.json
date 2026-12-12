@@ -1,0 +1,180 @@
+{
+  "sourceCommit": "969b967738b23acb310bae5756cbcc90030432b3",
+  "actualLogSummaries": {
+    "regress-hardened-status.log": {
+      "sha256": "d725360e9cf22c0054aecd0f477392b1b231f79191a1cf70ee57f513fcc0f05b",
+      "lastLines": [
+        "ALL_SOURCE_CORE_REGRESSIONS_PASS"
+      ]
+    },
+    "finite-fix-node-status.log": {
+      "sha256": "1d7ee2d24c035c762a8848f9a21f1bca542bd1cfd75af4787674360e9a984cd8",
+      "lastLines": [
+        "unit=0",
+        "protocol=0",
+        "source-contract=0"
+      ]
+    },
+    "finite-fix-source-contract.log": {
+      "sha256": "c84d4fe93eb93d85b6e36f1cb0ad3a482680c823ce6f876e3180424dae048b5f",
+      "lastLines": [
+        "\u2139 tests 19",
+        "\u2139 suites 0",
+        "\u2139 pass 19",
+        "\u2139 fail 0",
+        "\u2139 cancelled 0",
+        "\u2139 skipped 0",
+        "\u2139 todo 0",
+        "\u2139 duration_ms 328.971469"
+      ]
+    },
+    "final-harden-adversarial.log": {
+      "sha256": "a5d75b95f96c8dcae065964393b7decd08b70d032e75c9027f9b1a78e0775f49",
+      "lastLines": [
+        "PASS malformed type cannot throw from diagnostics or retain flight authority",
+        "PASS non-string type is never coerced in error handler",
+        "PASS malformed type cannot throw from diagnostics or retain flight authority",
+        "PASS non-string type is never coerced in error handler",
+        "PASS first-spawn ack accepted",
+        "PASS respawn flushes prediction and waits for state",
+        "PASS respawn initial state must resume flight; persisted server ack deadlocks",
+        "PASS total 270 source-derived adversarial assertions; no Unity/hardware claim"
+      ]
+    },
+    "final-harden-alive.log": {
+      "sha256": "8340b85bbe474eb95780e3e8142e311a3e9b618d2d39805969dcd8215f1aeace",
+      "lastLines": [
+        "PASS: 18 actual Core local alive presentation checks (not predicted death animation)"
+      ]
+    },
+    "SectorMovementChecks.log": {
+      "sha256": "e168bf4666cd42127c242ba2fbf4608c04130180a6b30646cb98e097a7f739ae",
+      "lastLines": [
+        "PASS source-executed browser sector prediction: 34 cases / 1794 steps; independent source and geometry hashes"
+      ]
+    },
+    "SectorCollisionChecks.log": {
+      "sha256": "f2bb73250fbc98057f819b95a379577e6ad1fb73c5e40f6002936351a0e3db1f",
+      "lastLines": [
+        "PASS native World.Collide: 369 source-executed collision cases / 18 occupancy checks; production World.Mine remove/restore",
+        "GAP: 24 hitsWorld segment/point cases are source-only; no native sweep API at this checkpoint. Crash callbacks are Node-authoritative and not native damage tests."
+      ]
+    },
+    "SectorWorldAdversarialChecks.log": {
+      "sha256": "1bc44c9b7a8c91e58389c65f4f3bd5700bffc4a5b80853f9787f2f41f7ac5d82",
+      "lastLines": [
+        "PASS numeric/hulk/z below signed byte",
+        "PASS numeric/hulk/negative material",
+        "PASS numeric/hulk/unknown material5",
+        "PASS numeric/hulk/Int32 material",
+        "PASS numeric/hulk/duplicate coordinate",
+        "PASS numeric/hulk/material4 and signed-byte endpoints remain valid",
+        "RESULT passed=152 failed=0 (large perworld allocation check not requested)",
+        "Actual C# Core/draft sources only. No Unity/player/server/hardware acceptance claim."
+      ]
+    },
+    "parity-movement.log": {
+      "sha256": "db48863428fcfd9436f42eb234e15d7f723b3e5f6cd208ab4b0b554916776e02",
+      "lastLines": [
+        "  \"maxPositionErrorMeters\": 7.46036036412459E-13,",
+        "  \"maxVelocityError\": 2.5224267119483557E-13,",
+        "  \"maxAngularError\": 0.0,",
+        "  \"maxQuaternionDotError\": 2.220446049250313E-16,",
+        "  \"ackReplay\": true,",
+        "  \"sourceCommit\": \"2b67c77bc6be24b82cf0e39433f7974e25cbb277\",",
+        "  \"browserApplySha256\": \"1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c\"",
+        "}"
+      ]
+    },
+    "parity-docking.log": {
+      "sha256": "1ad634d9b98a4e05d9e3b2d105a1d6dc6efdcf825fdbcfb5af5ac6bf3733b201",
+      "lastLines": [
+        "  \"maxPositionErrorMeters\": 0.0,",
+        "  \"maxVelocityError\": 0.0,",
+        "  \"maxAngularError\": 0.0,",
+        "  \"maxQuaternionDotError\": 2.220446049250313E-16,",
+        "  \"ackReplay\": true,",
+        "  \"sourceCommit\": \"e639e81d188210a33cd1aabfb690d3dd32f9abf2\",",
+        "  \"browserApplySha256\": \"1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c\"",
+        "}"
+      ]
+    },
+    "parity-reverse-limit.log": {
+      "sha256": "499be5b8951b1efaf30d944ed25a0bdc0647af1ad55000798c36fbf40829c4bf",
+      "lastLines": [
+        "  \"maxPositionErrorMeters\": 0.0,",
+        "  \"maxVelocityError\": 0.0,",
+        "  \"maxAngularError\": 0.0,",
+        "  \"maxQuaternionDotError\": 0.0,",
+        "  \"ackReplay\": true,",
+        "  \"sourceCommit\": \"e639e81d188210a33cd1aabfb690d3dd32f9abf2\",",
+        "  \"browserApplySha256\": \"1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c\"",
+        "}"
+      ]
+    },
+    "recorded.log": {
+      "sha256": "fd908c24dc8da6aadbf34a31e94fb0672aec0066ee0358a8d585f3e27a373745",
+      "lastLines": [
+        "PASS recorded protocol replay: 102 server frames / 60 inputs / ack 60"
+      ]
+    },
+    "station.log": {
+      "sha256": "3aa3874b90a82ace7c3a0a87cc590267116287fe8431b87d885316733a5f3576",
+      "lastLines": [
+        "PASS 28 native station assertions (synthetic presentation/security cases, not player acceptance)"
+      ]
+    },
+    "station-recorded.log": {
+      "sha256": "d38b50301ab6e17ae228c3c70eafa62131462980ed7db9d5350b00f409fd0176",
+      "lastLines": [
+        "PASS recorded station replay: 90 server frames, 1 receipts, 11 books, 4 service clients"
+      ]
+    },
+    "readouts.log": {
+      "sha256": "3b4f8fe4f357167353dc92e0f167bf11297a27c290dd7723b9b10d48262ec273",
+      "lastLines": [
+        "16 source-executed browser cases + 8 unknown-state controls; mismatches=0"
+      ]
+    },
+    "Engine-tests.log": {
+      "sha256": "369ed9c16c1dd3ba73067da28fc5d5421b7562005ca0d35616ac15bab0f45edc",
+      "lastLines": [
+        "PASS: 7 browser oracle rows; 3 independent spec response fixtures; smoothing, mute, allocation and PCM at 5 rates"
+      ]
+    },
+    "Settings-tests.log": {
+      "sha256": "fdbaa0dbeee9ad32bea64a97e318fca8e1c9bba5abc502d01ea6072dd7e0cb2b",
+      "lastLines": [
+        "settings model PASS"
+      ]
+    },
+    "logout-after-dispose.log": {
+      "sha256": "cd80e1e67627240c3534460f7e245af2b93b231561cd6597b7f059de4f3a8d61",
+      "lastLines": [
+        "PASS synthetic disposed-session logout revokes actual accounts.js cookie"
+      ]
+    },
+    "final-live-build6.log": {
+      "sha256": "77eead06bfe523ba23c0355314a7cc6991ed89f6fec0c5ce64a9f8b9f4a29e9a",
+      "lastLines": [
+        "  \"samePilot\": true,",
+        "  \"transportSynchronizationContextPosts\": 0,",
+        "  \"flightSteps\": 240,",
+        "  \"distanceMeters\": 178.65520586892393,",
+        "  \"bytesReceived\": 585094,",
+        "  \"bytesSent\": 12695,",
+        "  \"elapsedMs\": 5773",
+        "}"
+      ]
+    },
+    "source-commit.log": {
+      "sha256": "a17454f59603abc222517b3a4b8609f1cc96c7fb186cfef243c238c5a15990d7",
+      "lastLines": [
+        "check: ok (staged files)",
+        "[dev/native-sector-traversal-20261212 969b967] Add opt-in native sector traversal and harden reconnect and death state",
+        " 117 files changed, 34315 insertions(+), 396 deletions(-)"
+      ]
+    }
+  },
+  "notFullHardwareOrParityAcceptance": true
+}
