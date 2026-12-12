@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using Newtonsoft.Json.Linq;
 using Qub3.Native;
 using Qub3.Native.FishingPolicy;
@@ -39,9 +40,55 @@ namespace Qub3.UnityClient
         string optionalOutcome = "not-attempted";
         string captureDir;
         double Now => Time.realtimeSinceStartupAsDouble;
+        sealed class Refusal : Exception
+        {
+            public readonly string Code;
+            public Refusal(string code) { Code = code; }
+        }
         static void Require(bool ok, string code)
         {
-            if (!ok) throw new InvalidOperationException(code);
+            if (!ok) throw new Refusal(code); // Code is a constant observer check, never a server message.
+        }
+        JObject ScopeFacts(Game g)
+        {
+            if (g == null) return new JObject { ["gamePresent"] = false };
+            g.Ships.TryGetValue(g.You, out var own);
+            object admittedActor = null, admittedWorld = null;
+            bool privateFacts = false;
+            try
+            {
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var actorField = typeof(Game).GetField("ownScopeActor", flags);
+                var worldField = typeof(Game).GetField("ownScopeWorld", flags);
+                if (actorField != null && worldField != null)
+                {
+                    admittedActor = actorField.GetValue(g);
+                    admittedWorld = worldField.GetValue(g);
+                    privateFacts = true;
+                }
+            }
+            catch (Exception) { } // Observation must not change a smoke outcome.
+            return new JObject {
+                ["gamePresent"] = true, ["generation"] = g.Generation,
+                ["sessionGeneration"] = g.Session.Generation, ["connected"] = g.Session.Connected,
+                ["fatal"] = g.Fatal, ["playing"] = g.Playing, ["localAlive"] = g.LocalAlive,
+                ["sector"] = g.Sector, ["mid"] = g.MatchMid, ["worldEpoch"] = g.WorldEpoch,
+                ["predictorSpawn"] = g.Predictor.Spawn, ["you"] = g.You,
+                ["samePilotAsStart"] = pilot != null && pilot == g.PilotId,
+                ["worldReady"] = g.World.Ready, ["strictSector"] = g.World.StrictSector,
+                ["editsReady"] = g.World.Edits.Ready,
+                ["declaredBodyCount"] = g.World.DeclaredBodyCount,
+                ["bodyCount"] = g.World.Bodies.Count, ["fieldCount"] = g.World.Edits.FieldCount,
+                ["fishingSupported"] = g.FishingSupported, ["scopeCurrent"] = g.FishingScopeCurrent(),
+                ["rigFitted"] = g.FishingRigFitted, ["fitProfileKnown"] = g.Fitted.HasAcceptedProfile,
+                ["ownPresent"] = own != null, ["ownHidden"] = own?.Hidden,
+                ["ownGeneration"] = own?.ScopeGeneration, ["ownMid"] = own?.ScopeMid,
+                ["ownEpoch"] = own?.ScopeWorldEpoch, ["ownSpawn"] = own?.ScopeSpawn,
+                ["privateFactsAvailable"] = privateFacts,
+                ["privateActorReferenceEqual"] = privateFacts && own != null && ReferenceEquals(admittedActor, own),
+                ["privateWorldReferenceEqual"] = privateFacts && ReferenceEquals(admittedWorld, g.World),
+                ["phaseKnown"] = g.Fishing.Phase.Known, ["noRawPacketsOrProfiles"] = true
+            };
         }
         void Awake()
         {
@@ -409,7 +456,8 @@ namespace Qub3.UnityClient
                     else Require(Now - entered < 6, "ordinary-key-t-fishx-end-timeout");
                 }
             }
-            catch (Exception ex) { Finish(false, stage + "-" + ex.GetType().Name); }
+            catch (Exception ex) { Finish(false, stage + "-" +
+                (ex is Refusal refusal ? refusal.Code : ex.GetType().Name)); }
         }
         static bool TryCount(JToken token, out long n)
         {
@@ -438,6 +486,7 @@ namespace Qub3.UnityClient
                     File.WriteAllText(Path.Combine(captureDir, "native-fishing-smoke.json"),
                         new JObject { ["passed"] = passed, ["scope"] = noRig ? "no-rig-denial" : "cast-retrieve-clear",
                             ["reasonCode"] = reason, ["seconds"] = Now - started,
+                            ["scopeFacts"] = ScopeFacts(g), ["diagnosticVersion"] = 1,
                             ["checks"] = checks, ["observations"] = observations, ["screenshots"] = captures,
                             ["unityErrorCount"] = errors, ["samePilotReconnect"] = success,
                             ["observedPrivateBite"] = sawBite, ["observedPrivateReel"] = sawReel,
