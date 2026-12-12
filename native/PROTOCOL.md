@@ -231,6 +231,6 @@ Native own cards consume accepted `m.sk` and the last own turret row of complete
 no local countdown or heal is invented. Recall READY is advisory, not a request
 veto. [Skill request contract](parity/SKILL-REQUEST-CONTRACT.md) bounds parsing,
 input safety, real-player smoke and pure tests. **Skill-aware movement replay,
-glyph/cockpit gauge rendering, skill VFX/SFX and all16-hull runtime acceptance are
+active-device binding/cockpit gauge rendering, skill VFX/SFX and all16-hull runtime acceptance are
 not complete in this request/telemetry checkpoint.** No new authority or live
 service enablement is authorized.

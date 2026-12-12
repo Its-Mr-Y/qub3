@@ -1,0 +1,15 @@
+{
+  "baseline": "6489bcd95ca43efdef6fa282eb382c756b462b42",
+  "unchanged": true,
+  "files": {
+    "server.js": "28ff652d2659f1934bcd106a1ab71c2206d507a1dc4a865af874074254c594ed",
+    "shared.js": "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa",
+    "store.js": "1b5d127215cecd10f0b183f7625bd2354522cf6747fc4ae98cbda912d577aa63",
+    "site.js": "65d37b883767c6c4ac92a33aec7ee1c43f78ea2a39663d7830af56a0ced42c91",
+    "public/_client.js": "be66a7f0329675db58060c17a810684ff9f2b1ea7f36320dee4f9257648e11e5",
+    "native/fixtures/movement.json": "16923e91f133cfbd75091320beeed6b69775ab9cbf05e38e712f2c978779c9a7",
+    "native/fixtures/docking.json": "24ce1acad57b9dc5453e453665c867dacfa3944838b5aa512b3496c1303a8369",
+    "native/fixtures/reverse-limit.json": "c3b57e69567d30b67af8d2a712595163b0204f1a190a506c4d572fdd077b0ce5",
+    "native/fixtures/recorded-session.json": "20eac64885c7aadfac7540cb2df2546ca7af295526967cd61be06d4b2a4113d5"
+  }
+}

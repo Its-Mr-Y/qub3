@@ -62,8 +62,9 @@ Only the server decides whether an actual request has an effect.
   complete absence means no current turret. A new life awaits fresh telemetry.
 - Three native cards display original names, ceiling seconds and a **vertical
   remaining fraction**, black alpha0.4. No local cooldown ticking/effect or
-  predicted health mutation. Original glyph art and cockpit horizontal
-  recovered gauges are **not implemented in this checkpoint**.
+  predicted health mutation. Original glyphs are binding text, **not progression pictograms**. Paired native
+  labels are not the original active-device binding display; that styling and
+  cockpit horizontal recovered gauges remain incomplete.
 - `FittedPresentation` is a detached model only: missing slot=UNKNOWN, explicit
   empty=null, raw unverified IDs stay unverified. It is not yet fed by profiles
   or wired into fit cards; do not infer rig/tool permission from this model.
