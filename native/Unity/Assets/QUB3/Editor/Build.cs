@@ -102,6 +102,9 @@ namespace Qub3.UnityClient.Editor
                     "QUB3/CreatureTransparent",
                     "QUB3/CreatureHalo",
                     "QUB3/CombatAdditive",
+                    "QUB3/FishingLit",
+                    "QUB3/FishingLine",
+                    "QUB3/FishingBasic",
                 }
             )
             {
@@ -153,6 +156,9 @@ namespace Qub3.UnityClient.Editor
                     "QUB3/CreatureTransparent",
                     "QUB3/CreatureHalo",
                     "QUB3/CombatAdditive",
+                    "QUB3/FishingLit",
+                    "QUB3/FishingLine",
+                    "QUB3/FishingBasic",
                 }
             )
             foreach (var message in ShaderUtil.GetShaderMessages(Shader.Find(name)))

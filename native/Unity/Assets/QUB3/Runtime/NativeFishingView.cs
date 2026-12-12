@@ -40,17 +40,22 @@ namespace Qub3.UnityClient
         WorldView view;
 
         static Color Color(int hex) => new Color(((hex >> 16) & 255) / 255f, ((hex >> 8) & 255) / 255f, (hex & 255) / 255f);
-        static Material Material(int hex, bool instancing = false)
+        static Material Material(string shaderName, int hex, bool instancing = false)
         {
-            var m = new Material(Shader.Find("Standard")) { color = Color(hex), enableInstancing = instancing };
-            return m;
+            var shader = Shader.Find(shaderName);
+            if (!shader || !shader.isSupported)
+                throw new InvalidOperationException("Required fishing shader unavailable: " + shaderName);
+            return new Material(shader) { color = Color(hex), enableInstancing = instancing };
         }
         static GameObject Part(string name, PrimitiveType primitive, Transform parent, Material material)
         {
             var part = GameObject.CreatePrimitive(primitive);
             part.name = name; part.transform.SetParent(parent, false);
             var collider = part.GetComponent<Collider>(); if (collider) Destroy(collider);
-            part.GetComponent<Renderer>().sharedMaterial = material;
+            var renderer = part.GetComponent<Renderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off; // original Three meshes default castShadow=false
+            renderer.receiveShadows = false;
             return part;
         }
         static GameObject Gear(string name, Mesh mesh, Transform parent, Material material)
@@ -58,7 +63,10 @@ namespace Qub3.UnityClient
             var part = new GameObject(name);
             part.transform.SetParent(parent, false);
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
-            part.AddComponent<MeshRenderer>().sharedMaterial = material;
+            var renderer = part.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
             return part;
         }
         void EnsureResources()
@@ -81,16 +89,15 @@ namespace Qub3.UnityClient
             var indices = (int[])c.Indices.Clone();
             for (int i = 0; i < indices.Length; i += 3) { int swap = indices[i + 1]; indices[i + 1] = indices[i + 2]; indices[i + 2] = swap; }
             chain.vertices = positions; chain.normals = normals; chain.uv = uv; chain.triangles = indices;
-            chainMaterial = Material(KnownRopePresentation.ChainColor, true);
-            chainMaterial.SetFloat("_Metallic", (float)KnownRopePresentation.ChainMetalness);
-            chainMaterial.SetFloat("_Glossiness", 1 - (float)KnownRopePresentation.ChainRoughness);
-            lineMaterial = Material(KnownRopePresentation.LineColor);
-            lineMaterial.SetFloat("_Mode", 3); lineMaterial.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            lineMaterial.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            lineMaterial.SetInt("_ZWrite", 0); lineMaterial.renderQueue = 3000;
-            lineMaterial.color = new Color(lineMaterial.color.r, lineMaterial.color.g, lineMaterial.color.b, (float)KnownRopePresentation.LineOpacity);
-            housingMaterial = Material(KnownRopePresentation.WinchColor);
-            glowMaterial = Material(KnownRopePresentation.HookLightColor);
+            chainMaterial = Material("QUB3/FishingLit", KnownRopePresentation.ChainColor, true);
+            chainMaterial.SetFloat("_Standard", 1);
+            chainMaterial.SetFloat("_Metalness", (float)KnownRopePresentation.ChainMetalness);
+            chainMaterial.SetFloat("_Roughness", (float)KnownRopePresentation.ChainRoughness);
+            lineMaterial = Material("QUB3/FishingLine", KnownRopePresentation.LineColor);
+            lineMaterial.color = new Color(lineMaterial.color.r, lineMaterial.color.g,
+                lineMaterial.color.b, (float)KnownRopePresentation.LineOpacity);
+            housingMaterial = Material("QUB3/FishingLit", KnownRopePresentation.WinchColor);
+            glowMaterial = Material("QUB3/FishingBasic", KnownRopePresentation.HookLightColor);
         }
         Visual Create(NativeFishingState.Line line)
         {
@@ -104,6 +111,8 @@ namespace Qub3.UnityClient
                 linePart.transform.SetParent(f.Group.transform, false);
                 f.RouteFilter = linePart.AddComponent<MeshFilter>(); f.RouteFilter.sharedMesh = f.Route;
                 f.RouteRenderer = linePart.AddComponent<MeshRenderer>(); f.RouteRenderer.sharedMaterial = lineMaterial;
+                f.RouteRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                f.RouteRenderer.receiveShadows = false;
                 f.Mount = new GameObject("Belly winch mount");
                 f.Mount.transform.SetParent(f.Group.transform, false);
                 var housing = Part("Winch housing", PrimitiveType.Cube, f.Mount.transform, housingMaterial);
@@ -248,7 +257,7 @@ namespace Qub3.UnityClient
                     for (int i = 0; i < line.Rope.LinkCount; i++)
                         matrices[i] = ReflectedMatrix(line.Rope.LinkMatrices, i * 16, view);
                     Graphics.DrawMeshInstanced(chain, 0, chainMaterial, matrices, line.Rope.LinkCount,
-                        null, ShadowCastingMode.On, true, 0, view.FlightCamera);
+                        null, ShadowCastingMode.Off, false, 0, view.FlightCamera);
                 }
             }
             var retired = new List<int>();
