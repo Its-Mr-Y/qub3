@@ -1,0 +1,22 @@
+Native imported font PASS ChakraRegular family=Chakra Petch glyphAdvance100=67
+Native imported font PASS ChakraMedium family=Chakra Petch glyphAdvance100=68
+Native imported font PASS ChakraSemiBold family=Chakra Petch glyphAdvance100=69
+Native imported font PASS OxaniumSemiBold family=Oxanium glyphAdvance100=71
+Native imported font PASS OxaniumExtraBold family=Oxanium glyphAdvance100=71
+Native imported fonts and distribution licenses PASS
+PASS NativeFlightInputChecks: actual raw/processed axes, old merged-wheel negative control, ordered wheel events and policy teardown
+PASS EditorCombatChecks shader and 16 edit-mode constructor/dispose cycles; no draw/player run
+PASS source landing gear transforms: 448 cases
+PASS original browser vs native voxel geometry: 16 hulls
+Original cockpit PASS: 124 meshes / 1417 triangles, exact loader vertices/winding/colors, 25 source coverage cases, 3 allocation/release cycles
+PASS original sectors: 4 unmanaged JPEG imports, 48 clouds, two source voxel gate meshes
+PASS sector sky: four source looks/imports, star clock, rebase and global/resource ownership
+PASS original gate mesh upload/materials/transforms, 4 sectors, 20 rebuild cycles, far-origin and owned lifecycle (not a graphical/player acceptance)
+PASS SectorCloudChecks: executed-source puffs, origins, bounds, lifecycle, rejected inputs; no rendered-image claim
+PASS asteroid meshes: 34 complete source buffer comparisons, bounded chunks, mined occupancy, palette/noise and malformed inputs.
+PASS all14 sector actor: original-source classifications/thresholds/team colors, 14 imported mesh/color/bounds cases, shared capital lifecycle; enemy cases skipped=0
+PASS actual Transform remote quaternion comparison: raw-magnitude negative and wrong-direction negative rejected
+PASS actual WorldView actor dispatch: both teams, unknown/exact75/below75 health, own dead/cockpit hide, remote cloak/death, team change, BOTH28+29 excluded; synthetic Editor fixture, not network/player acceptance.
+PASS integrated actor cache/config/lifecycle: 6 ordinary hulls, both teams; 5 independent negative controls rejected. No Editor/player FX acceptance implied.
+PASS source-derived sector palette, gate, clouds, staged mined cells and sky ownership
+PASS sector lifecycle: sixteen actual WorldView cycles, cached resources, nested sky, far origin. Graphical player pending.

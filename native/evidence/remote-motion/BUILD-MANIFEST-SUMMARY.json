@@ -1,0 +1,14 @@
+{
+  "sourceCommit": "2d9a30a6078f39136ef781eba8f39607e7e59382",
+  "developmentOnly": true,
+  "build": "Unity6000.0.62f1 Linux Mono Development build2; actual489source freeze before metadata-only whitespace normalization; reviewed unrounded server-time remote P/Q/V with latest-fact/identity gates, prior-frame scoped tether owner binding; actual remote combat transform observer/normal same-pilot recovery; full parity and actual live-owner tether acceptance incomplete",
+  "protocol": "1.2 default; 1.3 --native-sectors; 1.4 --native-combat; 1.5 --native-skills",
+  "runtimeFiles": 197,
+  "omittedSymbolsOnly": ["QUB3-Native_s.debug", "UnityPlayer_s.debug"],
+  "fontLicenses": {
+    "QUB3-Native_Data/StreamingAssets/FontLicenses/ChakraPetch-OFL.txt": "13831d02389d917d22fcfa6c79f98f8acbf61d230add0e73a4d4dc5f3bfb9e56",
+    "QUB3-Native_Data/StreamingAssets/FontLicenses/Oxanium-OFL.txt": "fe17c0f2581d71b4e1ea7e636e7f4877c29223e11bb1dd1a871e8c3f2a86336b"
+  },
+  "all197OriginalCopyExtractedHashesMatch": true,
+  "exactAllFileHashesLocalOutput": "output/native-remote-flight-20261212/BUILD-MANIFEST.json"
+}
