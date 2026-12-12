@@ -89,5 +89,6 @@
   "native/Unity/Assets/QUB3/Core/NativeMiningApproachPlanner.cs": "9070bfcca270a453ad2c77877799f3465afe8ff392d38801ccb04c6fc956aab6",
   "native/Unity/Assets/QUB3/Core/ShipLiveryCoordinates.cs": "6c29697bcae72462202f2e3f74803514840d21db692405fa5f73e357243aa328",
   "native/Unity/Assets/QUB3/Core/ShipShieldPulse.cs": "65d03cb35943013e5051cf29e726fdefb299322f6bb334728d94c55775512b39",
-  "native/Unity/Assets/QUB3/Core/ArenaPresentation.cs": "4223f941b6cbce648141fa1aad03de7cce3e00536039b8d8ebd5b2873cb04eb6"
+  "native/Unity/Assets/QUB3/Core/ArenaPresentation.cs": "4223f941b6cbce648141fa1aad03de7cce3e00536039b8d8ebd5b2873cb04eb6",
+  "native/Unity/Assets/QUB3/Core/PhysicalReleaseGate.cs": "9d33c3a6d6dfa7ad8005b8972361b222b69e565b0b10fa3a020e0f478be587c9"
 }

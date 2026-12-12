@@ -117,7 +117,9 @@ assert(flight.includes('if (previousPad != pad)') === false, 'generation detecti
 assert(
   app.includes('if (previousPad != pad) flightInput.PadChanged();') &&
     flight.includes('if (padAwaitRelease)') &&
-    flight.includes('if (awaitRelease)'),
+    flight.includes('CapturePhysicalRelease();') &&
+    flight.includes('releaseGate.KeyAllowed(code') &&
+    flight.includes('if (padAwaitRelease)'),
   'pad/device and overlay release guards',
 );
 const d = process.env.QUB3_DOTNET || process.env.DOTNET || 'dotnet';

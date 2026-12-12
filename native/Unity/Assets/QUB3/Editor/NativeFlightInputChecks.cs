@@ -113,8 +113,93 @@ namespace Qub3.UnityClient.Editor
                 cmd = host.Poll(true, false, true, 1280, 720);
                 if (Math.Abs(cmd.PadThrottleY) < .1)
                     throw new InvalidOperationException("Fresh pad stick after release lost");
+                // Real InputSystem physical edges, not just synthetic mapper frames.
+                // This is the actual build5c refusal: a NEW T after the last
+                // readiness reset must reach the host before Poll on that frame.
+                ResetAndRelease();
+                host.Reset(); // No intervening Poll: fresh first-ready T must not be treated as retained.
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.T));
+                InputSystem.Update();
+                if (!host.Pressed("mode", keyboard, Mouse.current))
+                    throw new InvalidOperationException("Fresh T after readiness reset must toggle mode");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.X));
+                InputSystem.Update();
+                host.Reset();
+                cmd = host.Poll(true, false, true, 1280, 720);
+                if (cmd.ThrottleUp || host.Held("brake", keyboard, Mouse.current))
+                    throw new InvalidOperationException("Retained W/X leaked through reset");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.X, Key.T));
+                InputSystem.Update();
+                if (!host.Pressed("mode", keyboard, Mouse.current))
+                    throw new InvalidOperationException("Held unrelated W/X stole fresh T");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.X));
+                InputSystem.Update();
+                host.Poll(true, false, true, 1280, 720);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.X, Key.W));
+                InputSystem.Update();
+                cmd = host.Poll(true, false, true, 1280, 720);
+                if (!cmd.ThrottleUp || host.Held("brake", keyboard, Mouse.current))
+                    throw new InvalidOperationException("Fresh W lost or retained X leaked");
+                ResetAndRelease();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+                InputSystem.Update();
+                host.Options.SetKey(host.Options.Index("mode"), "KeyR");
+                host.Reset(); // Settings capture/overlay boundary while R remains held.
+                if (host.Held("mode", keyboard, Mouse.current))
+                    throw new InvalidOperationException("Rebound held R leaked");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                InputSystem.Update();
+                host.Poll(true, false, true, 1280, 720);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+                InputSystem.Update();
+                if (!host.Pressed("mode", keyboard, Mouse.current))
+                    throw new InvalidOperationException("Rebound R did not work after release");
+                host.Options.SetKey(host.Options.Index("mode"), "KeyT");
+                host.Options.SetKey(host.Options.Index("repair"), "KeyR");
                 ResetAndRelease();
                 mouse = InputSystem.AddDevice<Mouse>("QUB3FlightEditorWheel");
+                mouse.MakeCurrent();
+                InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+                InputSystem.Update();
+                host.Reset();
+                if (host.Held("fire1", keyboard, mouse))
+                    throw new InvalidOperationException("Held mouse fire leaked from overlay");
+                InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left).WithButton(MouseButton.Right));
+                InputSystem.Update();
+                if (!host.Held("fire2", keyboard, mouse) || host.Held("fire1", keyboard, mouse))
+                    throw new InvalidOperationException("New mouse button blocked by held left button");
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                InputSystem.Update();
+                host.Poll(true, false, true, 1280, 720);
+                InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+                InputSystem.Update();
+                if (!host.Held("fire1", keyboard, mouse))
+                    throw new InvalidOperationException("Mouse fire not restored after release");
+                InputSystem.QueueStateEvent(mouse, new MouseState());
+                InputSystem.Update();
+                ResetAndRelease();
+                int actionFrame = 100;
+                void PadFrame() { host.ObserveActionFrame(pad, actionFrame++); }
+                InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.Start));
+                InputSystem.Update();
+                PadFrame();
+                host.Reset();
+                if (host.PadHeld("menu", pad))
+                    throw new InvalidOperationException("Retained menu button leaked");
+                InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.Start).WithButton(GamepadButton.DpadRight));
+                InputSystem.Update();
+                PadFrame();
+                if (!host.PadPressed("mode", pad) || host.PadHeld("menu", pad))
+                    throw new InvalidOperationException("New pad mode blocked by held menu");
+                InputSystem.QueueStateEvent(pad, new GamepadState());
+                InputSystem.Update();
+                PadFrame();
+                InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.Start));
+                InputSystem.Update();
+                PadFrame();
+                if (!host.PadPressed("menu", pad))
+                    throw new InvalidOperationException("Pad menu not restored after physical release");
+                ResetAndRelease();
                 mouse.MakeCurrent();
                 void Scroll(int count, float sign)
                 {
@@ -196,7 +281,7 @@ namespace Qub3.UnityClient.Editor
                     "Input merging policy not restored after owned checks"
                 );
             Debug.Log(
-                "PASS NativeFlightInputChecks: actual raw/processed axes, old merged-wheel negative control, ordered wheel events, overlay/hotplug release and policy teardown"
+                "PASS NativeFlightInputChecks: actual raw/processed axes, old merged-wheel negative control, ordered wheel events, independent physical key/mouse/pad release, hotplug and policy teardown"
             );
         }
     }

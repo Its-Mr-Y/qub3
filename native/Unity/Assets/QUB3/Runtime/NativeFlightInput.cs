@@ -16,7 +16,11 @@ namespace Qub3.UnityClient
         float lastX,
             lastY;
         bool mousePositionKnown;
-        bool awaitRelease, padAwaitRelease;
+        bool padAwaitRelease;
+        readonly PhysicalReleaseGate releaseGate = new PhysicalReleaseGate();
+        Keyboard capturedKeyboard;
+        Mouse capturedMouse;
+        Gamepad capturedPad;
         bool lockKnown,
             wasLocked;
 
@@ -102,7 +106,7 @@ namespace Qub3.UnityClient
         public void Reset()
         {
             map.Reset();
-            awaitRelease = true;
+            CapturePhysicalRelease();
             mousePositionKnown = false;
             lastMouse = null;
             WheelEvent = false;
@@ -111,9 +115,99 @@ namespace Qub3.UnityClient
             PointerLockReleased = false;
             wheelBurst.Reset();
             wheelActivity = false;
-            previousButtons = frameButtons = null; buttonsFrame = -1;
+            previousButtons = frameButtons = acceptedButtons = acceptedSource = null;
+            acceptedPad = null;
+            buttonsFrame = -1;
             // A general overlay/reset must NOT waive a pending hotplug stick/button release.
             // Poll retires padAwaitRelease only after the actual device becomes neutral.
+        }
+
+        // Snapshot only controls actually down at a disable/rebind boundary. Reset is
+        // also called on EVERY overlay frame; capture those frames, never infer a
+        // held key on the next enabled frame. ObserveActionFrame runs before host
+        // menu/mode/gear dispatch, so releases retire even before Poll.
+        static readonly string[] PhysicalCodes = PhysicalKeyCodes();
+        static string[] PhysicalKeyCodes()
+        {
+            var codes = new string[26 + 10 + 15 + 5];
+            int n = 0;
+            for (char c = 'A'; c <= 'Z'; c++) codes[n++] = "Key" + c;
+            for (char c = '0'; c <= '9'; c++) codes[n++] = "Digit" + c;
+            foreach (string code in new[] { "Space", "ControlLeft", "ControlRight",
+                "ShiftLeft", "ShiftRight", "AltLeft", "AltRight", "Enter", "Escape",
+                "Tab", "Backquote", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" })
+                codes[n++] = code;
+            for (int i = 0; i < 5; i++) codes[n++] = "Mouse" + i;
+            return codes;
+        }
+        void ObservePhysicalRelease(Keyboard k, Mouse m, Gamepad p)
+        {
+            if (k != capturedKeyboard) { releaseGate.ClearKeyboard(); capturedKeyboard = k; }
+            if (m != capturedMouse) { // Keyboard and mouse share the code set; clear only mouse codes.
+                releaseGate.ClearMouse();
+                capturedMouse = m;
+            }
+            if (p != capturedPad) { releaseGate.ClearPad(); capturedPad = p; }
+            foreach (string code in PhysicalCodes)
+                releaseGate.KeyAllowed(code, ReadKey(code, k, m));
+            var buttons = PadButtons(p);
+            for (int i = 0; i < 17; i++)
+                releaseGate.PadAllowed(i, buttons != null && i < buttons.Length && buttons[i]);
+            if (p != null)
+            {
+                var left = p.leftStick.ReadUnprocessedValue();
+                var right = p.rightStick.ReadUnprocessedValue();
+                releaseGate.StickAllowed(0, left.x);
+                releaseGate.StickAllowed(1, left.y);
+                releaseGate.StickAllowed(2, right.x);
+                releaseGate.StickAllowed(3, right.y);
+            }
+        }
+        void CapturePhysicalRelease()
+        {
+            Keyboard k = Keyboard.current;
+            Mouse m = Mouse.current;
+            Gamepad p = Gamepad.current;
+            ObservePhysicalRelease(k, m, p);
+            foreach (string code in PhysicalCodes)
+                releaseGate.CaptureKey(code, ReadKey(code, k, m));
+            releaseGate.CapturePad(PadButtons(p));
+            if (p != null)
+            {
+                var left = p.leftStick.ReadUnprocessedValue();
+                var right = p.rightStick.ReadUnprocessedValue();
+                releaseGate.CaptureStick(0, left.x);
+                releaseGate.CaptureStick(1, left.y);
+                releaseGate.CaptureStick(2, right.x);
+                releaseGate.CaptureStick(3, right.y);
+            }
+        }
+        bool FreshKeyEdge(Keyboard k, Mouse m)
+        {
+            bool knownEdge = false;
+            foreach (string code in PhysicalCodes)
+                if (ReadKey(code, k, m, true))
+                {
+                    knownEdge = true;
+                    if (releaseGate.KeyAllowed(code, ReadKey(code, k, m))) return true;
+                }
+            // An unmappable punctuation key still counts as fresh keyboard activity
+            // in the browser; it cannot become a flight/menu action through Options.
+            return !knownEdge && (k?.anyKey.wasPressedThisFrame ?? false);
+        }
+        bool[] FlightPadButtons(Gamepad p)
+        {
+            var buttons = frameButtons ?? PadButtons(p);
+            if (buttons == null) return null;
+            if (acceptedButtons != null && acceptedSource == buttons && acceptedPad == p)
+                return acceptedButtons;
+            var accepted = (bool[])buttons.Clone();
+            for (int i = 0; i < accepted.Length; i++)
+                accepted[i] &= releaseGate.PadAllowed(i, buttons[i]);
+            acceptedSource = buttons;
+            acceptedPad = p;
+            acceptedButtons = accepted;
+            return accepted;
         }
 
         // On a pad removal do NOT reset the cursor: browser pollPad clears pad activity,
@@ -139,9 +233,10 @@ namespace Qub3.UnityClient
                 PointerLockLost = ObservePointerLock(relativePointer),
             };
             Keyboard k = Keyboard.current;
+            ObservePhysicalRelease(k, Mouse.current, Gamepad.current);
             if (k != null)
             {
-                f.AnyKeyDown = k.anyKey.wasPressedThisFrame;
+                f.AnyKeyDown = FreshKeyEdge(k, Mouse.current);
                 f.Keyboard = new KeyboardFlightInput
                 {
                     W = Held("thrUp", k, Mouse.current),
@@ -172,36 +267,37 @@ namespace Qub3.UnityClient
             }
             if (p != null && !padAwaitRelease)
             {
+                var flightButtons = FlightPadButtons(p);
                 // Browser axes are raw; avoid Unity stickDeadzone BEFORE the two source stages.
                 var left = p.leftStick.ReadUnprocessedValue();
                 var right = p.rightStick.ReadUnprocessedValue();
                 f.HasPad = true;
                 f.Pad = new GamepadFlightInput
                 {
-                    LeftX = left.x,
-                    LeftY = -left.y,
-                    RightX = right.x,
-                    RightY = -right.y,
-                    South = PadHeld("up", p),
-                    East = PadHeld("down", p),
-                    West = PadHeld("brake", p),
-                    LeftShoulder = PadHeld("rollL", p),
-                    RightShoulder = PadHeld("rollR", p),
-                    LeftStickClick = PadHeld("boost", p),
+                    LeftX = releaseGate.StickAllowed(0, left.x) ? left.x : 0,
+                    LeftY = releaseGate.StickAllowed(1, left.y) ? -left.y : 0,
+                    RightX = releaseGate.StickAllowed(2, right.x) ? right.x : 0,
+                    RightY = releaseGate.StickAllowed(3, right.y) ? -right.y : 0,
+                    South = Options.PadHeld(Options.Index("up"), flightButtons),
+                    East = Options.PadHeld(Options.Index("down"), flightButtons),
+                    West = Options.PadHeld(Options.Index("brake"), flightButtons),
+                    LeftShoulder = Options.PadHeld(Options.Index("rollL"), flightButtons),
+                    RightShoulder = Options.PadHeld(Options.Index("rollR"), flightButtons),
+                    LeftStickClick = Options.PadHeld(Options.Index("boost"), flightButtons),
                 };
                 // Browser act(action) includes custom pad buttons even for digital
                 // throttle and strafe; analog stick contribution stays in f.Pad.
                 var keys = f.Keyboard;
-                keys.W |= PadHeld("thrUp", p);
-                keys.S |= PadHeld("thrDown", p);
+                keys.W |= Options.PadHeld(Options.Index("thrUp"), flightButtons);
+                keys.S |= Options.PadHeld(Options.Index("thrDown"), flightButtons);
                 keys.WPressed |= PadPressed("thrUp", p);
                 keys.SPressed |= PadPressed("thrDown", p);
-                keys.A |= PadHeld("strafeL", p);
-                keys.D |= PadHeld("strafeR", p);
+                keys.A |= Options.PadHeld(Options.Index("strafeL"), flightButtons);
+                keys.D |= Options.PadHeld(Options.Index("strafeR"), flightButtons);
                 f.Keyboard = keys;
                 // Browser PAD.active is earned by ANY reported physical button,
                 // including unbound/remapped A/B/X/LB/RB/L3; presence alone is not activity.
-                var physicalButtons = frameButtons ?? PadButtons(p);
+                var physicalButtons = flightButtons;
                 if (physicalButtons != null)
                     foreach (bool down in physicalButtons) f.AnyPadButton |= down;
             }
@@ -225,32 +321,13 @@ namespace Qub3.UnityClient
                 f.WheelEvent = wheelBurst.HasEvents || f.WheelDelta != 0;
                 f.WheelOwnership = wheelActivity;
                 f.MouseButtonDown =
-                    m.leftButton.wasPressedThisFrame
-                    || m.rightButton.wasPressedThisFrame
-                    || m.middleButton.wasPressedThisFrame
-                    || m.forwardButton.wasPressedThisFrame
-                    || m.backButton.wasPressedThisFrame;
+                    FreshKeyEdge(null, m);
                 f.MouseMoved = ObservePointer(m, pos.x, pos.y, delta.x, delta.y);
             }
             else
             {
                 lastMouse = null;
                 mousePositionKnown = false;
-            }
-            if (awaitRelease)
-            {
-                bool held = (k?.anyKey.isPressed ?? false);
-                if (m != null) held |= m.leftButton.isPressed || m.rightButton.isPressed || m.middleButton.isPressed || m.backButton.isPressed || m.forwardButton.isPressed;
-                var padButtons = PadButtons(p);
-                if (padButtons != null) foreach (bool b in padButtons) held |= b;
-                bool released = !held;
-                // One neutral frame after physical release. Never forward a retained
-                // binding from the overlay/capture generation to flight.
-                f.Overlay = true;
-                var neutral = Step(f);
-                if (released) awaitRelease = false;
-                PointerLockReleased = f.PointerLockLost;
-                return neutral;
             }
             var axes = Step(f);
             PointerLockReleased = f.PointerLockLost;
@@ -306,11 +383,11 @@ namespace Qub3.UnityClient
         public bool Pressed(string action, Keyboard k, Mouse m) => KeyAction(action, k, m, true);
         bool KeyAction(string action, Keyboard keyboard, Mouse mouse, bool edge)
         {
-            if (awaitRelease) return false;
             int i = Options.Index(action);
             if (i < 0) return false;
             string code = Options.Key(i);
-            return code.Length > 0 && ReadKey(code, keyboard, mouse, edge);
+            return code.Length > 0 && releaseGate.KeyAllowed(code, ReadKey(code, keyboard, mouse))
+                && ReadKey(code, keyboard, mouse, edge);
         }
         public static bool[] PadButtons(Gamepad p)
         {
@@ -324,21 +401,32 @@ namespace Qub3.UnityClient
         }
         bool[] previousButtons;
         bool[] frameButtons;
+        bool[] acceptedButtons, acceptedSource;
+        Gamepad acceptedPad;
         int buttonsFrame = -1;
         // New/current physical devices are neutral until all held buttons/sticks
         // release; no inferred controller label is treated as input evidence.
-        public void PadChanged() { padAwaitRelease = true; }
+        public void PadChanged() {
+            padAwaitRelease = true;
+            releaseGate.ClearPad();
+            capturedPad = Gamepad.current;
+            acceptedButtons = acceptedSource = null;
+            acceptedPad = null;
+        }
         public void ObserveActionFrame(Gamepad pad, int frame)
         {
             if (buttonsFrame == frame) return;
+            ObservePhysicalRelease(Keyboard.current, Mouse.current, pad);
             previousButtons = frameButtons;
             frameButtons = PadButtons(pad);
+            acceptedButtons = acceptedSource = null;
+            acceptedPad = null;
             Options.UpdatePadButtons(frameButtons);
             buttonsFrame = frame;
         }
-        public bool PadHeld(string action, Gamepad p) => !awaitRelease && !padAwaitRelease && Options.PadHeld(Options.Index(action), p == null ? null : frameButtons ?? PadButtons(p));
+        public bool PadHeld(string action, Gamepad p) => !padAwaitRelease && Options.PadHeld(Options.Index(action), p == null ? null : FlightPadButtons(p));
         public bool PadPressed(string action, Gamepad p) =>
-            !awaitRelease && !padAwaitRelease && p != null && Options.PadHeld(Options.Index(action), frameButtons) &&
+            !padAwaitRelease && p != null && Options.PadHeld(Options.Index(action), FlightPadButtons(p)) &&
             !Options.PadHeld(Options.Index(action), previousButtons);
 
         // Track an already-held native lock; we never acquire one. A formerly
