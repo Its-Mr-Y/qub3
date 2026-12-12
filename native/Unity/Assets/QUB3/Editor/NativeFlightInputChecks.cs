@@ -21,6 +21,8 @@ namespace Qub3.UnityClient.Editor
         public static void Run()
         {
             Gamepad original = Gamepad.current;
+            Keyboard originalKeyboard = Keyboard.current,
+                keyboard = null;
             Mouse originalMouse = Mouse.current,
                 mouse = null;
             bool originalMerging = InputSystem.settings.disableRedundantEventsMerging;
@@ -29,6 +31,8 @@ namespace Qub3.UnityClient.Editor
             try
             {
                 host.Attach();
+                keyboard = InputSystem.AddDevice<Keyboard>("QUB3FlightEditorKeyboard");
+                keyboard.MakeCurrent();
                 pad = InputSystem.AddDevice<Gamepad>("QUB3FlightEditorCheck");
                 pad.MakeCurrent();
                 void State(float lx, float ly, float rx, float ry)
@@ -44,6 +48,15 @@ namespace Qub3.UnityClient.Editor
                     InputSystem.Update();
                     pad.MakeCurrent();
                 }
+                void ResetAndRelease()
+                {
+                    host.Reset();
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    State(0, 0, 0, 0);
+                    var neutral = host.Poll(true, false, true, 1280, 720);
+                    Near(neutral.CursorX, 0, "overlay release frame cursor remains neutral");
+                    Near(neutral.PadThrottleY, 0, "overlay release frame throttle remains neutral");
+                }
                 State(.5f, .25f, .5f, .25f);
                 var raw = pad.rightStick.ReadUnprocessedValue();
                 var processed = pad.rightStick.ReadValue();
@@ -58,16 +71,49 @@ namespace Qub3.UnityClient.Editor
                 Near(cmd.Pitch, .13359820347019702, "browser raw stick pitch, Unity Y inverted");
                 Near(cmd.Strafe, .2985579461433701, "browser raw left stick X");
                 Near(cmd.PadThrottleY, -.14927897307168506, "browser raw left stick Y");
-                host.Reset();
+                ResetAndRelease();
                 State(0, 0, .12f, 0);
                 cmd = host.Poll(true, false, true, 1280, 720);
                 Near(cmd.Yaw, 0, "subdeadzone yaw");
                 Near(cmd.CursorX, 0, "subdeadzone cursor");
-                host.Reset();
+                ResetAndRelease();
                 State(0, 0, .2f, 0);
                 cmd = host.Poll(true, false, true, 1280, 720);
                 Near(cmd.Yaw, 0, "second cursor .05 radial deadzone");
                 Near(cmd.CursorX, .014266801472725474, "pre-second-deadzone cursor");
+                ResetAndRelease();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                InputSystem.Update();
+                host.Reset();
+                cmd = host.Poll(true, false, true, 1280, 720);
+                if (cmd.ThrottleUp)
+                    throw new InvalidOperationException("Held W leaked across overlay reset");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                InputSystem.Update();
+                cmd = host.Poll(true, false, true, 1280, 720);
+                if (cmd.ThrottleUp)
+                    throw new InvalidOperationException("Release frame must stay neutral");
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                InputSystem.Update();
+                cmd = host.Poll(true, false, true, 1280, 720);
+                if (!cmd.ThrottleUp)
+                    throw new InvalidOperationException("Fresh W edge after release was lost");
+                ResetAndRelease();
+                host.PadChanged();
+                State(0, .7f, 0, 0);
+                cmd = host.Poll(true, false, true, 1280, 720);
+                Near(cmd.PadThrottleY, 0, "hotplug held stick refused");
+                host.Reset();
+                host.Poll(true, false, true, 1280, 720); // Overlay release must not clear pending pad guard.
+                cmd = host.Poll(true, false, true, 1280, 720);
+                Near(cmd.PadThrottleY, 0, "overlay reset cannot waive hotplug release");
+                State(0, 0, 0, 0);
+                host.Poll(true, false, true, 1280, 720);
+                State(0, .7f, 0, 0);
+                cmd = host.Poll(true, false, true, 1280, 720);
+                if (Math.Abs(cmd.PadThrottleY) < .1)
+                    throw new InvalidOperationException("Fresh pad stick after release lost");
+                ResetAndRelease();
                 mouse = InputSystem.AddDevice<Mouse>("QUB3FlightEditorWheel");
                 mouse.MakeCurrent();
                 void Scroll(int count, float sign)
@@ -80,7 +126,7 @@ namespace Qub3.UnityClient.Editor
                 }
                 // Deliberate old-runtime negative control: coalescing happens BEFORE onEvent.
                 InputSystem.settings.disableRedundantEventsMerging = false;
-                host.Reset();
+                ResetAndRelease();
                 Scroll(10, 120);
                 InputSystem.Update();
                 host.Poll(true, false, true, 1280, 720);
@@ -92,7 +138,7 @@ namespace Qub3.UnityClient.Editor
                     "old merged ten-event control really loses nine steps"
                 );
                 InputSystem.settings.disableRedundantEventsMerging = true;
-                host.Reset();
+                ResetAndRelease();
                 Scroll(10, 120);
                 InputSystem.Update();
                 host.Poll(true, false, true, 1280, 720);
@@ -111,7 +157,7 @@ namespace Qub3.UnityClient.Editor
                 );
                 // Regression control: the 65th
                 // opposite-sign event after 64 saturated steps must survive.
-                host.Reset();
+                ResetAndRelease();
                 Scroll(64, 120);
                 Scroll(1, -120);
                 InputSystem.Update();
@@ -119,7 +165,7 @@ namespace Qub3.UnityClient.Editor
                 var highBoundary = new ThrottleInput(1);
                 host.ApplyWheels(highBoundary);
                 Near(highBoundary.Throttle, .9, "65th down event after high clamp");
-                host.Reset();
+                ResetAndRelease();
                 Scroll(64, -120);
                 Scroll(1, 120);
                 InputSystem.Update();
@@ -131,6 +177,10 @@ namespace Qub3.UnityClient.Editor
             finally
             {
                 host.Detach();
+                if (keyboard != null && keyboard.added)
+                    InputSystem.RemoveDevice(keyboard);
+                if (originalKeyboard != null && originalKeyboard.added)
+                    originalKeyboard.MakeCurrent();
                 if (mouse != null && mouse.added)
                     InputSystem.RemoveDevice(mouse);
                 if (originalMouse != null && originalMouse.added)
@@ -146,7 +196,7 @@ namespace Qub3.UnityClient.Editor
                     "Input merging policy not restored after owned checks"
                 );
             Debug.Log(
-                "PASS NativeFlightInputChecks: actual raw/processed axes, old merged-wheel negative control, ordered wheel events and policy teardown"
+                "PASS NativeFlightInputChecks: actual raw/processed axes, old merged-wheel negative control, ordered wheel events, overlay/hotplug release and policy teardown"
             );
         }
     }

@@ -112,7 +112,8 @@ namespace Qub3.UnityClient
             wheelBurst.Reset();
             wheelActivity = false;
             previousButtons = frameButtons = null; buttonsFrame = -1;
-            padAwaitRelease = false;
+            // A general overlay/reset must NOT waive a pending hotplug stick/button release.
+            // Poll retires padAwaitRelease only after the actual device becomes neutral.
         }
 
         // On a pad removal do NOT reset the cursor: browser pollPad clears pad activity,
