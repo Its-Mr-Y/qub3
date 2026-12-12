@@ -97,7 +97,14 @@ namespace Qub3.UnityClient
 
         public void Build(string sector) => SetSector(sector);
 
-        public void SetSector(string sector)
+        public void SetSector(string sector) => SetSourceLook(sector, false);
+
+        // Browser _partA.js sectorLook(null) uses the Hub *panorama* and
+        // rotating star map, but its own warm fallback fog/sun/intensity.
+        // This does not admit "arena" as a sector or change sector lighting.
+        public void SetArena() => SetSourceLook("hub", true);
+
+        void SetSourceLook(string sector, bool arena)
         {
             // Validate/load everything first. A failed request leaves the old sky intact.
             var look = Look(sector);
@@ -113,6 +120,12 @@ namespace Qub3.UnityClient
                 throw new InvalidOperationException("Missing original panorama, stars or sky shader: " + sector);
             Color fog = SourceColor((string)look["fog"]), sun = SourceColor((string)look["sun"]);
             float intensity = (float?)look["sunIntensity"] ?? float.NaN;
+            if (arena)
+            {
+                fog = SourceColor("0a0e1c");
+                sun = SourceColor("ffe4c4");
+                intensity = 1.15f;
+            }
             if (float.IsNaN(intensity) || float.IsInfinity(intensity) || intensity <= 0)
                 throw new InvalidOperationException("Invalid source sun intensity: " + sector);
 
@@ -140,7 +153,7 @@ namespace Qub3.UnityClient
             sunlight.color = sun;
             // Match Three's real light. OriginalVertexLit separately cancels PI in its BRDF.
             sunlight.intensity = intensity * Mathf.PI;
-            Sector = sector;
+            Sector = arena ? "arena" : sector;
             var oldDesired = desired;
             desired = new Globals
             {

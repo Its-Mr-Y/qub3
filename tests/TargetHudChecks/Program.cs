@@ -172,6 +172,16 @@ static class Program
             ship.HudLimitsKnown,out double shFill,out double hpFill)
             && Math.Abs(shFill-312/453.5)<1e-10 && Math.Abs(hpFill-640/777.25)<1e-10,
             "actual Game accepted fractional maxima drive browser bar ratios");
+        var highCarry=Row(9,new JValue(640),new JValue(312),true);
+        highCarry[21]=175;
+        Pump(Snapshot(highCarry,200008),1.61);
+        Need(ship.HudCarryValue==175,"actual accepted row21 credits enable current carry cue");
+        var unknownCarry=Row(9,new JValue(640),new JValue(312),true);
+        unknownCarry[21]="175";
+        Pump(Snapshot(unknownCarry,200010),1.62);
+        Need(!ship.HudCarryValue.HasValue,"numeric-looking row21 is not accepted carry");
+        Pump(Snapshot(Row(9,new JValue(640),new JValue(312)),200012),1.63);
+        Need(!ship.HudCarryValue.HasValue,"missing row21 does not reuse old accepted cargo value");
         var malformedShield=Row(9,new JValue(631),new JValue("309"),true);
         Pump(Snapshot(malformedShield,200030),1.7);
         Need(ship.HudHp==631 && !ship.HudShield.HasValue && !TargetHudGeometry.TryBars(
@@ -183,6 +193,7 @@ static class Program
             "same-spawn prior accepted maxima remain known after row22 omitted");
         Pump(new JObject { ["t"]="e",
             ["e"]=new JArray { new JArray("sp",9,0,0,0,0,0,0,0,2) } },1.9);
+        Need(!ship.HudCarryValue.HasValue,"spawn invalidates old carry label");
         Need(ship.ScopeSpawn==2 && !ship.HudHp.HasValue && !ship.HudShield.HasValue && !ship.HudLimitsKnown,
             "real remote spawn invalidates prior health, shield and fitted maxima");
         Pump(Snapshot(Row(9,new JValue(611),new JValue(277)),200120),2.0);

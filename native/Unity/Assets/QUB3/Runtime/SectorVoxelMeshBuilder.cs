@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Qub3.Native;
 
 namespace Qub3.UnityClient
 {
@@ -56,10 +57,13 @@ namespace Qub3.UnityClient
 
         /// <summary>Exact fine asteroid quads. Removed values are original cell ordinals.</summary>
         public static IReadOnlyList<MeshPart> Build(
-            IReadOnlyList<int> cells, int tint, float size = 1.5f, IReadOnlyCollection<int> removed = null)
+            IReadOnlyList<int> cells, int tint, float size = 1.5f, IReadOnlyCollection<int> removed = null, bool arena = false)
         {
             var gone = Snapshot(removed);
             var occupied = Validate(cells, tint, size, gone);
+            if (arena)
+                for (int i = 3; i < cells.Count; i += 4)
+                    if (cells[i] != 0) throw new ArgumentException("Original arena cover has no ore");
             var live = new List<Cell>(cells.Count / 4);
             for (int i = 0; i < cells.Count / 4; i++)
             {
@@ -69,7 +73,7 @@ namespace Qub3.UnityClient
                 else
                     live.Add(new Cell { Position = p, Ore = cells[i * 4 + 3] });
             }
-            return Generate(live, occupied, tint, size, 0);
+            return Generate(live, occupied, tint, size, 0, arena);
         }
 
         /// <summary>
@@ -165,7 +169,7 @@ namespace Qub3.UnityClient
             return occupied;
         }
 
-        static Color CellColor(Cell cell, int tint)
+        static Color CellColor(Cell cell, int tint, bool arena)
         {
             if (cell.Ore != 0)
                 return new Color((float)OreColors[cell.Ore, 0], (float)OreColors[cell.Ore, 1], (float)OreColors[cell.Ore, 2], 1);
@@ -176,12 +180,19 @@ namespace Qub3.UnityClient
                 hash = (uint)((p.x * 73856093) ^ (p.y * 19349663) ^ (p.z * 83492791));
             }
             // Source arithmetic is double until Float32BufferAttribute conversion.
+            if (arena)
+            {
+                // _partA.js buildRocks: TINT, j=.8+(hsh%9)*.045,
+                // dk=.72 only when hsh(x+3,y-5,z)%23==0.
+                var color = ArenaPresentation.RockColor(tint, p.x, p.y, p.z);
+                return new Color((float)color.Item1, (float)color.Item2, (float)color.Item3, 1);
+            }
             double noise = .78 + (hash % 9) * .05;
             return new Color((float)(BaseColors[tint, 0] * noise), (float)(BaseColors[tint, 1] * noise), (float)(BaseColors[tint, 2] * noise), 1);
         }
 
         static IReadOnlyList<MeshPart> Generate(
-            List<Cell> cells, HashSet<int> occupied, int tint, double size, double offset)
+            List<Cell> cells, HashSet<int> occupied, int tint, double size, double offset, bool arena = false)
         {
             var result = new List<MeshPart>();
             var body = new Buffer(false, result);
@@ -190,7 +201,7 @@ namespace Qub3.UnityClient
             {
                 foreach (var cell in cells)
                 {
-                    Color color = CellColor(cell, tint);
+                    Color color = CellColor(cell, tint, arena);
                     var target = cell.Ore == 0 ? body : glow;
                     foreach (var n in Normals)
                     {

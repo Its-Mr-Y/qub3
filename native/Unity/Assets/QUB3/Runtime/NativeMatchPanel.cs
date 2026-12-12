@@ -19,9 +19,12 @@ namespace Qub3.UnityClient
             {
                 var r = state.Finished;
                 GUILayout.Label((r.Outcome == 1 ? "VICTORY" : r.Outcome == 0 ? "DEFEAT" : "DRAW")
-                    + (r.Forfeit ? " · FORFEIT" : "") + " · " + r.Mode.ToUpperInvariant());
-                GUILayout.Label(r.Practice ? (r.Mode == "duel" ? "Hub duel" : r.Skirmish ? "Unranked skirmish" : "Practice")
-                    + " · no rating change" : "Accepted rating " + r.Rating + " (" + (r.Delta >= 0 ? "+" : "") + r.Delta + ")");
+                    + (r.Forfeit ? " · FORFEIT" : "") + " · " + ArenaPresentation.ModeName(r.Mode));
+                GUILayout.Label(r.Practice ? (r.Trial != null ? "Ship trial" : r.Mode == "duel" ? "Hub duel" : r.Skirmish ? "Unranked skirmish" : "Practice")
+                    + " · no rating change" : "Accepted rating " + r.Rating + " (" + (r.Delta >= 0 ? "+" : "") + r.Delta + ") · "
+                    + (r.Rating - (long)r.Delta >= 0 && r.Rating - (long)r.Delta <= int.MaxValue
+                        && ArenaPresentation.Tier((int)(r.Rating - (long)r.Delta)) != ArenaPresentation.Tier(r.Rating)
+                        ? (r.Delta > 0 ? "Promoted to " : "Dropped to ") : "") + ArenaPresentation.Tier(r.Rating));
                 GUILayout.Label("+" + r.Credits + " credits · " + r.TotalCredits + " total");
                 foreach (int team in new[] { r.Team, 1 - r.Team })
                 {
@@ -29,15 +32,19 @@ namespace Qub3.UnityClient
                     foreach (var row in r.Rows.Where(row => row.Team == team).OrderByDescending(row => row.Kills))
                         GUILayout.Label((row.Own ? "> " : "") + row.Name + (row.Human ? " · pilot" : " · AI")
                             + "  K " + row.Kills + "  A " + row.Assists + "  D " + row.Deaths
-                            + (r.Mode == "dom" ? "  Caps " + row.Captures : "") + "  Dmg " + row.Damage);
+                            + (r.Mode == "dom" ? "  Caps " + row.Captures : "") + "  Dmg "
+                            + (Math.Floor(row.Damage / 100.0 + .5) / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "k");
                 }
                 GUILayout.Label("Return to Hub via reconnect; no replay or rating is inferred.");
                 return;
             }
             if (state.InMatch)
             {
-                GUILayout.Label(state.Mode.ToUpperInvariant() + " · " + state.Score0 + "–" + state.Score1
-                    + " · " + state.Seconds + "s · countdown " + state.Countdown);
+                GUILayout.Label(ArenaPresentation.ModeName(state.Mode) + " · "
+                    + (state.Team == 0 ? state.Score0 : state.Score1) + "–"
+                    + (state.Team == 0 ? state.Score1 : state.Score0) + " · "
+                    + (state.SecondsKnown ? ArenaPresentation.Timer(state.Seconds) : "time unknown")
+                    + " · countdown " + state.Countdown);
                 GUILayout.Label("Leaving concedes ranked matches and duels. The server determines the result.");
                 if (state.Leaving) GUILayout.Label("Awaiting server leave / forfeit result…");
                 else if (GUILayout.Button("LEAVE MATCH / CONCEDE")) game.MatchControl("leave");

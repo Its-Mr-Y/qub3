@@ -21,6 +21,7 @@ namespace Qub3.UnityClient
         readonly Dictionary<int, RemoteShip> boundActors = new Dictionary<int, RemoteShip>();
         readonly Dictionary<int, int> combatAudioDrawSpawns = new Dictionary<int, int>();
         SectorSky sky;
+        ArenaBeaconView beaconView;
         SectorClouds cloudView;
         SectorGateVisual gateView;
         SourceRaceView raceView;
@@ -118,6 +119,8 @@ namespace Qub3.UnityClient
             gateView = null;
             raceView?.Dispose();
             raceView = null;
+            beaconView?.Dispose();
+            beaconView = null;
             combatView?.Dispose();
             combatView = null;
             shipShield?.Dispose();
@@ -185,11 +188,13 @@ namespace Qub3.UnityClient
                     hubMotion = Array.Empty<Transform>();
                 if (arena)
                 {
+                    if (sectorName == "dom") beaconView = new ArenaBeaconView(root.transform);
                     var ring = ArenaRingVisual.Build(root.transform);
                     fixedBodies.Add(ring.transform, new V3());
                 }
-                // Source arena browser falls back to Hub panorama.
-                sky.SetSector(arena ? "hub" : sectorName);
+                // Browser sectorLook(null): Hub panorama and stars, warm arena lighting.
+                if (arena) sky.SetArena();
+                else sky.SetSector(sectorName);
                 foreach (var body in world.Bodies)
                 {
                     if (body.Kind != "voxels" || body.SourceKind == "asteroid")
@@ -329,6 +334,7 @@ namespace Qub3.UnityClient
             sectorView?.Tick(p);
             if (game.RaceSupported && ReferenceEquals(game.World.RaceCourse, game.Race.Track))
                 raceView?.Tick(game.Race, now);
+            beaconView?.Tick(game, Position(new V3(OriginX, OriginY, OriginZ)), FlightCamera, Time.unscaledDeltaTime);
             // Browser RAF dt, distinct from remote extrapolation and host fixed-step input.
             double shipFxFrameSeconds = ShipFxRules.BrowserFrameSeconds(Time.unscaledDeltaTime);
             shipFx?.BeginFrame(shipFxFrameSeconds);

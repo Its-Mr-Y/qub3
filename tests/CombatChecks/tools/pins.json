@@ -5,7 +5,7 @@
   "native/Unity/Assets/QUB3/Core/CombatImpactSound.cs": "e0179791754bc41a1ad8eec4cfd14ec9ec8befaec4a2f1f3d61cf17e17bf04d2",
   "native/Unity/Assets/QUB3/Core/CombatPresentation.cs": "c1a91627b25d1c58f5123b26c9e4823d248b8bfe44b3c255a6143a05c34508af",
   "native/Unity/Assets/QUB3/Core/CombatSfxDsp.cs": "46010a96323bec0b58c7e2224e6414d4918073f679fd0a654e109c507916d74d",
-  "native/Unity/Assets/QUB3/Core/CompetitiveMatchState.cs": "807beec969390f47ac460e4472f1f5e7d80f093f5bca870743031670257b96b9",
+  "native/Unity/Assets/QUB3/Core/CompetitiveMatchState.cs": "f5ffc700ad93530883b76efeb022586d7a59afe80f58ee62297d8f13047201e8",
   "native/Unity/Assets/QUB3/Core/ControllerCommandMap.cs": "178b874b293b31380ff407c61bf5b24eefe42a8cb6f6e9dcec302345fe578b46",
   "native/Unity/Assets/QUB3/Core/DeathPresentation.cs": "d0bd2fb62d985e339130f2e140a50e6aabe7da91c20e236aefd411ace13ed06e",
   "native/Unity/Assets/QUB3/Core/FireInput.cs": "cf419951fbeb758115203b8fef788ec5bdc47f9c3b56e5a4ef7bd76952aa0f4b",
@@ -17,7 +17,7 @@
   "native/Unity/Assets/QUB3/Core/Flight.cs": "de93976a4a88e674d829089de0721a66658c4cf470a2b2bd8ec23e9c12217057",
   "native/Unity/Assets/QUB3/Core/FlightHudGeometry.cs": "e002fa9b9718d8fb7c2ba9c5deadd46893a0620842d02cd8d67050af0b62f411",
   "native/Unity/Assets/QUB3/Core/FlightSkillState.cs": "db14b4a8f7060c6c4b5cf60be3b550fc6bad6116f9971a6c27f47017be85ae29",
-  "native/Unity/Assets/QUB3/Core/Game.cs": "80e9221b51800e5e363399aea233326e7215f4738fd919bf88452f9f7e38c397",
+  "native/Unity/Assets/QUB3/Core/Game.cs": "0d8e3a4fc95bf90569bb0ffeb21638387cc5dd5545f80a0c05a58cb69fcd7913",
   "native/Unity/Assets/QUB3/Core/HookedCreature.cs": "f5ed7cedffd5308d944344e255cebfb04ecf2ad28e11c6111b86ee1a977bb4ff",
   "native/Unity/Assets/QUB3/Core/HookedCreatureCatalog.cs": "413b04248847314ef2be376c96be00aed06992c24d3c62a038fc6db2c7c8e203",
   "native/Unity/Assets/QUB3/Core/HookedCreatureUnityPose.cs": "010f821b03b31fb2ec2115a78ba70796987a00ef226aefd8bd7cd214ce6c3f6f",
@@ -68,7 +68,7 @@
   "native/Unity/Assets/QUB3/Runtime/CockpitReadoutModel.cs": "6a10c18a3a8de14acbd9f24c798b78a878baf69603e8899d77ca98c39b523697",
   "native/Unity/Assets/QUB3/Runtime/CombatView.cs": "a0501c056236649aee705f4368e7564bcb7030739e60c510d52cbd6005709662",
   "native/Unity/Assets/QUB3/Runtime/Resources/CombatAdditive.shader": "9369b64c401b3cca8897ac07cf461123d2f54f2a8c584f9c76cbe634ed20fddb",
-  "native/Unity/Assets/QUB3/Runtime/WorldView.cs": "dc5e2a711b3a47900d9c3ff4e16567f7691c0b477c77df0ed3cef12c87fd896c",
+  "native/Unity/Assets/QUB3/Runtime/WorldView.cs": "b56c5070f0ae92130e6e5a098f87a248a5365f81a2efe8c74c7a1c163981e3f7",
   "public/_partA.js": "cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece",
   "public/_partB.js": "dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31",
   "shared.js": "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa",
@@ -88,5 +88,6 @@
   "native/Unity/Assets/QUB3/Core/SourceRace.cs": "d97cd4f4052811ef230b60773fae890d906a4b0cffeee458e6a69811d8da42d7",
   "native/Unity/Assets/QUB3/Core/NativeMiningApproachPlanner.cs": "9070bfcca270a453ad2c77877799f3465afe8ff392d38801ccb04c6fc956aab6",
   "native/Unity/Assets/QUB3/Core/ShipLiveryCoordinates.cs": "6c29697bcae72462202f2e3f74803514840d21db692405fa5f73e357243aa328",
-  "native/Unity/Assets/QUB3/Core/ShipShieldPulse.cs": "65d03cb35943013e5051cf29e726fdefb299322f6bb334728d94c55775512b39"
+  "native/Unity/Assets/QUB3/Core/ShipShieldPulse.cs": "65d03cb35943013e5051cf29e726fdefb299322f6bb334728d94c55775512b39",
+  "native/Unity/Assets/QUB3/Core/ArenaPresentation.cs": "4223f941b6cbce648141fa1aad03de7cce3e00536039b8d8ebd5b2873cb04eb6"
 }

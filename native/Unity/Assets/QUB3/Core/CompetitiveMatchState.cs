@@ -32,6 +32,7 @@ namespace Qub3.Native
             public readonly double Outcome;
             public readonly int Delta, Credits, Rating, TotalCredits, Team, Score0, Score1;
             public readonly bool Practice, Skirmish, Forfeit;
+            public readonly string Trial;
             public readonly IReadOnlyList<Row> Rows;
             internal Result(JObject m, string mode, int you, int team)
             {
@@ -45,6 +46,7 @@ namespace Qub3.Native
                 Delta = Signed(m["d"]); Credits = Number(m["cr"]);
                 Practice = RequiredBoolean(m["practice"]); Skirmish = RequiredBoolean(m["skirmish"]);
                 Forfeit = RequiredBoolean(m["forfeit"]);
+                Trial = m["trial"] == null || m["trial"].Type == JTokenType.Null ? null : Text(m["trial"]);
                 var sc = Scores(m["sc"]); Score0 = sc[0]; Score1 = sc[1];
                 var prof = m["prof"] as JObject ?? throw new FormatException("Match profile");
                 Rating = Number(mode == "solo" ? prof["solo"]?["rating"] : prof["rating"]);
@@ -60,6 +62,36 @@ namespace Qub3.Native
                 if (!own) throw new FormatException("Missing own result row");
                 Rows = resultRows.AsReadOnly();
             }
+        }
+        // Source _partB.js updBeacons/hudDOM: server bc() triples only. No local
+        // capture, score or owner is computed from ship positions.
+        public sealed class Beacon
+        {
+            public readonly int Owner, State;
+            public readonly double Progress;
+            internal Beacon(JArray row)
+            {
+                if (row == null || row.Count != 3) throw new FormatException("Beacon triple");
+                Owner = Signed(row[0]);
+                if (Owner < -1 || Owner > 1) throw new FormatException("Beacon owner");
+                if (row[1]?.Type != JTokenType.Float && row[1]?.Type != JTokenType.Integer)
+                    throw new FormatException("Beacon progress type");
+                Progress = (double)row[1];
+                if (double.IsNaN(Progress) || double.IsInfinity(Progress) || Progress < -1 || Progress > 1)
+                    throw new FormatException("Beacon progress");
+                State = Number(row[2]);
+                if (State > 2) throw new FormatException("Beacon state");
+            }
+        }
+        static IReadOnlyList<Beacon> ParseBeacons(JToken token, string mode)
+        {
+            if (token == null) return null; // Absent is unknown, never neutral.
+            if (!(token is JArray list) || list.Count != (mode == "dom" ? 3 : 0))
+                throw new FormatException("Beacon count");
+            var parsed = new List<Beacon>(list.Count);
+            foreach (var item in list)
+                parsed.Add(new Beacon(item as JArray));
+            return parsed.AsReadOnly();
         }
         public sealed class Offer
         {
@@ -86,7 +118,13 @@ namespace Qub3.Native
         public int Score0 { get; private set; }
         public int Score1 { get; private set; }
         public int Seconds { get; private set; }
+        public bool SecondsKnown { get; private set; }
         public int Countdown { get; private set; }
+        public int? Goal { get; private set; }
+        public bool? Practice { get; private set; }
+        public bool? Skirmish { get; private set; }
+        public string Trial { get; private set; }
+        public IReadOnlyList<Beacon> Beacons { get; private set; }
         public Offer Challenge { get; private set; }
         public Result Finished { get; private set; }
         public bool Leaving { get; private set; }
@@ -97,6 +135,7 @@ namespace Qub3.Native
             Generation = generation; Epoch = 0; Mid = -1; Mode = QueueMode = null;
             Queued = false; Challenge = null; Finished = null; Leaving = false;
             QueueCount = Score0 = Score1 = Seconds = Countdown = 0; QueueSeconds = null;
+            Goal = null; Practice = Skirmish = null; Trial = null; Beacons = null; SecondsKnown = false;
         }
         public void Begin(JObject match, int generation, long epoch, int mid, int you)
         {
@@ -110,9 +149,18 @@ namespace Qub3.Native
                     team = Number(ship["team"]);
                 }
             if (!team.HasValue || team < 0 || team > 1) throw new FormatException("Own match team");
+            var beacons = ParseBeacons(match["bc"], mode);
+            int? goal = match["goal"] == null ? (int?)null : Number(match["goal"]);
+            bool? practice = match["practice"] == null ? (bool?)null : RequiredBoolean(match["practice"]);
+            bool? skirmish = match["skirmish"] == null ? (bool?)null : RequiredBoolean(match["skirmish"]);
+            string trial = match["trial"]?.Type == JTokenType.Null ? null
+                : match["trial"] == null ? null : Text(match["trial"]);
+            int? startSeconds = match["time"] == null ? (int?)null : Number(match["time"]);
             var scores = Scores(match["sc"]);
+            int countdown = CountdownSeconds(match["cd"]);
             Generation = generation; Epoch = epoch; Mid = mid; You = you; Team = team.Value; Mode = mode;
-            Score0 = scores[0]; Score1 = scores[1]; Countdown = CountdownSeconds(match["cd"]);
+            Score0 = scores[0]; Score1 = scores[1]; Countdown = countdown;
+            Seconds = startSeconds ?? 0; SecondsKnown = startSeconds.HasValue; Goal = goal; Practice = practice; Skirmish = skirmish; Trial = trial; Beacons = beacons;
             Queued = false; QueueMode = null; QueueSeconds = null; Challenge = null; Finished = null; Leaving = false;
         }
         public bool Current(int generation, long epoch, int mid) =>
@@ -123,13 +171,15 @@ namespace Qub3.Native
             var score = Scores(m["sc"]);
             int seconds = Number(m["tm"]);
             int countdown = CountdownSeconds(m["cd"]);
+            var beacons = ParseBeacons(m["bc"], Mode);
             Score0 = score[0]; Score1 = score[1]; Seconds = seconds; Countdown = countdown;
+            SecondsKnown = true; Beacons = beacons; // Missing does not reuse a stale objective.
         }
         public bool End(JObject m, int generation, long epoch)
         {
             if (!Current(generation, epoch, Number(m["mid"]))) return false;
             var result = new Result(m, Mode, You, Team);
-            Finished = result; Mid = -1; Challenge = null; Queued = false; Leaving = false;
+            Finished = result; Mid = -1; Challenge = null; Queued = false; Leaving = false; Beacons = null; SecondsKnown = false;
             return true;
         }
         public void Lobby(JObject m)
@@ -152,7 +202,7 @@ namespace Qub3.Native
             Challenge = new Offer(m["offer"] as JObject ?? throw new FormatException("Challenge"));
         }
         public void RequestLeave() { if (InMatch) Leaving = true; }
-        public void Abandon() { Mid = -1; Mode = null; Challenge = null; Queued = false; Finished = null; Leaving = false; }
+        public void Abandon() { Mid = -1; Mode = null; Challenge = null; Queued = false; Finished = null; Leaving = false; Beacons = null; Goal = null; Practice = Skirmish = null; Trial = null; SecondsKnown = false; }
         static int CountdownSeconds(JToken token)
         {
             if (token == null || (token.Type != JTokenType.Float && token.Type != JTokenType.Integer))

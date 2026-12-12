@@ -37,6 +37,7 @@ namespace Qub3.Native
         public int Hp = -1; // Unknown until an authoritative snapshot; no invented initial damage.
         // Drawing-only typed latest-row facts; never derive shield or max from HP/damage history.
         public int? HudHp, HudShield;
+        public int? HudCarryValue; // Original row[21], typed current snapshot only; never infer cargo inventory.
         public bool HudLimitsKnown;
         public bool? Human; // Exact info.human boolean, not a name/NPC guess.
         public double HpMax, ShieldMax; // Exact server maxima, including fractional fit/pirate multipliers.
@@ -828,6 +829,10 @@ namespace Qub3.Native
                             // Only the exact latest typed snapshot can drive target bars.
                             stats.HudHp = TypedHudHealth(row[11]);
                             stats.HudShield = TypedHudHealth(row[12]);
+                            // Node snap() row[21] is rounded carryValue or explicit zero.
+                            // Missing/malformed and negative values are unknown, not zero.
+                            int? carry = row.Count > 21 ? TypedHudHealth(row[21]) : null;
+                            stats.HudCarryValue = carry >= 0 ? carry : null;
                         }
                         if (id2 == You)
                         {
@@ -912,7 +917,7 @@ namespace Qub3.Native
                         if ((string)e[0] == "sp" && Ships.TryGetValue((int)e[1], out var respawned))
                         {
                             respawned.Hp = -1;
-                            respawned.HudHp = respawned.HudShield = null;
+                            respawned.HudHp = respawned.HudShield = respawned.HudCarryValue = null;
                             respawned.HudLimitsKnown = false; // Wait for this spawn's own row22.
                             InvalidateRemoteMotion(respawned);
                             // This event is the only remote spawn identity supplied by the wire.
@@ -959,7 +964,7 @@ namespace Qub3.Native
                             updated.Mount = e.Count > 4 ? e[4] as JObject : null;
                             updated.Hull = (string)e[2]["hull"];
                             updated.Hp = -1;
-                            updated.HudHp = updated.HudShield = null;
+                            updated.HudHp = updated.HudShield = updated.HudCarryValue = null;
                             updated.HudLimitsKnown = false;
                             updated.HpMax = updated.ShieldMax = updated.AppearanceHpMax = 0;
                             if (e.Count > 5) ReadShipLimits(updated, e[5]);

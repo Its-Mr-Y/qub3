@@ -21,6 +21,7 @@ namespace Qub3.UnityClient
 
         readonly List<Rock> rocks = new List<Rock>();
         readonly float voxelSize;
+        readonly bool arena;
         int nextRock;
         V3 origin;
         public bool InitialReady => nextRock == rocks.Count;
@@ -31,6 +32,7 @@ namespace Qub3.UnityClient
         {
             if (sector == "hub") throw new InvalidDataException("Hub has no source asteroid field");
             voxelSize = (float)world.VoxelSize;
+            arena = world.CompetitiveArena && CompetitiveMatchState.Arena(sector);
             if (voxelSize <= 0 || voxelSize > 8 || !root)
                 throw new InvalidDataException("Invalid authoritative asteroid size/root");
             foreach (var body in world.Bodies)
@@ -82,7 +84,7 @@ namespace Qub3.UnityClient
             // Immutable authoritative index collection; no local mutation or collision proxy.
             var parts = fine
                 ? SectorVoxelMeshBuilder.Build(rock.Source.Voxels, rock.Source.Tint,
-                    voxelSize, rock.Source.Mined)
+                    voxelSize, rock.Source.Mined, arena: arena)
                 : SectorVoxelMeshBuilder.BuildCoarse(rock.Source.Voxels, rock.Source.Tint,
                     voxelSize, rock.Source.Mined);
             var result = new GameObject(fine ? "Exact source fine surface" : "Source coarse LOD");
@@ -137,7 +139,8 @@ namespace Qub3.UnityClient
                 do
                 {
                     var rock = rocks[nextRock];
-                    rock.Coarse = Build(rock, false);
+                    if (arena) rock.Fine = Build(rock, true); // Source buildRocks always draws full fine arena cover.
+                    else rock.Coarse = Build(rock, false);
                     rock.Revision = Revision(rock.Source);
                     nextRock++;
                     built++;
@@ -146,6 +149,7 @@ namespace Qub3.UnityClient
                     && (Stopwatch.GetTimestamp() - start) / (double)Stopwatch.Frequency < .003);
                 return;
             }
+            if (arena) return; // Static source arena: no mining, no near/far switch.
             // One body rebuild per frame; far surfaces stay coarse, near surfaces use original
             // exact cells. Adaptive fine work never falsely holds the initial-ready gate open.
             foreach (var rock in rocks)
