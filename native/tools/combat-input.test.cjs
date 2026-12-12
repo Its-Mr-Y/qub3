@@ -9,8 +9,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const root = process.env.QUB3_REVIEW_SOURCE || path.resolve(__dirname, '../..');
 const hashes = {
-  'native-protocol.cjs': '5e44df551a22c2bb9b70e07befd41bf2f947968139b6dd2fc5c2353ee9a1f793',
-  'server.js': '74ecdebd7b1b0a68c6d500c690d13893184a25d94dded15a829c43314d5dc96a',
+  'native-protocol.cjs': '24032982bd74c0d980ff8c47d1be3d748ba000e91c641e4c60be09b27b20a6d6',
+  'server.js': 'f4da7f758ce4af42272b9644932416d7b64b0fc402294e66b71e84a470efc62e',
   'shared.js': '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa',
 };
 for (const [name, expected] of Object.entries(hashes)) {
@@ -56,7 +56,7 @@ function receive(message = msg(), { minor = 4, native = true, alive = true, end 
   return { s, c, enemy, M };
 }
 test('real negotiation: explicit 1.4, default 1.2 and sector 1.3 stay fire-free', () => {
-  assert.equal(N.MINOR, 9);
+  assert.equal(N.MINOR, 11);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
   for (const bad of [
     null,
@@ -68,10 +68,10 @@ test('real negotiation: explicit 1.4, default 1.2 and sector 1.3 stay fire-free'
   ])
     assert.ok(N.negotiate(bad, true).error, JSON.stringify(bad));
   assert.ok(N.negotiate({ name: N.NAME, major: 1, minor: 4 }, false).error);
-  for (const minor of [0, 1, 2, 3, 4, 8]) {
+  for (const minor of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
     const n = p(minor),
       fire = minor >= 4;
-    assert.equal(n.minor, Math.min(minor, 9));
+    assert.equal(n.minor, Math.min(minor, 11));
     assert.equal(n.features.includes('combat-fire'), fire);
     assert.equal(
       N.inputMask(n),
@@ -80,7 +80,10 @@ test('real negotiation: explicit 1.4, default 1.2 and sector 1.3 stay fire-free'
     assert.equal(N.inputMask(n) & (4 | 8 | 16), minor >= 5 ? 28 : 0);
     assert.equal(N.inputMask(n) & 32, minor >= 6 ? 32 : 0);
     for (const operation of ['in', 'ping', 'sector', 'leave']) assert.equal(N.allows(n, operation), true);
-    for (const operation of ['respawn', 'hack', 'queue', 'shot', 'tp']) assert.equal(N.allows(n, operation), false);
+    for (const operation of ['respawn', 'shot', 'tp']) assert.equal(N.allows(n, operation), false);
+    assert.equal(N.allows(n, 'hack'), minor >= 10);
+    assert.equal(N.allows(n, 'queue'), minor >= 9);
+    assert.equal(N.allows(n, 'chat'), minor >= 8);
     assert.equal(N.allows(n, 'fishx'), minor >= 6);
   }
   assert.equal(N.inputMask({ ...p(4), features: [] }) & 3, 0);
@@ -91,9 +94,11 @@ test('real negotiation: explicit 1.4, default 1.2 and sector 1.3 stay fire-free'
 });
 test('actual input handler retains old masks and accepts only capability-gated fire', () => {
   const all = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 256 | 512;
-  for (const minor of [0, 1, 2, 3, 4]) {
+  for (const minor of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
     const { s } = receive(msg([cmd(all)]), { minor });
-    assert.equal(s.inQ[0][8], N.inputMask(p(minor)));
+    // This synthetic ship has NO admitted sector/tool fit: tool32 must also clear primary/secondary.
+    const expected = N.inputMask(p(minor));
+    assert.equal(s.inQ[0][8], minor >= 6 ? expected & ~(32 | 1 | 2) : expected);
   }
   assert.equal(
     receive(msg([cmd(all)]), { native: false }).s.inQ[0][8],
@@ -182,7 +187,7 @@ test('optional actor row22 remains opt-in from 1.3 through 1.4, original snapsho
   const a = { id: 77, st: S.stats(lo, {}, true), lo, up: {}, r: 20 };
   const row = [77, ...Array(21).fill(0)];
   const snap = { t: 's', s: [row] };
-  for (const minor of [0, 1, 2, 3, 4]) {
+  for (const minor of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
     const result = N.actorSnapshot(snap, [a], p(minor), S);
     if (minor < 3) assert.equal(result, snap);
     else {

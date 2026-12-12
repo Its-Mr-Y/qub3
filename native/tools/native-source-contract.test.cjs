@@ -93,6 +93,8 @@ test('features and masks follow negotiated minor, not requested feature list', (
     [7, 7, 256],
     [8, 8, 256],
     [9, 9, 256],
+    [10, 10, 256],
+    [11, 11, 256],
   ]) {
     const p = native.negotiate(
       { name: native.NAME, major: 1, minor: asked, features: ['teleport', 'hub-docking'] },
@@ -113,6 +115,8 @@ test('features and masks follow negotiated minor, not requested feature list', (
       ...(minor >= 7 ? ['mining-intent'] : []),
       ...(minor >= 8 ? ['sector-social'] : []),
       ...(minor >= 9 ? ['competitive-match'] : []),
+      ...(minor >= 10 ? ['salvage-intent'] : []),
+      ...(minor >= 11 ? ['race-intent'] : []),
     ]);
     assert.equal(
       native.inputMask(p),
