@@ -14,7 +14,8 @@ test('native handshake rejects unsupported versions and is disabled by default',
     assert.ok(N.negotiate(input, true).error);
   assert.ok(N.negotiate({ name: N.NAME, major: 1, minor: 0 }, false).error);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
-  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 9 }, true).protocol.minor, 5);
+  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 9 }, true).protocol.minor, 6);
+  assert.equal(N.negotiate({ name: N.NAME, major: 1, minor: 5 }, true).protocol.minor, 5);
 });
 test('native docking is opt-in minor 1 and never enables combat flags', () => {
   const old = N.negotiate({ name: N.NAME, major: 1, minor: 0 }, true).protocol;
