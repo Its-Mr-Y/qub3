@@ -394,7 +394,7 @@ namespace Qub3.UnityClient
                     "HULL",
                     r.Hull,
                     f.HullMaximum > 0 && f.HullCurrent.HasValue
-                        ? (float)f.HullCurrent.Value / f.HullMaximum.Value
+                        ? (float)((double)f.HullCurrent.Value / f.HullMaximum.Value)
                         : 0,
                     211,
                     f.HullMaximum > 0
@@ -408,7 +408,7 @@ namespace Qub3.UnityClient
                     "SHIELD",
                     r.Shield,
                     f.ShieldMaximum > 0 && f.ShieldCurrent.HasValue
-                        ? (float)f.ShieldCurrent.Value / f.ShieldMaximum.Value
+                        ? (float)((double)f.ShieldCurrent.Value / f.ShieldMaximum.Value)
                         : 0,
                     276,
                     Cyan
@@ -508,9 +508,9 @@ namespace Qub3.UnityClient
                 if (game.Ships.TryGetValue(game.You, out RemoteShip ship))
                 {
                     // 's' ship rows supply live HP/SH; 'cg'/'add' supply authoritative maxima.
-                    // AddShip supplies maxima before the first live s row. Treat initial
-                    // 0/0 as unknown rather than showing a fictitious destroyed ship.
-                    if (ship.Hp != 0 || game.Hp != 0 || game.Shield != 0)
+                    // A negative HP sentinel means no current sample yet. A received zero
+                    // is authoritative (and does not decide alive/dead, which has its own flag).
+                    if (ship.Hp >= 0)
                     {
                         if (ship.HpMax > 0)
                         {

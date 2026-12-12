@@ -15,13 +15,14 @@ namespace Qub3.Native
 
     public sealed class RemoteShip
     {
-        public int Id;
+        public int Id, Team; // Exact nonnegative authoritative info.team; never a float/bool cast.
+        public bool Hidden; // Enemy cloak: never interpolate blanked wire coordinates.
         public JObject Loadout;
         public string Npc,
             Livery;
-        public int Hp,
-            HpMax,
-            ShieldMax;
+        public int Hp = -1; // Unknown until an authoritative snapshot; no invented initial damage.
+        public double HpMax, ShieldMax; // Exact server maxima, including fractional fit/pirate multipliers.
+        public double AppearanceHpMax; // Original browser rendering denominator, never a health/readout authority.
         public string Name,
             Hull;
         public readonly List<RemoteSample> Samples = new List<RemoteSample>();
@@ -227,6 +228,30 @@ namespace Qub3.Native
             return (int)value;
         }
 
+        // Presentation envelope, not a gameplay rule. Missing limits stay unknown (zero).
+        static double ShipMaximum(JToken value, bool hull)
+        {
+            if (value == null || (value.Type != JTokenType.Integer && value.Type != JTokenType.Float))
+                throw new InvalidOperationException("Nonnumeric authoritative ship maximum");
+            double n = (double)value;
+            if (double.IsNaN(n) || double.IsInfinity(n) || n < 0 || (hull && n == 0) || n > int.MaxValue)
+                throw new InvalidOperationException("Invalid authoritative ship maximum");
+            return n;
+        }
+
+        static void ReadShipLimits(RemoteShip ship, JToken value, bool browserOverride = true)
+        {
+            if (!(value is JObject limits))
+                throw new InvalidOperationException("Malformed authoritative ship limits");
+            double hp = ShipMaximum(limits["hp"], true), sh = ShipMaximum(limits["sh"], false);
+            double appearance = limits["visualHp"] != null
+                ? ShipMaximum(limits["visualHp"], true)
+                : browserOverride ? hp : ship.AppearanceHpMax;
+            ship.AppearanceHpMax = appearance;
+            ship.HpMax = hp;
+            ship.ShieldMax = sh;
+        }
+
         public void Accept(JObject m, double now)
         {
             if (Fatal) return;
@@ -402,9 +427,9 @@ namespace Qub3.Native
                             flags = (int)row[13];
                         if (Ships.TryGetValue(id2, out var stats))
                         {
+                            // Optional native 1.3 row[22] is authoritative, not highest-observed HP.
+                            if (row.Count > 22) ReadShipLimits(stats, row[22], false);
                             stats.Hp = (int)row[11];
-                            if (stats.HpMax < stats.Hp)
-                                stats.HpMax = stats.Hp;
                         }
                         if (id2 == You)
                         {
@@ -415,6 +440,16 @@ namespace Qub3.Native
                             continue;
                         }
                         if (Ships.TryGetValue(id2, out RemoteShip ship))
+                        {
+                            bool hidden = (flags & 128) != 0
+                                && (!Ships.TryGetValue(You, out var viewer) || ship.Team != viewer.Team);
+                            if (hidden)
+                            {
+                                ship.Hidden = true;
+                                continue; // Browser does not buffer the zeroed enemy-cloak pose.
+                            }
+                            if (ship.Hidden) ship.Samples.Clear(); // Reappearing actor starts at real pose.
+                            ship.Hidden = false;
                             ship.Add(
                                 new RemoteSample
                                 {
@@ -426,10 +461,11 @@ namespace Qub3.Native
                                         (double)row[6],
                                         (double)row[7]
                                     ),
-                                    Alive = (flags & 1) != 0 && (flags & 128) == 0,
+                                    Alive = (flags & 1) != 0,
                                     GearDown = (flags & 8192) != 0,
                                 }
                             );
+                        }
                     }
                     break;
                 case "e":
@@ -437,6 +473,9 @@ namespace Qub3.Native
                     foreach (JArray e in (JArray)m["e"])
                     {
                         if (!World.Ready && (string)e[0] != "vx" && (string)e[0] != "vr") continue;
+                        // All respawns invalidate the old HP sample, without changing local death/input handling.
+                        if ((string)e[0] == "sp" && Ships.TryGetValue((int)e[1], out var respawned))
+                            respawned.Hp = -1;
                         if ((string)e[0] == "add")
                             AddShip((JObject)e[1], now);
                         else if (
@@ -446,11 +485,9 @@ namespace Qub3.Native
                         {
                             updated.Loadout = (JObject)e[2];
                             updated.Hull = (string)e[2]["hull"];
-                            if (e.Count > 5 && e[5] is JObject limits)
-                            {
-                                updated.HpMax = (int)limits["hp"];
-                                updated.ShieldMax = (int)limits["sh"];
-                            }
+                            updated.Hp = -1;
+                            updated.HpMax = updated.ShieldMax = updated.AppearanceHpMax = 0;
+                            if (e.Count > 5) ReadShipLimits(updated, e[5]);
                         }
                         else if (
                             (string)e[0] == "livery"
@@ -505,10 +542,9 @@ namespace Qub3.Native
                     }
                     break;
                 case "cg":
-                    if (m["st"] is JObject limits2 && Ships.TryGetValue(You, out var localStats))
+                    if (m["st"] != null && Ships.TryGetValue(You, out var localStats))
                     {
-                        localStats.HpMax = (int)limits2["hp"];
-                        localStats.ShieldMax = (int)limits2["sh"];
+                        ReadShipLimits(localStats, m["st"]);
                     }
                     if (m["receipt"] != null && !Predictor.State.GearDown)
                     {
@@ -539,19 +575,22 @@ namespace Qub3.Native
 
         void AddShip(JObject j, double now)
         {
+            int team = WireInteger(j["team"]);
+            if (team < 0) throw new InvalidOperationException("Negative authoritative team");
             if ((int)j["id"] == You)
                 LocalAlive = (bool)j["alive"];
             var s = new RemoteShip
             {
                 Id = SectorTravelSupported ? WireInteger(j["id"]) : (int)j["id"],
-                HpMax = (int?)j["st"]?["hp"] ?? 0,
-                ShieldMax = (int?)j["st"]?["sh"] ?? 0,
+                Team = team,
                 Name = (string)j["name"],
                 Loadout = (JObject)j["lo"],
                 Npc = (string)j["npc"],
                 Livery = (string)j["livery"],
                 Hull = (string)j["lo"]["hull"],
             };
+            if (j["st"] != null && j["st"].Type != JTokenType.Null)
+                ReadShipLimits(s, j["st"]);
             s.Add(
                 new RemoteSample
                 {

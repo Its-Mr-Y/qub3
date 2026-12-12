@@ -127,4 +127,31 @@ function* world(S, M, protocol) {
   }
   yield { t: 'nw', mid: M.id, end: true };
 }
-module.exports = { NAME, MAJOR, MINOR, negotiate, flight, inputMask, world, allows, serviceOperations };
+// Optional presentation-only tail on native 1.3 snapshot rows. Never mutate the
+// shared snapshot: legacy browser/native <=1.2 must retain byte-identical JSON.
+// Browser addShip reconstructs stats/worldStats, then overlays info.st only when
+// mounted. Its pirate damage denominator differs from final server HP maxima.
+// Use pure existing shared rules, never newShip (which would consume game RNG).
+function actorDamageMaximum(S, s) {
+  if (s.mount) return s.st.hp;
+  const lo = S.cleanLo(s.lo);
+  const actor = {
+    npcKind: s.npcKind,
+    st: S.stats(lo, s.up || {}, !!(s.decoy && s.owner ? s.owner.human : s.human)),
+    def: S.HULLS[lo.hull],
+  };
+  S.worldStats(actor);
+  return actor.st.hp;
+}
+function actorSnapshot(snapshot, ships, protocol, S) {
+  if (snapshot.t !== 's' || !(protocol?.minor >= 3 && protocol.features.includes('sector-travel'))) return snapshot;
+  const byId = new Map(ships.map(s => [s.id, s]));
+  return {
+    ...snapshot,
+    s: snapshot.s.map(row => {
+      const s = byId.get(row[0]);
+      return [...row, { hp: s.st.hp, sh: s.st.sh, visualHp: actorDamageMaximum(S, s) }];
+    }),
+  };
+}
+module.exports = { actorSnapshot, NAME, MAJOR, MINOR, negotiate, flight, inputMask, world, allows, serviceOperations };

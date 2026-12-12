@@ -18,7 +18,6 @@ namespace Qub3.UnityClient
 
         CockpitView cockpitView;
         readonly Dictionary<int, Transform> ships = new Dictionary<int, Transform>();
-        readonly Dictionary<int, string> keys = new Dictionary<int, string>();
         SectorSky sky;
         SectorClouds cloudView;
         SectorGateVisual gateView;
@@ -120,7 +119,6 @@ namespace Qub3.UnityClient
             }
             root = shipRoot = station = null;
             ships.Clear();
-            keys.Clear();
             whale = null;
             hubMotion = null;
             motion = null;
@@ -272,32 +270,24 @@ namespace Qub3.UnityClient
             foreach (var pair in game.Ships)
             {
                 var info = pair.Value;
-                int stage = SectorActorVisual.DamageStage(info.Hp, info.HpMax);
-                string signature =
-                    (info.Loadout?.ToString(Newtonsoft.Json.Formatting.None) ?? info.Hull)
-                    + "/"
-                    + stage
-                    + "/"
-                    + info.Npc;
-                if (!ships.TryGetValue(pair.Key, out var t) || keys[pair.Key] != signature)
+                // Unknown sample is presentation state, not an alteration of source threshold math.
+                int stage = info.Hp < 0 ? 0 : SectorActorVisual.DamageStage(info.Hp, info.AppearanceHpMax);
+                Color teamColor = SectorActorVisual.TeamColor(info.Team, game.Ships[game.You].Team);
+                if (!ships.TryGetValue(pair.Key, out var t))
                 {
-                    if (t)
-                    {
-                        t.gameObject.SetActive(false);
-                        Destroy(t.gameObject);
-                    }
-                    GameObject obj =
-                        SectorActorVisual.IsCapital(info.Npc)
-                            ? OriginalArt.Spawn(info.Npc, shipRoot.transform)
-                            : OriginalArt.Ship(info.Loadout, stage, shipRoot.transform);
-                    if (!SectorActorVisual.IsCapital(info.Npc))
-                        LandingGear.Build(obj, info.Loadout, stage);
-                    t = obj.transform;
+                    var created = SectorActorVisual.Create(
+                        info.Npc, info.Name, info.Loadout, stage, teamColor, info.Livery,
+                        shipRoot.transform, BuildActorHull
+                    );
+                    t = created.transform;
                     ships[pair.Key] = t;
-                    keys[pair.Key] = signature;
                 }
+                var actor = t.GetComponent<SectorActorVisual>();
+                actor.Configure(
+                    info.Npc, info.Name, info.Loadout, stage, teamColor, info.Livery, BuildActorHull
+                );
                 var pose = info.Pose(now);
-                var gear = t.GetComponent<LandingGear>();
+                var gear = actor.Gear;
                 if (gear)
                     gear.Show(
                         pair.Key == game.You ? state.GearDown : pose?.GearDown == true,
@@ -305,13 +295,13 @@ namespace Qub3.UnityClient
                     );
                 if (pair.Key == game.You)
                 {
-                    t.gameObject.SetActive(!Cockpit);
+                    t.gameObject.SetActive(game.LocalAlive && !Cockpit);
                     t.position = local;
                     t.rotation = Rotation(state.Rotation);
                 }
                 else if (pose != null)
                 {
-                    t.gameObject.SetActive(pose.Alive);
+                    t.gameObject.SetActive(pose.Alive && !info.Hidden);
                     t.position = Relative(pose.P);
                     t.rotation = Rotation(pose.Q);
                 }
@@ -327,7 +317,6 @@ namespace Qub3.UnityClient
             foreach (int id in removed)
             {
                 ships.Remove(id);
-                keys.Remove(id);
             }
             var rotation = Rotation(state.Rotation);
             if (!cameraReady)
@@ -393,6 +382,11 @@ namespace Qub3.UnityClient
                 whale.gameObject.SetActive(false);
         }
 
+        // Livery stays in actor configuration keys and is forwarded, but decals are not ported.
+        static GameObject BuildActorHull(
+            JObject loadout, int stage, Color teamColor, string livery, Transform parent
+        ) => OriginalArt.Ship(loadout, stage, parent, teamColor);
+
         public void Labels(Game game)
         {
             if (!FlightCamera || !game.Playing)
@@ -403,7 +397,7 @@ namespace Qub3.UnityClient
                 if (pair.Key == game.You)
                     continue;
                 var s = pair.Value.Pose(Time.realtimeSinceStartupAsDouble);
-                if (s == null || !s.Alive)
+                if (s == null || !s.Alive || pair.Value.Hidden)
                     continue;
                 double distance = (s.P - game.Predictor.State.Position).Length;
                 if (distance > 3500)
@@ -424,7 +418,10 @@ namespace Qub3.UnityClient
                 if (overlaps)
                     continue;
                 occupied.Add(label);
-                GUI.color = OriginalArt.ColorOf("#3ee8d2");
+                GUI.color = SectorActorVisual.MarkerColor(
+                    pair.Value.Npc,
+                    SectorActorVisual.TeamColor(pair.Value.Team, game.Ships[game.You].Team)
+                );
                 GUI.Label(
                     new Rect(point.x - 100, Screen.height - point.y - 32, 220, 28),
                     pair.Value.Name + " · " + Math.Round(distance) + "m"

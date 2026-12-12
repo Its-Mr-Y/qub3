@@ -243,6 +243,43 @@ async function stop() {
     assert.equal(retained.prof.credits, welcome.prof.credits);
     afterDock.ws.terminate();
     await sleep(120);
+    // Additive actor presentation metadata: real authenticated native1.3 wire,
+    // no new commands, synthetic inventory grants, or original browser changes.
+    const actorPeer = await socket(again.cookie, {
+      t: 'hello',
+      protocol: { name: N.NAME, major: 1, minor: 3 },
+    });
+    const actorWelcome = await until(() => actorPeer.m.find(m => m.t === 'welcome'));
+    assert.equal(actorWelcome.pid, welcome.pid);
+    assert.equal(actorWelcome.protocol.minor, 3);
+    actorPeer.send({ t: 'sector', s: 'hub' });
+    const actorMatch = await until(() => actorPeer.m.find(m => m.t === 'match'));
+    await until(() => actorPeer.m.some(m => m.t === 'nw' && m.end));
+    const actorSnapshot = await until(() => actorPeer.m.find(m => m.t === 's' && m.s.length));
+    const rules = require('./shared.js')(T);
+    let actorChecks = 0;
+    for (const row of actorSnapshot.s) {
+      assert.equal(row.length, 23);
+      const limits = row[22];
+      assert.ok(Number.isFinite(limits.hp) && limits.hp > 0);
+      assert.ok(Number.isFinite(limits.sh) && limits.sh >= 0);
+      assert.ok(Number.isFinite(limits.visualHp) && limits.visualHp > 0);
+      const info = actorMatch.ships.find(x => x.id === row[0]);
+      if (!info) continue; // A later add has its own authoritative info event.
+      const browserActor = rules.newShip({ lo: info.lo, up: info.up || {}, human: info.human });
+      browserActor.npcKind = info.npc;
+      rules.worldStats(browserActor);
+      if (info.st) Object.assign(browserActor.st, info.st);
+      assert.equal(limits.visualHp, browserActor.st.hp, 'real wire original-browser damage denominator');
+      if (info.st) {
+        assert.equal(limits.hp, info.st.hp);
+        assert.equal(limits.sh, info.st.sh);
+      }
+      actorChecks++;
+    }
+    assert.ok(actorChecks > 0, 'actual1.3 metadata assertions must not be vacuous');
+    actorPeer.ws.terminate();
+    await sleep(120);
     const legacy = await socket(again.cookie, { t: 'hello' });
     const wl = await until(() => legacy.m.find(m => m.t === 'welcome'));
     assert.ok(!Object.hasOwn(wl, 'protocol'));
@@ -252,6 +289,11 @@ async function stop() {
     const sl = await until(() => legacy.m.find(m => m.t === 'm'));
     assert.ok(!Object.hasOwn(sl, 'nativeFlight'));
     assert.ok(!legacy.m.some(m => m.t === 'nw'));
+    const legacySnapshot = await until(() => legacy.m.find(m => m.t === 's' && m.s.length));
+    assert.ok(
+      legacySnapshot.s.every(row => row.length === 22),
+      'browser retains original22-column rows',
+    );
     await api('logout', {}, again.cookie);
     await sleep(500);
     const expired = await socket(again.cookie, hello);
@@ -262,7 +304,7 @@ async function stop() {
     fs.mkdirSync('test-results', { recursive: true });
     fs.writeFileSync('test-results/native-session.json', JSON.stringify({ synthetic: true, trace }));
     console.log(
-      'PASS native v1.0/v1.1 negotiation, gear capability mask, real-input Hub docking/takeoff, post-dock same-pilot reconnect, real sign-in, Hub world/movement, stale spawn/sequence rejection, authoritative position, same-pilot reconnect, unchanged progression, legacy compatibility, logout revocation',
+      'PASS native v1.0/v1.1 negotiation, native1.3 authoritative/faithful-appearance actor metadata, gear capability mask, real-input Hub docking/takeoff, post-dock same-pilot reconnect, real sign-in, Hub world/movement, stale spawn/sequence rejection, authoritative position, same-pilot reconnect, unchanged progression, legacy compatibility, logout revocation',
     );
   } finally {
     await stop();

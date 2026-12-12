@@ -43,10 +43,8 @@ namespace Qub3.UnityClient
             Altitude,
             Energy,
             Cooldown;
-        public int? HullCurrent,
-            HullMaximum,
-            ShieldCurrent,
-            ShieldMaximum;
+        public int? HullCurrent, ShieldCurrent;
+        public double? HullMaximum, ShieldMaximum;
     }
 
     public static class CockpitReadoutModel
@@ -280,7 +278,7 @@ namespace Qub3.UnityClient
             return r;
         }
 
-        static string Percent(int? current, int? maximum) =>
+        static string Percent(int? current, double? maximum) =>
             current.HasValue && maximum > 0
                 ? Number(Math.Max(0, (double)current.Value / maximum.Value) * 100) + "%"
                 : "—";

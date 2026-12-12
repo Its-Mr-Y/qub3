@@ -38,7 +38,7 @@ namespace Qub3.UnityClient
 
         // _partB.js uses strict fraction thresholds: exactly 75%, 50%, 25% stay in
         // the less-damaged stage. Integer (1-f)*4 gives different boundary results.
-        public static int DamageStage(int hp, int hpMax)
+        public static int DamageStage(int hp, double hpMax)
         {
             if (hpMax <= 0)
                 return 0; // unknown health: do not invent damage

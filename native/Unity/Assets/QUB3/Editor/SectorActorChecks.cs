@@ -23,7 +23,7 @@ namespace Qub3.UnityClient.Editor
             Mathf.Abs(a.r - b.r), Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)
         );
 
-        static JObject Reference()
+        internal static JObject Reference()
         {
             string file = Environment.GetEnvironmentVariable("QUB3_ACTOR_REFERENCE");
             var args = Environment.GetCommandLineArgs();
@@ -61,7 +61,8 @@ namespace Qub3.UnityClient.Editor
             foreach (JObject c in (JArray)reference["teams"])
                 Require(ColorError(SectorActorVisual.TeamColor((int)c["actor"], (int)c["viewer"]), OriginalArt.ColorOf((string)c["color"])) < 1e-6f, "original teamCol");
             Require(SectorActorVisual.DamageStage(0, 0) == 0, "unknown health invented damage");
-            int checkedModels = 0, skippedModels = 0;
+            Require(((JArray)reference["models"]).Count == 14, "reviewed reference must contain 14 models");
+            int checkedModels = 0, skippedModels = 0, allies = 0, enemies = 0, capitals = 0;
             foreach (JObject c in (JArray)reference["models"])
             {
                 string npc = (string)c["npc"];
@@ -72,7 +73,10 @@ namespace Qub3.UnityClient.Editor
                     skippedModels++;
                     continue;
                 }
-                Color team = OriginalArt.ColorOf(enemy ? "#ff5a4c" : "#3ee8d2");
+                // Drive the factory through the real authoritative-team equality helper,
+                // not a hard-coded color-only shortcut. Reference expectations stay immutable.
+                Color team = SectorActorVisual.TeamColor(enemy ? 1 : 0, 0);
+                Require(ColorError(team, OriginalArt.ColorOf(enemy ? "#ff5a4c" : "#3ee8d2")) < 1e-6f, "model team mapping");
                 int factoryCalls = 0;
                 SectorActorVisual.HullFactory counted = (lo, stage, color, livery, parent) =>
                 {
@@ -104,20 +108,25 @@ namespace Qub3.UnityClient.Editor
                     Require(actor.name == "Renamed by server" && actor.DisplayName == actor.name, "configuration lost server name");
                     Require(!actor.gameObject.activeSelf && actor.transform.position == new Vector3(12.25f, -31.5f, 74.125f) && Quaternion.Angle(q, actor.transform.rotation) < 1e-4f, "configuration overwrote authoritative pose/alive visibility");
                     checkedModels++;
+                    if (capital) capitals++;
+                    else if (enemy) enemies++;
+                    else allies++;
                 }
                 finally
                 {
                     UnityEngine.Object.DestroyImmediate(actor.gameObject);
                 }
             }
+            Require(capitals == 2 && allies == 6 && enemies == (enemyGeometry ? 6 : 0)
+                && skippedModels == (enemyGeometry ? 0 : 6), "mesh coverage must be 2 capital + 6 ally + 6 enemy (or explicit 6 skipped)");
             CapitalLifetime();
-            string report = "PASS sector actor original-source classifications/thresholds/team colors, " + checkedModels + " imported mesh/color/bounds cases, shared capital lifecycle; enemy cases skipped=" + skippedModels;
+            string report = (enemyGeometry ? "PASS all14 sector actor: " : "PASS baseline SUBSET ONLY: ") + "original-source classifications/thresholds/team colors, " + checkedModels + " imported mesh/color/bounds cases, shared capital lifecycle; enemy cases skipped=" + skippedModels;
             Debug.Log(report);
             if (skippedModels != 0)
                 Debug.LogWarning("Actor enemy mesh parity is NOT checked by baseline Run; coordinator must run RunWithHullFactory after applying the reviewed OriginalArt color patch.");
         }
 
-        static void CheckGeometry(SectorActorVisual actor, JObject expected)
+        internal static void CheckGeometry(SectorActorVisual actor, JObject expected)
         {
             var points = new List<Vector3>();
             var colors = new List<Color>();
@@ -129,6 +138,7 @@ namespace Qub3.UnityClient.Editor
                 Require(mesh, "missing imported mesh");
                 var vertices = mesh.vertices;
                 var col = mesh.colors;
+                Require(col.Length == vertices.Length, "mesh lacks actual per-vertex source colors");
                 var matrix = actor.transform.worldToLocalMatrix * f.transform.localToWorldMatrix;
                 foreach (int i in mesh.triangles)
                 {
@@ -137,6 +147,7 @@ namespace Qub3.UnityClient.Editor
                 }
             }
             Require(points.Count == (int)expected["vertices"], "original triangle count differs " + expected["npc"] + expected["lo"]);
+            Require(points.Count > 0 && points.Count == 3 * (int)expected["triangles"], "source triangle metadata differs");
             var min = points[0];
             var max = min;
             foreach (var p in points)

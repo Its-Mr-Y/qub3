@@ -80,4 +80,8 @@ jobs:
       - run: dotnet native/tests/SectorCollisionChecks/bin/Debug/net8.0/SectorCollisionChecks.dll "${{ github.workspace }}"
       - run: dotnet build native/tests/SectorWorldAdversarialChecks/SectorWorldAdversarialChecks.csproj -t:Rebuild
       - run: dotnet native/tests/SectorWorldAdversarialChecks/bin/Debug/net8.0/SectorWorldAdversarialChecks.dll native/fixtures/recorded-session.json
+      - run: node native/tools/actor-oracle.cjs
+      - run: node --test native/tools/actor-metadata.test.cjs
+      - run: dotnet build native/tests/ActorMetadataChecks/ActorMetadataChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/ActorMetadataChecks/bin/Debug/net8.0/ActorMetadataChecks.dll native/fixtures/actor-browser-cases.json
       # Licensed editor builds are a separate gate; no desktop or console certification claim.

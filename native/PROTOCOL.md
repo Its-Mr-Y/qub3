@@ -48,6 +48,8 @@ Array indexes: `0 seq`, `1 yaw`, `2 pitch`, `3 roll`, `4 strafe`, `5 lift`, `6 t
 `[id,px,py,pz,qx,qy,qz,qw,vx,vy,vz,hp,shield,flags,thr,respawn,kills,assists,deaths,target,captures,carry]`.
 Alive bit 1, boost bit 2, cloak bit 128, engine-off bit 4096, gear bit 8192. Local HP/shield and remote alive/transform come from these rows; remote position/quaternion interpolation is delayed 130 ms with a 16-sample cap. No remote combat/catch/item outcome is simulated. Other rows/fields are not a client authority surface.
 
+For negotiated native minor>=3 with existing `sector-travel`, rows optionally append at index22 `{hp,sh,visualHp}`. `hp/sh` are **exact final server maxima**, including fractional fit/pirate factors, not current health or highest-observed values. `visualHp` is the **original browser damage-rendering denominator** reconstructed server-side by the original pure shared stats/worldStats and mounted info.st overlay policy. Do not substitute one for the other: a pirate720/900 authoritative can intentionally render source stage1 using720/1200. Browser/native<=2 rows remain the exact original22 columns. Missing optional metadata stays unknown; no locally guessed maxima. Values are finite bounded numeric maxima (`hp/visualHp>0`, `sh>=0`, <=Int32.MaxValue). [Actor presentation contract](parity/ACTOR-PRESENTATION-CONTRACT.md) covers compatibility and visibility.
+
 `e` contains existing array events; preview handles `add` with ship info, `rem` with ID, and local `sp` with spawn epoch (index 9). A new local spawn flushes pending commands. `note`, `left`, `refused` display status or stop flight. Unknown features remain unsupported; browser remains the full-feature client.
 
 ## Regression contract

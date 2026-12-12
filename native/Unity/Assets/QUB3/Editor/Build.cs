@@ -39,7 +39,7 @@ namespace Qub3.UnityClient.Editor
             SectorGateChecks.Run();
             SectorCloudChecks.Run();
             SectorVoxelMeshChecks.Run();
-            SectorActorChecks.Run();
+            SectorActorIntegratedChecks.Run();
             SectorRenderChecks.Run();
             SectorLifecycleChecks.Run();
             // No web view, Electron, browser runtime or hosted game page is included.

@@ -291,7 +291,11 @@ namespace Qub3.UnityClient
             return root;
         }
 
-        public static GameObject Ship(JObject loadout, int stage, Transform parent)
+        public static GameObject Ship(JObject loadout, int stage, Transform parent) =>
+            Ship(loadout, stage, parent, ColorOf("#3ee8d2"));
+
+        // Browser teamCol(s), supplied from authoritative actor/viewer teams.
+        public static GameObject Ship(JObject loadout, int stage, Transform parent, Color teamColor)
         {
             string hull = (string)loadout["hull"],
                 skin = (string)loadout["skin"];
@@ -305,7 +309,10 @@ namespace Qub3.UnityClient
                 obj.transform.localScale *= scale;
                 return obj;
             }
-            string key = "voxel/" + loadout.ToString(Newtonsoft.Json.Formatting.None) + "/" + stage;
+            string key = "voxel/" + loadout.ToString(Newtonsoft.Json.Formatting.None) + "/" + stage
+                + "/" + teamColor.r.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+                + "/" + teamColor.g.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+                + "/" + teamColor.b.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
             if (Templates.TryGetValue(key, out var cached))
             {
                 var clone = UnityEngine.Object.Instantiate(cached, parent, false);
@@ -324,7 +331,7 @@ namespace Qub3.UnityClient
             string weapon = (string)loadout["wep"] ?? "laser";
             Color pc = ColorOf((string)Catalog["paints"][paint][1]),
                 dc = ColorOf((string)Catalog["paints"][trim][1]),
-                team = ColorOf("#3ee8d2");
+                team = teamColor;
             foreach (JArray v in (JArray)data["vox"])
             {
                 int x = (int)v[0],

@@ -1048,7 +1048,11 @@ class Match {
   }
   bcast(o, team) {
     const m = JSON.stringify(o);
-    for (const s of this.ships) if (s.human && (team === undefined || s.team === team)) wsSend(s.human.ws, m);
+    for (const s of this.ships)
+      if (s.human && (team === undefined || s.team === team)) {
+        const o2 = NATIVE.actorSnapshot(o, this.ships, s.human.native, S);
+        wsSend(s.human.ws, o2 === o ? m : JSON.stringify(o2));
+      }
   }
   // a cloaked ship's row goes to the other team blanked out (flag 128 and no position), so a modded client can't see it
   sendSnap(sn) {
@@ -1070,7 +1074,17 @@ class Match {
       for (const s of this.ships)
         if (s.human) {
           const o = hide(new Set(ck.filter(x => x !== s && !vis(x, s.team)).map(x => x.id)));
-          wsSend(s.human.ws, JSON.stringify(ob ? Object.assign({}, o, { ob: this.objSnap(s.team) }) : o));
+          wsSend(
+            s.human.ws,
+            JSON.stringify(
+              NATIVE.actorSnapshot(
+                ob ? Object.assign({}, o, { ob: this.objSnap(s.team) }) : o,
+                this.ships,
+                s.human.native,
+                S,
+              ),
+            ),
+          );
         }
       return;
     } // Black Rim: every pilot is on their own
