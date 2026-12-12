@@ -1,0 +1,82 @@
+#nullable enable
+using System;
+using Qub3.Native.NoticeAssist;
+using UnityEngine;
+
+namespace Qub3.UnityClient
+{
+    // Caller-owned, read-only IMGUI overlay; NativeApp owns frame/visibility admission.
+    // No Update/global clock, input, wire, Game/World mutation, timers in Draw,
+    // texture/font ownership or controls.
+    // Call AFTER existing HUD draw for big-note overlay ordering, with known source
+    // hud.on visibility plus current native readiness/overlay policy. Never infer from text.
+    public sealed class ProposedSourceNoticeView
+    {
+        readonly ScopedSourceNotices notices;
+        GUIStyle? big, small, warning;
+        public ProposedSourceNoticeView(ScopedSourceNotices currentNotices)
+        { notices = currentNotices ?? throw new ArgumentNullException(nameof(currentNotices)); }
+
+        public void DrawKnown(bool sourceHudOn, float viewportWidth, float viewportHeight)
+        {
+            if (!notices.TrySnapshot(out var snapshot)) return;
+            if (!sourceHudOn || Event.current == null || Event.current.type != EventType.Repaint) return;
+            if (float.IsNaN(viewportWidth) || float.IsInfinity(viewportWidth) || viewportWidth < 40 ||
+                float.IsNaN(viewportHeight) || float.IsInfinity(viewportHeight) || viewportHeight < 0)
+                throw new ArgumentOutOfRangeException(nameof(viewportWidth));
+            EnsureStyles();
+            string cb = SourceNoticeLayout.CollapseCssSpaces(snapshot!.CenterBig);
+            string cs = SourceNoticeLayout.CollapseCssSpaces(snapshot.CenterSmall);
+            string bn = SourceNoticeLayout.CollapseCssSpaces(snapshot.BigText);
+            GUIStyle cbStyle = NativeFonts.ForText(big!, cb);
+            GUIStyle csStyle = NativeFonts.ForText(small!, cs);
+            GUIStyle bnStyle = NativeFonts.ForText(warning!, bn);
+            float cbh = cb.Length == 0 ? 0 : cbStyle.CalcHeight(new GUIContent(cb), viewportWidth);
+            float csh = snapshot.CenterHasSmall ? csStyle.CalcHeight(new GUIContent(cs), viewportWidth) : 0;
+            float bnh = bnStyle.CalcHeight(new GUIContent(bn), (float)SourceNoticeLayout.BigContentWidth(viewportWidth));
+            var layout = new SourceNoticeLayout(viewportWidth, viewportHeight, cbh, csh, bnh);
+            Matrix4x4 oldMatrix = GUI.matrix; Color oldColor = GUI.color;
+            Color oldContent = GUI.contentColor, oldBackground = GUI.backgroundColor; bool oldEnabled = GUI.enabled;
+            try
+            {
+                // Logical viewport is explicit; do not inherit caller transforms/tint.
+                GUI.matrix = Matrix4x4.identity; GUI.color = Color.white;
+                GUI.contentColor = Color.white; GUI.backgroundColor = Color.white; GUI.enabled = true;
+                if (cb.Length != 0) GUI.Label(Rect(layout.CenterBig), cb, cbStyle);
+                if (snapshot.CenterHasSmall) GUI.Label(Rect(layout.CenterSmall), cs, csStyle);
+                // :empty is raw DOM emptiness, not whitespace-trimmed emptiness.
+                if (snapshot.BigText.Length != 0)
+                {
+                    var r = layout.BigOuter;
+                    Fill(new NoticeBox(r.X, r.Y, r.Width, r.Height), new Color(20f/255,5f/255,5f/255,.92f));
+                    Color border = new Color(1,179f/255,92f/255,1);
+                    Fill(new NoticeBox(r.X,r.Y,r.Width,2),border);
+                    Fill(new NoticeBox(r.X,r.Y+r.Height-2,r.Width,2),border);
+                    Fill(new NoticeBox(r.X,r.Y,2,r.Height),border);
+                    Fill(new NoticeBox(r.X+r.Width-2,r.Y,2,r.Height),border);
+                    GUI.Label(Rect(layout.BigInner), bn, bnStyle);
+                }
+            }
+            finally { GUI.matrix = oldMatrix; GUI.color = oldColor;
+                GUI.contentColor = oldContent; GUI.backgroundColor = oldBackground; GUI.enabled = oldEnabled; }
+        }
+        static Rect Rect(NoticeBox r) => new Rect((float)r.X,(float)r.Y,(float)r.Width,(float)r.Height);
+        static void Fill(NoticeBox r, Color color)
+        { GUI.color = color; GUI.DrawTexture(Rect(r), Texture2D.whiteTexture); GUI.color = Color.white; }
+        void EnsureStyles()
+        {
+            if (big != null) return;
+            big = Style(40, NativeFonts.Face.OxaniumExtraBold, new Color(233f/255,239f/255,241f/255));
+            small = Style(16, NativeFonts.Face.ChakraSemiBold, new Color(147f/255,161f/255,173f/255));
+            warning = Style(34, NativeFonts.Face.OxaniumExtraBold, Color.white);
+        }
+        static GUIStyle Style(int size, NativeFonts.Face face, Color color)
+        {
+            var s = new GUIStyle(GUI.skin.label) { fontSize=size, alignment=TextAnchor.UpperCenter,
+                richText=false, wordWrap=true, padding=new RectOffset(), margin=new RectOffset(),
+                border=new RectOffset(), fixedWidth=0, fixedHeight=0, clipping=TextClipping.Overflow };
+            s.normal.textColor = color;
+            return NativeFonts.Apply(s,face);
+        }
+    }
+}

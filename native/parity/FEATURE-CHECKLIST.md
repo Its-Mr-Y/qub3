@@ -84,3 +84,9 @@ scope after successful newer-spawn reconciliation/events and prevents rejected
 stale events from regressing it. All-Core controlled lifecycle tests and pinned
 browser counterexamples do not close the real death/respawn, targeting, or
 full-game acceptance rows above.
+
+[Source notice runtime continuation](NOTICE-RUNTIME-CONTRACT.md) installs bounded
+accepted-note/arrival/center-warning/death writer composition and explicitly
+preserves server respawn authority. Offline all-Core/source-executed tests and
+Unity-reference compilation are **not** Editor/player/visual acceptance or
+full notice, death, UI or game parity.

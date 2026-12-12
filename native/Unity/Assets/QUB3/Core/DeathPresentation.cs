@@ -15,6 +15,8 @@ namespace Qub3.Native
         public bool Alive { get; private set; }
         public bool HasCountdown { get; private set; }
         public double Seconds { get; private set; }
+        // A dead snapshot without an accepted kill cannot establish G.deathBy.
+        public bool KillerFactKnown { get; private set; }
         public string Killer { get; private set; }
         public string Cause { get; private set; }
         public double DamageUntil { get; private set; }
@@ -60,6 +62,7 @@ namespace Qub3.Native
             hasHealth = false;
             lastHealth = 0;
             Killer = Cause = null;
+            KillerFactKnown = false;
             Ship = Spawn = 0;
             feed.Clear();
             others.Clear();
@@ -90,6 +93,7 @@ namespace Qub3.Native
                 Alive = true;
                 HasCountdown = false;
                 Killer = Cause = null;
+                KillerFactKnown = false;
                 return;
             }
             Alive = false;
@@ -125,6 +129,7 @@ namespace Qub3.Native
                 HasCountdown = false;
                 DamageUntil = 0;
                 Killer = killerId > 0 && killerId != Ship ? killerName : null;
+                KillerFactKnown = killerId <= 0 || killerId != Ship && killerName != null;
                 Cause = swallowed ? "Swallowed · The space whale is slipping away" : null;
             }
             if (victimId != Ship)
@@ -170,6 +175,7 @@ namespace Qub3.Native
             Alive = true;
             HasCountdown = false;
             Killer = Cause = null;
+            KillerFactKnown = false;
             hasHealth = false;
             DamageUntil = 0;
         }

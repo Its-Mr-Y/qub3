@@ -11,7 +11,7 @@ namespace Qub3.UnityClient
             small,
             button;
 
-        public void Draw(DeathPresentation death, bool menuOpen, double now, System.Action openMenu)
+        public void Draw(DeathPresentation death, bool menuOpen, double now, System.Action openMenu, bool sourceCenterDrawn = false)
         {
             if (death == null || !death.HasShip)
                 return;
@@ -66,7 +66,7 @@ namespace Qub3.UnityClient
                 );
                 GUI.color = previous;
             }
-            if (death.Show && !menuOpen)
+            if (death.Show && !menuOpen && !sourceCenterDrawn)
             {
                 float width = Mathf.Min(480, Screen.width - 32),
                     x = (Screen.width - width) / 2f;

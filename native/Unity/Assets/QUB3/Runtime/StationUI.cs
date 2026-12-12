@@ -447,7 +447,10 @@ namespace Qub3.UnityClient
                     viewport.size
                 );
             }
-            GUILayout.Label(game.Station.Note, NativeFonts.ForText(text, game.Station.Note));
+            // Accepted station notes own the source slot. Server service diagnostics
+            // remain the fallback; a big warning must not duplicate generic status.
+            string stationNotice = app.CurrentStationNotice ?? game.Station.Note;
+            GUILayout.Label(stationNotice, NativeFonts.ForText(text, stationNotice));
             if (game.Station.PendingRequest || game.Station.PendingTrade)
                 GUILayout.Label(
                     "Waiting for authoritative response — requests are never automatically retried.",

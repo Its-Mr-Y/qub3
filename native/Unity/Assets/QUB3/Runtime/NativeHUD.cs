@@ -399,8 +399,7 @@ namespace Qub3.UnityClient
                 Box(new Rect(cx - 300, h - 192, 600, 30));
                 Label(new Rect(cx - 294, h - 190, 588, 25), r.Navigation + " · " + hint, center);
             }
-            if (!string.IsNullOrEmpty(game.Note))
-                Label(new Rect(cx - 320, (float)HudLayoutIntent.NoticeTop(!r.Hub), 640, (float)HudLayoutIntent.NoticeHeight), game.Note, center);
+            // Accepted notes render in the source center/big slots, not Game.Note diagnostics.
             GUI.matrix = old;
         }
     }

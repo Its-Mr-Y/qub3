@@ -13,6 +13,7 @@ namespace Qub3.UnityClient
     public sealed class NativeApp : MonoBehaviour
     {
         public Game CurrentGame => game;
+        public string CurrentStationNotice => sourceNotices?.StationNotice;
 
         // Menu and station own the screen; signed-out and fatal screens suppress flight instruments.
         public bool IsOverlayOpen =>
@@ -56,6 +57,7 @@ namespace Qub3.UnityClient
             || (riskPanel?.OwnsInput ?? false);
         readonly SectorNavigation sectorNavigation = new SectorNavigation();
         readonly NativeDeathOverlay deathOverlay = new NativeDeathOverlay();
+        NativeSourceNoticeBridge sourceNotices;
         bool worldBuilt,
             hostFailed,
             nativeSectorsRequested,
@@ -91,7 +93,7 @@ namespace Qub3.UnityClient
             engineOff,
             gearDown,
             focused = true;
-        double accumulator;
+        double accumulator, sourceNoticeFrameSeconds;
         readonly ThrottleInput throttleInput = new ThrottleInput();
         readonly NativeFlightInput flightInput = new NativeFlightInput();
         float throttle;
@@ -342,6 +344,8 @@ namespace Qub3.UnityClient
                         "Pilot naming is blocked on native protocol 1.2. Use the browser to name this pilot.";
 
                 game = new Game(session, stationUI.CatalogHash);
+                sourceNotices = new NativeSourceNoticeBridge(game, () => stationUI != null && stationUI.Open);
+                game.NoticeAccepted += OnNoticeAccepted;
                 game.WorldLoading += OnWorldLoading;
                 game.MatchAccepted += OnMatchAccepted;
                 game.CombatSoundAccepted += OnCombatSound;
@@ -360,7 +364,9 @@ namespace Qub3.UnityClient
                 accounts.Field = (e as AccountException)?.Field ?? "";
                 session?.Dispose();
                 session = null;
-                if (game != null) game.CombatSoundAccepted -= OnCombatSound;
+                if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; }
+                sourceNotices?.Retire();
+                sourceNotices = null;
                 game = null;
                 combatSfx?.ResetVoices();
             }
@@ -373,6 +379,7 @@ namespace Qub3.UnityClient
 
         void OnWorldLoading()
         {
+            sourceNotices?.Retire();
             combatSfx?.ResetVoices();
             combatAudioWasAlive = false;
             // Core invokes this before teardown/chunks; no old Hub art or held input survives.
@@ -400,6 +407,7 @@ namespace Qub3.UnityClient
         {
             combatSfx?.ResetVoices();
             combatAudioWasAlive = game.LocalAlive;
+            sourceNotices?.Match(sourceNoticeFrameSeconds);
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             GetComponent<NativeSectorSmoke>()?.ObserveAcceptedMatch(game);
             GetComponent<NativeDeathSmoke>()?.ObserveAcceptedMatch(game);
@@ -416,6 +424,20 @@ namespace Qub3.UnityClient
                 worldEpoch: loadingWorldEpoch
             );
             ReportLoading();
+        }
+
+        void OnNoticeAccepted(string message, bool loss, bool match, double frameSeconds)
+        {
+            // Accepted Core publication, not Game.Note polling or diagnostic strings.
+            var route = sourceNotices?.Accepted(message, loss, match, frameSeconds);
+            if (route == Qub3.Native.NoticeAssist.SourceNoticeRoute.LossIntent)
+            {
+                // Original opens the menu with a loss receipt. Native has no receipt
+                // renderer yet: show the menu, never synthesize a ledger or restore cargo.
+                stationUI?.Close();
+                menu = true;
+                ResetInput();
+            }
         }
 
         void OnDownloadStarted()
@@ -654,6 +676,7 @@ namespace Qub3.UnityClient
             // Capture monotonic frame time before Pump and fixed input steps. The existing
             // clock observes snapshots in Pump; rendering later reuses this same frame time.
             double remoteFrameSeconds = Time.realtimeSinceStartupAsDouble;
+            sourceNoticeFrameSeconds = remoteFrameSeconds;
             try
             {
                 if (!hostFailed)
@@ -667,6 +690,8 @@ namespace Qub3.UnityClient
             // intentionally used the prior frame's captured owner pose; refresh only now.
             if (!hostFailed)
                 game.CaptureTetherOwnerFrame(remoteFrameSeconds);
+            if (!hostFailed)
+                sourceNotices?.Frame(remoteFrameSeconds);
             if (combatAudioWasAlive && !game.LocalAlive) combatSfx?.ResetVoices();
             combatAudioWasAlive = game.LocalAlive;
             if (game.Playing && !hostFailed)
@@ -1093,6 +1118,7 @@ namespace Qub3.UnityClient
             hostFailed = false;
             error = "";
             OnWorldLoading();
+            sourceNotices?.Retire();
             game?.Reconnect();
             ResetInput();
             engineOff = gearDown = false;
@@ -1294,8 +1320,16 @@ namespace Qub3.UnityClient
                 {
                     menu = true;
                     ResetInput();
-                }
+                },
+                sourceNotices != null && sourceNotices.DeathCenterAdmitted
             );
+            // Source center and warning use raw viewport pixels, never HUD scaled matrix.
+            if (!menu && !SettingsOpen && !game.Fatal && !hostFailed && FlightControlsReady)
+            {
+                int priorDepth = GUI.depth;
+                try { GUI.depth = -95; sourceNotices?.Draw(true, Screen.width, Screen.height); }
+                finally { GUI.depth = priorDepth; }
+            }
             // NativeHUD owns flight readouts; WorldView owns labels, SectorNavigation owns gate cues.
             bool navigationVisible = FlightControlsReady && game.Hp > 0 && !IsOverlayOpen;
             sectorNavigation.Update(
@@ -1330,15 +1364,11 @@ namespace Qub3.UnityClient
                 Panel(new Rect(x - 20, y - 20, 480, 500));
                 GUILayout.BeginArea(new Rect(x, y, 440, 470));
                 GUILayout.Label(game.Fatal ? "CONNECTION CLOSED" : "FLIGHT MENU", title);
-                GUILayout.Label(
-                    game.Fatal ? game.Note : "Online simulation continues while this menu is open.",
-                    NativeFonts.ForText(
-                        small,
-                        game.Fatal
-                            ? game.Note
-                            : "Online simulation continues while this menu is open."
-                    )
-                );
+                string menuMessage = game.Fatal ? game.Note
+                    : sourceNotices?.MenuNotice != null
+                        ? sourceNotices.MenuNotice
+                        : "Online simulation continues while this menu is open.";
+                GUILayout.Label(menuMessage, NativeFonts.ForText(small, menuMessage));
                 menuScroll = GUILayout.BeginScrollView(menuScroll);
                 if (
                     !game.Fatal
@@ -1449,6 +1479,9 @@ namespace Qub3.UnityClient
             bool logoutFailed = false;
             // Hide the game before awaiting HTTP: no flight controls during sign-out.
             if (game != null) game.CombatSoundAccepted -= OnCombatSound;
+            if (game != null) game.NoticeAccepted -= OnNoticeAccepted;
+            sourceNotices?.Retire();
+            sourceNotices = null;
             game = null;
             combatSfx?.ResetVoices();
             view.Clear();
@@ -1503,7 +1536,8 @@ namespace Qub3.UnityClient
         void OnDestroy()
         {
             flightInput.Detach();
-            if (game != null) game.CombatSoundAccepted -= OnCombatSound;
+            if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; }
+            sourceNotices?.Retire();
             combatSfx?.ResetVoices();
             session?.Dispose();
         }

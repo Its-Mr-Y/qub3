@@ -110,6 +110,7 @@ namespace Qub3.Native
         int warningMid;
         JArray initialMined;
         int matchMid = -1;
+        bool sourceNoticeMatch;
         long worldEpoch;
         public int MatchMid => matchMid;
         public long WorldEpoch => worldEpoch;
@@ -155,6 +156,9 @@ namespace Qub3.Native
             combatClock.ShotMilliseconds(now, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
         public JObject Whale;
+        // Fired once for each accepted server note, even when the text repeats.
+        // Not a replacement for diagnostic Note or an inventory/loss receipt.
+        public event Action<string, bool, bool, double> NoticeAccepted;
         // Teardown notification only: incoming match identity is not installed yet.
         public event Action WorldLoading;
         // Measurement notifications occur only AFTER the corresponding frame is accepted.
@@ -256,6 +260,7 @@ namespace Qub3.Native
             WorldLoading?.Invoke();
             initialMined = null;
             matchMid = -1;
+            sourceNoticeMatch = false;
             hasAuthoritativePosition = false;
             batch.Clear();
             InvalidateRemoteMotion();
@@ -550,6 +555,7 @@ namespace Qub3.Native
                     foreach (JObject ship in (JArray)m["ships"])
                         if ((int)ship["id"] != You)
                             Death.Other((int)ship["id"], (bool)ship["alive"]);
+                    sourceNoticeMatch = true; // source startMatch state, before first local m ACK
                     MatchAccepted?.Invoke();
                     break;
                 case "nw":
@@ -827,8 +833,21 @@ namespace Qub3.Native
                 case "note":
                     Station.Accept(m);
                     Note = (string)m["msg"];
+                    // Only the source string/null writer domain. Preserve unknown types rather
+                    // than stringify arbitrary JSON; loss is an intent, never a client grant.
+                    JToken loss = m["loss"];
+                    bool hasLoss = loss != null && loss.Type != JTokenType.Null
+                        && (loss.Type != JTokenType.Boolean || (bool)loss)
+                        && (loss.Type != JTokenType.String || ((string)loss).Length != 0)
+                        && (loss.Type != JTokenType.Integer && loss.Type != JTokenType.Float
+                            || (double)loss != 0);
+                    if (hasLoss || m["msg"] != null && (m["msg"].Type == JTokenType.Null
+                        || m["msg"].Type == JTokenType.String))
+                        NoticeAccepted?.Invoke(Note, hasLoss,
+                            sourceNoticeMatch, now);
                     break;
                 case "left":
+                    sourceNoticeMatch = false;
                     InvalidateRemoteMotion();
                     if (Welcomed) AcceptFullProfileFit(m["prof"], null);
                     Skills.Reset(null, false);
@@ -1055,6 +1074,7 @@ namespace Qub3.Native
 
         public void Reconnect()
         {
+            sourceNoticeMatch = false;
             InvalidateRemoteMotion();
             Playing = ConfirmedDock = false;
             ClearRimWarning();
