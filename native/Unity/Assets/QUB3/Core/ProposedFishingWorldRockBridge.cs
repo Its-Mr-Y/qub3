@@ -108,13 +108,16 @@ namespace Qub3.Native.ProposedFishingRope
         // Byte-sensitive doubles, including signed zero. No radius/count-only fingerprint.
         static bool Same(double a, double b) => BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b);
         static bool Same(V3 a, V3 b) => Same(a.X,b.X) && Same(a.Y,b.Y) && Same(a.Z,b.Z);
-        bool Published(out WorldRockFailure failure)
+        bool Published(out WorldRockFailure failure, bool invokeScope = true)
         {
             if (retired != WorldRockFailure.None) { failure = retired; return false; }
-            bool current;
-            try { current = callerScopeCurrent(); }
-            catch { return Fail(WorldRockFailure.CallerScopeGuardThrew, out failure); }
-            if (!current) return Fail(WorldRockFailure.CallerScopeRetired, out failure);
+            if (invokeScope)
+            {
+                bool current;
+                try { current = callerScopeCurrent(); }
+                catch { return Fail(WorldRockFailure.CallerScopeGuardThrew, out failure); }
+                if (!current) return Fail(WorldRockFailure.CallerScopeRetired, out failure);
+            }
             if (!World.StrictSector || !World.Ready)
                 return Fail(WorldRockFailure.WorldNotPublishedStrict, out failure);
             if (World.Sector != "hub" && World.Sector != "haven" && World.Sector != "drift" && World.Sector != "rim"
@@ -152,10 +155,13 @@ namespace Qub3.Native.ProposedFishingRope
                     Kind=b.Kind, SourceKind=b.SourceKind, Position=b.Position, Half=b.Half, Radius=b.Radius,
                     Packed=b.Voxels.ToArray(), Removed=new bool[b.Voxels.Count/4] };
             }
-            if (!CheckEntries(true, out failure)) return false;
+            // The second external scope call precedes the LAST complete cell scan.
+            // A caller mutating public voxels/solids inside its guard cannot change
+            // them after validation and still publish this capture as current.
+            if (!Published(out failure) || !CheckEntries(true, out failure)) return false;
             for (int i=0; i<entries.Length; i++) result[i] = entries[i].Rock;
             rocks = Array.AsReadOnly(result);
-            return Published(out failure);
+            return Published(out failure, false);
         }
         bool CheckEntries(bool initialize, out WorldRockFailure failure)
         {
@@ -213,6 +219,10 @@ namespace Qub3.Native.ProposedFishingRope
                         || !World.Edits.TryGetField(b.SourceId,out var owned) || !ReferenceEquals(owned,f)
                         || f.Packed.Count != e.Packed.Length || f.CellCount != e.Removed.Length)
                         return Fail(WorldRockFailure.InvalidFieldIdentity, out failure);
+                    // RegisterField attaches the exact Body.Solid set to Field. This
+                    // identity proof makes the two per-cell solid lookups identical;
+                    // do NOT skip either occupancy membership or packed comparison.
+                    if (!f.UsesSolid(b.Solid)) return Fail(WorldRockFailure.InvalidOccupancy, out failure);
                     fields++; fieldCells += f.CellCount;
                 }
                 int previous=-1, live=0, removedCount=0; double maxSquared=0;
@@ -229,12 +239,14 @@ namespace Qub3.Native.ProposedFishingRope
                     int key=((x+128)<<16)|((y+128)<<8)|(z+128);
                     if (key <= previous) return Fail(WorldRockFailure.PackedNotSortedUnique, out failure);
                     previous=key;
-                    bool removed=!hulk && f.IsRemoved(vi);
+                    // The field's exact ownership/epoch was checked above; Removed is
+                    // its read-only HashSet adapter, never a mutable cached snapshot.
+                    bool removed=!hulk && f.Removed.Contains(vi);
                     if (initialize) e.Removed[vi]=removed;
                     else if (removed != e.Removed[vi]) return Fail(WorldRockFailure.ChangedRemovals, out failure);
                     if (removed) { removedCount++; if(initialize) removedOrdinals.Add(vi); }
                     else { live++; maxSquared=Math.Max(maxSquared,x*x+y*y+z*z); }
-                    if (b.Solid.Contains((x,y,z)) == removed || !hulk && f.ContainsSolid(x,y,z) == removed)
+                    if (b.Solid.Contains((x,y,z)) == removed)
                         return Fail(WorldRockFailure.InvalidOccupancy, out failure);
                 }
                 if (b.Solid.Count != live || !hulk && f.Mined.Count != removedCount)
@@ -253,7 +265,11 @@ namespace Qub3.Native.ProposedFishingRope
         }
         bool Validate(out WorldRockFailure failure)
         {
-            return Published(out failure) && CheckEntries(false,out failure) && Published(out failure);
+            // Preserve BOTH external scope observations, but run the complete source
+            // scan AFTER the last potentially reentrant caller callback. Only pure
+            // metadata checks (no callback) follow the scan on this same thread.
+            return Published(out failure) && Published(out failure)
+                && CheckEntries(false,out failure) && Published(out failure, false);
         }
         public bool TryGetRocks(out IReadOnlyList<FishingRock> result, out WorldRockFailure failure)
         {

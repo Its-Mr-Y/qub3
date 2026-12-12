@@ -225,16 +225,24 @@ namespace Qub3.UnityClient
                 Clear(); owner = game; world = game.World; generation = game.Generation;
                 mid = game.MatchMid; epoch = game.WorldEpoch; spawn = game.Predictor.Spawn;
             }
-            if (!sceneCache.TryFrame(game, frameSeconds, out var capture, out var rocks, out var sceneShips))
-            { ClearVisuals(); return; }
-            EnsureResources();
-            var seen = new HashSet<int>();
+            // Warm resources have no Unity creation/callback between TryFrame's final
+            // FULL publication scan and the first line. A newly created mesh/material
+            // may call external Unity code, so that first line still scans again.
+            // Every later line rescans AFTER the preceding rope/creature callbacks.
+            bool resourcesReady = chain;
             // Browser frame(): Math.min(.05, raw / 1000) || .016, including a zero frame.
             double dt = Math.Min(.05, Time.unscaledDeltaTime);
             if (dt == 0) dt = .016;
+            if (!sceneCache.TryFrame(game, frameSeconds, out var capture, out var rocks, out var sceneShips))
+            { ClearVisuals(); return; }
+            if (!resourcesReady) EnsureResources();
+            var seen = new HashSet<int>();
+            bool firstLine = true;
             foreach (var line in game.Fishing.Lines)
             {
-                if (!game.FishingScopeCurrent() || !capture.TryGetRocks(out rocks, out _)) { Clear(); return; }
+                if (!game.FishingScopeCurrent() || ((!firstLine || !resourcesReady)
+                    && !capture.TryGetRocks(out rocks, out _))) { Clear(); return; }
+                firstLine = false;
                 int id = line.ShipId;
                 if (!game.Ships.TryGetValue(id, out var actor) || !ReferenceEquals(actor, line.Owner)) continue;
                 bool mine = id == game.You;
