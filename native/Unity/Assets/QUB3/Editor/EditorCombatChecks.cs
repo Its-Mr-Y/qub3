@@ -72,8 +72,18 @@ namespace Qub3.UnityClient.Editor
                     "Dispose twice must release owned Unity resources (cycle " + i + ")"
                 );
             }
+            // Source updateAchievementPlume returns for an absent/unknown recipe.
+            // Real lifecycle2 exposed Dictionary.TryGetValue(null) for a fresh pilot.
+            var plume = new ShipAchievementPlume();
+            try
+            {
+                foreach (string absent in new string[] { null, "", "unknown-native-test-trail" })
+                    plume.Draw(0, absent, Color.white, Color.white, Vector3.zero,
+                        Quaternion.identity, 1, 0, false, 0);
+            }
+            finally { plume.Dispose(); plume.Dispose(); }
             Debug.Log(
-                "PASS EditorCombatChecks shader and 16 edit-mode constructor/dispose cycles; no draw/player run"
+                "PASS EditorCombatChecks shader, 16 edit-mode combat lifetimes, optional-trail no-draw and double-dispose; no graphical player run"
             );
         }
     }

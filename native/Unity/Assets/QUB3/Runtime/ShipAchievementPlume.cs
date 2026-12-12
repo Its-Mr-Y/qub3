@@ -103,7 +103,7 @@ namespace Qub3.UnityClient
         public void Draw(int slot, string trail, Color core, Color edge, Vector3 socket,
             Quaternion rotation, float hullSize, double throttle, bool boosting, double time)
         {
-            if (disposed || !shapes.TryGetValue(trail, out var shape)) return;
+            if (disposed || trail == null || !shapes.TryGetValue(trail, out var shape)) return;
             int count = counts[shape];
             if (!matrices.TryGetValue(slot, out var transforms))
             {
