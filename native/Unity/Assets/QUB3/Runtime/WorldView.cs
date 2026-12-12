@@ -518,8 +518,26 @@ namespace Qub3.UnityClient
             JObject loadout, int stage, Color teamColor, string livery, Transform parent
         ) => OriginalArt.Ship(loadout, stage, parent, teamColor);
 
+        // The same host-captured, unrounded pre-Pump clock used by actor meshes.
+        // Recheck all scopes on GUI repaint; no receipt-time or new sampling clock.
+        public bool TryHudFrame(Game game, out double seconds)
+        {
+            seconds = remoteFrameSeconds;
+            return FlightCamera && remoteFrameReady && ReferenceEquals(trackedGame, game)
+                && game != null && game.Playing && game.LocalAlive && game.World.Ready
+                && game.Session.Connected && game.Generation == game.Session.Generation
+                && remoteFrameGeneration == game.Generation
+                && remoteFrameEpoch == game.WorldEpoch && remoteFrameMid == game.MatchMid
+                && remoteFrameSpawn == game.Predictor.Spawn;
+        }
+
+        public const int ProjectedLabelsOwned = -2;
+
         public void Labels(Game game, int selectedProjectedLabelId = -1)
         {
+            // Source drawHUD owns projected marks and labels when admitted. Native-only
+            // labels would duplicate allied names and invent unselected enemy names.
+            if (selectedProjectedLabelId == ProjectedLabelsOwned) return;
             if (!FlightCamera || !game.Playing || !remoteFrameReady
                 || !ReferenceEquals(trackedGame, game)
                 || remoteFrameGeneration != game.Generation || remoteFrameEpoch != game.WorldEpoch

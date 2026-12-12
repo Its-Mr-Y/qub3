@@ -66,6 +66,25 @@ namespace Qub3.UnityClient
                 (Screen.height - point.y) / scale, Screen.width / scale, Screen.height / scale, out _)
                 ? actor.Id : -1;
         }
+        // WorldView captures the very same pose clock BEFORE Pump used to draw meshes.
+        public bool ProjectedCuesActive => app != null && !app.IsOverlayOpen
+            && cachedGame == app.CurrentGame && cached != null && app.View != null
+            && app.View.TryHudFrame(cachedGame, out _);
+        readonly Rect[] projectedLabels = new Rect[32];
+        int projectedLabelCount;
+        sealed class NameCache { public string Name, Text; public int Meters; }
+        readonly System.Collections.Generic.Dictionary<RemoteShip, NameCache> allyLabels =
+            new System.Collections.Generic.Dictionary<RemoteShip, NameCache>();
+        readonly System.Collections.Generic.Dictionary<RemoteShip, NameCache> capitalLabels =
+            new System.Collections.Generic.Dictionary<RemoteShip, NameCache>();
+        readonly string[] gateLabels = new string[SectorNavigation.MaxGates];
+        readonly string[] gateNames = new string[SectorNavigation.MaxGates];
+        readonly int[] gateMeters = new int[SectorNavigation.MaxGates];
+        readonly GUIContent measureContent = new GUIContent();
+        GUIStyle gateText, gateDanger, capitalText, allyText;
+        GUIStyle edgeBlue, edgeDanger, edgeEnemy, edgeAlly;
+        static readonly Color GateBlue = Hex("#9fd8ff"), GateRed = Hex("#ff5a4a");
+        Texture2D arrowTexture;
         HudReadout cached;
         Game cachedGame;
         float nextReadout;
@@ -87,6 +106,11 @@ namespace Qub3.UnityClient
             }
             if (cachedGame != app.CurrentGame || Time.unscaledTime >= nextReadout)
             {
+                if (!ReferenceEquals(cachedGame, app.CurrentGame))
+                {
+                    allyLabels.Clear(); capitalLabels.Clear();
+                    Array.Clear(gateLabels, 0, gateLabels.Length);
+                }
                 cachedGame = app.CurrentGame;
                 cached = HudReadout.From(cachedGame);
                 nextReadout = Time.unscaledTime + .1f;
@@ -162,6 +186,18 @@ namespace Qub3.UnityClient
             targetLocked = NativeFonts.Apply(new GUIStyle(targetCenterEnemy) { fontSize = 12 }, NativeFonts.Face.OxaniumExtraBold);
             targetLocked.normal.textColor = Hex("#ff2e2e");
             miningText = NativeFonts.Apply(new GUIStyle(center) { fontSize = 12 }, NativeFonts.Face.ChakraRegular);
+            gateText = new GUIStyle(targetCenterEnemy);
+            gateText.normal.textColor = Hex("#9fd8ff");
+            gateDanger = new GUIStyle(targetCenterEnemy);
+            gateDanger.normal.textColor = Hex("#ff5a4a");
+            capitalText = new GUIStyle(targetCenterEnemy);
+            capitalText.normal.textColor = Ally;
+            allyText = new GUIStyle(targetCenterEnemy);
+            allyText.normal.textColor = Ally;
+            edgeBlue = NativeFonts.Apply(new GUIStyle(gateText), NativeFonts.Face.ChakraSemiBold);
+            edgeDanger = NativeFonts.Apply(new GUIStyle(gateDanger), NativeFonts.Face.ChakraSemiBold);
+            edgeEnemy = NativeFonts.Apply(new GUIStyle(targetCenterEnemy), NativeFonts.Face.ChakraSemiBold);
+            edgeAlly = NativeFonts.Apply(new GUIStyle(allyText), NativeFonts.Face.ChakraSemiBold);
         }
 
         static void Fill(Rect r, Color c)
@@ -303,7 +339,8 @@ namespace Qub3.UnityClient
             TargetBright = Hex("#ffd23d"), TargetLock = Hex("#ff2e2e");
         static readonly Color TargetBar = new Color(0, 0, 0, .55f);
 
-        static void Corners(Vector2 p, float s, Color color)
+        // Original bracket() uses 1.4px unless this is the locally selected P.tgt.
+        static void Corners(Vector2 p, float s, Color color, bool selected = true)
         {
             float k = (float)TargetHudGeometry.CornerLength(s);
             // Original bracket() traces three sides at all four corners, thick for P.tgt.
@@ -311,9 +348,225 @@ namespace Qub3.UnityClient
                 for (int sy = -1; sy <= 1; sy += 2)
                 {
                     var outer = p + new Vector2(sx * s, sy * s);
-                    Stroke(p + new Vector2(sx * s, sy * (s - k)), outer, color, 2.4f);
-                    Stroke(outer, p + new Vector2(sx * (s - k), sy * s), color, 2.4f);
+                    Stroke(p + new Vector2(sx * s, sy * (s - k)), outer, color, selected ? 2.4f : 1.4f);
+                    Stroke(outer, p + new Vector2(sx * (s - k), sy * s), color, selected ? 2.4f : 1.4f);
                 }
+        }
+
+        // The original draws every admitted visible actor, not only the selected one.
+        // A snapshot flag is latest-row evidence, never inferred from a pose or a name.
+        void DrawProjectedShips(Game game, float scale, float w, float h)
+        {
+            if (!ProjectedCuesActive || !app.View.TryHudFrame(game, out double now)) return;
+            // Bound identity-scoped display caches across long respawn/rejoin sessions.
+            if (allyLabels.Count > 64) allyLabels.Clear();
+            if (capitalLabels.Count > 64) capitalLabels.Clear();
+            var cam = app.View.FlightCamera;
+            var frame = app.TargetFrame;
+            int selectedId = TryTargetShip(game, frame, out var selected) ? selected.Id : -1;
+            foreach (var pair in game.Ships)
+            {
+                if (!ProjectedHudCues.TryActor(game, pair.Key, now, out var ship, out var pose,
+                    out bool enemy) || !TargetHudGeometry.TryRadius(ship.Hull, out _)) continue;
+                Vector3 world = app.View.Relative(pose.P);
+                Vector3 point = cam.WorldToScreenPoint(world);
+                double x = point.x / scale, y = h - point.y / scale;
+                double distance = Vector3.Distance(cam.transform.position, world);
+                bool selectedHere = pair.Key == selectedId;
+                Color color = !enemy ? Ally : (ship.SnapshotFlags.Value & 512) != 0 ? TargetBright : Enemy;
+                if (TargetHudGeometry.TryBracket(ship.Hull, distance, point.z, x, y, w, h,
+                    out double halfSize))
+                {
+                    var p = new Vector2((float)x, (float)y);
+                    if (!selectedHere) Corners(p, (float)halfSize, color, false);
+                    // The selected bracket, bar, text and local diamond belong to TargetReadout.
+                    if (enemy && !selectedHere && TargetHudGeometry.TryBars(ship.HudShield,
+                        ship.HudHp, ship.ShieldMax, ship.HpMax, ship.HudLimitsKnown,
+                        out double shield, out double hull))
+                        EnemyBars(p, (float)halfSize, (float)shield, (float)hull, color);
+                    else if (!enemy && ship.Human == true && ship.Name != null && distance < 450)
+                    {
+                        if (!allyLabels.TryGetValue(ship, out var cachedName))
+                            allyLabels[ship] = cachedName = new NameCache();
+                        if (cachedName.Name != ship.Name)
+                        {
+                            cachedName.Name = ship.Name;
+                            cachedName.Text = ship.Name + " ◆";
+                        }
+                        // Source ally label has alpha .8 and y=SP.y+sz+13.
+                        GUI.color = new Color(1, 1, 1, .8f);
+                        Label(new Rect(p.x - 130, p.y + (float)halfSize + 9, 260, 19),
+                            cachedName.Text, allyText);
+                        GUI.color = Color.white;
+                    }
+                }
+                else if (enemy)
+                {
+                    // Offscreen/behind only. No browser G.lockSet on wire: no pulse
+                    // and no fabricated server lock set; selected stays locally selected.
+                    Vector3 camera = cam.transform.InverseTransformPoint(world);
+                    DrawEdge(camera.x, camera.y, w, h, color, selectedHere ? 1f : .75f, null, null);
+                }
+            }
+        }
+
+        static void EnemyBars(Vector2 p, float size, float shield, float hull, Color color)
+        {
+            float width = Mathf.Max(34, size * 2);
+            Fill(new Rect(p.x - width / 2, p.y - size - 12, width, 6), TargetBar);
+            Fill(new Rect(p.x - width / 2, p.y - size - 12, width * shield, 2.5f), ShieldColor);
+            Fill(new Rect(p.x - width / 2, p.y - size - 8.5f, width * hull, 2.5f), color);
+        }
+
+        // Shared original labelSlot collision for projected/edge gate and capital labels.
+        float Slot(float x, float y, float width)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                bool collide = false;
+                for (int j = 0; j < projectedLabelCount; j++)
+                    if (ProjectedHudCues.LabelsOverlap(x, y, width,
+                        projectedLabels[j].x, projectedLabels[j].y, projectedLabels[j].width))
+                    { collide = true; break; }
+                if (!collide) break;
+                y += 18;
+            }
+            if (projectedLabelCount < projectedLabels.Length)
+                projectedLabels[projectedLabelCount++] = new Rect(x, y, width, 0);
+            return y;
+        }
+
+        float LabelWidth(string label, GUIStyle style, float w)
+        {
+            measureContent.text = label;
+            // Actual installed Chakra font, not a per-Repaint GUIContent allocation.
+            return Mathf.Min(style.CalcSize(measureContent).x, w - 64);
+        }
+
+        void Mark(Vector3 world, string label, Color color, GUIStyle style,
+            Camera cam, float scale, float w, float h)
+        {
+            if (label == null) return;
+            Vector3 point = cam.WorldToScreenPoint(world);
+            float x = point.x / scale, y = h - point.y / scale;
+            if (!float.IsNaN(x) && !float.IsNaN(y)
+                && ProjectedHudCues.TryMark(x, y, point.z, w, h))
+            {
+                var p = new Vector2(x, y);
+                Stroke(p + new Vector2(0, -9), p + new Vector2(9, 0), color);
+                Stroke(p + new Vector2(9, 0), p + new Vector2(0, 9), color);
+                Stroke(p + new Vector2(0, 9), p + new Vector2(-9, 0), color);
+                Stroke(p + new Vector2(-9, 0), p + new Vector2(0, -9), color);
+                float width = LabelWidth(label, style, w);
+                float tx = (float)ProjectedHudCues.Clamp(x, width / 2 + 12, w - width / 2 - 12);
+                float ty = Slot(tx, y - 16, width);
+                Fill(new Rect(tx - width / 2 - 5, ty - 14, width + 10, 20),
+                    new Color(4f / 255, 16f / 255, 22f / 255, .86f));
+                Label(new Rect(tx - width / 2, ty - 17, width, 19), label, style);
+            }
+            else
+            {
+                Vector3 local = cam.transform.InverseTransformPoint(world);
+                DrawEdge(local.x, local.y, w, h, color, .9f, label, style);
+            }
+        }
+
+        void DrawProjectedGates(Game game, float scale, float w, float h)
+        {
+            if (!ProjectedCuesActive) return;
+            var nav = app.NavigationForCues;
+            if (nav == null || !nav.Matches(game.World, game.Sector)) return;
+            var cam = app.View.FlightCamera;
+            projectedLabelCount = 0;
+            // Original capital marker precedes gate marks; same accepted scoped pose.
+            if (app.View.TryHudFrame(game, out double now))
+                foreach (var pair in game.Ships)
+                {
+                    if (!ProjectedHudCues.TryActor(game, pair.Key, now, out var ship,
+                        out var pose, out _) || ship.Name == null
+                        || (ship.Npc != "guardian" && ship.Npc != "dreadnought")) continue;
+                    double distance = (pose.P - game.Predictor.State.Position).Length;
+                    if (double.IsNaN(distance) || double.IsInfinity(distance)) continue;
+                    int meters = TargetHudGeometry.DistanceLabel(distance);
+                    if (!capitalLabels.TryGetValue(ship, out var cachedName))
+                        capitalLabels[ship] = cachedName = new NameCache { Meters = -1 };
+                    if (cachedName.Name != ship.Name || cachedName.Meters != meters)
+                    {
+                        cachedName.Name = ship.Name; cachedName.Meters = meters;
+                        cachedName.Text = ship.Name + " · " + meters + " m";
+                    }
+                    bool hostile = ship.Npc == "dreadnought";
+                    Mark(app.View.Relative(pose.P), cachedName.Text, hostile ? Enemy : Ally,
+                        hostile ? targetCenterEnemy : capitalText, cam, scale, w, h);
+                }
+            for (int i = 0; i < nav.Gates.Count; i++)
+            {
+                var gate = nav.Gates[i];
+                double distance = (gate.Position - game.Predictor.State.Position).Length;
+                if (double.IsNaN(distance) || double.IsInfinity(distance) || distance < 0) continue;
+                int meters = TargetHudGeometry.DistanceLabel(distance);
+                if (gateLabels[i] == null || gateMeters[i] != meters || gateNames[i] != gate.Destination)
+                {
+                    gateNames[i] = gate.Destination; gateMeters[i] = meters;
+                    gateLabels[i] = SectorNavigation.GateLabel(gate.Destination, distance);
+                }
+                bool danger = gate.Destination == "rim";
+                Mark(app.View.Relative(gate.Position), gateLabels[i],
+                    danger ? GateRed : GateBlue, danger ? gateDanger : gateText,
+                    cam, scale, w, h);
+            }
+        }
+
+        void DrawEdge(double cx, double cy, float w, float h, Color color, float alpha,
+            string label, GUIStyle style)
+        {
+            if (!ProjectedHudCues.TryEdge(cx, cy, w, h, out double ex,
+                out double ey, out double angle)) return;
+            if (!arrowTexture) BuildArrowTexture();
+            var pivot = new Vector2((float)ex, (float)ey);
+            Matrix4x4 saved = GUI.matrix;
+            Color savedColor = GUI.color;
+            GUIUtility.RotateAroundPivot((float)(angle * Mathf.Rad2Deg), pivot);
+            color.a = Mathf.Clamp01(alpha);
+            GUI.color = color;
+            // Source triangle vertices (10,0),(-6,-7),(-6,7) in local CSS px.
+            GUI.DrawTexture(new Rect(pivot.x - 6, pivot.y - 7, 16, 14), arrowTexture);
+            GUI.color = savedColor;
+            GUI.matrix = saved;
+            if (label == null || style == null) return;
+            // edgeArrow explicitly switches to bold 12px Chakra; projected mark
+            // labels remain regular 12px. Reuse pooled variants per source tint.
+            var edgeStyle = style == gateText ? edgeBlue : style == gateDanger ? edgeDanger
+                : style == capitalText ? edgeAlly : edgeEnemy;
+            float width = LabelWidth(label, edgeStyle, w);
+            float x = (float)ProjectedHudCues.ArrowLabelX(ex, angle, width, w);
+            float y = Slot(x, (float)ProjectedHudCues.ArrowLabelY(ey, angle, h), width);
+            Fill(new Rect(x - width / 2 - 4, y - 13, width + 8, 18),
+                new Color(6f / 255, 9f / 255, 15f / 255, .85f));
+            Label(new Rect(x - width / 2, y - 16, width, 19), label, edgeStyle);
+        }
+
+        void BuildArrowTexture()
+        {
+            arrowTexture = new Texture2D(16, 14, TextureFormat.RGBA32, false);
+            arrowTexture.hideFlags = HideFlags.DontSave;
+            arrowTexture.filterMode = FilterMode.Bilinear;
+            var pixels = new Color32[16 * 14];
+            for (int y = 0; y < 14; y++)
+                for (int x = 0; x < 16; x++)
+                {
+                    float dx = x + .5f, dy = y + .5f - 7;
+                    pixels[y * 16 + x] = new Color32(255, 255, 255,
+                        (byte)(dx >= 0 && dx <= 16 && Mathf.Abs(dy) <= 7 * (16 - dx) / 16 ? 255 : 0));
+                }
+            arrowTexture.SetPixels32(pixels);
+            arrowTexture.Apply(false, true);
+        }
+
+        void OnDestroy()
+        {
+            if (arrowTexture) Destroy(arrowTexture);
+            allyLabels.Clear(); capitalLabels.Clear();
         }
 
         void TargetReadout(Game game, float scale, float w, float h)
@@ -574,7 +827,9 @@ namespace Qub3.UnityClient
                 cockpit
             );
             Reticle(cx, h * .5f);
+            DrawProjectedShips(game, scale, w, h);
             TargetReadout(game, scale, w, h);
+            DrawProjectedGates(game, scale, w, h);
             // Original sector target text is at rx, ry + 46: center + 18px.
             // Unknown XP, fish state or query never becomes a guessed ore readout.
             string mining = app.MiningReadout;

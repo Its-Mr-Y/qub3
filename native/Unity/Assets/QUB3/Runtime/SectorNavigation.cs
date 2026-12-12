@@ -30,6 +30,7 @@ namespace Qub3.UnityClient
         public string Sector => sector;
         public bool Visible { get; private set; }
         public bool ArrivalVisible { get; private set; }
+        public bool Matches(World world, string id) => Visible && ReferenceEquals(currentWorld, world) && sector == id;
 
         public readonly struct Measurement
         {

@@ -34,6 +34,7 @@ namespace Qub3.UnityClient
             || !FlightControlsReady
             || (stationUI != null && stationUI.Open);
         public WorldView View => view;
+        public SectorNavigation NavigationForCues => sectorNavigation;
         public string MiningReadout => miningView != null && !IsOverlayOpen ? miningView.Readout : null;
         public string MiningReadoutColor => miningView != null && !IsOverlayOpen ? miningView.ReadoutColor : null;
         public bool SettingsOpen => settings != null && settings.Open;
@@ -1616,14 +1617,14 @@ namespace Qub3.UnityClient
                 ? reservedCard : default;
             var nav = HudCollisionLayout.Navigation(Screen.width, Screen.height, targetCard,
                 sectorNavigation.Gates.Count, sectorNavigation.ArrivalVisible);
-            if (nav.CanDraw)
-                // Draw still requires a 48px INPUT budget; it shrinks its painted
-                // heading-only box to 33px after that check. Never drop zero-gate heading.
+            if (nav.CanDraw && (hud == null || !hud.ProjectedCuesActive))
+                // Fallback only when projected HUD cannot draw; do not double-label gates.
                 sectorNavigation.Draw(new Rect((float)nav.Bounds.X, (float)nav.Bounds.Y,
                     (float)nav.Bounds.Width, Mathf.Max(48f, (float)nav.Bounds.Height)), navigationVisible);
             firstOuting?.DrawFlight(this, navigationVisible);
             if (!IsOverlayOpen)
-                view.Labels(game, hud != null ? hud.SelectedProjectedLabelId() : -1);
+                view.Labels(game, hud != null && hud.ProjectedCuesActive ? WorldView.ProjectedLabelsOwned
+                    : hud != null ? hud.SelectedProjectedLabelId() : -1);
             if (!string.IsNullOrEmpty(error))
                 GUI.Label(new Rect(30, 140, 900, 40), error, NativeFonts.ForText(label, error));
             if (stationUI != null && stationUI.Open)
