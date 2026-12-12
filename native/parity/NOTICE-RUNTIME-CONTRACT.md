@@ -8,8 +8,10 @@ and the existing pre-Pump host frame clock. Missing or unsupported message types
 are not guessed into a known string. Original note routing priority is loss,
 match big-pattern, station, match center, then menu. Station accepted-note text
 owns the station notice label; station service diagnostics remain fallback.
-Loss only opens the native menu (no receipt format or ledger interpretation has
-been ported); Node remains sole cargo/inventory authority.
+An accepted server `left` opens the native menu before subsequent menu notes;
+new matches close the old menu. Loss also opens the native menu (no receipt
+format or ledger interpretation has been ported); Node remains sole
+cargo/inventory authority.
 
 The three FINAL reviewed source packages were installed in order: notice layout,
 scoped state and display; arrival plan/one-shot shell; death writer extension

@@ -346,6 +346,7 @@ namespace Qub3.UnityClient
                 game = new Game(session, stationUI.CatalogHash);
                 sourceNotices = new NativeSourceNoticeBridge(game, () => stationUI != null && stationUI.Open);
                 game.NoticeAccepted += OnNoticeAccepted;
+                game.LeftAccepted += OnLeftAccepted;
                 game.WorldLoading += OnWorldLoading;
                 game.MatchAccepted += OnMatchAccepted;
                 game.CombatSoundAccepted += OnCombatSound;
@@ -364,7 +365,7 @@ namespace Qub3.UnityClient
                 accounts.Field = (e as AccountException)?.Field ?? "";
                 session?.Dispose();
                 session = null;
-                if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; }
+                if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
                 sourceNotices?.Retire();
                 sourceNotices = null;
                 game = null;
@@ -405,6 +406,7 @@ namespace Qub3.UnityClient
 
         void OnMatchAccepted()
         {
+            menu = false; // Original startMatch closes the prior menu before arrival.
             combatSfx?.ResetVoices();
             combatAudioWasAlive = game.LocalAlive;
             sourceNotices?.Match(sourceNoticeFrameSeconds);
@@ -424,6 +426,16 @@ namespace Qub3.UnityClient
                 worldEpoch: loadingWorldEpoch
             );
             ReportLoading();
+        }
+
+        void OnLeftAccepted()
+        {
+            // Browser `left` switches to menu before its subsequent note. UI only:
+            // authoritative flight, automatic respawn and ACK remain in Core/Node.
+            sourceNotices?.Retire();
+            stationUI?.Close();
+            menu = true;
+            ResetInput();
         }
 
         void OnNoticeAccepted(string message, bool loss, bool match, double frameSeconds)
@@ -1479,7 +1491,7 @@ namespace Qub3.UnityClient
             bool logoutFailed = false;
             // Hide the game before awaiting HTTP: no flight controls during sign-out.
             if (game != null) game.CombatSoundAccepted -= OnCombatSound;
-            if (game != null) game.NoticeAccepted -= OnNoticeAccepted;
+            if (game != null) { game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
             sourceNotices = null;
             game = null;
@@ -1536,7 +1548,7 @@ namespace Qub3.UnityClient
         void OnDestroy()
         {
             flightInput.Detach();
-            if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; }
+            if (game != null) { game.CombatSoundAccepted -= OnCombatSound; game.NoticeAccepted -= OnNoticeAccepted; game.LeftAccepted -= OnLeftAccepted; }
             sourceNotices?.Retire();
             combatSfx?.ResetVoices();
             session?.Dispose();

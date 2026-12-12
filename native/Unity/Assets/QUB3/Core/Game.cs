@@ -159,6 +159,7 @@ namespace Qub3.Native
         // Fired once for each accepted server note, even when the text repeats.
         // Not a replacement for diagnostic Note or an inventory/loss receipt.
         public event Action<string, bool, bool, double> NoticeAccepted;
+        public event Action LeftAccepted; // Existing server leave: native menu only, no respawn authority.
         // Teardown notification only: incoming match identity is not installed yet.
         public event Action WorldLoading;
         // Measurement notifications occur only AFTER the corresponding frame is accepted.
@@ -859,6 +860,7 @@ namespace Qub3.Native
                     Playing = false;
                     ClearRimWarning();
                     Note = "Left flight";
+                    LeftAccepted?.Invoke();
                     break;
             }
         }

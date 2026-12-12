@@ -205,7 +205,10 @@ static class Program
         {
             var b = new NativeSourceNoticeBridge(f.Game, () => false);
             f.Game.NoticeAccepted += (message, loss, match, now) => b.Accepted(message, loss, match, now);
+            int leaves = 0;
+            f.Game.LeftAccepted += () => leaves++;
             f.Put(new JObject { ["t"] = "left" });
+            Need(leaves == 1, "accepted left publishes menu transition once");
             f.Put(new JObject { ["t"] = "note", ["msg"] = "menu notice" });
             Need(b.MenuNotice == "menu notice", "actual accepted nonmatch note owns menu slot");
             f.Put(new JObject { ["t"] = "note", ["msg"] = "menu notice" });
