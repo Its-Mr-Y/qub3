@@ -15,6 +15,14 @@ namespace Qub3.UnityClient
         GameObject beam;
         MiningFrameResult result;
         long frame;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // Renderer state only; neither a GPU-pixel witness nor a server mining outcome.
+        public bool BeamRendererEnabledForSmoke => beam && beam.activeInHierarchy
+            && result != null && result.IsCurrent && result.Presentation?.Beam?.Visible == true;
+        public bool FerriteCandidateForSmoke => result != null && result.IsCurrent
+            && result.Status == MiningFrameStatus.Known && result.Presentation?.HitKnown == true
+            && result.Presentation.Hit?.Ore == 0;
+#endif
         public string Readout => result != null && result.IsCurrent && result.Status == MiningFrameStatus.Known
             ? result.Presentation?.Readout : null;
         public string ReadoutColor => result != null && result.IsCurrent && result.Status == MiningFrameStatus.Known

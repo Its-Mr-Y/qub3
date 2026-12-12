@@ -16,6 +16,10 @@ namespace Qub3.UnityClient
         public Game CurrentGame => game;
         public string CurrentStationNotice => sourceNotices?.StationNotice;
         public bool FishingToolMode => nativeFishingRequested && fishingToolMode;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public bool MiningToolModeForSmoke => nativeMiningRequested && toolMode;
+        public MiningView MiningViewForSmoke => miningView;
+#endif
 
         // Menu and station own the screen; signed-out and fatal screens suppress flight instruments.
         public bool IsOverlayOpen =>
@@ -173,6 +177,9 @@ namespace Qub3.UnityClient
                 endpoint = args[serverArg + 1];
             nativeTargetingRequested = Array.IndexOf(args, "--native-targeting") >= 0;
             nativeMiningRequested = Array.IndexOf(args, "--native-mining") >= 0;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            nativeMiningRequested |= Array.IndexOf(args, "--native-mining-smoke") >= 0;
+#endif
             nativeFishingRequested = nativeMiningRequested || Array.IndexOf(args, "--native-fishing") >= 0;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             nativeFishingRequested |= Array.IndexOf(args, "--native-fishing-smoke") >= 0;
@@ -209,6 +216,14 @@ namespace Qub3.UnityClient
                 SmokeMode = true;
                 password = "fixture-native-password";
                 gameObject.AddComponent<NativeDeathSmoke>();
+                SignIn();
+                return;
+            }
+            if (Array.IndexOf(args, "--native-mining-smoke") >= 0)
+            {
+                SmokeMode = true;
+                password = "fixture-native-password";
+                gameObject.AddComponent<NativeMiningSmoke>();
                 SignIn();
                 return;
             }
@@ -318,6 +333,13 @@ namespace Qub3.UnityClient
         }
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public void ReconnectForMiningSmoke()
+        {
+            if (!SmokeMode || !nativeMiningRequested)
+                throw new InvalidOperationException("Mining smoke recovery requires explicit 1.7 smoke mode");
+            Reconnect(); // ordinary same-pilot socket recovery
+        }
+
         public void ReconnectForFishingSmoke()
         {
             if (!SmokeMode || !nativeFishingRequested)
@@ -1167,6 +1189,10 @@ namespace Qub3.UnityClient
             var combatSmoke = GetComponent<NativeCombatSmoke>();
             if (combatSmoke && enabled)
                 cmd = combatSmoke.Drive(cmd);
+
+            var miningSmoke = GetComponent<NativeMiningSmoke>();
+            if (miningSmoke && enabled)
+                cmd = miningSmoke.Drive(cmd);
 
             var fishingSmoke = GetComponent<NativeFishingSmoke>();
             if (fishingSmoke && enabled)

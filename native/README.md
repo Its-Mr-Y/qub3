@@ -111,6 +111,9 @@ and all earlier capability masks remain distinct. See
 [bounded mining contract](parity/MINING-CLIENT-CONTRACT.md). Original salvage
 hacking, Unity Editor/build/player visuals, input hardware and full parity are
 **not accepted** by these source and disposable-socket tests.
+For a fresh original Node 1.7 known-empty-tool Haven ferrite player acceptance,
+see [development-only mining smoke instructions](parity/MINING-SMOKE-ACCEPTANCE.md).
+The worker supplied the fixture and observer; only the lead can run or approve player/visual results.
 
 ### Settings and engine callback acceptance (development only)
 
