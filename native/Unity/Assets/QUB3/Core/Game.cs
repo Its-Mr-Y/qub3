@@ -81,6 +81,8 @@ namespace Qub3.Native
         public readonly Predictor Predictor = new Predictor();
         // Receive-only; commands and authoritative combat remain server-owned.
         public readonly CombatPresentation Combat = new CombatPresentation();
+        // Synchronous main-thread receive-only notification, only AFTER visual admission.
+        public event Action<JArray> CombatSoundAccepted;
         public readonly SkillPresentation Skills = new SkillPresentation();
         readonly FittedPresentation fitted = new FittedPresentation();
         public IFittedFitView Fitted => fitted;
@@ -663,7 +665,11 @@ namespace Qub3.Native
                     {
                         if (!World.Ready && (string)e[0] != "vx" && (string)e[0] != "vr") continue;
                         if (Playing && World.Ready)
+                        {
+                            long beforeSound = Combat.AcceptedSoundEvents;
                             Combat.Accept(e, now, Ships, You, Predictor.State.Rotation);
+                            if (Combat.AcceptedSoundEvents != beforeSound) CombatSoundAccepted?.Invoke(e);
+                        }
                         // All respawns invalidate the old HP sample, without changing local death/input handling.
                         if ((string)e[0] == "sp" && Ships.TryGetValue((int)e[1], out var respawned))
                         {

@@ -85,7 +85,9 @@ namespace Qub3.UnityClient.Editor
                 foreach (var ship in game.Ships.Values) ship.Hp = -1;
                 void SetLocalAlive(bool alive) => EditorRemoteFixture.Snapshot(game, 2, alive);
                 view.Build(world);
+                Require(!view.TryCombatAudioPreviousRemotePosition(game, 42, out _), "audio invented position before any Draw");
                 view.Draw(game, new V3(), 2);
+                CheckAudioPreviousDraw(view, game);
                 var root = GameObject.Find("Replicated voxel ships");
                 Require(root && root.transform.childCount == 3, "actual WorldView did not dispatch all actors");
                 var actors = new Dictionary<int, SectorActorVisual>();
@@ -105,11 +107,13 @@ namespace Qub3.UnityClient.Editor
                 view.Cockpit = false; game.Ships[43].Hidden = true; view.Draw(game, new V3(), 2.3);
                 Require(actors[41].gameObject.activeSelf && !actors[43].gameObject.activeSelf
                     && actors[42].gameObject.activeSelf, "cloak visibility affected wrong actor");
+                Require(!view.TryCombatAudioPreviousRemotePosition(game, 43, out _), "hidden remote exposed beam audio position");
                 game.Ships[43].Hidden = false; game.Ships[43].Team = 107; view.Draw(game, new V3(), 2.4);
                 // Current typed death wins over the delayed previously alive pose.
                 EditorRemoteFixture.Snapshot(game, 2.41, true, false); view.Draw(game, new V3(), 2.42);
                 Require(!actors[43].gameObject.activeSelf && actors[42].gameObject.activeSelf,
                     "latest dead remote flags did not hide the previously visible actor");
+                Require(!view.TryCombatAudioPreviousRemotePosition(game, 43, out _), "dead remote exposed beam audio position");
                 EditorRemoteFixture.Snapshot(game, 2.43, true); view.Draw(game, new V3(), 2.44);
                 Require(actors[43].gameObject.activeSelf, "fresh alive row did not restore remote actor");
                 SectorActorChecks.CheckGeometry(actors[43], allyCase);
@@ -136,6 +140,37 @@ namespace Qub3.UnityClient.Editor
                 QualitySettings.pixelLightCount = pixels; QualitySettings.shadowCascades = cascades;
                 QualitySettings.shadowDistance = shadowDistance; QualitySettings.shadows = shadows;
             }
+        }
+
+        // Same genuine admitted Game and actual drawn Transform, not a receipt-time pose mock.
+        static void CheckAudioPreviousDraw(WorldView view, Game game)
+        {
+            Require(view.TryCombatAudioPreviousRemotePosition(game, 42, out var previous)
+                && previous == view.Relative(new V3(42, 0, 0)), "drawn remote audio position missing");
+            Require(!view.TryCombatAudioPreviousRemotePosition(game, game.You, out _), "own ship became remote positional audio");
+            var actor = game.Ships[42];
+            var latest = actor.Samples[actor.Samples.Count - 1];
+            V3 p = latest.P;
+            latest.P = new V3(900, 800, 700);
+            Require(view.TryCombatAudioPreviousRemotePosition(game, 42, out var retained)
+                && retained == previous, "new receipt moved previously drawn audio position");
+            latest.P = new V3(double.NaN, 0, 0);
+            Require(!view.TryCombatAudioPreviousRemotePosition(game, 42, out _), "nonfinite sample exposed sound position");
+            latest.P = p;
+            var velocity = latest.Velocity; latest.Velocity = null;
+            Require(!view.TryCombatAudioPreviousRemotePosition(game, 42, out _), "unknown motion reused stale draw");
+            latest.Velocity = velocity;
+            var flags = actor.SnapshotFlags; actor.SnapshotFlags = null;
+            Require(!view.TryCombatAudioPreviousRemotePosition(game, 42, out _), "unknown latest flags reused stale draw");
+            actor.SnapshotFlags = flags;
+            actor.ScopeSpawn++;
+            Require(!view.TryCombatAudioPreviousRemotePosition(game, 42, out _), "respawn reused previous drawn pose");
+            actor.ScopeSpawn--;
+            game.Ships[42] = new RemoteShip { Id = 42 };
+            Require(!view.TryCombatAudioPreviousRemotePosition(game, 42, out _), "id reuse retained old actor draw");
+            game.Ships[42] = actor;
+            Require(view.TryCombatAudioPreviousRemotePosition(game, 42, out _), "restored scoped draw remained unavailable");
+            Debug.Log("PASS actual prior-drawn combat audio position: before-draw/own/receipt-motion/nonfinite/unknown-V/unknown-flags/respawn/id-reuse guards; synthetic Editor fixture, not playback");
         }
 
         static JObject EnemyCase(JObject reference, string hull)

@@ -75,11 +75,13 @@ namespace Qub3.Native
         // Read-only counters of validated, pooled server records for this own ship.
         public int OwnBeamEvents { get; private set; }
         public int OwnBoltEvents { get; private set; }
+        public long AcceptedSoundEvents { get; private set; }
 
         public void Clear()
         {
             BoltCount = BeamCount = DroppedBolts = DroppedBeams = 0;
             OwnBeamEvents = OwnBoltEvents = 0;
+            AcceptedSoundEvents = 0;
         }
 
         public Bolt GetBolt(int index) => bolts[index];
@@ -224,6 +226,7 @@ namespace Qub3.Native
                     };
                     stored = true;
                 }
+                if (stored) AcceptedSoundEvents++;
                 if (stored && id == own) OwnBoltEvents++;
             }
             else
@@ -267,6 +270,7 @@ namespace Qub3.Native
                     if (beams[i].Id == id && beams[i].Slot == slot)
                     {
                         beams[i] = beam;
+                        AcceptedSoundEvents++;
                         if (id == own) OwnBeamEvents++;
                         return;
                     }
@@ -276,6 +280,7 @@ namespace Qub3.Native
                     return;
                 }
                 beams[BeamCount++] = beam;
+                AcceptedSoundEvents++;
                 if (id == own) OwnBeamEvents++;
             }
         }

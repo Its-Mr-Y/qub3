@@ -67,3 +67,16 @@ No platform access, SDK, devkit, native build, performance evidence or certifica
 Read official partner/Unity console documentation after access; do not guess proprietary APIs or compliance details. Platform-neutral `Session`/input/UI abstractions are a starting point only, not a platform networking implementation. Required work includes platform transports and identity adapters, native account linking that preserves the server pilot, privilege/age/privacy rules, platform text entry and controller glyphs, suspend/resume and user switching, approved persistence/session behavior, crash/telemetry rules, performance/memory/thermal budgets on devkits, test-lab passes, store metadata/ratings and formal certification. Unity desktop Mono and `ClientWebSocket` are not a promise of console support.
 
 All merges, service deployment, public distribution and Steam/console store uploads require separate authorization. Draft branch review is not release approval.
+
+## Received weapon-audio continuation
+
+Remote-flight evidence `84ee04d` is preserved. Development branch
+`dev/native-combat-audio-20261212` adds receive-only validated combat sound,
+bounded16-source playback and existing settings/focus policy. Actual Linux own
+laser/kinetic source callbacks passed after ordinary Hub→Drift flight and same-pilot
+reconnect; [contract](parity/COMBAT-AUDIO-CONTRACT.md). This does not complete
+optimistic own-shot timing, full effects/mix, spatial contention, WebAudio filter/
+convolution/compressor or physical-speaker acceptance. Target/mining/fishing
+review outputs remain proposals until installed and independently accepted.
+Platform approval/SDK/devkits/certification, Windows build module and physical-GPU
+profiling gates are unchanged and open.

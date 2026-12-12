@@ -73,6 +73,8 @@ namespace Qub3.UnityClient
         Task network;
         WorldView view;
         EngineAudio sound;
+        CombatSfxVoice combatSfx;
+        public CombatSfxVoice CombatAudio => combatSfx;
         StationUI stationUI;
         SectorRiskPanel riskPanel;
         public SectorRiskPanel Risks => riskPanel;
@@ -99,7 +101,7 @@ namespace Qub3.UnityClient
         Gamepad previousPad;
         V3 visual;
         bool visualReady;
-        bool appPaused;
+        bool appPaused, combatAudioWasAlive;
         long lastInput;
         long controlWorldEpoch = -1;
 
@@ -150,6 +152,7 @@ namespace Qub3.UnityClient
                 || Array.IndexOf(args, "--native-skills-smoke") >= 0;
             nativeCombatRequested = nativeSkillsRequested || Array.IndexOf(args, "--native-combat") >= 0
                 || Array.IndexOf(args, "--native-combat-smoke") >= 0;
+            if (nativeCombatRequested) combatSfx = gameObject.AddComponent<CombatSfxVoice>();
             nativeSectorsRequested =
                 nativeCombatRequested
                 || Array.IndexOf(args, "--native-sectors") >= 0
@@ -158,6 +161,10 @@ namespace Qub3.UnityClient
             // Passive acceptance only: combat smoke retains all driving, reconnect and quit ownership.
             if (Array.IndexOf(args, "--native-remote-check") >= 0)
                 gameObject.AddComponent<NativeRemoteAcceptance>();
+            // Passive observer; the ordinary smoke alone owns fire and process exit.
+            if (nativeCombatRequested && Array.IndexOf(args, "--native-combat-smoke") >= 0
+                && Array.IndexOf(args, "--native-combat-audio-acceptance") >= 0)
+                gameObject.AddComponent<NativeCombatAudioAcceptance>();
             if (Array.IndexOf(args, "--native-skills-smoke") >= 0)
             {
                 SmokeMode = true;
@@ -328,6 +335,7 @@ namespace Qub3.UnityClient
                 game = new Game(session, stationUI.CatalogHash);
                 game.WorldLoading += OnWorldLoading;
                 game.MatchAccepted += OnMatchAccepted;
+                game.CombatSoundAccepted += OnCombatSound;
                 game.WorldDownloadStarted += OnDownloadStarted;
                 game.WorldDownloadCompleted += OnDownloadCompleted;
                 game.WorldChanged += OnWorldChanged;
@@ -343,7 +351,9 @@ namespace Qub3.UnityClient
                 accounts.Field = (e as AccountException)?.Field ?? "";
                 session?.Dispose();
                 session = null;
+                if (game != null) game.CombatSoundAccepted -= OnCombatSound;
                 game = null;
+                combatSfx?.ResetVoices();
             }
             finally
             {
@@ -354,6 +364,8 @@ namespace Qub3.UnityClient
 
         void OnWorldLoading()
         {
+            combatSfx?.ResetVoices();
+            combatAudioWasAlive = false;
             // Core invokes this before teardown/chunks; no old Hub art or held input survives.
             view.Clear();
             worldBuilt = visualReady = false;
@@ -377,6 +389,8 @@ namespace Qub3.UnityClient
 
         void OnMatchAccepted()
         {
+            combatSfx?.ResetVoices();
+            combatAudioWasAlive = game.LocalAlive;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
             GetComponent<NativeSectorSmoke>()?.ObserveAcceptedMatch(game);
 #endif
@@ -643,6 +657,8 @@ namespace Qub3.UnityClient
             // intentionally used the prior frame's captured owner pose; refresh only now.
             if (!hostFailed)
                 game.CaptureTetherOwnerFrame(remoteFrameSeconds);
+            if (combatAudioWasAlive && !game.LocalAlive) combatSfx?.ResetVoices();
+            combatAudioWasAlive = game.LocalAlive;
             if (game.Playing && !hostFailed)
                 SyncControlEpoch();
             ReportLoading();
@@ -1072,7 +1088,52 @@ namespace Qub3.UnityClient
 
         // Shared BUS policy is refreshed even while no match is playing. Settings and
         // soundtrack widgets call this immediately after changing their mute policy.
-        public void ApplyAudioPolicy() => sound?.ApplyBackgroundPolicy(EngineBusMuted);
+        public void ApplyAudioPolicy()
+        {
+            sound?.ApplyBackgroundPolicy(EngineBusMuted);
+            combatSfx?.SetBus(EngineBusMuted);
+        }
+
+        // Game.Pump invokes this only after Combat.Accept has admitted a record.
+        // Keep the original event array on the main thread; no speculative client fire.
+        void OnCombatSound(JArray e)
+        {
+            if (combatSfx == null || game == null || !game.Playing || !game.World.Ready
+                || game.Fatal || !game.Session.Connected || game.Generation != game.Session.Generation
+                || !game.CombatFireSupported || view?.FlightCamera == null) return;
+            int id = (int)e[1]; // already checked by CombatPresentation.Id
+            if (!game.Ships.TryGetValue(id, out var ship)) return;
+            bool own = id == game.You;
+            if (own && !game.LocalAlive) return;
+            Qub3.Native.AudioPreview.CombatSound soundKey;
+            Vector3? source = null;
+            if ((string)e[0] == "bz")
+            {
+                soundKey = Qub3.Native.AudioPreview.CombatSound.Laser;
+                if (!own)
+                {
+                    // Browser hears s.pos from the preceding render frame. A current
+                    // receipt-time Pose() would pull newly received data and be wrong.
+                    if (!view.TryCombatAudioPreviousRemotePosition(game, id, out var prior)) return;
+                    source = prior;
+                }
+            }
+            else if ((string)e[0] == "f")
+            {
+                // Server origin is the bolt muzzle; source wsfx is keyed by fitted weapon.
+                if (!CombatPresentation.WeaponOf(ship.Loadout, (int)e[4], out var weapon)) return;
+                soundKey = (Qub3.Native.AudioPreview.CombatSound)weapon;
+                if (!own)
+                {
+                    var p = (JArray)e[2]; // already validated by CombatPresentation.Vec
+                    source = view.Relative(new V3((double)p[0], (double)p[1], (double)p[2]));
+                }
+            }
+            else return;
+            combatSfx.SetBus(EngineBusMuted);
+            combatSfx.Play(soundKey, source, view.FlightCamera.transform.position,
+                AudioSettings.dspTime, EngineBusMuted, own);
+        }
 
         void OnApplicationFocus(bool focus)
         {
@@ -1371,7 +1432,9 @@ namespace Qub3.UnityClient
             bool canLogout = session != null && game != null;
             bool logoutFailed = false;
             // Hide the game before awaiting HTTP: no flight controls during sign-out.
+            if (game != null) game.CombatSoundAccepted -= OnCombatSound;
             game = null;
+            combatSfx?.ResetVoices();
             view.Clear();
             sound.SetFlight(0, false);
             ResetInput();
@@ -1424,6 +1487,8 @@ namespace Qub3.UnityClient
         void OnDestroy()
         {
             flightInput.Detach();
+            if (game != null) game.CombatSoundAccepted -= OnCombatSound;
+            combatSfx?.ResetVoices();
             session?.Dispose();
         }
     }

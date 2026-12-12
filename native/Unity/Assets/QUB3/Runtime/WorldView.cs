@@ -19,6 +19,7 @@ namespace Qub3.UnityClient
         CockpitView cockpitView;
         readonly Dictionary<int, Transform> ships = new Dictionary<int, Transform>();
         readonly Dictionary<int, RemoteShip> boundActors = new Dictionary<int, RemoteShip>();
+        readonly Dictionary<int, int> combatAudioDrawSpawns = new Dictionary<int, int>();
         SectorSky sky;
         SectorClouds cloudView;
         SectorGateVisual gateView;
@@ -128,6 +129,7 @@ namespace Qub3.UnityClient
             root = shipRoot = station = null;
             ships.Clear();
             boundActors.Clear();
+            combatAudioDrawSpawns.Clear();
             whale = null;
             hubMotion = null;
             motion = null;
@@ -293,6 +295,7 @@ namespace Qub3.UnityClient
                 bool remoteVisible = !isLocal && game.TryRemotePose(pair.Key, now, out pose);
                 if (!isLocal && !remoteVisible)
                 {
+                    combatAudioDrawSpawns.Remove(pair.Key);
                     if (ships.TryGetValue(pair.Key, out var concealed))
                         concealed.gameObject.SetActive(false);
                     continue;
@@ -340,6 +343,7 @@ namespace Qub3.UnityClient
                     // Latest typed flags, world and actor identity were checked in Core.
                     t.gameObject.SetActive(true);
                     t.position = Relative(pose.P);
+                    combatAudioDrawSpawns[pair.Key] = info.ScopeSpawn;
                     t.rotation = Rotation(pose.Q);
                 }
             }
@@ -355,6 +359,7 @@ namespace Qub3.UnityClient
             {
                 ships.Remove(id);
                 boundActors.Remove(id);
+                combatAudioDrawSpawns.Remove(id);
             }
             var rotation = Rotation(state.Rotation);
             if (!cameraReady)
@@ -419,6 +424,44 @@ namespace Qub3.UnityClient
             }
             else if (whale)
                 whale.gameObject.SetActive(false);
+        }
+
+        static bool CombatAudioFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
+        // A beam event is received during Pump, before this frame's Draw. Browser uses
+        // the ship position from the PREVIOUS render frame, not a new receipt-time pose.
+        // Only expose last drawn, currently scoped/visible remote ships. No new sampling
+        // of the incoming snapshot for the audible position; unknown means silence.
+        public bool TryCombatAudioPreviousRemotePosition(Game game, int id, out Vector3 position)
+        {
+            position = default;
+            if (!remoteFrameReady || !ReferenceEquals(trackedGame, game)
+                || !game.Playing || !game.World.Ready || game.Generation != game.Session.Generation
+                || remoteFrameGeneration != game.Generation || remoteFrameEpoch != game.WorldEpoch
+                || remoteFrameMid != game.MatchMid || remoteFrameSpawn != game.Predictor.Spawn
+                || !boundActors.TryGetValue(id, out var drawn)
+                || !game.Ships.TryGetValue(id, out var current) || !ReferenceEquals(drawn, current)
+                || !combatAudioDrawSpawns.TryGetValue(id, out int drawnSpawn)
+                || drawnSpawn != current.ScopeSpawn || current.ScopeSpawn < 0
+                || current.Id != id || current.ScopeGeneration != game.Generation
+                || current.ScopeMid != game.MatchMid || current.ScopeWorldEpoch != game.WorldEpoch
+                || current.Hidden || !current.SnapshotFlags.HasValue
+                || (current.SnapshotFlags.Value & 1) == 0 || current.Samples.Count == 0
+                || !ships.TryGetValue(id, out var transform) || !transform || !transform.gameObject.activeInHierarchy)
+                return false;
+            var latest = current.Samples[current.Samples.Count - 1];
+            // A new spawn/death/hidden/incomplete snapshot makes the previous render
+            // unknown. No RemoteMotionSampler.TrySample here: it allocates a pose.
+            if (latest.ScopeSpawn != current.ScopeSpawn || !latest.Alive
+                || !latest.ServerMilliseconds.HasValue || !latest.Velocity.HasValue
+                || !CombatAudioFinite(latest.ServerMilliseconds.Value)
+                || !CombatAudioFinite(latest.P.X) || !CombatAudioFinite(latest.P.Y) || !CombatAudioFinite(latest.P.Z)
+                || !CombatAudioFinite(latest.Q.X) || !CombatAudioFinite(latest.Q.Y)
+                || !CombatAudioFinite(latest.Q.Z) || !CombatAudioFinite(latest.Q.W)
+                || !CombatAudioFinite(latest.Velocity.Value.X) || !CombatAudioFinite(latest.Velocity.Value.Y)
+                || !CombatAudioFinite(latest.Velocity.Value.Z)) return false;
+            position = transform.position; // already rebased by the last Draw
+            return true;
         }
 
         // Livery stays in actor configuration keys and is forwarded, but decals are not ported.
