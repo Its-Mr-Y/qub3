@@ -45,7 +45,10 @@ its `-Z` with the reflected authoritative `dir`; rotations about `X` invert
 once under this reflection, rotations about `Z` do not. `p`, cloud, and portal
 positions are rebased using the current `WorldView.Relative` and assigned as
 world-space transforms (no double origin shift). Body position/quaternion
-follow original 19/s or chase 28/s smoothing; source tail, fins, jaw, mist,
+follow original 19/s or chase 28/s smoothing. The actual `WorldView` whale caller
+applies public `_partC.js` RAF `Math.min(.05, raw/1000) || .016` to whale-only
+`Time.unscaledDeltaTime` in **double** precision (80ms -> .05s; zero -> .016s),
+not the uncapped ship/flight/remote clocks. Source tail, fins, jaw, mist,
 fade and aperture use the accepted snapshot age plus at most 0.25 seconds
 since receipt. The host captures `now` *before* Pump, so negative receipt
 deltas are explicitly clamped to zero rather than inventing past whale age.
@@ -60,7 +63,8 @@ node native/tools/export-whale-vfx.cjs               # verify, never --write
 node tests/WhaleChecks/whale-geometry.cjs
 node tests/WhaleChecks/whale-source-oracle.cjs
 node tests/WhaleChecks/whale-lifecycle.cjs
-$DOTNET run --project tests/WhaleChecks/WhaleChecks.csproj -- tests/WhaleChecks/recorded.json
+node tests/WhaleChecks/whale-caller-clock.cjs
+$DOTNET run --project tests/WhaleChecks/WhaleChecks.csproj -- tests/WhaleChecks/recorded.json tests/WhaleChecks/whale-clock-recorded.json
 ```
 
 The 13-case JSON recording is generated from executed original `whaleFrame`,
@@ -81,9 +85,8 @@ Its `Clear` teardown now runs before `root` destruction, next to shipfx's
 `shipFx?.Dispose(); shipFx = null;` and `whaleView?.Dispose(); whaleView = null;`
 before `fixedBodies.Clear()` and parent destruction. Preserve shipfx
 BeginFrame/Hide/Draw and prior-frame audio/render ordering. The existing `SectorLifecycleChecks.cs`
-editor fixture injects only `p`/`dir` (not the original server's `id`/`phase`/
-`age`/`cloud`/`portal`) yet expects a whale object. This bounded lane does
-**not** alter that lead-owned fixture or relax fail-closed admission. Lead must
-update that fixture to an actual source-shaped snapshot and rerun Editor/player
-checks; until then the existing whale lifecycle assertion will not be
-satisfied. No full whale, portal, sound or game parity claim.
+editor fixture previously injected only `p`/`dir`; the followup now supplies
+source-shaped `id`/`phase`/`age`/`p`/`dir`/`target`/`cloud`/`portal` and
+checks that missing age/direction removes the owned whale. This fixture change
+is synthetic original-shape validation, not a claim of an actual Editor run.
+Lead must rerun Editor/player checks; current strict parser is unchanged. No full whale, portal, sound or game parity claim.

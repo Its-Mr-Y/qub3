@@ -63,6 +63,16 @@ namespace Qub3.UnityClient
             return true;
         }
 
+        // public/_partC.js frame(): Math.min(0.05, raw / 1000) || 0.016.
+        // Unity supplies seconds already. Do not reuse any ship/target/flight dt.
+        public static double BrowserFrameSeconds(double rawSeconds)
+        {
+            if (double.IsNaN(rawSeconds) || double.IsInfinity(rawSeconds) || rawSeconds < 0)
+                throw new ArgumentOutOfRangeException(nameof(rawSeconds), "Nonmonotonic whale frame clock");
+            double capped = Math.Min(.05, rawSeconds);
+            return capped == 0 ? .016 : capped;
+        }
+
         static double Smoothstep(double x, double lo, double hi)
         {
             double t = Math.Max(0, Math.Min(1, (x - lo) / (hi - lo)));

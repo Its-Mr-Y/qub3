@@ -19,7 +19,7 @@ static class WhaleChecks
     static bool Read(string json) => WhalePresentation.TryRead(JObject.Parse(json), out _);
     static void Main(string[] args)
     {
-        if (args.Length != 1) throw new ArgumentException("Pass pinned original whaleFrame recording path");
+        if (args.Length < 1 || args.Length > 2) throw new ArgumentException("Pass pinned original whaleFrame and optional caller-clock recording paths");
         var fixture = JObject.Parse(File.ReadAllText(args[0]));
         Check((string)fixture["kind"] == "SOURCE_EXECUTED_ORIGINAL_RENDER_MATH_NOT_NATIVE_PLAYER", "original-method fixture provenance");
         foreach (JObject item in (JArray)fixture["records"])
@@ -102,6 +102,33 @@ static class WhaleChecks
         var cloud = (JObject)((JArray)fixture["records"])[12];
         Check(Math.Abs((double)cloud["output"]["fade"] - 1) > .9,
             "wrong no-fade cloud variant differs at departure");
+        if (args.Length == 2)
+        {
+            var clockCases = JArray.Parse(File.ReadAllText(args[1]));
+            Check(clockCases.Count == 3, "original RAF caller clock cases");
+            foreach (JObject clock in clockCases)
+            {
+                double rawSeconds = (double)clock["rawMs"] / 1000;
+                double dt = WhalePresentation.BrowserFrameSeconds(rawSeconds);
+                Near(dt, clock["dt"], "actual whale browser-only frame cap", 1e-12);
+                Check(WhalePresentation.TryRead(JObject.Parse(
+                    "{\"id\":42,\"phase\":\"chase\",\"age\":0.2,\"p\":[80,0,0],\"dir\":[1,0,0]}"),
+                    out var animated), "authoritative whale clock sample");
+                var rendered = animated.Evaluate(10, 9.9, dt, 0);
+                Near(rendered.JawX, clock["jaw"], "original RAF caller jaw ease", 1e-12);
+                Near(rendered.BodyBlend, clock["bodyBlend"], "original RAF caller body follow", 1e-12);
+                if ((double)clock["rawMs"] == 80 || (double)clock["rawMs"] == 0)
+                {
+                    double wrong = .39 * (1 - Math.Exp(-rawSeconds * 12));
+                    Check(Math.Abs(rendered.JawX - wrong) > .01,
+                        "uncapped/zero raw caller cannot pass original jaw sample");
+                }
+            }
+            bool badClock = false;
+            try { WhalePresentation.BrowserFrameSeconds(double.NaN); }
+            catch (ArgumentOutOfRangeException) { badClock = true; }
+            Check(badClock, "nonfinite whale-only caller fails closed");
+        }
         Console.WriteLine("PASS " + checks + " original-source/actual WhalePresentation assertions");
     }
 }

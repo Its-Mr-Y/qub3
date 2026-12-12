@@ -233,7 +233,7 @@ namespace Qub3.UnityClient
 
         static Vector3 SourceVector(double[] p) => new Vector3((float)p[0], (float)p[1], (float)-p[2]);
 
-        public void Draw(WhalePresentation state, JObject packet, WorldView view, double now, float dt)
+        public void Draw(WhalePresentation state, JObject packet, WorldView view, double now, double dt)
         {
             if (disposed || !root || state == null || state.Id != Id)
                 throw new InvalidOperationException("Whale view identity is no longer admitted");

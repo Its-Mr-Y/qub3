@@ -234,10 +234,18 @@ namespace Qub3.UnityClient.Editor
             var game = EditorRemoteFixture.Admit(session, world, infos);
             game.Predictor.State.Position = position;
             game.Predictor.State.Radius = 3;
+            // Synthetic but complete hub-whale.js whaleSnapshot shape. The source
+            // authoritatively owns these facts; this is not a guessed gameplay cue.
             game.Whale = new JObject
             {
+                ["id"] = 42,
+                ["phase"] = "cruise",
+                ["age"] = 0.0,
                 ["p"] = Vector(position + new V3(.04, .05, .06)),
                 ["dir"] = new JArray(0, 0, -1),
+                ["target"] = JValue.CreateNull(),
+                ["cloud"] = Vector(position + new V3(.04, .05, .06 - (240 + 15) * 18)),
+                ["portal"] = JValue.CreateNull(),
             };
             return game;
         }
@@ -349,6 +357,21 @@ namespace Qub3.UnityClient.Editor
                     view.Build(world);
                     DrawReady(view, game);
                     AssertActors(game, sector);
+                    if (sector == "hub")
+                    {
+                        var acceptedWhale = game.Whale;
+                        foreach (string field in new[] { "age", "dir" })
+                        {
+                            var malformed = (JObject)acceptedWhale.DeepClone();
+                            malformed.Remove(field);
+                            game.Whale = malformed;
+                            view.Draw(game, game.Predictor.State.Position, 3);
+                            Require(!SceneObjects().Any(o => o.name == "whale"),
+                                "malformed whale " + field + " retained old geometry");
+                        }
+                        game.Whale = acceptedWhale;
+                        view.Draw(game, game.Predictor.State.Position, 3);
+                    }
                     NoOldHub(sector == "hub");
                     view.Clear();
                 }

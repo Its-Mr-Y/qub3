@@ -451,7 +451,10 @@ namespace Qub3.UnityClient
                     whaleView?.Dispose();
                     whaleView = new WhaleView(root.transform, whale.Id);
                 }
-                whaleView.Draw(whale, game.Whale, this, now, Time.unscaledDeltaTime);
+                // Browser frame() caps update(dt) to .05s and substitutes .016s for a zero frame.
+                // This clock is whale-only; leave ship, remote and flight clocks untouched.
+                whaleView.Draw(whale, game.Whale, this, now,
+                    WhalePresentation.BrowserFrameSeconds(Time.unscaledDeltaTime));
             }
             else if (whaleView != null)
             {
