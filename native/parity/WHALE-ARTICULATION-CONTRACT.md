@@ -57,9 +57,9 @@ Tests:
 ```
 node native/tools/verify-original-art.cjs
 node native/tools/export-whale-vfx.cjs               # verify, never --write
-node tests/WhaleChecks/geometry.cjs
-node tests/WhaleChecks/source-oracle.cjs
-node tests/WhaleChecks/lifecycle.cjs
+node tests/WhaleChecks/whale-geometry.cjs
+node tests/WhaleChecks/whale-source-oracle.cjs
+node tests/WhaleChecks/whale-lifecycle.cjs
 $DOTNET run --project tests/WhaleChecks/WhaleChecks.csproj -- tests/WhaleChecks/recorded.json
 ```
 
