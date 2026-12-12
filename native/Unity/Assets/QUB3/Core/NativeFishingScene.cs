@@ -6,7 +6,7 @@ using Qub3.Native.ProposedFishingRope;
 namespace Qub3.Native
 {
     // Same-thread accepted current Game+World+actor capture; unknown ships are NOT clear space.
-    // Valid only during this exact presentation draw, never cached across Pump/edit/epoch.
+    // Ships/poses are captured at each frame clock. Rock DTO reuse is separately guarded.
     public static class NativeFishingScene
     {
         public static bool TryCapture(Game game, double frameSeconds, out FishingWorldRockCapture rocks,
@@ -23,6 +23,15 @@ namespace Qub3.Native
                 && game.Predictor.Spawn == spawn && game.Ships.TryGetValue(game.You, out var current)
                 && ReferenceEquals(own, current);
             if (!ProposedPublishedFishingWorldBridge.TryCapture(world, Scope, out rocks, out _)) return false;
+            if (!TryShips(game, frameSeconds, world, own, generation, mid, epoch, spawn, out ships)) return false;
+            if (!Scope() || !rocks.IsCurrent) { ships = null; return false; }
+            return true;
+        }
+
+        internal static bool TryShips(Game game, double frameSeconds, World world, RemoteShip own,
+            int generation, int mid, long epoch, int spawn, out IReadOnlyList<FishingShip> ships)
+        {
+            ships = null;
             var captured = new List<FishingShip>();
             foreach (int id in game.Fishing.ShipIdsInOrder)
             {
@@ -48,7 +57,10 @@ namespace Qub3.Native
                     captured.Add(new FishingShip(actor, pose.P, radius, true, false, null));
                 }
             }
-            if (!Scope() || !rocks.IsCurrent) return false;
+            if (!game.FishingScopeCurrent() || !ReferenceEquals(game.World, world)
+                || game.Generation != generation || game.MatchMid != mid || game.WorldEpoch != epoch
+                || game.Predictor.Spawn != spawn || !game.Ships.TryGetValue(game.You, out var current)
+                || !ReferenceEquals(own, current)) return false;
             ships = captured.AsReadOnly();
             return true;
         }

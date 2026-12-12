@@ -41,6 +41,8 @@ namespace Qub3.UnityClient
         int generation, mid, spawn;
         long epoch;
         WorldView view;
+        // Owned by THIS view, never a static Game/world cache.
+        readonly NativeFishingSceneCache sceneCache = new NativeFishingSceneCache();
 
         static Color Color(int hex) => new Color(((hex >> 16) & 255) / 255f, ((hex >> 8) & 255) / 255f, (hex & 255) / 255f);
         static Material Material(string shaderName, int hex, bool instancing = false)
@@ -160,10 +162,14 @@ namespace Qub3.UnityClient
             }
             catch { f.Dispose(); throw; }
         }
-        void Clear()
+        void ClearVisuals()
         {
             foreach (var item in active.Values) item.Dispose();
-            active.Clear(); owner = null; world = null;
+            active.Clear();
+        }
+        void Clear()
+        {
+            ClearVisuals(); sceneCache.Retire(); owner = null; world = null;
         }
         void OnDestroy()
         {
@@ -216,8 +222,8 @@ namespace Qub3.UnityClient
                 Clear(); owner = game; world = game.World; generation = game.Generation;
                 mid = game.MatchMid; epoch = game.WorldEpoch; spawn = game.Predictor.Spawn;
             }
-            if (!NativeFishingScene.TryCapture(game, frameSeconds, out var capture, out var sceneShips)
-                || !capture.TryGetRocks(out var rocks, out _)) { Clear(); return; }
+            if (!sceneCache.TryFrame(game, frameSeconds, out var capture, out var rocks, out var sceneShips))
+            { ClearVisuals(); return; }
             EnsureResources();
             var seen = new HashSet<int>();
             // Browser frame(): Math.min(.05, raw / 1000) || .016, including a zero frame.
