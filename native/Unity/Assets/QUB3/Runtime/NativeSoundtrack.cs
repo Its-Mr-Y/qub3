@@ -418,6 +418,20 @@ namespace Qub3.UnityClient
             }
         }
 
+        // Shared soundtrack-only settings; no global mixer/effects claims.
+        public void SetPreferences(float masterVolume, float musicVolume, bool muteUnfocused)
+        {
+            master =
+                float.IsNaN(masterVolume) || float.IsInfinity(masterVolume)
+                    ? .8
+                    : Mathf.Clamp01(masterVolume);
+            music =
+                float.IsNaN(musicVolume) || float.IsInfinity(musicVolume)
+                    ? .65
+                    : Mathf.Clamp01(musicVolume);
+            backgroundMute = muteUnfocused;
+        }
+
         public void RequestGesture()
         {
             if (selector == null || source == null)
@@ -516,7 +530,7 @@ namespace Qub3.UnityClient
         {
             if (selector == null || source == null || app == null)
                 return;
-            if (app.Services != null && app.Services.Open)
+            if (app.SettingsOpen || (app.Services != null && app.Services.Open))
                 return;
             float width = Mathf.Min(340, Screen.width - 20);
             float x = Screen.width - width - 12;
@@ -572,6 +586,7 @@ namespace Qub3.UnityClient
             {
                 backgroundMute = newMute;
                 PlayerPrefs.SetInt(Pref + "bgMute", backgroundMute ? 1 : 0);
+                app?.ApplyAudioPolicy();
             }
             if (error != null)
                 GUILayout.Label(error);

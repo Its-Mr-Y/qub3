@@ -16,10 +16,13 @@ namespace Qub3.UnityClient
             || !game.Playing
             || game.Fatal
             || menu
+            || SettingsOpen
             || (stationUI != null && stationUI.Open);
         public WorldView View => view;
+        public bool SettingsOpen => settings != null && settings.Open;
         public Command LastCommand { get; private set; }
         public bool SmokeMode;
+        bool settingsSmokeMode;
         readonly NativeAccountUI accounts = new NativeAccountUI();
         Session session;
         Game game;
@@ -29,6 +32,7 @@ namespace Qub3.UnityClient
         StationUI stationUI;
         public StationUI Services => stationUI;
         NativeMetrics metrics;
+        NativeSettingsPanel settings;
         CockpitInstruments cockpitInstruments;
         string endpoint = "http://127.0.0.1:18080",
             user = "nativefixture",
@@ -48,7 +52,11 @@ namespace Qub3.UnityClient
         Gamepad previousPad;
         V3 visual;
         bool visualReady;
+        bool appPaused;
         long lastInput;
+
+        bool EngineBusMuted =>
+            PlayerPrefs.GetInt("qub3.native.soundtrack.bgMute", 1) != 0 && (!focused || appPaused);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -75,17 +83,35 @@ namespace Qub3.UnityClient
             sound = gameObject.AddComponent<EngineAudio>();
             metrics = gameObject.AddComponent<NativeMetrics>();
             stationUI = gameObject.AddComponent<StationUI>();
+            settings = new NativeSettingsPanel(view, GetComponent<NativeSoundtrack>());
             gameObject.AddComponent<NativeHUD>();
             accounts.User = user;
         }
 
         void Start()
         {
+            settings.AttachAudio(GetComponent<NativeSoundtrack>());
+            settings.AttachEngine(sound);
             var args = Environment.GetCommandLineArgs();
             int serverArg = Array.IndexOf(args, "--native-server");
             if (serverArg >= 0 && serverArg + 1 < args.Length)
                 endpoint = args[serverArg + 1];
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+            if (
+                Array.IndexOf(args, "--native-settings-smoke") >= 0
+                || Array.IndexOf(args, "--native-engine-audio-smoke") >= 0
+            )
+            {
+                SmokeMode = true;
+                password = "fixture-native-password";
+                if (Array.IndexOf(args, "--native-settings-smoke") >= 0)
+                {
+                    settingsSmokeMode = true;
+                    gameObject.AddComponent<NativeSettingsSmoke>();
+                }
+                SignIn();
+                return;
+            }
             if (Array.IndexOf(args, "--native-account-ui-smoke") >= 0)
             {
                 SmokeMode = true;
@@ -138,6 +164,7 @@ namespace Qub3.UnityClient
         }
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
+        public NativeSettingsPanel SettingsForSmoke => settings;
         public NativeAccountUI AccountFormsForSmoke => accounts;
         public bool AccountBusyForSmoke => busy;
 
@@ -220,8 +247,10 @@ namespace Qub3.UnityClient
 
         void Update()
         {
+            ApplyAudioPolicy();
+            bool settingsAtFrameStart = SettingsOpen;
             bool servicesAtFrameStart = stationUI != null && stationUI.Open;
-            bool menuAtFrameStart = menu || servicesAtFrameStart;
+            bool menuAtFrameStart = menu || servicesAtFrameStart || settingsAtFrameStart;
             var k = Keyboard.current;
             var pad = Gamepad.current;
             if (previousPad != null && previousPad != pad)
@@ -230,10 +259,20 @@ namespace Qub3.UnityClient
                 engineOff = false;
             }
             previousPad = pad;
+            if (settingsAtFrameStart)
+            {
+                if (focused || settingsSmokeMode)
+                    settings.Navigate(k, pad);
+                // Even the closing frame must be neutral; escape/start is not also a menu toggle.
+                ResetInput();
+            }
             if (game == null)
             {
+                if (settingsAtFrameStart)
+                    settings.ClosePanel();
                 if (
-                    !busy
+                    !settingsAtFrameStart
+                    && !busy
                     && (
                         (k?.enterKey.wasPressedThisFrame ?? false)
                         || (pad?.buttonSouth.wasPressedThisFrame ?? false)
@@ -255,6 +294,7 @@ namespace Qub3.UnityClient
             }
             if (
                 !servicesAtFrameStart
+                && !settingsAtFrameStart
                 && (
                     (k?.escapeKey.wasPressedThisFrame ?? false)
                     || (pad?.startButton.wasPressedThisFrame ?? false)
@@ -266,36 +306,62 @@ namespace Qub3.UnityClient
                     accounts.Switch(NativeAccountUI.Form.SignIn);
                 ResetInput();
             }
-            if (menu && pad != null)
+            if (menu && !settingsAtFrameStart && (focused || settingsSmokeMode))
             {
+                bool up =
+                    (k?.upArrowKey.wasPressedThisFrame ?? false)
+                    || (
+                        pad != null
+                        && !pad.selectButton.isPressed
+                        && pad.dpad.up.wasPressedThisFrame
+                    );
+                bool down =
+                    (k?.downArrowKey.wasPressedThisFrame ?? false)
+                    || (
+                        pad != null
+                        && !pad.selectButton.isPressed
+                        && pad.dpad.down.wasPressedThisFrame
+                    );
+                if (up)
+                    selected = (selected + 2) % 3;
+                if (down)
+                    selected = (selected + 1) % 3;
                 if (
-                    !pad.selectButton.isPressed
-                    && (pad.dpad.down.wasPressedThisFrame || pad.dpad.up.wasPressedThisFrame)
+                    (k?.enterKey.wasPressedThisFrame ?? false)
+                    || (pad?.buttonSouth.wasPressedThisFrame ?? false)
                 )
-                    selected = 1 - selected;
-                if (pad.buttonSouth.wasPressedThisFrame)
                 {
                     if (selected == 0)
                     {
                         menu = false;
                         ResetInput();
                     }
-                    else
+                    else if (selected == 1)
                         Reconnect();
+                    else
+                    {
+                        settings.OpenPanel();
+                        ResetInput();
+                    }
                 }
-                if (pad.buttonEast.wasPressedThisFrame)
+                if (pad?.buttonEast.wasPressedThisFrame ?? false)
                 {
                     menu = false;
                     ResetInput();
                 }
             }
-            if ((k?.rKey.wasPressedThisFrame ?? false))
+            if (!settingsAtFrameStart && (k?.rKey.wasPressedThisFrame ?? false))
                 Reconnect();
             if (
-                (k?.vKey.wasPressedThisFrame ?? false)
-                || (pad?.rightStickButton.wasPressedThisFrame ?? false)
+                !settingsAtFrameStart
+                && !servicesAtFrameStart
+                && !menu
+                && (
+                    (k?.vKey.wasPressedThisFrame ?? false)
+                    || (pad?.rightStickButton.wasPressedThisFrame ?? false)
+                )
             )
-                view.Cockpit = !view.Cockpit;
+                settings.SetCockpit(!view.Cockpit);
             if (
                 (
                     FlightInputMap.EngineToggle(
@@ -497,9 +563,15 @@ namespace Qub3.UnityClient
                         cockpitInstruments.Screens[i]
                     );
             }
-            sound.SetFlight(
-                (float)(state.Velocity.Length / Math.Max(1, state.Speed)),
-                focused && !menu && !state.EngineOff
+            // Predicted local m/s and boost, server health and current match gate.
+            // Menus are not an engine-off command; focus mutes only when bgMute is set.
+            sound.SetEngineState(
+                (float)state.Velocity.Length,
+                game.LocalAlive,
+                state.EngineOff,
+                game.Playing,
+                state.Boosting,
+                EngineBusMuted
             );
             metrics.SetNetwork(session.BytesReceived, session.BytesSent, game.Predictor.Correction);
         }
@@ -513,16 +585,28 @@ namespace Qub3.UnityClient
             accumulator = 0;
             visualReady = false;
             menu = false;
+            settings.ClosePanel();
         }
+
+        // Shared BUS policy is refreshed even while no match is playing. Settings and
+        // soundtrack widgets call this immediately after changing their mute policy.
+        public void ApplyAudioPolicy() => sound?.ApplyBackgroundPolicy(EngineBusMuted);
 
         void OnApplicationFocus(bool focus)
         {
             focused = focus;
+            ApplyAudioPolicy();
             if (!focus)
             {
                 ResetInput();
                 engineOff = false;
             }
+        }
+
+        void OnApplicationPause(bool pause)
+        {
+            appPaused = pause;
+            ApplyAudioPolicy();
         }
 
         Vector2 accountScroll,
@@ -549,7 +633,10 @@ namespace Qub3.UnityClient
         {
             // Overlay owns all UI while open: do not draw flight HUD or world labels over services.
             if (stationUI != null && stationUI.Open)
+            {
+                settings.ClosePanel();
                 return;
+            }
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { fontSize = 16 };
@@ -611,7 +698,17 @@ namespace Qub3.UnityClient
             if (!string.IsNullOrEmpty(error))
                 GUI.Label(new Rect(30, 140, 900, 40), error, NativeFonts.ForText(label, error));
             if (stationUI != null && stationUI.Open)
+            {
+                settings.ClosePanel();
                 return;
+            }
+            if (game.Fatal)
+                settings.ClosePanel();
+            if (SettingsOpen)
+            {
+                settings.Draw();
+                return;
+            }
             if (menu || game.Fatal)
             {
                 float x = Screen.width * .5f - 220,
@@ -629,17 +726,31 @@ namespace Qub3.UnityClient
                     )
                 );
                 menuScroll = GUILayout.BeginScrollView(menuScroll);
-                if (!game.Fatal && GUILayout.Button("RESUME", button))
+                if (!game.Fatal && GUILayout.Button((selected == 0 ? "> " : "") + "RESUME", button))
                 {
                     accounts.Switch(NativeAccountUI.Form.SignIn);
                     menu = false;
                     ResetInput();
                 }
-                if (!game.Fatal && GUILayout.Button("RECONNECT TO SAME PILOT", button))
+                if (
+                    !game.Fatal
+                    && GUILayout.Button(
+                        (selected == 1 ? "> " : "") + "RECONNECT TO SAME PILOT",
+                        button
+                    )
+                )
                     Reconnect();
+                if (
+                    !game.Fatal
+                    && GUILayout.Button((selected == 2 ? "> " : "") + "SETTINGS", button)
+                )
+                {
+                    settings.OpenPanel();
+                    ResetInput();
+                }
                 if (GUILayout.Button(view.Cockpit ? "CHASE CAMERA" : "COCKPIT CAMERA", button))
                 {
-                    view.Cockpit = !view.Cockpit;
+                    settings.SetCockpit(!view.Cockpit);
                     menu = false;
                     ResetInput();
                 }

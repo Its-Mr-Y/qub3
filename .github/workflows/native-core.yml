@@ -53,4 +53,11 @@ jobs:
       - run: dotnet run --project native/tests/AccountChecks.csproj -- node "${{ github.workspace }}"
       - run: dotnet run --project native/tests/AccountNegativeChecks.csproj
       - run: dotnet run --project native/tests/LogoutAfterDispose.csproj -- node "${{ github.workspace }}"
+      - run: node --test native/tools/settings-audio.test.cjs
+      - run: dotnet build native/tests/EngineChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/EngineChecks.dll native/fixtures/engine-audio-oracle.csv
+      - run: dotnet build native/tests/SettingsChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/SettingsChecks.dll
+      - run: dotnet build native/tests/AliveChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/AliveChecks.dll native/fixtures/recorded-session.json
       # Licensed editor builds are a separate gate; no desktop or console certification claim.

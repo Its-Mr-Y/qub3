@@ -33,6 +33,7 @@ namespace Qub3.UnityClient
             initialized,
             disposed;
         public bool Cockpit;
+        public float BaseFov = 70;
         public double OriginX,
             OriginY,
             OriginZ;
@@ -310,7 +311,7 @@ namespace Qub3.UnityClient
             FlightCamera.transform.rotation = cameraRotation;
             FlightCamera.fieldOfView = Mathf.Lerp(
                 FlightCamera.fieldOfView,
-                state.Boosting ? 80 : 70,
+                state.Boosting ? Mathf.Min(110, BaseFov + 10) : BaseFov,
                 1 - Mathf.Exp(-Time.unscaledDeltaTime * 4)
             );
             cockpitView.Draw(Cockpit, FlightCamera, state.EngineOff, state.GearDown);

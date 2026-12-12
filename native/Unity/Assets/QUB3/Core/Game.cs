@@ -94,6 +94,9 @@ namespace Qub3.Native
             Generation = -1;
         public int Hp,
             Shield;
+
+        // Authoritative presentation signal only; not the browser's speculative kill animation.
+        public bool LocalAlive { get; private set; }
         public double LastMessage;
         double serverTime,
             serverReceived;
@@ -116,6 +119,7 @@ namespace Qub3.Native
         void ResetConnection(int generation)
         {
             Generation = generation;
+            LocalAlive = false;
             Playing =
                 Welcomed =
                 ConfirmedDock =
@@ -222,6 +226,7 @@ namespace Qub3.Native
                         return;
                     }
                     Station.LeaveDock();
+                    LocalAlive = false;
                     Playing = ConfirmedDock = ServerParked = ServerGearDown = false;
                     World = new World();
                     Predictor.World = World;
@@ -288,6 +293,7 @@ namespace Qub3.Native
                         }
                         if (id2 == You)
                         {
+                            LocalAlive = (flags & 1) != 0;
                             Hp = (int)row[11];
                             Shield = (int)row[12];
                             continue;
@@ -336,9 +342,16 @@ namespace Qub3.Native
                             painted.Livery = (string)e[2];
                         }
                         else if ((string)e[0] == "rem")
+                        {
+                            if ((int)e[1] == You)
+                                LocalAlive = false;
                             Ships.Remove((int)e[1]);
+                        }
+                        else if ((string)e[0] == "k" && (int)e[2] == You)
+                            LocalAlive = false;
                         else if ((string)e[0] == "sp" && (int)e[1] == You)
                         {
+                            LocalAlive = true;
                             Station.LeaveDock();
                             ConfirmedDock = false;
                             Predictor.Reset((int)e[9]);
@@ -372,6 +385,7 @@ namespace Qub3.Native
                     Note = (string)m["msg"];
                     break;
                 case "left":
+                    LocalAlive = false;
                     Playing = false;
                     Note = "Left flight";
                     break;
@@ -380,6 +394,8 @@ namespace Qub3.Native
 
         void AddShip(JObject j, double now)
         {
+            if ((int)j["id"] == You)
+                LocalAlive = (bool)j["alive"];
             var s = new RemoteShip
             {
                 Id = (int)j["id"],

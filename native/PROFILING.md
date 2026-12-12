@@ -1,3 +1,7 @@
+# Latest native settings/audio profile — scoped software capture
+
+[Actual Build6 profile and raw data](evidence/settings-audio/REPORT.md):7894 frames during a300-second cockpit flight/idle/reconnect scenario,1280×720 llvmpipe software renderer; frame p50/p95/p99=33.1147/70.7758/81.6832ms. Unity allocated peak107506231B/process working-set peak765308928B. GPU/render thread unavailable; main includes waits. Other native-player/build activity overlapped; not an uncontended/controlled A/B or hardware performance pass.179 software input sample→LateUpdate observations p50/p95/p99=.6919/44.3649/237.9957ms are **not physical input-to-photon latency**. Older measurements retain their original scope/date.
+
 # Latest native cockpit profile — scoped software capture
 
 [Build4 actual profile and raw data](evidence/cockpit-collection/REPORT.md):12471 frames during300s cockpit flight/idle/reconnect,1280×720 llvmpipe software renderer; frame p50/p95/p99=24.6323/28.6884/32.3478ms. GPU/render thread unavailable; main includes waits. Software input sample→LateUpdate is not physical input-to-photon. No controlled A/B, real hardware, shipping or console inference. Older measurements below retain their original scope/date.
