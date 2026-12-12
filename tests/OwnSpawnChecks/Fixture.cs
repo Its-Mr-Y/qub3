@@ -109,8 +109,14 @@ sealed class Fixture : IDisposable
             var message = JObject.Parse(text);
             if ((string)message["t"] != "in") continue;
             InputPackets++;
-            Program.Need((int)message["tg"] == 0, "target remains zero");
-            Program.Need((int)message["mid"] == Game.MatchMid, "serialized MID unchanged");
+            if (Game.CombatFireSupported)
+                Program.Need((int)message["tg"] == 0, "target remains zero");
+            else
+                Program.Need(message["tg"] == null, "older protocol gains no target field");
+            if (Game.SectorTravelSupported)
+                Program.Need((int)message["mid"] == Game.MatchMid, "serialized MID unchanged");
+            else
+                Program.Need(message["mid"] == null, "default Hub protocol gains no MID field");
             Program.Need((int)message["sp"] == Game.Predictor.Spawn, "serialized spawn unchanged");
         }
     }

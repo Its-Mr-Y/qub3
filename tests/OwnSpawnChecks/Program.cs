@@ -140,12 +140,12 @@ static class Program
             var info = Fixture.Info(1, 1);
             if (idAsString) info["id"] = "1";
             else info["sp"] = "1";
-            if (idAsString)
+            if (idAsString && minor >= 3)
             {
                 h.Session.Incoming.Enqueue(new InboundFrame(h.Session.Generation,
                     new JObject { ["t"] = "e", ["e"] = new JArray(new JArray("add", info)) }));
                 h.Game.Pump(30);
-                Need(h.Game.Fatal && !h.Game.Playing, "typed actor-id boundary rejects string on minors4/5");
+                Need(h.Game.Fatal && !h.Game.Playing, "typed actor-id boundary rejects string on minors3–5");
                 scenarios++;
                 continue;
             }
@@ -161,7 +161,7 @@ static class Program
     {
         try
         {
-            foreach (int minor in new[] { 4, 5 })
+            foreach (int minor in new[] { 2, 3, 4, 5 })
             {
                 for (int seed = 0; seed < 12; seed++) Lifecycle(minor, seed);
                 RegistrationGuards(minor);

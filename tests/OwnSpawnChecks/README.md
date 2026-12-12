@@ -18,12 +18,14 @@ Local offline verification used an external cache-only configuration, not a
 repository config or requirement for a developer-specific package cache.
 
 The default executable fails if the old own-spawn mismatch returns. Its controlled
-50 scenarios cover minors4/5, twelve steering seeds each, higher own self-spawn
+100 scenarios cover minors2/3/4/5, twelve steering seeds each, higher own self-spawn
 admission, stale/duplicate events, ordinary replay/ACK/input serialization,
 remote identity preservation, dead-input refusal, metadata without resurrection,
 respawn readiness, world replacement/admission, old generations, missing actor,
 reset/re-add, and nine typed registration-corruption controls. String actor ids
-remain fatal under the existing native strict parser; string spawn registration
+remain fatal on minors3–5 under the existing native strict parser; default1.2
+retains its legacy string-id parse without promoting it to typed provenance.
+String spawn registration
 must not be silently promoted into typed provenance. Same-spawn ACKs deliberately
 do not hot-repair an unrelated scope contradiction.
 
