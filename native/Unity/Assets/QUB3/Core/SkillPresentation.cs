@@ -124,7 +124,8 @@ namespace Qub3.Native
             // shared.setSkillState accepts legacy 8/11/16+; don't silently fabricate optional timers.
             if (!alive || state == null || state.Length < 8 || state.Length > 16)
                 throw new ArgumentException("Invalid local skill state", nameof(state));
-            var next = new double?[16];
+            // shared.setSkillState retains optional prior fields for legacy8/11 snapshots.
+            var next = sk == null ? new double?[16] : (double?[])sk.Clone();
             for (int i = 0; i < state.Length; i++)
             {
                 if (

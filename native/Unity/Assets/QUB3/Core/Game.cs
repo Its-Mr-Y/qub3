@@ -74,7 +74,8 @@ namespace Qub3.Native
         // Receive-only; commands and authoritative combat remain server-owned.
         public readonly CombatPresentation Combat = new CombatPresentation();
         public readonly SkillPresentation Skills = new SkillPresentation();
-        public readonly FittedPresentation Fitted = new FittedPresentation();
+        readonly FittedPresentation fitted = new FittedPresentation();
+        public IFittedFitView Fitted => fitted;
         public readonly SkillRequestEdges SkillEdges = new SkillRequestEdges();
         public readonly Station Station = new Station();
         readonly string serviceCatalogHash;
@@ -164,7 +165,7 @@ namespace Qub3.Native
             Weapons.Reset();
             Combat.Clear();
             Skills.Reset(null, false);
-            Fitted.Reset();
+            fitted.Reset();
             SkillEdges.Clear();
             combatClock.Reset();
             Generation = generation;
@@ -338,9 +339,12 @@ namespace Qub3.Native
                         throw new InvalidOperationException("Missing combat-fire capability");
                     if ((int)p["minor"] >= 3 && !SectorTravelSupported)
                         throw new InvalidOperationException("Missing sector-travel capability");
+                    // A welcome replaces even a same-pilot reconnect fit; never retain a prior snapshot.
+                    fitted.Reset();
                     Station.Negotiate((JObject)p, serviceCatalogHash);
                     if (Station.Supported || m["prof"]?["cargo"] is JObject)
                         Station.Accept(m);
+                    AcceptFullProfileFit(m["prof"], (JObject)p);
                     ConfirmedDock = false;
                     PilotId = id;
                     Callsign = (string)m["prof"]["callsign"];
@@ -413,6 +417,7 @@ namespace Qub3.Native
                             if (SectorTravelSupported && m["nativeFlight"]?["free"] == null)
                                 throw new InvalidOperationException("Missing authoritative flight effects");
                             Predictor.State.Metadata((JObject)m["nativeFlight"]);
+                            Predictor.State.Skill.Hull = (string)ship["lo"]["hull"];
                         }
                     }
                     if (!foundOwnShip) throw new InvalidOperationException("Match is missing own ship");
@@ -451,7 +456,8 @@ namespace Qub3.Native
                             if (Ships.TryGetValue(You, out var skillOwner))
                             {
                                 if (previousSkillSpawn != Predictor.Spawn)
-                                { Skills.Reset(skillOwner.Hull, true); SkillEdges.Clear(); }
+                                { Skills.Reset(skillOwner.Hull, true); SkillEdges.Clear();
+                                  Predictor.State.Skill.Hull = skillOwner.Hull; }
                                 // Original optional m.sk retains unknown/last accepted telemetry.
                                 if (m["sk"] != null && m["sk"].Type != JTokenType.Null)
                                     Skills.AcceptSelfSkillState(ReadSelfSkills(m["sk"]));
@@ -551,12 +557,14 @@ namespace Qub3.Native
                             && Ships.TryGetValue((int)e[1], out var updated)
                         )
                         {
+                            string previousHull = updated.Hull;
                             updated.Loadout = (JObject)e[2];
                             updated.Hull = (string)e[2]["hull"];
                             updated.Hp = -1;
                             updated.HpMax = updated.ShieldMax = updated.AppearanceHpMax = 0;
                             if (e.Count > 5) ReadShipLimits(updated, e[5]);
-                            if ((int)e[1] == You) { Skills.Reset(updated.Hull, LocalAlive); SkillEdges.Clear(); }
+                            if ((int)e[1] == You) { if (previousHull != updated.Hull) Skills.Reset(updated.Hull, LocalAlive);
+                                SkillEdges.Clear(); Predictor.State.Skill.Hull = updated.Hull; }
                         }
                         else if (
                             (string)e[0] == "livery"
@@ -617,6 +625,7 @@ namespace Qub3.Native
                             ConfirmedDock = false;
                             Predictor.Reset((int)e[9]);
                             Skills.Spawn();
+                            Predictor.State.Skill = new FlightSkillState { Hull = Ships.TryGetValue(You, out var skillLifeOwner) ? skillLifeOwner.Hull : null };
                             SkillEdges.Clear();
                             batch.Clear();
                             Playing = false;
@@ -648,8 +657,17 @@ namespace Qub3.Native
                     }
                     else
                         Station.Accept(m);
+                    if (Welcomed) AcceptFit(m["fit"], false, null);
                     break;
                 case "prof":
+                    Station.Accept(m);
+                    if (Welcomed) AcceptFullProfileFit(m["prof"], null);
+                    break;
+                case "pname":
+                case "tutdone":
+                    if (Welcomed && (bool?)m["ok"] == true)
+                        AcceptFullProfileFit(m["prof"], null);
+                    break;
                 case "orderBook":
                 case "liveryEquipped":
                     Station.Accept(m);
@@ -659,6 +677,7 @@ namespace Qub3.Native
                     Note = (string)m["msg"];
                     break;
                 case "left":
+                    if (Welcomed) AcceptFullProfileFit(m["prof"], null);
                     Skills.Reset(null, false);
                     SkillEdges.Clear();
                     Death.Reset();
@@ -670,6 +689,43 @@ namespace Qub3.Native
                     Note = "Left flight";
                     break;
             }
+        }
+
+        // Only server profile.fit is consumed. Missing keys remain unknown; null is explicitly empty.
+        // cg is a partial station delta: when it omits fit, retain the last full profile fit.
+        void AcceptFullProfileFit(JToken profile, JObject welcomeProtocol)
+        {
+            // Optional old recordings/left frames may omit prof; never retain prior fit as known.
+            if (profile == null || profile.Type == JTokenType.Null) { fitted.Reset(); return; }
+            if (!(profile is JObject data))
+                throw new FormatException("Malformed full server profile");
+            AcceptFit(data["fit"], true, welcomeProtocol);
+        }
+
+        void AcceptFit(JToken token, bool full, JObject welcomeProtocol)
+        {
+            if (token == null)
+            {
+                if (full) fitted.Reset(); // absent full profile fit is UNKNOWN, never prior-pilot fit
+                return;
+            }
+            if (!(token is JObject fit))
+                throw new FormatException("Malformed server profile fit");
+            var slots = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string slot in FittedPresentation.Slots)
+            {
+                if (!fit.TryGetValue(slot, out JToken value)) continue;
+                if (value.Type == JTokenType.Null) slots.Add(slot, null);
+                else if (value.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)value))
+                    slots.Add(slot, (string)value);
+                else throw new FormatException("Malformed server fit slot: " + slot);
+            }
+            // Station's catalog negotiation also checks minor/features. Labels additionally require
+            // the exact baked CRAFT fingerprint; neither field authorizes any gameplay operation.
+            var labels = Station.Supported && serviceCatalogHash == VerifiedFitCatalog.Hash
+                && (welcomeProtocol == null || (string)welcomeProtocol["catalogHash"] == VerifiedFitCatalog.Hash)
+                    ? VerifiedFitCatalog.Labels : null;
+            fitted.AcceptProfileFit(slots, labels);
         }
 
         void AddShip(JObject j, double now)

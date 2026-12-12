@@ -2,7 +2,9 @@ const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
 const root = path.resolve(__dirname, '../..');
-const fixture = JSON.parse(fs.readFileSync(path.join(root, 'native/fixtures/recorded-station.json'), 'utf8'));
+const fixture = JSON.parse(
+  fs.readFileSync(path.resolve(root, process.argv[2] || 'native/fixtures/recorded-station-current.json'), 'utf8'),
+);
 if (!fixture.synthetic || fixture.kind !== 'recorded-disposable-station') throw Error('Wrong station fixture');
 for (const [file, hash] of Object.entries(fixture.sourceHashes)) {
   if (!['shared.js', 'native-protocol.cjs', 'server.js', 'trading.js'].includes(file))

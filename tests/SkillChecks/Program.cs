@@ -167,6 +167,125 @@ static class Checks
             denied = ex.InnerException is InvalidOperationException;
         }
         Check(denied, "numeric string cannot become accepted skill seconds");
+        var retained = new SkillPresentation();
+        retained.Reset("breacher", true);
+        retained.AcceptSelfSkillState(
+            new double[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 3, 0, 0 }
+        );
+        retained.AcceptSelfSkillState(new double[8]);
+        Check(
+            retained.Get(2).ActiveSeconds == 3,
+            "original legacy8 retains optional prior active timer"
+        );
+        retained.AcceptSelfSkillState(new double[11]);
+        Check(
+            retained.Get(2).ActiveSeconds == 3,
+            "original legacy11 retains optional prior active timer"
+        );
+        var flightSkill = new FlightSkillState();
+        bool flightDenied = false;
+        try
+        {
+            flightSkill.Accept(new JArray(0, 0, 0, 0, 0, 0, 0, "1"));
+        }
+        catch (InvalidOperationException)
+        {
+            flightDenied = true;
+        }
+        Check(flightDenied, "flight replay rejects coerced skill timer strings");
+        // Original S.setLoadout does not clear timers for a same-hull equipment receipt.
+        using (var loadoutSession = new Session("http://127.0.0.1:1/"))
+        {
+            var loadoutGame = new Game(loadoutSession);
+            var lo = new JObject { ["hull"] = "interceptor" };
+            var flightMetadata = new JObject
+            {
+                ["speed"] = 92,
+                ["turn"] = 3,
+                ["radius"] = 3.1,
+                ["hub"] = true,
+                ["boosting"] = false,
+                ["handling"] = new JObject { ["turn"] = 1, ["brake"] = 1 },
+            };
+            var ship = new JObject
+            {
+                ["id"] = 7,
+                ["sp"] = 0,
+                ["thr"] = .6,
+                ["v"] = new JArray(0, 0, 0),
+                ["team"] = 0,
+                ["alive"] = true,
+                ["lo"] = lo.DeepClone(),
+                ["name"] = "Synthetic",
+                ["p"] = new JArray(0, 50, 0),
+                ["q"] = new JArray(0, 0, 0, 1),
+            };
+            loadoutGame.Accept(
+                new JObject
+                {
+                    ["t"] = "match",
+                    ["nativeFlight"] = flightMetadata.DeepClone(),
+                    ["mode"] = "hub",
+                    ["mid"] = 1,
+                    ["you"] = 7,
+                    ["ships"] = new JArray(ship),
+                },
+                0
+            );
+            loadoutGame.World.Ready = true; // pure event-admission test, not a real world/socket
+            loadoutGame.Accept(
+                new JObject
+                {
+                    ["t"] = "m",
+                    ["nativeFlight"] = flightMetadata.DeepClone(),
+                    ["sp"] = 0,
+                    ["ack"] = 0,
+                    ["be"] = .75,
+                    ["eo"] = false,
+                    ["gd"] = false,
+                    ["park"] = 0,
+                    ["bcd"] = 0,
+                    ["thr"] = .6,
+                    ["p"] = new JArray(0, 50, 0),
+                    ["v"] = new JArray(0, 0, 0),
+                    ["av"] = new JArray(0, 0, 0),
+                    ["q"] = new JArray(0, 0, 0, 1),
+                    ["sk"] = new JArray(0, 0, 8, 0, 0, .5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+                },
+                1
+            );
+            Check(
+                loadoutGame.Skills.Get(2).State == "ACTIVE",
+                "accepted timer before equipment receipt"
+            );
+            loadoutGame.Accept(
+                new JObject
+                {
+                    ["t"] = "e",
+                    ["e"] = new JArray { new JArray("lo", 7, lo) },
+                },
+                2
+            );
+            Check(
+                loadoutGame.Skills.Get(2).State == "ACTIVE"
+                    && loadoutGame.Skills.Get(2).Remaining == 8
+                    && loadoutGame.Predictor.State.Skill.Dash == .5,
+                "same-hull receipt preserves accepted and predicted timers"
+            );
+            loadoutGame.Accept(
+                new JObject
+                {
+                    ["t"] = "e",
+                    ["e"] = new JArray { new JArray("sp", 7, 0, 0, 0, 0, 0, 0, 0, 1) },
+                },
+                3
+            );
+            Check(
+                loadoutGame.Skills.Get(2).State == "UNKNOWN"
+                    && !loadoutGame.Predictor.State.Skill.HasAcceptedState,
+                "actual spawn receipt still clears old-life skill state"
+            );
+        }
         s.Dispose();
         Console.WriteLine(
             "PASS " + n + " actual Core/edge/serialization pure assertions; no socket/Unity runtime"

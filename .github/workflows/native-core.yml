@@ -51,7 +51,7 @@ jobs:
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/docking.json
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/reverse-limit.json
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --input native/fixtures/throttle.tsv
-      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station-recorded native/fixtures/recorded-station.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station-recorded native/fixtures/recorded-station-current.json
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --adversarial
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --recorded native/fixtures/recorded-session.json
@@ -85,6 +85,7 @@ jobs:
       - run: dotnet build native/tests/ActorMetadataChecks/ActorMetadataChecks.csproj -t:Rebuild
       - run: dotnet native/tests/ActorMetadataChecks/bin/Debug/net8.0/ActorMetadataChecks.dll native/fixtures/actor-browser-cases.json
       - run: node --test native/tools/combat-input.test.cjs
+      - run: node --test native/tools/skill-hull-fixture.test.cjs
       - run: node tests/CombatChecks/tools/pins.cjs
       - run: node tests/CombatChecks/tools/oracle.cjs
       - run: node tests/CombatChecks/tools/geometry.cjs
@@ -97,4 +98,14 @@ jobs:
         run: |
           dotnet build tests/SkillChecks/SkillChecks.csproj -t:Rebuild
           dotnet tests/SkillChecks/bin/Debug/net8.0/SkillChecks.dll
+      - name: Skill-aware flight against immutable browser applyCmd
+        run: |
+          node tests/SkillFlightChecks/tools/skill-flight-oracle.cjs
+          dotnet build tests/SkillFlightChecks/SkillFlightChecks.csproj -t:Rebuild
+          dotnet tests/SkillFlightChecks/bin/Debug/net8.0/SkillFlightChecks.dll native/fixtures/skill-flight.json
+      - name: Actual authoritative profile fit ingress and source catalog
+        run: |
+          node tests/FitChecks/tools/fit-profile-oracle.cjs
+          dotnet build tests/FitChecks/FitChecks.csproj -t:Rebuild
+          dotnet tests/FitChecks/bin/Debug/net8.0/FitChecks.dll native/fixtures/fit-profile.json
       # Licensed editor builds are a separate gate; no desktop or console certification claim.

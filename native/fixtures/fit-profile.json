@@ -1,0 +1,183 @@
+{
+  "hash": "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa",
+  "slots": ["tool", "util", "mod", "gun1", "gun2"],
+  "profile": {
+    "skillLiveries": [],
+    "equippedLivery": null,
+    "project": {
+      "v": 1,
+      "selected": null,
+      "count": {
+        "fish": 0,
+        "crafted": 0,
+        "fitted": 0,
+        "hacks": 0,
+        "salvage": 0,
+        "arena": 0
+      },
+      "claim": null,
+      "complete": [],
+      "done": false
+    },
+    "cosmeticReceipts": {},
+    "projectRewards": true,
+    "lastRimLoss": null,
+    "solo": {
+      "rating": 1000,
+      "w": 0,
+      "l": 0,
+      "d": 0,
+      "matches": 0,
+      "kills": 0,
+      "deaths": 0
+    },
+    "callsign": "Oracle",
+    "lo": {
+      "hull": "fighter",
+      "wep": "laser",
+      "wep2": "laser"
+    },
+    "credits": 0,
+    "owned": {
+      "hull": ["fighter"],
+      "wep": ["laser"],
+      "shd": ["adaptive"]
+    },
+    "picked": false,
+    "vault": {
+      "scrap": 0
+    },
+    "tradeSeq": 0,
+    "wreckTrip": false,
+    "cargo": {
+      "scrap": 0
+    },
+    "skills": {},
+    "fit": {
+      "tool": "rig1",
+      "util": "cargo1",
+      "mod": "wtune1",
+      "gun1": "rpod1",
+      "gun2": "rpod1"
+    },
+    "mounts": {}
+  },
+  "defaults": {
+    "skillLiveries": [],
+    "equippedLivery": null,
+    "project": {
+      "v": 1,
+      "selected": null,
+      "count": {
+        "fish": 0,
+        "crafted": 0,
+        "fitted": 0,
+        "hacks": 0,
+        "salvage": 0,
+        "arena": 0
+      },
+      "claim": null,
+      "complete": [],
+      "done": false
+    },
+    "cosmeticReceipts": {},
+    "projectRewards": true,
+    "lastRimLoss": null,
+    "solo": {
+      "rating": 1000,
+      "w": 0,
+      "l": 0,
+      "d": 0,
+      "matches": 0,
+      "kills": 0,
+      "deaths": 0
+    },
+    "callsign": "Oracle",
+    "lo": {
+      "hull": "fighter",
+      "wep": "laser",
+      "wep2": "laser"
+    },
+    "credits": 0,
+    "owned": {
+      "hull": ["fighter"],
+      "wep": ["laser"],
+      "shd": ["adaptive"]
+    },
+    "picked": false,
+    "vault": {
+      "scrap": 0
+    },
+    "tradeSeq": 0,
+    "wreckTrip": false,
+    "cargo": {
+      "scrap": 0
+    },
+    "skills": {},
+    "fit": {
+      "tool": null,
+      "util": null,
+      "mod": null,
+      "gun1": null,
+      "gun2": null
+    },
+    "mounts": {}
+  },
+  "names": {
+    "mlaser2": ["Mining Laser Mk II", "tool"],
+    "cargo1": ["Cargo Pod I", "util"],
+    "armor1": ["Armor Plating I", "util"],
+    "wtune1": ["Weapon Tuning Kit I", "mod"],
+    "sboost1": ["Shield Booster I", "mod"],
+    "mlaser3": ["Mining Laser Mk III", "tool"],
+    "mlaser4": ["Mining Laser Mk IV", "tool"],
+    "mlaser5": ["Mining Laser Mk V", "tool"],
+    "mlaser6": ["Mining Laser Mk VI", "tool"],
+    "cargo2": ["Cargo Pod II", "util"],
+    "cargo3": ["Cargo Pod III", "util"],
+    "cargo4": ["Cargo Pod IV", "util"],
+    "cargo5": ["Cargo Pod V", "util"],
+    "armor2": ["Armor Plating II", "util"],
+    "armor3": ["Armor Plating III", "util"],
+    "armor4": ["Armor Plating IV", "util"],
+    "armor5": ["Armor Plating V", "util"],
+    "wtune2": ["Weapon Tuning Kit II", "mod"],
+    "wtune3": ["Weapon Tuning Kit III", "mod"],
+    "wtune4": ["Weapon Tuning Kit IV", "mod"],
+    "wtune5": ["Weapon Tuning Kit V", "mod"],
+    "sboost2": ["Shield Booster II", "mod"],
+    "sboost3": ["Shield Booster III", "mod"],
+    "sboost4": ["Shield Booster IV", "mod"],
+    "sboost5": ["Shield Booster V", "mod"],
+    "plaser1": ["Pulse Laser Mk I", "gun"],
+    "plaser2": ["Pulse Laser Mk II", "gun"],
+    "plaser3": ["Pulse Laser Mk III", "gun"],
+    "plaser4": ["Pulse Laser Mk IV", "gun"],
+    "plaser5": ["Pulse Laser Mk V", "gun"],
+    "acan1": ["Autocannon Mk I", "gun"],
+    "acan2": ["Autocannon Mk II", "gun"],
+    "acan3": ["Autocannon Mk III", "gun"],
+    "acan4": ["Autocannon Mk IV", "gun"],
+    "acan5": ["Autocannon Mk V", "gun"],
+    "rpod1": ["Rocket Pods Mk I", "gun"],
+    "rpod2": ["Rocket Pods Mk II", "gun"],
+    "rpod3": ["Rocket Pods Mk III", "gun"],
+    "rpod4": ["Rocket Pods Mk IV", "gun"],
+    "rpod5": ["Rocket Pods Mk V", "gun"],
+    "mdrv1": ["Mag Driver Mk I", "gun"],
+    "mdrv2": ["Mag Driver Mk II", "gun"],
+    "mdrv3": ["Mag Driver Mk III", "gun"],
+    "mdrv4": ["Mag Driver Mk IV", "gun"],
+    "mdrv5": ["Mag Driver Mk V", "gun"],
+    "rig1": ["Fishing Rig Mk I", "tool"],
+    "rig2": ["Fishing Rig Mk II", "tool"],
+    "rig3": ["Fishing Rig Mk III", "tool"],
+    "rig4": ["Fishing Rig Mk IV", "tool"],
+    "rig5": ["Fishing Rig Mk V", "tool"]
+  },
+  "effective": {
+    "hull": "fighter",
+    "wep": "rocket",
+    "wep2": "rocket"
+  }
+}

@@ -230,7 +230,9 @@ Native own cards consume accepted `m.sk` and the last own turret row of complete
 `s.tu`, not remote timer flags. Unknown/missing optional data is not ready/zero;
 no local countdown or heal is invented. Recall READY is advisory, not a request
 veto. [Skill request contract](parity/SKILL-REQUEST-CONTRACT.md) bounds parsing,
-input safety, real-player smoke and pure tests. **Skill-aware movement replay,
-active-device binding/cockpit gauge rendering, skill VFX/SFX and all16-hull runtime acceptance are
-not complete in this request/telemetry checkpoint.** No new authority or live
-service enablement is authorized.
+input safety, real-player smoke and pure tests. The subsequent
+[skill-flight/profile contract](parity/SKILL-FLIGHT-CONTRACT.md) adds native skill-aware
+movement/replay, cockpit recovered gauges and accepted profile.fit ingestion
+**without a protocol change**. Scoped tether-owner binding, active-device glyphs,
+all skill effects/VFX/SFX and full gameplay acceptance remain incomplete. No new
+authority or live service enablement is authorized.

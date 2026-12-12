@@ -27,7 +27,8 @@ namespace Qub3.UnityClient
             finished,
             passed,
             reconnected,
-            newScopeSeen;
+            newScopeSeen,
+            cockpitCapture;
         int errorsCount,
             phase,
             heldFrames,
@@ -49,10 +50,18 @@ namespace Qub3.UnityClient
         readonly bool[] accepted = new bool[3];
         readonly int[] observed = new int[3];
         readonly HashSet<long> seen = new HashSet<long>();
+        long flightRequestSeq;
+        JObject flightAtMask;
+        bool flightPositive,
+            flightPositiveBeforeAck,
+            flightPositiveAfterAck;
         readonly JArray checks = new JArray(),
             masks = new JArray(),
             cards = new JArray(),
-            acceptedCards = new JArray();
+            acceptedCards = new JArray(),
+            flightSamples = new JArray(),
+            acceptedFit = new JArray();
+        bool fitProfileAccepted;
         readonly List<string> errors = new List<string>();
         string Dir => Environment.GetEnvironmentVariable("QUB3_NATIVE_CAPTURE_DIR");
         double Now => Time.realtimeSinceStartupAsDouble;
@@ -66,6 +75,10 @@ namespace Qub3.UnityClient
             {
                 Need(app != null && app.SmokeMode, "explicit development smoke mode required");
                 Need(!string.IsNullOrEmpty(Dir), "QUB3_NATIVE_CAPTURE_DIR required");
+                cockpitCapture =
+                    Array.IndexOf(Environment.GetCommandLineArgs(), "--native-skills-cockpit") >= 0;
+                if (cockpitCapture)
+                    gameObject.AddComponent<NativeCockpitAcceptance>();
                 oldBackground = InputSystem.settings.backgroundBehavior;
                 InputSystem.settings.backgroundBehavior = InputSettings
                     .BackgroundBehavior
@@ -204,7 +217,112 @@ namespace Qub3.UnityClient
                     "skill request observed outside its input phase"
                 );
                 lastSkillSeq = Math.Max(lastSkillSeq, c.Seq);
+                if (slot == 2)
+                {
+                    flightRequestSeq = c.Seq;
+                    var flight = g.Predictor.State.Skill; // same frame as first admitted mask
+                    flightAtMask = new JObject
+                    {
+                        ["seq"] = c.Seq,
+                        ["lastAck"] = g.Predictor.LastAck,
+                        ["beforeAck"] = g.Predictor.LastAck < c.Seq,
+                        ["dash"] = flight.Dash,
+                        ["siege"] = flight.Siege,
+                        ["ram"] = flight.Ram,
+                        ["active"] = flight.Active,
+                    };
+                }
             }
+        }
+
+        void ReadFit(Game g)
+        {
+            // Fitted is a receive-only projection of profile.fit. Unknown is not Empty.
+            fitProfileAccepted = g.Fitted.HasAcceptedProfile;
+            foreach (string slot in new[] { "tool", "util", "mod", "gun1", "gun2" })
+            {
+                var item = g.Fitted.Get(slot);
+                acceptedFit.Add(
+                    new JObject
+                    {
+                        ["slot"] = slot,
+                        ["state"] =
+                            item == null ? "unknown"
+                            : item.Id == null ? "empty"
+                            : "id",
+                        ["id"] = item?.Id,
+                        ["verifiedCatalog"] = item == null ? (bool?)null : item.VerifiedCatalog,
+                    }
+                );
+            }
+        }
+
+        double FlightTimer(Game g)
+        {
+            var skill = g.Predictor.State.Skill; // installed local predictor, not m.sk/card
+            switch (acceptedHullSkill)
+            {
+                case "dash":
+                    return skill.Dash;
+                case "siege":
+                    return skill.Siege;
+                case "ram":
+                    return skill.Ram;
+                case "tether":
+                    return skill.Active;
+                default:
+                    return 0; // other hulls have no flight-timer requirement here
+            }
+        }
+
+        bool FlightCase =>
+            acceptedHullSkill == "dash"
+            || acceptedHullSkill == "siege"
+            || acceptedHullSkill == "ram"
+            || acceptedHullSkill == "tether";
+
+        void ReadFlight(Game g)
+        {
+            if (!FlightCase || flightRequestSeq == 0 || phase < 5 || phase > 6)
+                return;
+            double timer = FlightTimer(g);
+            long ack = g.Predictor.LastAck;
+            bool beforeAck = ack < flightRequestSeq;
+            bool firstPositive =
+                timer > 0 && (beforeAck ? !flightPositiveBeforeAck : !flightPositiveAfterAck);
+            if (timer > 0)
+            {
+                flightPositive = true;
+                if (beforeAck)
+                    flightPositiveBeforeAck = true;
+                else
+                    flightPositiveAfterAck = true;
+            }
+            // First observation, first positive per ACK side, and ACK boundary; bounded.
+            if (
+                flightSamples.Count < 80
+                && (
+                    flightSamples.Count == 0
+                    || firstPositive
+                    || (bool)flightSamples[flightSamples.Count - 1]["beforeAck"] != beforeAck
+                )
+            )
+                flightSamples.Add(
+                    new JObject
+                    {
+                        ["phase"] = phase,
+                        ["seq"] = flightRequestSeq,
+                        ["lastAck"] = ack,
+                        ["beforeAck"] = beforeAck,
+                        ["timer"] = timer,
+                        ["field"] =
+                            acceptedHullSkill == "tether" ? "Active"
+                            : acceptedHullSkill == "dash" ? "Dash"
+                            : acceptedHullSkill == "siege" ? "Siege"
+                            : "Ram",
+                        ["seconds"] = Now - began,
+                    }
+                );
         }
 
         void ReadCards(Game g)
@@ -311,6 +429,7 @@ namespace Qub3.UnityClient
                     spawn = g.Predictor.Spawn;
                     epoch = g.WorldEpoch;
                     startingAck = g.Predictor.LastAck;
+                    ReadFit(g); // first actual welcome, never a local fit permission or fabricated item
                     checks.Add("signed-in-ready-hub-1.5-known-authoritative-hull-cards");
                     Queue(Key.F);
                     Next(1);
@@ -363,6 +482,9 @@ namespace Qub3.UnityClient
                     );
                     return;
                 }
+                // The optional cockpit probe uses a real V edge, then releases it.
+                if (phase == 10 && cockpitCapture)
+                    Neutral();
                 Identity(g);
                 Need(
                     g.Session.Connected && g.SkillRequestsSupported && g.LocalAlive,
@@ -370,6 +492,7 @@ namespace Qub3.UnityClient
                 );
                 Need(Ready(g), "flight or accepted skill metadata lost");
                 Sample(g);
+                ReadFlight(g);
                 ReadCards(g);
                 if (phase >= 1 && phase <= 6)
                 {
@@ -396,6 +519,16 @@ namespace Qub3.UnityClient
                             "no accepted positive self skill timer for slot " + slot
                         );
                         return;
+                    }
+                    if (slot == 2 && FlightCase)
+                    {
+                        Need(
+                            flightPositive,
+                            "no positive installed predictor flight timer during input phase"
+                        );
+                        checks.Add(
+                            "slot-2-positive-predictor-flight-field-and-independent-server-timer"
+                        );
                     }
                     checks.Add("slot-" + slot + "-single-admitted-mask-and-server-self-timer");
                     if (slot < 2)
@@ -427,7 +560,10 @@ namespace Qub3.UnityClient
                     Neutral();
                     // Let the known-card frame actually render before recovery clears it.
                     Next(10);
-                    Invoke(nameof(BeginRecovery), .15f);
+                    if (cockpitCapture)
+                        Queue(Key.V);
+                    // Existing read-only canopy/RT observer needs three real render seconds.
+                    Invoke(nameof(BeginRecovery), cockpitCapture ? 3.6f : .15f);
                 }
             }
             catch (Exception ex)
@@ -471,6 +607,16 @@ namespace Qub3.UnityClient
                             ["acceptedCards"] = acceptedCards,
                             ["acceptedHull"] = acceptedHull,
                             ["acceptedHullSkill"] = acceptedHullSkill,
+                            ["cockpitCaptureRequested"] = cockpitCapture,
+                            ["fitProfileAccepted"] = fitProfileAccepted,
+                            ["acceptedFit"] = acceptedFit,
+                            ["flightRequestSeq"] = flightRequestSeq,
+                            ["flightAtFirstMask"] = flightAtMask,
+                            ["flightFieldSamples"] = flightSamples,
+                            ["flightTimerPositiveInInputPhase"] = flightPositive,
+                            ["flightTimerPositiveBeforeAck"] = flightPositiveBeforeAck,
+                            ["flightTimerPositiveAfterAck"] = flightPositiveAfterAck,
+                            ["preAckPredictionProven"] = flightPositiveBeforeAck,
                             ["preReconnectAck"] = acknowledgedSkillSeq,
                             ["lastSkillSeq"] = lastSkillSeq,
                             ["lastAck"] = app?.CurrentGame?.Predictor.LastAck,

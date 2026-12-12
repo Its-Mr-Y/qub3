@@ -4,10 +4,10 @@
 dotnet run --project tests/SkillChecks/SkillChecks.csproj
 ```
 
-Compiles every current native Core source with C#9 and Newtonsoft.Json. The27
+Compiles every current native Core source with C#9 and Newtonsoft.Json. The33
 assertions test real `Game.Step` admission/early returns, pending-edge lifecycle,
 catch-up/Flush, 9/16-column serialization, capability masks and detached accepted
-skill/fit presentation. Reflection supplies synthetic connection/alive flags;
+skill/fit presentation, legacy optional-timer retention and strict numeric skill ingestion. Reflection supplies synthetic connection/alive flags;
 this is **not** authentication, a socket test, Unity, real input or authority.
 
 Use `node test-support/run.cjs --suite=native-protocol` for actual authenticated

@@ -96,7 +96,13 @@ namespace Qub3.Native
             GearDown,
             Parked;
 
-        public FlightState Copy() => (FlightState)MemberwiseClone();
+        public FlightSkillState Skill = new FlightSkillState();
+        public FlightState Copy()
+        {
+            var copy = (FlightState)MemberwiseClone();
+            copy.Skill = Skill.Copy();
+            return copy;
+        }
 
         public void Metadata(JObject f)
         {
@@ -134,6 +140,10 @@ namespace Qub3.Native
             GearDown = (bool?)m["gd"] ?? false;
             Parked = ((int?)m["park"] ?? 0) > 0;
             Metadata((JObject)m["nativeFlight"]);
+            Skill.Accept(m["sk"]); // only own accepted m.sk, never remote s.flags
+            // m.sk has no owner pose. Future scoped byId interpolation binding must
+            // follow browser frame order; never reuse a stale owner across reconciliation.
+            Skill.TetherOwnerPosition = null;
         }
     }
 
@@ -141,11 +151,15 @@ namespace Qub3.Native
     {
         public const double Step = 1.0 / 60;
 
-        // Port of shared.js fly() for flight/docking with skills, dash and winch masked.
+        // Port of browser applyCmd -> shared.fly -> collision -> shared.skillTick.
         // Collision damage, cargo, inventory, fishing and combat are NEVER produced here.
         public static void Advance(FlightState s, Command c)
         {
             double dt = Step;
+            // Browser applyCmd activates slots in ascending order before setting throttle
+            // or flying. Collision (outside this method) precedes the timer tick.
+            for (int i = 0; i < 3; i++)
+                if ((c.SkillMask & (4 << i)) != 0) s.Skill.Use(i, true);
             s.Throttle = c.Throttle;
             s.Cooldown = Math.Max(0, s.Cooldown - dt);
             if (s.Hub)
@@ -200,11 +214,17 @@ namespace Qub3.Native
                 return;
             }
             double k = 1 - Math.Exp(-dt * 8),
-                turn = s.Turn * (s.Boosting ? .85 : 1) * s.HandlingTurn;
+                turn = s.Turn * (s.Boosting ? .85 : 1)
+                    * (s.Skill.Siege > 0 ? .6 : 1) * (s.Skill.Ram > 0 ? .5 : 1)
+                    * s.HandlingTurn;
+            bool siege = s.Skill.Siege > 0, ram = s.Skill.Ram > 0,
+                tethered = s.Skill.Tethered > 0;
+            double sm = (siege ? .3 : 1) *
+                (s.Skill.Active > 0 && s.Skill.Hull == "harpoon" ? .8 : 1);
             s.Angular +=
                 (new V3(c.Pitch * turn, c.Yaw * turn, c.Roll * turn * 1.4) - s.Angular) * k;
             s.Rotation = (s.Rotation * Q4.EulerXYZ(s.Angular * dt)).Normalized;
-            if (c.Brake)
+            if (c.Brake && s.Skill.Dash <= 0 && !ram)
             {
                 s.Throttle = 0;
                 s.Boosting = false;
@@ -219,10 +239,13 @@ namespace Qub3.Native
                 }
                 return;
             }
-            s.Boosting =
-                c.Boost && (s.Free > 0 || (s.Energy > .02 && s.Cooldown <= 0)) && s.Throttle > 0;
-            double spd = s.Speed * s.Throttle;
-            if (s.Boosting)
+            s.Boosting = !c.Brake && !siege && !ram && !tethered &&
+                (s.Skill.Dash > 0 || (c.Boost &&
+                 (s.Free > 0 || (s.Energy > .02 && s.Cooldown <= 0)) && s.Throttle > 0));
+            double spd = s.Speed * s.Throttle * sm;
+            if (ram) spd = s.Speed * 2.2;
+            else if (s.Skill.Dash > 0 && !tethered) spd = s.Speed * 2.6;
+            else if (s.Boosting)
             {
                 spd = s.Speed * 1.65;
                 if (!s.Hub && s.Free <= 0)
@@ -235,14 +258,24 @@ namespace Qub3.Native
                     }
                 }
             }
-            else
+            else if (!ram && !(s.Skill.Dash > 0 && !tethered))
                 s.Energy = Math.Min(1, s.Energy + dt * .13);
+            if (tethered) spd = Math.Min(spd, s.Speed * .6);
             V3 forward = s.Rotation.Rotate(new V3(0, 0, -1));
             V3 target =
                 forward * spd
-                + s.Rotation.Rotate(new V3(1, 0, 0)) * (c.Strafe * s.Speed * .7)
-                + s.Rotation.Rotate(new V3(0, 1, 0)) * (c.Lift * s.Speed * .7);
-            if (c.Stop && s.Throttle == 0)
+                + s.Rotation.Rotate(new V3(1, 0, 0)) * (c.Strafe * s.Speed * .7 * sm)
+                + s.Rotation.Rotate(new V3(0, 1, 0)) * (c.Lift * s.Speed * .7 * sm);
+            // Exact pull requires the source's current owner position (not present in m.sk).
+            // Missing owner is UNKNOWN; do not invent a zero-position pull.
+            if (tethered && s.Skill.TetherOwnerPosition.HasValue)
+            {
+                V3 offset = s.Skill.TetherOwnerPosition.Value - s.Position;
+                double length = offset.Length;
+                if (length > 1) target += offset * (30 / length);
+            }
+            if (c.Stop && s.Throttle == 0 && !ram && !tethered &&
+                s.Skill.Dash <= 0)
             {
                 double v = s.Velocity.Dot(forward);
                 if (Math.Abs(v) < 10)
@@ -252,7 +285,8 @@ namespace Qub3.Native
                         s.Velocity = new V3();
                 }
             }
-            s.Velocity += (target - s.Velocity) * (1 - Math.Exp(-dt * 3.2));
+            s.Velocity += (target - s.Velocity) *
+                (1 - Math.Exp(-dt * (c.Brake ? 9.6 : ram ? 5.12 : 3.2)));
             s.Position += s.Velocity * dt;
         }
     }
@@ -284,6 +318,8 @@ namespace Qub3.Native
             Pending.Add(c);
             Flight.Advance(State, c);
             World?.Collide(State);
+            State.Skill.Tick(Flight.Step);
+            State.Skill.TetherOwnerPosition = null; // do not reuse a prior frame's pose
             return c;
         }
 
@@ -296,6 +332,7 @@ namespace Qub3.Native
             if (sp != Spawn)
             {
                 Reset(sp);
+                State.Skill = new FlightSkillState { Hull = State.Skill.Hull };
                 Sequence = ack;
             }
             if (ack < LastAck || ack > Sequence)
@@ -308,6 +345,8 @@ namespace Qub3.Native
             {
                 Flight.Advance(State, c);
                 World?.Collide(State);
+                State.Skill.Tick(Flight.Step);
+                State.Skill.TetherOwnerPosition = null;
             }
             Correction = (State.Position - before).Length;
             return true;

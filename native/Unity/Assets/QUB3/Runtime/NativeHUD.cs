@@ -34,7 +34,8 @@ namespace Qub3.UnityClient
             number,
             big,
             center,
-            tiny;
+            tiny,
+            skillName;
         static readonly Color Panel = new Color(6f / 255, 9f / 255, 15f / 255, .6f);
         static readonly Color Line = Hex("#2b3540"),
             Ink = Hex("#e9eff1"),
@@ -83,6 +84,8 @@ namespace Qub3.UnityClient
             );
             tiny = new GUIStyle(center) { fontSize = 11 };
             tiny.normal.textColor = Muted;
+            // Browser .ab span wraps long hull skill names inside the original .ab.sk 92px content box.
+            skillName = new GUIStyle(tiny) { fontSize = 11, wordWrap = true };
         }
 
         static void Fill(Rect r, Color c)
@@ -225,29 +228,26 @@ namespace Qub3.UnityClient
             Label(new Rect(rect.x + 8, rect.y + 26, rect.width - 16, rect.height - 30), body, tiny);
         }
 
-        // Source flight card: named action + server-observed seconds; the vertical dark
-        // layer represents REMAINING cooldown (not the cockpit recovered fraction).
+        // _partB.js hudDOM: the original three glyphs are binding text in <b>,
+        // then the skill name in <span>. There is no per-skill pictogram in the flight HUD.
+        // With no accepted optional metadata, do not paint a cooldown or call it READY.
         void SkillCard(Rect rect, SkillPresentation.Card card, string binding)
         {
             Box(rect);
-            if (card == null)
+            if (card != null && card.Fill.HasValue && card.Remaining > 0)
             {
-                Label(new Rect(rect.x + 4, rect.y + 4, rect.width - 8, 19), binding, center);
-                Label(new Rect(rect.x + 4, rect.y + 27, rect.width - 8, 18), "UNKNOWN", tiny);
-                return;
-            }
-            if (card.Fill.HasValue && card.Remaining > 0)
-            {
+                // Native dark overlay; source .cd grows upwards by remaining / total.
                 float height = (float)(rect.height * card.Fill.Value);
                 Fill(new Rect(rect.x + 1, rect.yMax - height, rect.width - 2, height),
                     new Color(0, 0, 0, .4f));
             }
-            string seconds = card.Countdown;
-            Label(new Rect(rect.x + 4, rect.y + 4, rect.width - 8, 19),
+            string caption = card == null ? "UNKNOWN" : card.State == "UNKNOWN" || card.State == "DESTROYED"
+                ? card.State : card.Skill.Name;
+            string seconds = card?.Countdown ?? "";
+            // In the browser <b> is over <span>, both are over the .cd element.
+            Label(new Rect(rect.x + 7, rect.y + 8, rect.width - 14, 18),
                 seconds.Length == 0 ? binding : binding + " · " + seconds, center);
-            Label(new Rect(rect.x + 4, rect.y + 27, rect.width - 8, rect.height - 30),
-                card.State == "UNKNOWN" || card.State == "DESTROYED"
-                    ? card.State : card.Skill.Name, tiny);
+            Label(new Rect(rect.x + 7, rect.y + 31, rect.width - 14, 30), caption, skillName);
         }
 
         void OnGUI()

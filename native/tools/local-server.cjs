@@ -4,8 +4,25 @@ const fs = require('node:fs'),
   os = require('node:os'),
   { spawn } = require('node:child_process');
 const { isolatedEnvironment } = require('../../test-support/environment.cjs');
-const root = path.resolve(__dirname, '../..'),
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-native-preview-')),
+// Parse the opt-in hull fixture before allocating a temporary server or starting a process.
+const hullArgs = process.argv.filter(arg => arg === '--skill-hull-fixture');
+if (hullArgs.length > 1) throw Error('Expected one --skill-hull-fixture');
+const hullIndex = process.argv.indexOf('--skill-hull-fixture');
+const skillHullFixture = hullIndex < 0 ? null : process.argv[hullIndex + 1];
+if (hullIndex >= 0 && (!skillHullFixture || skillHullFixture.startsWith('--')))
+  throw Error('Expected a source hull id after --skill-hull-fixture');
+if (
+  skillHullFixture &&
+  (process.argv.includes('--combat-fixture') || process.argv.includes('--combat-rocket-mag-fixture'))
+)
+  throw Error('Skill hull and combat equipment fixtures must use separate disposable servers');
+const root = path.resolve(__dirname, '../..');
+if (skillHullFixture) {
+  const source = require(path.join(root, 'shared.js'))(require(path.join(root, 'node_modules/three')));
+  if (!Object.prototype.hasOwnProperty.call(source.SHIPSKILL, skillHullFixture))
+    throw Error('Unknown source SHIPSKILL hull: ' + skillHullFixture);
+}
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-native-preview-')),
   stage = path.join(dir, 'source');
 fs.mkdirSync(stage);
 for (const e of fs.readdirSync(root, { withFileTypes: true }))
@@ -17,7 +34,7 @@ fs.symlinkSync(
   path.join(stage, 'node_modules'),
   process.platform === 'win32' ? 'junction' : 'dir',
 );
-const port = Number(process.argv[2] || 18080);
+const port = Number(process.argv[2] === '--skill-hull-fixture' ? 18080 : process.argv[2] || 18080);
 if (!Number.isInteger(port) || port < 1024 || port > 65534) throw Error('Expected a local port from 1024 to 65534');
 const env = {
   ...isolatedEnvironment(process.env, dir),
@@ -44,7 +61,7 @@ const combatFixture = process.argv.includes('--combat-fixture')
     : process.argv.includes('--combat-rocket-mag-fixture')
       ? ['rocket', 'mag']
       : null,
-  stationFixture = process.argv.includes('--station-fixture') || !!combatFixture;
+  stationFixture = process.argv.includes('--station-fixture') || !!combatFixture || !!skillHullFixture;
 let log = '',
   created = false,
   server,
@@ -62,6 +79,8 @@ function ready() {
       stationFixture +
       '\nOffline synthetic combat equipment: ' +
       (combatFixture ? combatFixture.join('/') : 'none') +
+      '\nOffline synthetic skill hull: ' +
+      (skillHullFixture || 'none') +
       '\nNo production data. Temporary directory: ' +
       dir,
   );
@@ -120,6 +139,13 @@ function launch() {
       if (combatFixture) {
         p.owned.wep = [...new Set([...p.owned.wep, ...combatFixture])];
         p.lo = S.cleanLo({ ...p.lo, wep: combatFixture[0], wep2: combatFixture[1] });
+        p.priceV = 1;
+        p.picked = true;
+      }
+      if (skillHullFixture) {
+        // Only the newly signed-up, identity-checked pilot's offline equipment is changed.
+        p.owned.hull = [...new Set([...p.owned.hull, skillHullFixture])];
+        p.lo = S.cleanLo({ ...p.lo, hull: skillHullFixture });
         p.priceV = 1;
         p.picked = true;
       }

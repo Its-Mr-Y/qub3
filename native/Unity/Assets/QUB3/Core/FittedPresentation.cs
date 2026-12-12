@@ -3,11 +3,18 @@ using System.Collections.Generic;
 
 namespace Qub3.Native
 {
+    // Read-only consumer surface. Only Game ingests server frames.
+    public interface IFittedFitView
+    {
+        bool HasAcceptedProfile { get; }
+        FittedPresentation.Item Get(string slot);
+    }
+
     // A detached view of server profile.fit, not ship effect/stats or possession in cargo/vault.
     // Caller supplies a fingerprint-verified CRAFT id->(name,slot) dictionary only for labels.
-    public sealed class FittedPresentation
+    public sealed class FittedPresentation : IFittedFitView
     {
-        public static readonly string[] Slots = { "tool", "util", "mod", "gun1", "gun2" };
+        internal static readonly string[] Slots = { "tool", "util", "mod", "gun1", "gun2" };
 
         public sealed class Item
         {
@@ -41,14 +48,14 @@ namespace Qub3.Native
         readonly HashSet<string> knownSlots = new HashSet<string>(StringComparer.Ordinal);
         public bool HasAcceptedProfile { get; private set; }
 
-        public void Reset()
+        internal void Reset()
         {
             equipped.Clear();
             knownSlots.Clear();
             HasAcceptedProfile = false;
         }
 
-        public void AcceptProfileFit(
+        internal void AcceptProfileFit(
             IDictionary<string, string> serverFit,
             IReadOnlyDictionary<string, CraftLabel> fingerprintVerifiedCatalog
         )

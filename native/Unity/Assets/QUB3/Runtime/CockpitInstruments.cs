@@ -343,7 +343,7 @@ namespace Qub3.UnityClient
             Rect(p, 32, y + 15, (Width - 64) * Mathf.Clamp01(fraction), 9, color);
         }
 
-        void Paint(Panel p, int id, CockpitReadouts r, CockpitFlightSample f)
+        void Paint(Panel p, int id, CockpitReadouts r, CockpitFlightSample f, Game game)
         {
             p.LabelIndex = p.ShapeIndex = 0;
             int h = p.Height;
@@ -441,8 +441,9 @@ namespace Qub3.UnityClient
             }
             else
             {
-                // Four slots are drawn at the source's y positions; nothing is labelled READY
-                // until the native protocol provides authoritative skill metadata/cooldowns.
+                // _cockpit.js abilities: exactly three 74px rows at 78+82*i.
+                // The key text, name, status and recovered (NOT remaining) bar are
+                // read-only projections of accepted SkillPresentation timers.
                 for (int i = 0; i < 3; i++)
                 {
                     int y = 78 + i * 82;
@@ -451,10 +452,40 @@ namespace Qub3.UnityClient
                     Rect(p, 24, y + 73, Width - 48, 1, Tint(0x82f0d7, .25f));
                     Rect(p, 24, y, 1, 74, Tint(0x82f0d7, .25f));
                     Rect(p, Width - 25, y, 1, 74, Tint(0x82f0d7, .25f));
-                    Text(p, "—", 44, y + 43, 40, Amber);
-                    Text(p, "ABILITY " + (i + 1), 150, y + 29, 35, White);
-                    Text(p, "DATA UNAVAILABLE", 150, y + 54, 24, Amber);
+                    SkillPresentation.Card card =
+                        game != null && f.Playing ? game.Skills.Get(i) : null;
+                    bool enabled = game != null && game.SkillRequestsSupported;
+                    string key = enabled
+                        ? (
+                            i == 0 ? "F / Y"
+                            : i == 1 ? "R / UP"
+                            : "C / LEFT"
+                        )
+                        : "—";
+                    string state = card?.State ?? "UNKNOWN";
+                    // Browser colors: READY cyan, ACTIVE white, COOLDOWN amber.
+                    // Unknown and destroyed are native-only, and must never appear ready.
+                    Color color =
+                        state == "READY" ? Cyan
+                        : state == "ACTIVE" ? White
+                        : Amber;
+                    Text(
+                        p,
+                        key,
+                        44,
+                        y + 43,
+                        Mathf.Min(40, Mathf.FloorToInt(4000f / Mathf.Max(1f, Measure(key, 40)))),
+                        color
+                    );
+                    Text(p, card?.Skill.Name ?? "UNKNOWN", 150, y + 29, 35, White);
+                    string status =
+                        card == null ? "UNKNOWN"
+                        : card.Remaining > 0 ? card.Countdown + " · " + state
+                        : state;
+                    Text(p, enabled ? status : "READ ONLY · " + status, 150, y + 54, 24, color);
                     Rect(p, 44, y + 63, Width - 88, 5, Tint(0x8cf0dc, .15f));
+                    if (card?.Fill.HasValue == true)
+                        Rect(p, 44, y + 63, (Width - 88) * (1f - (float)card.Fill.Value), 5, color);
                 }
                 Text(p, "KEYS / CONTROLLER BINDINGS", 32, h - 16, 22, Dim);
             }
@@ -539,7 +570,7 @@ namespace Qub3.UnityClient
                             : Tint(0x05191f, .76f - .21f * stripe / 15f);
                     p.Contrast = contrast;
                 }
-                Paint(p, i, readouts, f);
+                Paint(p, i, readouts, f, game);
             }
         }
 

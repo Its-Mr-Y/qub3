@@ -25,6 +25,8 @@ Current combat source `18bc287` ([report](evidence/combat/REPORT.md), draft PR37
 
 Skill-request continuation on combat evidence `6489bcd` adds only explicit1.5 request bits and accepted cooldown cards; [bounded contract](parity/SKILL-REQUEST-CONTRACT.md). Default1.2/1.3/1.4 stay unchanged. Actual virtual-keyboard input, positive server timers, pre-reconnect ACK and same-pilot recovery are separate from missing skill-aware flight replay, active-device binding styling/cockpit gauges, VFX/SFX and all16-hull acceptance. These remaining gates are **not checked off**.
 
+Skill-flight continuation adds original-order prediction/replay and cockpit recovered gauges, plus read-only accepted profile.fit. All16 hull request/timer/ACK/recovery runs passed in real Linux build2, with before-ACK local flight timers for Dash/Siege/Ram/Harpoon. The [contract](parity/SKILL-FLIGHT-CONTRACT.md) explicitly leaves six unknown-owner tether frames, active-device/custom binding styling, fit UI, effects, targeting and all ability outcome acceptance open. Final build3 runtime regression evidence is separate; no full-parity checkbox is closed.
+
 ## Full game parity — remain on authoritative Node server
 
 1. **Account/service hardening:** account creation/recovery/name flows in native UI; approved production endpoint/HTTPS/WSS and trust policy, durable session handling through each platform's secure credential storage (never plaintext cookies/passwords), force sign-out and ban coverage, account/pilot linking/recovery, protocol migration and rollout/rollback compatibility. No existing player migration should occur before recovery tests and separate authorization.

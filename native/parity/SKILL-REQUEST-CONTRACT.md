@@ -77,7 +77,7 @@ dotnet run --project tests/SkillChecks/SkillChecks.csproj
 node test-support/run.cjs --suite=native-protocol
 ```
 
-The27 actual-Core assertions include all three Step early returns, admitted
+The33 actual-Core assertions include all three Step early returns, admitted
 consumption, catch-up/Flush behavior, scope changes, combined fire serialization,
 unnegotiated masks, own snapshot/timer policy, Recall's advisory READY and unknown
 fit. They use synthetic state/reflection for admission: **not a socket, hardware
@@ -100,3 +100,11 @@ Dash/Ram/Siege/tether effects can therefore correct visibly. Source-faithful
 skill-aware replay is a separate integration gate, as are targeting, deployables,
 remote motion, fishing/mining and full combat. Windows module and console
 approval/SDK/devkit/certification gates remain open.
+
+## Subsequent continuation
+
+The [skill-flight/profile contract](SKILL-FLIGHT-CONTRACT.md) supersedes the
+implementation gaps above for bounded skill-aware flight/replay, received
+profile.fit ingestion and cockpit recovered gauges. This document retains the
+original request-stage acceptance limits; it does not claim every skill effect,
+active-device styling, fitted UI or full feature parity.
