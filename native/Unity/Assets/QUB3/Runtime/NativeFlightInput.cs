@@ -360,7 +360,8 @@ namespace Qub3.UnityClient
             UnityEngine.InputSystem.Key key;
             if (code.Length == 4 && code.StartsWith("Key", StringComparison.Ordinal)) key = Letters[code[3] - 'A'];
             else if (code.Length == 6 && code.StartsWith("Digit", StringComparison.Ordinal)) key =
-                (UnityEngine.InputSystem.Key)((int)UnityEngine.InputSystem.Key.Digit0 + code[5] - '0');
+                code[5] == '0' ? UnityEngine.InputSystem.Key.Digit0 :
+                (UnityEngine.InputSystem.Key)((int)UnityEngine.InputSystem.Key.Digit1 + code[5] - '1');
             else key = code == "Space" ? UnityEngine.InputSystem.Key.Space :
                 code == "ControlLeft" ? UnityEngine.InputSystem.Key.LeftCtrl :
                 code == "ControlRight" ? UnityEngine.InputSystem.Key.RightCtrl :
@@ -371,6 +372,7 @@ namespace Qub3.UnityClient
                 code == "Enter" ? UnityEngine.InputSystem.Key.Enter :
                 code == "Escape" ? UnityEngine.InputSystem.Key.Escape :
                 code == "Tab" ? UnityEngine.InputSystem.Key.Tab :
+                code == "Backquote" ? UnityEngine.InputSystem.Key.Backquote :
                 code == "Backquote" ? UnityEngine.InputSystem.Key.Backquote :
                 code == "ArrowUp" ? UnityEngine.InputSystem.Key.UpArrow :
                 code == "ArrowDown" ? UnityEngine.InputSystem.Key.DownArrow :

@@ -20,6 +20,23 @@ namespace Qub3.UnityClient.Editor
 
         public static void Run()
         {
+            // Use genuine player/manual update semantics for edge assertions. The
+            // installed InputManager defaults to Editor updates outside Play Mode;
+            // its separate editor step count is not the player's button-edge clock.
+            // This is the same run-player-updates switch used by Unity input tests,
+            // with the REAL runtime/devices (no mock InputRuntime or fabricated state).
+            var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+            var managerField = typeof(InputSystem).GetField("s_Manager", flags);
+            if (managerField == null) throw new InvalidOperationException("Missing installed InputSystem manager");
+            object manager = managerField.GetValue(null);
+            var playerUpdates = manager.GetType().GetField("m_RunPlayerUpdatesInEditMode",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+                    | System.Reflection.BindingFlags.Public);
+            if (playerUpdates == null) throw new InvalidOperationException("Missing genuine manual player update seam");
+            bool oldPlayerUpdates = (bool)playerUpdates.GetValue(manager);
+            var oldUpdateMode = InputSystem.settings.updateMode;
+            InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            playerUpdates.SetValue(manager, true);
             Gamepad original = Gamepad.current;
             Keyboard originalKeyboard = Keyboard.current,
                 keyboard = null;
@@ -200,6 +217,28 @@ namespace Qub3.UnityClient.Editor
                 if (!host.PadPressed("menu", pad))
                     throw new InvalidOperationException("Pad menu not restored after physical release");
                 ResetAndRelease();
+                // Unity's physical enum is Digit1..Digit9, then Digit0 (not 0..9).
+                // Validate real device bits, independently of the native decoder.
+                var physicalDigits = new[] { Key.Digit0, Key.Digit1, Key.Digit2, Key.Digit3,
+                    Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
+                for (int number = 0; number < physicalDigits.Length; number++)
+                {
+                    host.Options.SetKey(host.Options.Index("mode"), "Digit" + number);
+                    ResetAndRelease();
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(physicalDigits[number]));
+                    InputSystem.Update();
+                    if (!host.Pressed("mode", keyboard, mouse)
+                        || !NativeFlightInput.ReadKey("Digit" + number, keyboard, mouse))
+                        throw new InvalidOperationException("Physical digit binding differs: " + number);
+                }
+                host.Options.SetKey(host.Options.Index("mode"), "Backquote");
+                ResetAndRelease();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Backquote));
+                InputSystem.Update();
+                if (!host.Pressed("mode", keyboard, mouse))
+                    throw new InvalidOperationException("Physical Backquote binding differs");
+                host.Options.SetKey(host.Options.Index("mode"), "KeyT");
+                ResetAndRelease();
                 mouse.MakeCurrent();
                 void Scroll(int count, float sign)
                 {
@@ -275,7 +314,12 @@ namespace Qub3.UnityClient.Editor
                     InputSystem.RemoveDevice(pad);
                 if (original != null && original.added)
                     original.MakeCurrent();
+                playerUpdates.SetValue(manager, oldPlayerUpdates);
+                InputSystem.settings.updateMode = oldUpdateMode;
             }
+            if ((bool)playerUpdates.GetValue(manager) != oldPlayerUpdates
+                || InputSystem.settings.updateMode != oldUpdateMode)
+                throw new InvalidOperationException("Input player/manual clock policy was not restored");
             if (InputSystem.settings.disableRedundantEventsMerging != originalMerging)
                 throw new InvalidOperationException(
                     "Input merging policy not restored after owned checks"
