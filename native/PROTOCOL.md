@@ -1,4 +1,4 @@
-# QUB3 native protocol 1.5 (backward-compatible with 1.0–1.4)
+# QUB3 native protocol 1.9 (backward-compatible with 1.0–1.8)
 
 This is an **additive, opt-in contract** over the reviewed browser protocol, not a replacement production protocol. The server is still authoritative at 30 Hz; input/prediction use shared `STEP = 1/60`; snapshots/self-state are emitted every two ticks (~15 Hz). JSON WebSocket at `/ws`, UTF-8 text. Meters, seconds, radians; right-handed coordinates, +Y up and local -Z forward. Quaternions `[x,y,z,w]`, local intrinsic XYZ Euler increments post-multiply the orientation. Renderer reflection is `(x,y,-z)` and quaternion `(-x,-y,z,w)`; do not change network coordinates to Unity coordinates.
 
@@ -10,7 +10,7 @@ This is an **additive, opt-in contract** over the reviewed browser protocol, not
    { "t": "hello", "protocol": { "name": "qub3-native", "major": 1, "minor": 2 } }
    ```
 3. Preview must be enabled server-side with `QUB3_NATIVE=1`. Unsupported or malformed versions receive `{t:"refused",kind:"protocol",msg:...}` and close 4003. Native negotiation additionally requires a real account, even if guest testing is allowed. Existing account/pilot selection, bans, session revocation and replacement-window handling remain authoritative.
-4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,5);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
+4. `welcome` retains existing public profile/build/pilot fields and adds `protocol:{name,major,minor,features}`. Account welcome has `token:null`. Version is negotiated before pilot creation/selection. Server chooses minimum supported minor; current server chooses min(requested minor,9);1.2 adds `hub-services` and SHA-256 `catalogHash` of shared.js, while1.0/1.1 retain their old capabilities. Installed explicit6/7 add fishing/mining,8 adds social and9 adds competitive matches; the exact required inherited features must also be accepted by the client (see additive sections below). Default native requests2. New source capabilities do not imply acceptance in an older runnable build. Unknown optional fields/messages are ignored. Layout, units or meaning changes require a new major. Minor versions may only add optional fields/features. A legacy hello **without** `protocol` gets the unchanged legacy shape (no native properties or world messages), including with the native flag off.
 5. Native checks returned name/major/minor before entering. `pid` is retained in memory: a different pilot after reconnect stops the client rather than silently starting a new pilot. Session expiry/refusal stops retries and returns control to sign-in. Passwords are not retained for automatic re-login. Native HTTP/WebSocket are restricted to loopback in this development slice. Future production enablement requires HTTPS/WSS, endpoint allow-list/review and separate authorization.
 
 ## Enter and reconnect
@@ -251,7 +251,7 @@ mining/fishing/skills/combat/sector host; `--native-matches` opts into **exact
 `competitive-match`. Default 1.2, browser/legacy and <=1.7 masks and request
 paths stay as before. No version 1.10 or 1.11 capability is advertised; those
 belong to independently reviewed ports. `Session.SocialWelcome` and
-`Session.CompetitiveWelcome` each require their exact version and *all* their
+`Session.CompetitiveWelcome` each require their exact version and _all_ their
 own and earlier host features, including a typed `chatDisabled` flag. Game
 refuses a downgraded or incomplete welcome. Never infer permission from minor
 or a caller-supplied features list without the exact accepted gate.
@@ -265,7 +265,7 @@ matchmaking, bots, score, hits, Elo, progression and saves. There is no `ready`
 request, fabricated result/rank, or authority migration. All older mode
 admissions and source input masks remain in force.
 
-The server adds its *own* MID to 1.9 arena `s`/`e`/`end`, and sector identity to
+The server adds its _own_ MID to 1.9 arena `s`/`e`/`end`, and sector identity to
 arena `match`/`nw.begin`, never to the browser or older native peers. Only the
 exact competitive capability can enter `tdm`, `dom`, `solo`, `duel` world chunks;
 StrictSector is still mandatory for all other worlds. The native world uses
@@ -278,7 +278,7 @@ lifecycle; MID-less lobby and offer messages are accepted only in live Hub.
 Countdown suppresses Step until accepted zero. The sector-only source-death
 notice bridge assumes unknown `G.over` is null; arena notes are **withheld**
 from that bridge rather than faking sector death state. A separate native
-match panel displays *only* accepted score/result/profile data. Match result
+match panel displays _only_ accepted score/result/profile data. Match result
 `res`, `practice`, `skirmish`, `forfeit`, each row's `human`, and an offer's
 `incoming` must be present and typed as original Node emits them: missing is
 unknown, never fabricated as loss, ranked, AI or outgoing challenge. The social
