@@ -50,6 +50,41 @@ namespace Qub3.UnityClient
         public static bool Overlap(Box a, Box b) => a.Valid && b.Valid
             && a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
 
+        // Supplemental banner only: browser #landinghint is empty during ordinary
+        // Hub flight. Keep the native engines-off safety warning, not the persistent
+        // gear strip that crossed the chase ship. Docked guidance remains. Units here are HUD logical pixels.
+        public static Box EngineWarning(double width, double height, bool cockpit, bool overlay,
+            bool warningOrDocked, bool compact)
+        {
+            if (cockpit || overlay || !warningOrDocked || !Finite(width) || !Finite(height)
+                || width < 600 || height < 200) return default;
+            double y = compact ? 70 : height - 200;
+            return new Box((width - 600) / 2, y, 600, 30);
+        }
+
+        // Browser edgeArrow and mark labels retain their projected point/arrow.
+        // Only the gate label backing/text is lifted when it would be *under*
+        // native status/skill panels. y is the source baseline after labelSlot.
+        // This is not a world marker or a navigation/authority adjustment.
+        public static double SafeGateBaseline(double x, double y, double labelWidth,
+            double width, double height, bool cockpit, bool hub)
+        {
+            if (!Finite(x) || !Finite(y) || !Finite(labelWidth) || !Finite(width)
+                || !Finite(height) || labelWidth <= 0 || width <= 0 || height <= 0)
+                return y;
+            if (cockpit) return y; // CSS hides status/abilities in cockpit.
+            Box label = new Box(x - labelWidth / 2 - 5, y - 17, labelWidth + 10, 22);
+            Box status = new Box(20, height - 166, 330, 146);
+            Box skills = new Box(width - 366, height - 20 - 72 - (hub ? 0 : 68), 346, 72);
+            Box weapons = hub ? default : new Box(width - 272, height - 80, 252, 60);
+            double top = double.PositiveInfinity;
+            if (Overlap(label, status)) top = Math.Min(top, status.Y);
+            if (Overlap(label, skills)) top = Math.Min(top, skills.Y);
+            if (Overlap(label, weapons)) top = Math.Min(top, weapons.Y);
+            // The background ends at baseline+5; leave eight logical pixels clear.
+            return double.IsPositiveInfinity(top) ? y : Math.Max(18, top - 8 - 5);
+        }
+
         // x/y/w/maxHeight match the former NativeApp.Draw call exactly when safe.
         // No text scaling, no guessed world positions and no game-side gate changes.
         public static NavigationPlacement Navigation(double width, double height,

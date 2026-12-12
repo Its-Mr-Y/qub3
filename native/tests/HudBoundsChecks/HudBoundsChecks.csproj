@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <PropertyGroup><HudBoundsSource Condition="'$(HudBoundsSource)' == ''">../../Unity/Assets/QUB3/Runtime/HudCollisionLayout.cs</HudBoundsSource></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="$(HudBoundsSource)" />
+    <Compile Include="../../Unity/Assets/QUB3/Runtime/HudLayoutIntent.cs" />
+    <Compile Include="../../Unity/Assets/QUB3/Runtime/NativePanelLayout.cs" />
+    <Compile Include="../../Unity/Assets/QUB3/Core/SourceNoticeLayout.cs" />
+  </ItemGroup>
+</Project>

@@ -72,6 +72,7 @@ namespace Qub3.UnityClient
             && app.View.TryHudFrame(cachedGame, out _);
         readonly Rect[] projectedLabels = new Rect[32];
         int projectedLabelCount;
+        bool gameHubForGateLabels;
         sealed class NameCache { public string Name, Text; public int Meters; }
         readonly System.Collections.Generic.Dictionary<RemoteShip, NameCache> carryLabels =
             new System.Collections.Generic.Dictionary<RemoteShip, NameCache>();
@@ -634,9 +635,14 @@ namespace Qub3.UnityClient
                 Stroke(p + new Vector2(-9, 0), p + new Vector2(0, -9), color);
                 float width = LabelWidth(label, style, w);
                 float tx = (float)ProjectedHudCues.Clamp(x, width / 2 + 12, w - width / 2 - 12);
+                int slotIndex = projectedLabelCount;
                 float ty = Slot(tx, y - 16, width);
+                bool gate = style == gateText || style == gateDanger;
+                if (gate) ty = (float)HudCollisionLayout.SafeGateBaseline(tx, ty, width, w, h,
+                    app.View.Cockpit, gameHubForGateLabels);
+                if (gate && slotIndex < projectedLabelCount) projectedLabels[slotIndex].y = ty;
                 Fill(new Rect(tx - width / 2 - 5, ty - 14, width + 10, 20),
-                    new Color(4f / 255, 16f / 255, 22f / 255, .86f));
+                    new Color(4f / 255, 16f / 255, 22f / 255, gate ? .96f : .86f));
                 Label(new Rect(tx - width / 2, ty - 17, width, 19), label, style);
             }
             else
@@ -653,6 +659,7 @@ namespace Qub3.UnityClient
             if (nav == null || !nav.Matches(game.World, game.Sector)) return;
             var cam = app.View.FlightCamera;
             projectedLabelCount = 0;
+            gameHubForGateLabels = game.Predictor.State.Hub;
             // Original capital marker precedes gate marks; same accepted scoped pose.
             if (app.View.TryHudFrame(game, out double now))
                 foreach (var pair in game.Ships)
@@ -715,9 +722,14 @@ namespace Qub3.UnityClient
                 : style == capitalText ? edgeAlly : edgeEnemy;
             float width = LabelWidth(label, edgeStyle, w);
             float x = (float)ProjectedHudCues.ArrowLabelX(ex, angle, width, w);
+            int slotIndex = projectedLabelCount;
             float y = Slot(x, (float)ProjectedHudCues.ArrowLabelY(ey, angle, h), width);
+            bool gate = style == gateText || style == gateDanger;
+            if (gate) y = (float)HudCollisionLayout.SafeGateBaseline(x, y, width, w, h,
+                app.View.Cockpit, gameHubForGateLabels);
+            if (gate && slotIndex < projectedLabelCount) projectedLabels[slotIndex].y = y;
             Fill(new Rect(x - width / 2 - 4, y - 13, width + 8, 18),
-                new Color(6f / 255, 9f / 255, 15f / 255, .85f));
+                new Color(6f / 255, 9f / 255, 15f / 255, gate ? .96f : .85f));
             Label(new Rect(x - width / 2, y - 16, width, 19), label, edgeStyle);
         }
 
@@ -1043,24 +1055,21 @@ namespace Qub3.UnityClient
                     1.6f
                 );
             }
-            // Navigation and engine/gear have server-state-backed data; landinghint bottom 148px.
-            string dockHint = game.Docked
-                ? (
-                    game.Station.Supported
-                        ? " · F / pad Y: Hub services"
-                        : " · " + game.Station.Note
-                )
-                : "";
-            // Source landinghint is empty in ordinary sector flight. Yield the
-            // extra native banner crossing the chase ship; preserve the source
-            // engine-off warning on small viewports above the protected reticle.
+            // Browser engineHUD: empty in ordinary Hub flight, but docking
+            // guidance and engines-off remain visible. Do not draw a persistent
+            // gear banner through the normal chase ship.
             bool engineOffHint = r.Engine.StartsWith("ENGINES OFF", StringComparison.Ordinal);
-            if (!cockpit && (engineOffHint || (r.Hub && Screen.width > 760)))
+            var warning = HudCollisionLayout.EngineWarning(w, h, cockpit, app.IsOverlayOpen,
+                engineOffHint || (r.Hub && game.Docked), Screen.width <= 760);
+            if (warning.Valid)
             {
-                string hint = engineOffHint ? r.Engine : r.Gear + dockHint;
-                float hintY = Screen.width <= 760 ? 70f / scale : h - 192;
-                Box(new Rect(cx - 300, hintY, 600, 30));
-                Label(new Rect(cx - 294, hintY + 2, 588, 25), r.Navigation + " · " + hint, center);
+                var area = new Rect((float)warning.X, (float)warning.Y,
+                    (float)warning.Width, (float)warning.Height);
+                Box(area);
+                string hint = engineOffHint ? r.Engine : r.Gear
+                    + (game.Station.Supported ? " · F / pad Y: Hub services" : " · " + game.Station.Note);
+                Label(new Rect(area.x + 6, area.y + 2, area.width - 12, 25),
+                    r.Navigation + " · " + hint, center);
             }
             // Accepted notes render in the source center/big slots, not Game.Note diagnostics.
             GUI.matrix = old;
