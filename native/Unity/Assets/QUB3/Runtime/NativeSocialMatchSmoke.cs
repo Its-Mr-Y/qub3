@@ -1,5 +1,6 @@
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
 using System;
+using System.Collections;
 using System.IO;
 using System.Reflection;
 using Newtonsoft.Json.Linq;
@@ -34,6 +35,41 @@ namespace Qub3.UnityClient
         Phase phase;
         double Now => Time.realtimeSinceStartupAsDouble;
         static bool Flag(string flag) => Array.IndexOf(Environment.GetCommandLineArgs(), flag) >= 0;
+        // Pure startup admission. No fallback to NativeApp's default endpoint or a
+        // higher-capability request; unrecognized/duplicate server values fail closed.
+        internal static bool ConfigAdmitted(string[] args, string configuredEndpoint,
+            bool configuredMatches, bool configuredSocial, bool hostStarted)
+        {
+            if (!hostStarted || !configuredMatches || !configuredSocial || args == null) return false;
+            int serverCount = 0, matchCount = 0, observerCount = 0;
+            string explicitEndpoint = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == null) return false;
+                if (args[i] == "--native-server")
+                {
+                    serverCount++;
+                    if (i + 1 < args.Length) explicitEndpoint = args[++i];
+                }
+                else if (args[i] == "--native-matches") matchCount++;
+                else if (args[i] == "--native-social-match-smoke") observerCount++;
+                else if (args[i] == "--native-races" || args[i] == "--native-salvage"
+                    || args[i].EndsWith("-smoke", StringComparison.Ordinal)
+                    || args[i] == "--native-cockpit-soak") return false;
+            }
+            if (serverCount != 1 || matchCount != 1 || observerCount != 1
+                || explicitEndpoint == null || configuredEndpoint != explicitEndpoint) return false;
+            const string prefix = "http://127.0.0.1:";
+            if (!explicitEndpoint.StartsWith(prefix, StringComparison.Ordinal)) return false;
+            string portText = explicitEndpoint.Substring(prefix.Length);
+            if (portText.EndsWith("/", StringComparison.Ordinal))
+                portText = portText.Substring(0, portText.Length - 1);
+            if (portText.Length == 0 || portText.Length > 5) return false;
+            foreach (char digit in portText)
+                if (digit < '0' || digit > '9') return false;
+            return int.TryParse(portText, out int port) && port >= 1024
+                && port <= 65535 && port != 18080;
+        }
         static void Need(bool condition, string code) { if (!condition) throw new InvalidOperationException(code); }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -52,11 +88,17 @@ namespace Qub3.UnityClient
             Application.logMessageReceived += Log;
             try
             {
-                Need(Flag("--native-social-match-smoke") && Flag("--native-matches")
-                    && !Flag("--native-smoke") && !Flag("--native-pad-smoke")
-                    && !Flag("--native-combat-smoke") && !Flag("--native-mining-smoke")
-                    && !Flag("--native-fishing-smoke") && !Flag("--native-sector-smoke")
-                    && app != null && !app.SmokeMode, "exclusive-explicit-1.9-smoke-flags-required");
+                // Awake runs BEFORE NativeApp.Start parses --native-server and the
+                // requested minor. Never invoke SignIn or set SmokeMode here.
+                Need(app != null && !app.SmokeMode, "exclusive-development-host-required");
+                var rawArgs = Environment.GetCommandLineArgs();
+                int serverIndex = Array.IndexOf(rawArgs, "--native-server");
+                string explicitServer = serverIndex >= 0 && serverIndex + 1 < rawArgs.Length
+                    ? rawArgs[serverIndex + 1] : null;
+                // Reject bad flags BEFORE NativeApp.Start; disable the host on any
+                // refusal so another smoke's Start path cannot authenticate either.
+                Need(ConfigAdmitted(rawArgs, explicitServer, true, true, true),
+                    "explicit-loopback-1.9-flags-required-before-host-start");
                 Need(!string.IsNullOrEmpty(dir), "capture-directory-required");
                 Directory.CreateDirectory(dir);
                 previousBackground = InputSystem.settings.backgroundBehavior;
@@ -67,18 +109,53 @@ namespace Qub3.UnityClient
                 mouse = InputSystem.AddDevice<Mouse>("QUB3SocialMatchSmokeMouse");
                 pad = InputSystem.AddDevice<Gamepad>("QUB3SocialMatchSmokePad");
                 Queue();
-                // Existing ordinary fixture sign-in, not direct Session or server state.
-                // NativeApp has no public fixture login method; keep this reflection
-                // restricted to the explicit dev-only flag, fail closed if renamed.
+                checks.Add("awake-no-authentication");
+            }
+            catch (Exception ex)
+            {
+                if (app != null) app.enabled = false; // no NativeApp.Start / default endpoint on refusal
+                Finish(false, ex is InvalidOperationException ? ex.Message : "setup-" + ex.GetType().Name);
+            }
+        }
+        // NativeApp.Start is a synchronous Unity lifecycle method at execution order
+        // -100. This coroutine resumes AFTER its Start has returned; no timeout or
+        // guessed wall-clock delay is used as a configuration-ready signal.
+        IEnumerator Start()
+        {
+            yield return null;
+            if (done) yield break;
+            try
+            {
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var endpointField = typeof(NativeApp).GetField("endpoint", flags);
+                var matchesField = typeof(NativeApp).GetField("nativeMatchesRequested", flags);
+                var socialField = typeof(NativeApp).GetField("nativeSocialRequested", flags);
+                Need(endpointField != null && matchesField != null && socialField != null,
+                    "host-configuration-fields-unavailable");
+                // The panel is created only inside NativeApp.Start after parsing the
+                // server endpoint and requested capabilities. Its presence, plus the
+                // lifecycle yield and exact host-field comparison, rules out Awake.
+                bool hostStarted = GetComponent<NativeSocialPanel>() != null;
+                Need(ConfigAdmitted(Environment.GetCommandLineArgs(),
+                    endpointField.GetValue(app) as string,
+                    (bool)matchesField.GetValue(app), (bool)socialField.GetValue(app), hostStarted),
+                    "explicit-loopback-1.9-configuration-not-admitted");
+                Need(app.CurrentGame == null && !app.SmokeMode && !app.AccountBusyForSmoke,
+                    "unexpected-prior-authentication");
+                // Only NOW call the existing ordinary fixture sign-in; never connect
+                // to the host's default 18080 or change any authoritative game state.
+                var signIn = typeof(NativeApp).GetMethod("SignIn", flags);
+                Need(signIn != null, "ordinary-sign-in-unavailable");
                 app.SmokeMode = true;
                 app.AccountFormsForSmoke.User = "nativefixture";
                 app.AccountFormsForSmoke.Password = "fixture-native-password";
-                var signIn = typeof(NativeApp).GetMethod("SignIn", BindingFlags.NonPublic | BindingFlags.Instance);
-                Need(signIn != null, "ordinary-sign-in-unavailable");
                 signIn.Invoke(app, null);
-                checks.Add("ordinary-disposable-sign-in-requested");
+                checks.Add("post-start-exact-loopback-1.9-ordinary-sign-in-requested");
             }
-            catch (Exception ex) { Finish(false, "setup-" + ex.GetType().Name); }
+            catch (Exception ex)
+            {
+                Finish(false, ex is InvalidOperationException ? ex.Message : "startup-" + ex.GetType().Name);
+            }
         }
         void Log(string message, string stack, LogType type)
         { if (type == LogType.Exception || type == LogType.Error || type == LogType.Assert) errors++; }
@@ -155,7 +232,11 @@ namespace Qub3.UnityClient
             sampleAt = Now;
             samples.Add(new JObject { ["phase"] = phase.ToString(), ["seconds"] = Now - start,
                 ["generation"] = g.Generation, ["sessionGeneration"] = g.Session.Generation,
-                ["connected"] = g.Session.Connected, ["sector"] = g.Sector, ["mid"] = g.MatchMid,
+                ["connected"] = g.Session.Connected,
+                ["requestedMinor"] = g.Session.RequestedMinor,
+                ["competitiveSupported"] = g.CompetitiveSupported,
+                ["socialSupported"] = g.Social.Supported,
+                ["welcomed"] = g.Welcomed, ["sector"] = g.Sector, ["mid"] = g.MatchMid,
                 ["epoch"] = g.WorldEpoch, ["spawn"] = g.Predictor.Spawn,
                 ["worldReady"] = g.World.Ready, ["editsReady"] = g.World.Edits.Ready,
                 ["declaredBodies"] = g.World.DeclaredBodyCount, ["bodies"] = g.World.Bodies.Count,
@@ -190,6 +271,13 @@ namespace Qub3.UnityClient
                 Need(Now - start < TotalLimit, "overall-timeout");
                 Need(errors == 0, "unity-error");
                 var g = app.CurrentGame;
+                if (g != null)
+                {
+                    Need(g.Session.RequestedMinor == 9, "requested-protocol-is-not-9");
+                    if (g.Welcomed)
+                        Need(g.CompetitiveSupported && g.Social.Supported,
+                            "server-did-not-negotiate-exact-1.9");
+                }
                 Observe(g);
                 double age = Now - entered;
                 if (phase != Phase.Recover && phase != Phase.Arena && phase != Phase.Hub)
@@ -315,6 +403,8 @@ namespace Qub3.UnityClient
                             ["physicalHardwareOrPixelsAccepted"] = false,
                             ["syntheticChatText"] = Message, ["serverEcho"] = echo,
                             ["practiceUiSemanticFallback"] = practiceSent,
+                            ["requestedMinor"] = app?.CurrentGame != null
+                                ? app.CurrentGame.Session.RequestedMinor : -1,
                             ["hubGeneration"] = initialGeneration, ["hubMid"] = hubMid,
                             ["hubEpoch"] = hubEpoch, ["hubSpawn"] = hubSpawn,
                             ["arenaMid"] = arenaMid, ["arenaEpoch"] = arenaEpoch,

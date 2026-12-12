@@ -16,7 +16,7 @@ const game = read('Core/Game.cs');
 const socialCore = read('Core/NativeSocial.cs');
 function guard(o = observer, m = match, s = social, h = host, g = game) {
   assert.match(o, /^#if DEVELOPMENT_BUILD \|\| UNITY_EDITOR/m);
-  assert.match(o, /Flag\("--native-social-match-smoke"\) && Flag\("--native-matches"\)/);
+  assert.match(o, /Need\(ConfigAdmitted\(rawArgs, explicitServer, true, true, true\)/);
   assert.match(h, /nativeMatchesRequested \? 9 : nativeSocialRequested \? 8 : nativeMiningRequested \? 7/);
   assert.match(o, /InputSystem\.QueueStateEvent\(keyboard, key == Key\.None/);
   assert.match(o, /InputSystem\.QueueTextEvent\(keyboard, ch\)/);
@@ -48,7 +48,13 @@ test('observer requires real GUI text, admitted echo and arena; preserves existi
   guard();
   assert.match(socialCore, /text\.Trim\(\)\.Substring\(0, Math\.Min\(140/);
   for (const [index, [o, m, s, h, g]] of [
-    [observer.replace('Flag("--native-matches")', 'true'), match, social, host, game],
+    [
+      observer.replace('Need(ConfigAdmitted(rawArgs, explicitServer, true, true, true)', 'Need(true'),
+      match,
+      social,
+      host,
+      game,
+    ],
     [observer.replace('&& !line.Bot', '|| !line.Bot'), match, social, host, game],
     [
       observer.replaceAll('g.Matches.Current(g.Generation, g.WorldEpoch, g.MatchMid)', 'true'),
