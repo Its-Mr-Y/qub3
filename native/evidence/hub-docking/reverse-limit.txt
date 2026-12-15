@@ -1,0 +1,15 @@
+PASS browser movement parity: reverse-limit / 600 steps
+PASS native docking confirmation is server-only, ack-guarded and cleared on reconnect
+PASS transport generation envelopes reject stale connection messages
+{
+  "kind": "C# core parity (NOT a Unity build or frame profile)",
+  "steps": 600,
+  "checkpoints": 20,
+  "maxPositionErrorMeters": 0.0,
+  "maxVelocityError": 0.0,
+  "maxAngularError": 0.0,
+  "maxQuaternionDotError": 0.0,
+  "ackReplay": true,
+  "sourceCommit": "e639e81d188210a33cd1aabfb690d3dd32f9abf2",
+  "browserApplySha256": "1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c"
+}

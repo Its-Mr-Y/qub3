@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Qub3Source Condition="'$(Qub3Source)' == ''">$(MSBuildThisFileDirectory)../..</Qub3Source>
+    <CuesSource Condition="'$(CuesSource)' == ''">$(Qub3Source)/native/Unity/Assets/QUB3/Runtime/ProjectedHudCues.cs</CuesSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="$(Qub3Source)/native/Unity/Assets/QUB3/Core/*.cs" />
+    <Compile Include="$(Qub3Source)/native/Unity/Assets/QUB3/Runtime/SectorNavigation.cs" />
+    <Compile Include="$(CuesSource)" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

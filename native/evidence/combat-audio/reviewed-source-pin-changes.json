@@ -1,0 +1,18 @@
+{
+  "native/Unity/Assets/QUB3/Core/CombatPresentation.cs": {
+    "before": "f91307fab5050fd0cdcef847fc2c8645f3ab122fce034b5359a13462dec9f98c",
+    "after": "c1a91627b25d1c58f5123b26c9e4823d248b8bfe44b3c255a6143a05c34508af"
+  },
+  "native/Unity/Assets/QUB3/Core/Game.cs": {
+    "before": "b25624e2c97b58a62f9bf928fa66823b0d7e3cd748c1397b35f465ea980af430",
+    "after": "cdf4a5243cc4ea42cc65deb8318fe3a350836262face3a678ec0d78a8bf17661"
+  },
+  "native/Unity/Assets/QUB3/Runtime/WorldView.cs": {
+    "before": "b6a4426b96de361e9ef0821bb58edd6a11e2e4d295e2955a464381686e3c22d6",
+    "after": "5672984d05740e68fa612415c6e221ca87ffd9589058feff9985eb01327eaf23"
+  },
+  "native/Unity/Assets/QUB3/Core/CombatSfxDsp.cs": {
+    "before": null,
+    "after": "bc656e508a61a84843d7776713a9d8aa46c04c05e2747f107314e5ac64eec52b"
+  }
+}

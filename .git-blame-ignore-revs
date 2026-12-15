@@ -1,0 +1,5 @@
+# Bulk reformatting commits, skipped by `git blame` (GitHub honors this file; locally:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs)
+
+# Format all JavaScript and CSS with Prettier
+d5e751dc69e8b98354dd37224ba8f5a1d101ea03

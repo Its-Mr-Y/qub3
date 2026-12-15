@@ -1,0 +1,449 @@
+source SHA256 native-protocol=7c751dc31f22edc20d9d84b032682e9408070c0e66c12bd8f8e7df9bbf2f6117
+source SHA256 server=62262e6baa9b607e22f8aaaa84a14bb316a21efd93bc9790388b9754c16044e1 patched=true
+✖ legacy and disabled negotiation; malformed JSON protocol versions fail closed (10.263798ms)
+✖ features and masks follow negotiated minor, not requested feature list (0.56437ms)
+✔ flight metadata comes from server-provided loadout and not client input (0.299519ms)
+✔ world frames preserve body order, integer quadruples and exact chunk boundaries (2.127634ms)
+✔ actual shared Hub geometry emits 32 boxes, halo, core and ring in collision order (3.946386ms)
+✔ source-derived input strips forged state, masks actions, bounds packets and rejects stale spawn/seq (0.772844ms)
+✖ fractional and huge native sequences cannot poison the next legitimate ack (0.665814ms)
+✖ authoritative -0.45 reverse is preserved and native controls use the full range (7.545625ms)
+✖ native boost requires boolean true; browser coercion stays unchanged (0.366224ms)
+✖ fractional native flags are rejected instead of truncated into docking/gear (0.272919ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 4
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 109.816164
+
+✖ failing tests:
+
+test at native/tools/native-source-contract.test.cjs:38:1
+✖ legacy and disabled negotiation; malformed JSON protocol versions fail closed (10.263798ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(huge.error)
+  
+      at TestContext.<anonymous> (/mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/tools/native-source-contract.test.cjs:51:21)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at native/tools/native-source-contract.test.cjs:58:1
+✖ features and masks follow negotiated minor, not requested feature list (0.56437ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(unsafe.error)
+  
+      at TestContext.<anonymous> (/mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/tools/native-source-contract.test.cjs:69:21)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at native/tools/native-source-contract.test.cjs:148:1
+✖ fractional and huge native sequences cannot poison the next legitimate ack (0.665814ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   0.5,
+  +   1e+308
+  -   3
+    ]
+  
+      at TestContext.<anonymous> (/mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/tools/native-source-contract.test.cjs:151:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0.5, 1e+308 ],
+    expected: [ 3 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at native/tools/native-source-contract.test.cjs:154:1
+✖ authoritative -0.45 reverse is preserved and native controls use the full range (7.545625ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /-\.45f/. Input:
+  
+  'using System;\n' +
+    'using System.Threading.Tasks;\n' +
+    'using Qub3.Native;\n' +
+    'using UnityEngine;\n' +
+    'using UnityEngine.InputSystem;\n' +
+    '\n' +
+    'namespace Qub3.UnityClient\n' +
+    '{\n' +
+    '    public sealed class NativeApp : MonoBehaviour\n' +
+    '    {\n' +
+    '        public Game CurrentGame => game;\n' +
+    '        public WorldView View => view;\n' +
+    '        public bool SmokeMode;\n' +
+    '        Session session;\n' +
+    '        Game game;\n' +
+    '        Task network;\n' +
+    '        WorldView view;\n' +
+    '        EngineAudio sound;\n' +
+    '        NativeMetrics metrics;\n' +
+    '        string endpoint = "http://127.0.0.1:18080",\n' +
+    '            user = "nativefixture",\n' +
+    '            password = "",\n' +
+    '            error = "";\n' +
+    '        bool busy,\n' +
+    '            menu,\n' +
+    '            engineOff,\n' +
+    '            gearDown,\n' +
+    '            focused = true;\n' +
+    '        double accumulator;\n' +
+    '        float throttle;\n' +
+    '        int selected;\n' +
+    '        int controlGeneration = -1,\n' +
+    '            controlSpawn = -1;\n' +
+    '        bool hadPad;\n' +
+    '        V3 visual;\n' +
+    '        bool visualReady;\n' +
+    '        long lastInput;\n' +
+    '\n' +
+    '        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]\n' +
+    '        static void Boot()\n' +
+    '        {\n' +
+    '            if (FindFirstObjectByType<NativeApp>() == null)\n' +
+    '            {\n' +
+    '                var root = new GameObject("QUB3 Native");\n' +
+    '                DontDestroyOnLoad(root);\n' +
+    '                root.AddComponent<NativeApp>();\n' +
+    '            }\n' +
+    '        }\n' +
+    '\n' +
+    '        void Awake()\n' +
+    '        {\n' +
+    '            Application.runInBackground = true;\n' +
+    '            Application.targetFrameRate = 120;\n' +
+    '            QualitySettings.vSyncCount = 1;\n' +
+    '            view = gameObject.AddComponent<WorldView>();\n' +
+    '            sound = gameObject.AddComponent<EngineAudio>();\n' +
+    '            metrics = gameObject.AddComponent<NativeMetrics>();\n' +
+    '        }\n' +
+    '\n' +
+    '        void Start()\n' +
+    '        {\n' +
+    '            var args = Environment.GetCommandLineArgs();\n' +
+    '            int serverArg = Array.IndexOf(args, "--native-server");\n' +
+    '            if (serverArg >= 0 && serverArg + 1 < args.Length)\n' +
+    '                endpoint = args[serverArg + 1];\n' +
+    '#if DEVELOPMENT_BUILD || UNITY_EDITOR\n' +
+    '            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--native-smoke") >= 0)\n' +
+    '            {\n' +
+    '                SmokeMode = true;\n' +
+    '                password = "fixture-native-password";\n' +
+    '                gameObject.AddComponent<NativeSmoke>();\n' +
+    '                SignIn();\n' +
+    '            }\n' +
+    '            else if (Array.IndexOf(args, "--native-docking-smoke") >= 0)\n' +
+    '            {\n' +
+    '                SmokeMode = true;\n' +
+    '                password = "fixture-native-password";\n' +
+    '                gameObject.AddComponent<NativeDockingSmoke>();\n' +
+    '                SignIn();\n' +
+    '            }\n' +
+    '#endif\n' +
+    '        }\n' +
+    '\n' +
+    '        async void SignIn()\n' +
+    '        {\n' +
+    '            if (busy)\n' +
+    '                return;\n' +
+    '            busy = true;\n' +
+    '            error = "";\n' +
+    '            try\n' +
+    '            {\n' +
+    '                session?.Dispose();\n' +
+    '                if (network != null)\n' +
+    '                    await network;\n' +
+    '                session = new Session(endpoint);\n' +
+    '                string pass = password;\n' +
+    '                password = "";\n' +
+    '                await session.SignIn(user, pass);\n' +
+    '                pass = null;\n' +
+    '                game = new Game(session);\n' +
+    '                game.WorldChanged += () =>\n' +
+    '                {\n' +
+    '                    view.Build(game.World);\n' +
+    '                    visualReady = false;\n' +
+    '                    metrics.MarkWorld();\n' +
+    '                };\n' +
+    '                network = session.Run();\n' +
+    '                menu = false;\n' +
+    '                metrics.MarkLogin();\n' +
+    '            }\n' +
+    '            catch (Exception e)\n' +
+    '            {\n' +
+    '                error = e.Message;\n' +
+    '                session?.Dispose();\n' +
+    '                session = null;\n' +
+    '                game = null;\n' +
+    '            }\n' +
+    '            finally\n' +
+    '            {\n' +
+    '                busy = false;\n' +
+    '            }\n' +
+    '        }\n' +
+    '\n' +
+    '        static float Axis(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);\n' +
+    '\n' +
+    '        static float Dead(float n) =>\n' +
+    '            Mathf.Abs(n) < .18f ? 0 : Mathf.Sign(n) * (Mathf.Abs(n) - .18f) / .82f;\n' +
+    '\n' +
+    '        void Update()\n' +
+    '        {\n' +
+    '            bool menuAtFrameStart = menu;\n' +
+    '            var k = Keyboard.current;\n' +
+    '            var pad = Gamepad.current;\n' +
+    '            bool connected = pad != null;\n' +
+    '            if (hadPad && !connected)\n' +
+    '            {\n' +
+    '                throttle = 0;\n' +
+    '                engineOff = false;\n' +
+    '            }\n' +
+    '            hadPad = connected;\n' +
+    '            if (game == null)\n' +
+    '            {\n' +
+    '                if (\n' +
+    '                    !busy\n' +
+    '                    && (\n' +
+    '                        (k?.enterKey.wasPressedThisFrame ?? false)\n' +
+    '                        || (pad?.buttonSouth.wasPressedThisFrame ?? false)\n' +
+    '                    )\n' +
+    '                )\n' +
+    '                    SignIn();\n' +
+    '                return;\n' +
+    '            }\n' +
+    '            try\n' +
+    '            {\n' +
+    '                game.Pump(Time.realtimeSinceStartupAsDouble);\n' +
+    '            }\n' +
+    '            catch (Exception e)\n' +
+    '            {\n' +
+    '                error = "Protocol error: " + e.Message;\n' +
+    '                session.Dispose();\n' +
+    '                return;\n' +
+    '            }\n' +
+    '            if (\n' +
+    '                (k?.escapeKey.wasPressedThisFrame ?? false)\n' +
+    '                || (pad?.startButton.wasPressedThisFrame ?? false)\n' +
+    '            )\n' +
+    '            {\n' +
+    '                menu = !menu;\n' +
+    '                throttle = 0;\n' +
+    '            }\n' +
+    '            if (menu && pad != null)\n' +
+    '            {\n' +
+    '                if (pad.dpad.down.wasPressedThisFrame || pad.dpad.up.wasPressedThisFrame)\n' +
+    '                    selected = 1 - selected;\n' +
+    '                if (pad.buttonSouth.wasPressedThisFrame)\n' +
+    '                {\n' +
+    '                    if (selected == 0)\n' +
+    '                        menu = false;\n' +
+    '                    else\n' +
+    '                        Reconnect();\n' +
+    '                }\n' +
+    '                if (pad.buttonEast.wasPressedThisFrame)\n' +
+    '                    menu = false;\n' +
+    '            }\n' +
+    '            if (\n' +
+    '                (k?.rKey.wasPressedThisFrame ?? false)\n' +
+    '                || (pad?.selectButton.wasPressedThisFrame ?? false)\n' +
+    '            )\n' +
+    '                Reconnect();\n' +
+    '            if (k?.vKey.wasPressedThisFrame ?? false)\n' +
+    '                view.Cockpit = !view.Cockpit;\n' +
+    '            if (\n' +
+    '                (\n' +
+    '                    (k?.oKey.wasPressedThisFrame ?? false)\n' +
+    '                    || (pad?.rightStickButton.wasPressedThisFrame ?? false)\n' +
+    '                )\n' +
+    '                && !menu\n' +
+    '                && focused\n' +
+    '                && game.Playing\n' +
+    '            )\n' +
+    '                engineOff = !engineOff;\n' +
+    '            if ((k?.zKey.wasPressedThisFrame ?? false) && !menu)\n' +
+    '                throttle = 0;\n' +
+    '            if (!game.Playing)\n' +
+    '            {\n' +
+    '                accumulator = 0;\n' +
+    '                visualReady = false;\n' +
+    '                sound.SetFlight(0, false);\n' +
+    '                return;\n' +
+    '            }\n' +
+    '            if (controlGeneration != session.Generation || controlSpawn != game.Predictor.Spawn)\n' +
+    '            {\n' +
+    '                controlGeneration = session.Generation;\n' +
+    '                controlSpawn = game.Predictor.Spawn;\n' +
+    '                gearDown = game.Predictor.State.GearDown;\n' +
+    '                engineOff = game.Predictor.State.EngineOff;\n' +
+    '            }\n' +
+    '            if (\n' +
+    '                !menu\n' +
+    '                && !menuAtFrameStart\n' +
+    '                && (focused || SmokeMode)\n' +
+    '                && game.DockingSupported\n' +
+    '                && (\n' +
+    '                    (k?.gKey.wasPressedThisFrame ?? false)\n' +
+    '                    || (pad?.buttonEast.wasPressedThisFrame ?? false)\n' +
+    '                )\n' +
+    '            )\n' +
+    '                gearDown = !gearDown;\n' +
+    '            float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);\n' +
+    '            bool enabled = (focused || SmokeMode) && !menu;\n' +
+    '            float yaw = 0,\n' +
+    '                pitch = 0,\n' +
+    '                roll = 0,\n' +
+    '                strafe = 0,\n' +
+    '                lift = 0;\n' +
+    '            bool boost = false,\n' +
+    '                brake = !enabled;\n' +
+    '            if (enabled)\n' +
+    '            {\n' +
+    '                if (k != null)\n' +
+    '                {\n' +
+    '                    yaw = Axis(k.leftArrowKey.isPressed, k.rightArrowKey.isPressed);\n' +
+    '                    pitch = Axis(k.upArrowKey.isPressed, k.downArrowKey.isPressed);\n' +
+    '                    roll = Axis(k.qKey.isPressed, k.eKey.isPressed);\n' +
+    '                    strafe = Axis(k.dKey.isPressed, k.aKey.isPressed);\n' +
+    '                    lift = Axis(k.spaceKey.isPressed, k.leftCtrlKey.isPressed);\n' +
+    '                    throttle = Mathf.Clamp(\n' +
+    '                        throttle + Axis(k.wKey.isPressed, k.sKey.isPressed) * dt * .7f,\n' +
+    '                        -.35f,\n' +
+    '                        1\n' +
+    '                    );\n' +
+    '                    boost = k.leftShiftKey.isPressed;\n' +
+    '                    brake = k.xKey.isPressed;\n' +
+    '                }\n' +
+    '                if (pad != null)\n' +
+    '                {\n' +
+    '                    var left = pad.leftStick.ReadValue();\n' +
+    '                    var right = pad.rightStick.ReadValue();\n' +
+    '                    yaw = Mathf.Clamp(yaw - Dead(right.x), -1, 1);\n' +
+    '                    pitch = Mathf.Clamp(pitch + Dead(right.y), -1, 1);\n' +
+    '                    strafe = Mathf.Clamp(strafe + Dead(left.x), -1, 1);\n' +
+    '                    lift = Mathf.Clamp(lift + Dead(left.y), -1, 1);\n' +
+    '                    roll = Mathf.Clamp(\n' +
+    '                        roll + Axis(pad.leftShoulder.isPressed, pad.rightShoulder.isPressed),\n' +
+    '                        -1,\n' +
+    '                        1\n' +
+    '                    );\n' +
+    '                    throttle = Mathf.Clamp(\n' +
+    '                        throttle\n' +
+    '                            + (pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue())\n' +
+    '                                * dt\n' +
+    '                                * .7f,\n' +
+    '                        -.35f,\n' +
+    '                        1\n' +
+    '                    );\n' +
+    '                    boost |= pad.buttonSouth.isPressed;\n' +
+    '                    brake |= pad.buttonWest.isPressed;\n' +
+    '                    if (pad.buttonNorth.wasPressedThisFrame)\n' +
+    '                        throttle = 0;\n' +
+    '                }\n' +
+    '            }\n' +
+    '            else\n' +
+    '                throttle = 0;\n' +
+    '            if (brake)\n' +
+    '                throttle = 0;\n' +
+    '            bool input =\n' +
+    '                Mathf.Abs(yaw)\n' +
+    '                    + Mathf.Abs(pitch)\n' +
+    '                    + Mathf.Abs(roll)\n' +
+    '                    + Mathf.Abs(strafe)\n' +
+    '                    + Mathf.Abs(lift)\n' +
+    '                    > 0\n' +
+    '          '... 10479 more characters
+  
+      at TestContext.<anonymous> (/mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/tools/native-source-contract.test.cjs:158:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'using System;\nusing System.Threading.Tasks;\nusing Qub3.Native;\nusing UnityEngine;\nusing UnityEngine.InputSystem;\n\nnamespace Qub3.UnityClient\n{\n    public sealed class NativeApp : MonoBehaviour\n    {\n        public Game CurrentGame => game;\n        public WorldView View => view;\n        public bool SmokeMode;\n        Session session;\n        Game game;\n        Task network;\n        WorldView view;\n        EngineAudio sound;\n        NativeMetrics metrics;\n        string endpoint = "http://127.0.0.1:18080",\n            user = "nativefixture",\n            password = "",\n            error = "";\n        bool busy,\n            menu,\n            engineOff,\n            gearDown,\n            focused = true;\n        double accumulator;\n        float throttle;\n        int selected;\n        int controlGeneration = -1,\n            controlSpawn = -1;\n        bool hadPad;\n        V3 visual;\n        bool visualReady;\n        long lastInput;\n\n        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]\n        static void Boot()\n        {\n            if (FindFirstObjectByType<NativeApp>() == null)\n            {\n                var root = new GameObject("QUB3 Native");\n                DontDestroyOnLoad(root);\n                root.AddComponent<NativeApp>();\n            }\n        }\n\n        void Awake()\n        {\n            Application.runInBackground = true;\n            Application.targetFrameRate = 120;\n            QualitySettings.vSyncCount = 1;\n            view = gameObject.AddComponent<WorldView>();\n            sound = gameObject.AddComponent<EngineAudio>();\n            metrics = gameObject.AddComponent<NativeMetrics>();\n        }\n\n        void Start()\n        {\n            var args = Environment.GetCommandLineArgs();\n            int serverArg = Array.IndexOf(args, "--native-server");\n            if (serverArg >= 0 && serverArg + 1 < args.Length)\n                endpoint = args[serverArg + 1];\n#if DEVELOPMENT_BUILD || UNITY_EDITOR\n            if (Array.IndexOf(Environment.GetCommandLineArgs(), "--native-smoke") >= 0)\n            {\n                SmokeMode = true;\n                password = "fixture-native-password";\n                gameObject.AddComponent<NativeSmoke>();\n                SignIn();\n            }\n            else if (Array.IndexOf(args, "--native-docking-smoke") >= 0)\n            {\n                SmokeMode = true;\n                password = "fixture-native-password";\n                gameObject.AddComponent<NativeDockingSmoke>();\n                SignIn();\n            }\n#endif\n        }\n\n        async void SignIn()\n        {\n            if (busy)\n                return;\n            busy = true;\n            error = "";\n            try\n            {\n                session?.Dispose();\n                if (network != null)\n                    await network;\n                session = new Session(endpoint);\n                string pass = password;\n                password = "";\n                await session.SignIn(user, pass);\n                pass = null;\n                game = new Game(session);\n                game.WorldChanged += () =>\n                {\n                    view.Build(game.World);\n                    visualReady = false;\n                    metrics.MarkWorld();\n                };\n                network = session.Run();\n                menu = false;\n                metrics.MarkLogin();\n            }\n            catch (Exception e)\n            {\n                error = e.Message;\n                session?.Dispose();\n                session = null;\n                game = null;\n            }\n            finally\n            {\n                busy = false;\n            }\n        }\n\n        static float Axis(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);\n\n        static float Dead(float n) =>\n            Mathf.Abs(n) < .18f ? 0 : Mathf.Sign(n) * (Mathf.Abs(n) - .18f) / .82f;\n\n        void Update()\n        {\n            bool menuAtFrameStart = menu;\n            var k = Keyboard.current;\n            var pad = Gamepad.current;\n            bool connected = pad != null;\n            if (hadPad && !connected)\n            {\n                throttle = 0;\n                engineOff = false;\n            }\n            hadPad = connected;\n            if (game == null)\n            {\n                if (\n                    !busy\n                    && (\n                        (k?.enterKey.wasPressedThisFrame ?? false)\n                        || (pad?.buttonSouth.wasPressedThisFrame ?? false)\n                    )\n                )\n                    SignIn();\n                return;\n            }\n            try\n            {\n                game.Pump(Time.realtimeSinceStartupAsDouble);\n            }\n            catch (Exception e)\n            {\n                error = "Protocol error: " + e.Message;\n                session.Dispose();\n                return;\n            }\n            if (\n                (k?.escapeKey.wasPressedThisFrame ?? false)\n                || (pad?.startButton.wasPressedThisFrame ?? false)\n            )\n            {\n                menu = !menu;\n                throttle = 0;\n            }\n            if (menu && pad != null)\n            {\n                if (pad.dpad.down.wasPressedThisFrame || pad.dpad.up.wasPressedThisFrame)\n                    selected = 1 - selected;\n                if (pad.buttonSouth.wasPressedThisFrame)\n                {\n                    if (selected == 0)\n                        menu = false;\n                    else\n                        Reconnect();\n                }\n                if (pad.buttonEast.wasPressedThisFrame)\n                    menu = false;\n            }\n            if (\n                (k?.rKey.wasPressedThisFrame ?? false)\n                || (pad?.selectButton.wasPressedThisFrame ?? false)\n            )\n                Reconnect();\n            if (k?.vKey.wasPressedThisFrame ?? false)\n                view.Cockpit = !view.Cockpit;\n            if (\n                (\n                    (k?.oKey.wasPressedThisFrame ?? false)\n                    || (pad?.rightStickButton.wasPressedThisFrame ?? false)\n                )\n                && !menu\n                && focused\n                && game.Playing\n            )\n                engineOff = !engineOff;\n            if ((k?.zKey.wasPressedThisFrame ?? false) && !menu)\n                throttle = 0;\n            if (!game.Playing)\n            {\n                accumulator = 0;\n                visualReady = false;\n                sound.SetFlight(0, false);\n                return;\n            }\n            if (controlGeneration != session.Generation || controlSpawn != game.Predictor.Spawn)\n            {\n                controlGeneration = session.Generation;\n                controlSpawn = game.Predictor.Spawn;\n                gearDown = game.Predictor.State.GearDown;\n                engineOff = game.Predictor.State.EngineOff;\n            }\n            if (\n                !menu\n                && !menuAtFrameStart\n                && (focused || SmokeMode)\n                && game.DockingSupported\n                && (\n                    (k?.gKey.wasPressedThisFrame ?? false)\n                    || (pad?.buttonEast.wasPressedThisFrame ?? false)\n                )\n            )\n                gearDown = !gearDown;\n            float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);\n            bool enabled = (focused || SmokeMode) && !menu;\n            float yaw = 0,\n                pitch = 0,\n                roll = 0,\n                strafe = 0,\n                lift = 0;\n            bool boost = false,\n                brake = !enabled;\n            if (enabled)\n            {\n                if (k != null)\n                {\n                    yaw = Axis(k.leftArrowKey.isPressed, k.rightArrowKey.isPressed);\n                    pitch = Axis(k.upArrowKey.isPressed, k.downArrowKey.isPressed);\n                    roll = Axis(k.qKey.isPressed, k.eKey.isPressed);\n                    strafe = Axis(k.dKey.isPressed, k.aKey.isPressed);\n                    lift = Axis(k.spaceKey.isPressed, k.leftCtrlKey.isPressed);\n                    throttle = Mathf.Clamp(\n                        throttle + Axis(k.wKey.isPressed, k.sKey.isPressed) * dt * .7f,\n                        -.35f,\n                        1\n                    );\n                    boost = k.leftShiftKey.isPressed;\n                    brake = k.xKey.isPressed;\n                }\n                if (pad != null)\n                {\n                    var left = pad.leftStick.ReadValue();\n                    var right = pad.rightStick.ReadValue();\n                    yaw = Mathf.Clamp(yaw - Dead(right.x), -1, 1);\n                    pitch = Mathf.Clamp(pitch + Dead(right.y), -1, 1);\n                    strafe = Mathf.Clamp(strafe + Dead(left.x), -1, 1);\n                    lift = Mathf.Clamp(lift + Dead(left.y), -1, 1);\n                    roll = Mathf.Clamp(\n                        roll + Axis(pad.leftShoulder.isPressed, pad.rightShoulder.isPressed),\n                        -1,\n                        1\n                    );\n                    throttle = Mathf.Clamp(\n                        throttle\n                            + (pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue())\n                                * dt\n                                * .7f,\n                        -.35f,\n                        1\n                    );\n                    boost |= pad.buttonSouth.isPressed;\n                    brake |= pad.buttonWest.isPressed;\n                    if (pad.buttonNorth.wasPressedThisFrame)\n                        throttle = 0;\n                }\n            }\n            else\n                throttle = 0;\n            if (brake)\n                throttle = 0;\n            bool input =\n                Mathf.Abs(yaw)\n                    + Mathf.Abs(pitch)\n                    + Mathf.Abs(roll)\n                    + Mathf.Abs(strafe)\n                    + Mathf.Abs(lift)\n                    > 0\n          '... 10479 more characters,
+    expected: /-\.45f/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at native/tools/native-source-contract.test.cjs:164:1
+✖ native boost requires boolean true; browser coercion stays unchanged (0.366224ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/tools/native-source-contract.test.cjs:166:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at native/tools/native-source-contract.test.cjs:170:1
+✖ fractional native flags are rejected instead of truncated into docking/gear (0.272919ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  256 !== 0
+  
+      at TestContext.<anonymous> (/mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/tools/native-source-contract.test.cjs:172:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 256,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

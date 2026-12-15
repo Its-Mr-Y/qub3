@@ -1,0 +1,58 @@
+{
+  "flight-input": {
+    "passed": true,
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 9.721868515996903,
+    "receiptSha256": "6f4f3f8648b5abe2f14d6005c106a2532f6cd001b363ca4a06f2b2cd47b9fd35",
+    "receiptFile": "native-flight-input-smoke.json",
+    "receiptScope": "selected scalar result; raw synthetic UI/pilot state retained only in local output"
+  },
+  "settings": {
+    "passed": true,
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 17.39309659600258,
+    "receiptSha256": "066be66e9d4807f2c13eaf234b9c293090f747805f7de38439d70651599efd39",
+    "receiptFile": "native-settings-smoke.json",
+    "receiptScope": "selected scalar result; raw synthetic UI/pilot state retained only in local output"
+  },
+  "pad": {
+    "passed": true,
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 18.824904916000378,
+    "receiptSha256": "58d52044d1a1988ed024dad603d0a508ff16d47b1b650560370c26666220c825",
+    "receiptFile": "native-smoke.json",
+    "receiptScope": "selected scalar result; raw synthetic UI/pilot state retained only in local output"
+  },
+  "account-ui": {
+    "passed": true,
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 9.613187483999354,
+    "receiptSha256": "ef63cb6c54e544a5bb4603d0f971420addca25d80a1dcb99f709960d015e5476",
+    "receiptFile": "native-account-ui.json",
+    "receiptScope": "selected scalar result; raw synthetic UI/pilot state retained only in local output"
+  },
+  "engine-audio": {
+    "passed": true,
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 17.452970995000214,
+    "receiptSha256": "a0688aecab941baf124dfdf9ec3aa1194f684dee01985597a30a9fcd19e990d1",
+    "receiptFile": "native-engine-audio-smoke.json",
+    "receiptScope": "selected scalar result; raw synthetic UI/pilot state retained only in local output"
+  },
+  "collection": {
+    "passed": true,
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 40.25424055499752,
+    "receiptSha256": "86205872c3dce2485c7e42e3aec9dd37e7bce2620e446f7b421e4f8ea1b3aa61",
+    "receiptFile": "native-station-smoke.json",
+    "receiptScope": "selected scalar result; raw synthetic UI/pilot state retained only in local output"
+  },
+  "cockpit": {
+    "passed": true,
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 18.173152913004742,
+    "receiptSha256": "e3564c6c097934463c901fb66d9577df266ed6a89b449f70b0100c671ba44871",
+    "receiptFile": "native-cockpit.json",
+    "receiptScope": "selected scalar result; raw synthetic UI/pilot state retained only in local output"
+  }
+}

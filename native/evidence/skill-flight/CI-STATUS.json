@@ -1,0 +1,68 @@
+[
+  {
+    "run": 48969472166,
+    "jobs": [
+      {
+        "name": "Checks and unit tests (Node 24)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      },
+      {
+        "name": "Checks and unit tests (Node 20)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      },
+      {
+        "name": "Software WebGL regression (shard 5)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      },
+      {
+        "name": "Software WebGL regression (shard 2)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      },
+      {
+        "name": "Software WebGL regression (shard 1)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      },
+      {
+        "name": "Software WebGL regression (shard 6)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      },
+      {
+        "name": "Software WebGL regression (shard 3)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      },
+      {
+        "name": "Software WebGL regression (shard 4)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      }
+    ],
+    "firstJobAnnotations": [
+      "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings"
+    ]
+  },
+  {
+    "run": 48969472320,
+    "jobs": [
+      {
+        "name": "parity (windows-latest)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      },
+      {
+        "name": "parity (ubuntu-latest)",
+        "conclusion": "failure",
+        "executedSteps": 0
+      }
+    ],
+    "firstJobAnnotations": [
+      "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings"
+    ]
+  }
+]

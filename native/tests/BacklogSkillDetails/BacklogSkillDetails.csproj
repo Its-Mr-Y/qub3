@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><SkillCoreSource Condition="'$(SkillCoreSource)' == ''">../../Unity/Assets/QUB3/Core/SkillProgressDetails.cs</SkillCoreSource></PropertyGroup>
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><UseSharedCompilation>false</UseSharedCompilation></PropertyGroup>
+ <ItemGroup><Compile Include="Program.cs"/><Compile Include="$(SkillCoreSource)"/><Compile Include="../../Unity/Assets/QUB3/Runtime/NativeSkillDetails.cs"/><PackageReference Include="Newtonsoft.Json" Version="13.0.3"/></ItemGroup>
+</Project>

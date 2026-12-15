@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "reason": "same-pilot reconnect / real native keyboard event path",
+  "unity": "6000.0.62f1",
+  "platform": "LinuxPlayer",
+  "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "graphicsApi": "OpenGLCore",
+  "inputDevice": "virtual InputSystem Keyboard",
+  "padChecks": {
+    "throttle": false,
+    "pitch": false,
+    "liftUp": false,
+    "liftDown": false,
+    "boost": false,
+    "brake": false,
+    "forwardDistance": 738.5388946558115
+  },
+  "maxSpeed": 171.83422823591468,
+  "distance": 738.5389707403158,
+  "elapsedSeconds": 10.433006972000001,
+  "physicalInputTested": false,
+  "renderingErrors": 0,
+  "cockpitMode": true,
+  "cockpitSoakRequestedSeconds": 0,
+  "cockpitVisible": true,
+  "nativeSignup": false
+}

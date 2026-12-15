@@ -1,0 +1,19 @@
+Native imported font PASS ChakraRegular family=Chakra Petch glyphAdvance100=67
+Native imported font PASS ChakraMedium family=Chakra Petch glyphAdvance100=68
+Native imported font PASS ChakraSemiBold family=Chakra Petch glyphAdvance100=69
+Native imported font PASS OxaniumSemiBold family=Oxanium glyphAdvance100=71
+Native imported font PASS OxaniumExtraBold family=Oxanium glyphAdvance100=71
+Native imported fonts and distribution licenses PASS
+PASS source landing gear transforms: 448 cases
+PASS original browser vs native voxel geometry: 16 hulls
+Original cockpit PASS: 124 meshes / 1417 triangles, exact loader vertices/winding/colors, 25 source coverage cases, 3 allocation/release cycles
+PASS original sectors: 4 unmanaged JPEG imports, 48 clouds, two source voxel gate meshes
+PASS sector sky: four source looks/imports, star clock, rebase and global/resource ownership
+PASS original gate mesh upload/materials/transforms, 4 sectors, 20 rebuild cycles, far-origin and owned lifecycle (not a graphical/player acceptance)
+PASS SectorCloudChecks: executed-source puffs, origins, bounds, lifecycle, rejected inputs; no rendered-image claim
+PASS asteroid meshes: 34 complete source buffer comparisons, bounded chunks, mined occupancy, palette/noise and malformed inputs.
+PASS sector actor original-source classifications/thresholds/team colors, 8 imported mesh/color/bounds cases, shared capital lifecycle; enemy cases skipped=6
+PASS source-derived sector palette, gate, clouds, staged mined cells and sky ownership
+PASS sector lifecycle: sixteen actual WorldView cycles, cached resources, nested sky, far origin. Graphical player pending.
+Native preview built: /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/Unity/Builds/Linux/QUB3-Native
+Batchmode quit successfully invoked - shutting down!

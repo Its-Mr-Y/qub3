@@ -1,0 +1,1199 @@
+{
+  "passed": true,
+  "reason": "settings input, persistence, reset, scroll, and closing-frame guards",
+  "unity": "6000.0.62f1",
+  "platform": "LinuxPlayer",
+  "screen": "1280x720",
+  "input": "virtual InputSystem Keyboard + Gamepad",
+  "physicalInputTested": false,
+  "persistence": "NativeSettings.Load from actual PlayerPrefs, same process (no child restart)",
+  "fixtureKeysRestored": true,
+  "renderErrors": 0,
+  "elapsedSeconds": 9.980047846,
+  "screenshots": [
+    "native-settings-reset.png",
+    "native-settings-back.png"
+  ],
+  "checks": [
+    {
+      "action": 0,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 0,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 0,
+      "check": "pause menu opened",
+      "passed": true
+    },
+    {
+      "action": 1,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 1,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 1,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 1,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 2,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 2,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 2,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 2,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 3,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 3,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 3,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 3,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 3,
+      "check": "settings opened from menu",
+      "passed": true
+    },
+    {
+      "action": 4,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 4,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 4,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 4,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 4,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 4,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 4,
+      "check": "navigated to preference row 0",
+      "passed": true
+    },
+    {
+      "action": 4,
+      "check": "preference persisted and reloaded at row 0",
+      "passed": true
+    },
+    {
+      "action": 4,
+      "check": "preference changed at row 0",
+      "passed": true
+    },
+    {
+      "action": 5,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 5,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 5,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 5,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 5,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 5,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 5,
+      "check": "window mode restored after fullscreen adjustment (actual=False, initial=False, before=True, focused=False)",
+      "passed": true
+    },
+    {
+      "action": 6,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 6,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 6,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 6,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 6,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 6,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 6,
+      "check": "navigated to preference row 1",
+      "passed": true
+    },
+    {
+      "action": 7,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 7,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 7,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 7,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 7,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 7,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 7,
+      "check": "navigated to preference row 1",
+      "passed": true
+    },
+    {
+      "action": 7,
+      "check": "preference persisted and reloaded at row 1",
+      "passed": true
+    },
+    {
+      "action": 7,
+      "check": "preference changed at row 1",
+      "passed": true
+    },
+    {
+      "action": 8,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 8,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 8,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 8,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 8,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 8,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 8,
+      "check": "navigated to preference row 2",
+      "passed": true
+    },
+    {
+      "action": 9,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 9,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 9,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 9,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 9,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 9,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 9,
+      "check": "navigated to preference row 2",
+      "passed": true
+    },
+    {
+      "action": 9,
+      "check": "preference persisted and reloaded at row 2",
+      "passed": true
+    },
+    {
+      "action": 9,
+      "check": "preference changed at row 2",
+      "passed": true
+    },
+    {
+      "action": 10,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 10,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 10,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 10,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 10,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 10,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 10,
+      "check": "navigated to preference row 3",
+      "passed": true
+    },
+    {
+      "action": 11,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 11,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 11,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 11,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 11,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 11,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 11,
+      "check": "navigated to preference row 3",
+      "passed": true
+    },
+    {
+      "action": 11,
+      "check": "preference persisted and reloaded at row 3",
+      "passed": true
+    },
+    {
+      "action": 11,
+      "check": "preference changed at row 3",
+      "passed": true
+    },
+    {
+      "action": 12,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 12,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 12,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 12,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 12,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 12,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 12,
+      "check": "navigated to preference row 4",
+      "passed": true
+    },
+    {
+      "action": 13,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 13,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 13,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 13,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 13,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 13,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 13,
+      "check": "navigated to preference row 4",
+      "passed": true
+    },
+    {
+      "action": 13,
+      "check": "preference persisted and reloaded at row 4",
+      "passed": true
+    },
+    {
+      "action": 13,
+      "check": "preference changed at row 4",
+      "passed": true
+    },
+    {
+      "action": 14,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 14,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 14,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 14,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 14,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 14,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 14,
+      "check": "navigated to preference row 5",
+      "passed": true
+    },
+    {
+      "action": 15,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 15,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 15,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 15,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 15,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 15,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 15,
+      "check": "navigated to preference row 5",
+      "passed": true
+    },
+    {
+      "action": 15,
+      "check": "preference persisted and reloaded at row 5",
+      "passed": true
+    },
+    {
+      "action": 15,
+      "check": "preference changed at row 5",
+      "passed": true
+    },
+    {
+      "action": 16,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 16,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 16,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 16,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 16,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 16,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 16,
+      "check": "navigated to preference row 6",
+      "passed": true
+    },
+    {
+      "action": 17,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 17,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 17,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 17,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 17,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 17,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 17,
+      "check": "navigated to preference row 6",
+      "passed": true
+    },
+    {
+      "action": 17,
+      "check": "preference persisted and reloaded at row 6",
+      "passed": true
+    },
+    {
+      "action": 17,
+      "check": "preference changed at row 6",
+      "passed": true
+    },
+    {
+      "action": 18,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 18,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 18,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 18,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 18,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 18,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 18,
+      "check": "navigated to preference row 7",
+      "passed": true
+    },
+    {
+      "action": 19,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 19,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 19,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 19,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 19,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 19,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 19,
+      "check": "navigated to preference row 7",
+      "passed": true
+    },
+    {
+      "action": 19,
+      "check": "preference persisted and reloaded at row 7",
+      "passed": true
+    },
+    {
+      "action": 19,
+      "check": "preference changed at row 7",
+      "passed": true
+    },
+    {
+      "action": 20,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 20,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 20,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 20,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 20,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 20,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 20,
+      "check": "navigated to preference row 8",
+      "passed": true
+    },
+    {
+      "action": 21,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 21,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 21,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 21,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 21,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 21,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 21,
+      "check": "navigated to preference row 8",
+      "passed": true
+    },
+    {
+      "action": 21,
+      "check": "preference persisted and reloaded at row 8",
+      "passed": true
+    },
+    {
+      "action": 21,
+      "check": "preference changed at row 8",
+      "passed": true
+    },
+    {
+      "action": 22,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 22,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 22,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 22,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 22,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 22,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 22,
+      "check": "Reset selected",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "native-settings-reset.png uses 720px window",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "native-settings-reset.png uses 720px window",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 23,
+      "check": "Back selected",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "native-settings-back.png uses 720px window",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "native-settings-back.png uses 720px window",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 24,
+      "check": "returned to Reset",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "Reset persisted all nine defaults; pure model reload from actual PlayerPrefs",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "reset wrote allowlisted key qub3.native.settings.fullscreen",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "reset wrote allowlisted key qub3.native.settings.vsync",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "reset wrote allowlisted key qub3.native.settings.frameCap",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "reset wrote allowlisted key qub3.native.settings.fov",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "reset wrote allowlisted key qub3.native.settings.cockpit",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "reset wrote allowlisted key qub3.native.soundtrack.master",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "reset wrote allowlisted key qub3.native.soundtrack.music",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "reset wrote allowlisted key qub3.native.soundtrack.eng",
+      "passed": true
+    },
+    {
+      "action": 25,
+      "check": "reset wrote allowlisted key qub3.native.soundtrack.bgMute",
+      "passed": true
+    },
+    {
+      "action": 26,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 26,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 26,
+      "check": "settings stayed open until explicit Back/East",
+      "passed": true
+    },
+    {
+      "action": 26,
+      "check": "measured selection visible after repaint",
+      "passed": true
+    },
+    {
+      "action": 26,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 26,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 27,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 27,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 27,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 27,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 27,
+      "check": "Back closed settings without resuming flight",
+      "passed": true
+    },
+    {
+      "action": 28,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 28,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 28,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 28,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 28,
+      "check": "reopened settings from flight menu",
+      "passed": true
+    },
+    {
+      "action": 29,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 29,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 29,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 29,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 29,
+      "check": "pad East closed settings without resuming flight",
+      "passed": true
+    },
+    {
+      "action": 30,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 30,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 30,
+      "check": "actual LastCommand neutral including throttle and boost",
+      "passed": true
+    },
+    {
+      "action": 30,
+      "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+      "passed": true
+    },
+    {
+      "action": 30,
+      "check": "resume did not reopen settings",
+      "passed": true
+    },
+    {
+      "action": 31,
+      "check": "first resumed flight frame did not toggle gear or engine or reopen settings",
+      "passed": true
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+name: Native core (not Unity build)
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: pnpm install --frozen-lockfile
+      - run: node native/tools/export-original-audio.cjs --verify
+      - run: node native/tools/export-cockpit.cjs --verify
+      - run: node --test native/tools/cockpit.test.cjs
+      - run: node native/tools/cockpit-readouts.cjs
+      - run: node native/tools/export-creatures.cjs . . --verify
+      - run: node native/tools/test-creatures.cjs . .
+      - run: node native/tools/test-creature-negatives.cjs . .
+      - run: node native/tools/account-carry.test.cjs
+      - run: node native/tools/verify-station-recording.cjs
+      - run: node native/tools/throttle-oracle.cjs --verify
+      - run: node native/tools/flight-input-oracle.cjs
+      - run: node native/tools/wheel-input-oracle.cjs
+      - run: node native/tools/wheel-burst-oracle.cjs
+      - run: dotnet build native/tests/NativeChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --flight-input native/fixtures/flight-input.tsv
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --wheel-input native/fixtures/wheel-input.tsv
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --wheel-bursts native/fixtures/wheel-bursts.tsv
+      - run: node native/tools/export-service-catalog.cjs --verify
+      - run: node native/tools/station-integration.cjs
+      - run: node native/tools/verify-fixtures.cjs
+      - run: node native/tools/verify-original-art.cjs
+      - run: node native/tools/export-landing-gear.cjs --verify
+      - run: node --test native/tools/summarize-profile.test.cjs native/tools/native-source-contract.test.cjs native/tools/native-spawn.test.cjs
+      - run: node test-support/run.cjs --suite=native-protocol
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/movement.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/docking.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/reverse-limit.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --input native/fixtures/throttle.tsv
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station-recorded native/fixtures/recorded-station-current.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --adversarial
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --recorded native/fixtures/recorded-session.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --hud
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --cockpit-readouts native/fixtures/cockpit-readouts.json
+      - run: dotnet build native/tests/AccountChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/AccountChecks.dll node "${{ github.workspace }}"
+      - run: dotnet build native/tests/AccountNegativeChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/AccountNegativeChecks.dll
+      - run: dotnet build native/tests/LogoutAfterDispose.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/LogoutAfterDispose.dll node "${{ github.workspace }}"
+      - run: node --test native/tools/settings-audio.test.cjs
+      - run: dotnet build native/tests/EngineChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/EngineChecks.dll native/fixtures/engine-audio-oracle.csv
+      - run: dotnet build native/tests/SettingsChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/SettingsChecks.dll
+      - run: dotnet build native/tests/AliveChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/bin/Debug/net8.0/AliveChecks.dll native/fixtures/recorded-session.json
+      - run: node --test native/tools/native-ghost-reconnect.test.cjs native/tools/native-ghost-finite.test.cjs
+      - run: node native/tools/verify-sector-parity.cjs
+      - run: node native/tools/verify-sector-mesh-reference.cjs
+      - run: node native/tools/verify-sector-actor-reference.cjs
+      - run: dotnet build native/tests/SectorMovementChecks/SectorMovementChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/SectorMovementChecks/bin/Debug/net8.0/SectorMovementChecks.dll "${{ github.workspace }}"
+      - run: dotnet build native/tests/SectorCollisionChecks/SectorCollisionChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/SectorCollisionChecks/bin/Debug/net8.0/SectorCollisionChecks.dll "${{ github.workspace }}"
+      - run: dotnet build native/tests/SectorWorldAdversarialChecks/SectorWorldAdversarialChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/SectorWorldAdversarialChecks/bin/Debug/net8.0/SectorWorldAdversarialChecks.dll native/fixtures/recorded-session.json
+      - run: node native/tools/actor-oracle.cjs
+      - run: node --test native/tools/actor-metadata.test.cjs
+      - run: dotnet build native/tests/ActorMetadataChecks/ActorMetadataChecks.csproj -t:Rebuild
+      - run: dotnet native/tests/ActorMetadataChecks/bin/Debug/net8.0/ActorMetadataChecks.dll native/fixtures/actor-browser-cases.json
+      - run: node --test native/tools/combat-input.test.cjs
+      - run: node --test native/tools/skill-hull-fixture.test.cjs
+      - run: node tests/CombatChecks/tools/pins.cjs
+      - run: node tests/CombatChecks/tools/oracle.cjs
+      - run: node tests/CombatChecks/tools/geometry.cjs
+      - run: node tests/CombatChecks/tools/clock-oracle.cjs
+      - run: node --test tests/CombatChecks/tools/death-browser.cjs
+      - run: dotnet build tests/CombatChecks/CombatChecks.csproj -t:Rebuild
+      - run: dotnet tests/CombatChecks/bin/net8.0/CombatChecks.dll
+      - run: node tests/CombatChecks/tools/pins.cjs
+      - name: Skill request admission and accepted presentation (actual Core)
+        run: |
+          dotnet build tests/SkillChecks/SkillChecks.csproj -t:Rebuild
+          dotnet tests/SkillChecks/bin/Debug/net8.0/SkillChecks.dll
+      - name: Skill-aware flight against immutable browser applyCmd
+        run: |
+          node tests/SkillFlightChecks/tools/skill-flight-oracle.cjs
+          dotnet build tests/SkillFlightChecks/SkillFlightChecks.csproj -t:Rebuild
+          dotnet tests/SkillFlightChecks/bin/Debug/net8.0/SkillFlightChecks.dll native/fixtures/skill-flight.json
+      - name: Actual authoritative profile fit ingress and source catalog
+        run: |
+          node tests/FitChecks/tools/fit-profile-oracle.cjs
+          dotnet build tests/FitChecks/FitChecks.csproj -t:Rebuild
+          dotnet tests/FitChecks/bin/Debug/net8.0/FitChecks.dll native/fixtures/fit-profile.json
+      - name: Remote motion and scoped tether prediction (actual Core)
+        run: |
+          node tests/RemoteMotionChecks/tools/remote-motion-oracle.cjs
+          dotnet build tests/RemoteMotionChecks/RemoteMotionCoreCompile.csproj
+          dotnet run --project tests/RemoteMotionChecks/RemoteMotionChecks.csproj
+      - name: Received combat audio validation and source-derived dry synthesis
+        run: |
+          node tests/CombatAudioChecks/tools/combat-audio-source-oracle.cjs
+          dotnet run --project tests/CombatAudioChecks/CombatAudioEventChecks.csproj
+          dotnet run --project tests/CombatAudioChecks/CombatAudioSoundChecks.csproj
+      - name: Native HUD layout budget and viewport geometry
+        run: dotnet run --project tests/HudLayoutChecks/HudLayoutChecks.csproj
+      - name: Admitted own-spawn lifecycle identity (actual Core)
+        run: |
+          node tests/OwnSpawnChecks/tools/original-oracle.cjs
+          dotnet build tests/OwnSpawnChecks/OwnSpawnCoreCompile.csproj
+          dotnet run --project tests/OwnSpawnChecks/OwnSpawnChecks.csproj
+      # Licensed editor builds are a separate gate; no desktop or console certification claim.

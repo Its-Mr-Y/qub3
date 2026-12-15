@@ -1,0 +1,140 @@
+{
+  "sourceFile": "public/_partB.js",
+  "cases": [
+    {
+      "id": "empty",
+      "sourceHash": "8a524b398850849f857296821114704de37209df457de6f740c5084a0ed79a58",
+      "cardButtons": [
+        {
+          "key": "collector",
+          "selected": false,
+          "caption": "Pin project"
+        },
+        {
+          "key": "salvager",
+          "selected": false,
+          "caption": "Pin project"
+        },
+        {
+          "key": "arena",
+          "selected": false,
+          "caption": "Pin project"
+        }
+      ],
+      "licenses": [],
+      "doneMessage": null,
+      "unavailable": false,
+      "counterFish": "0"
+    },
+    {
+      "id": "selected",
+      "sourceHash": "f3073fb5800b08c71b369f73637ccaad154e6e0fbb3546e09fe54d64fa5edac6",
+      "cardButtons": [
+        {
+          "key": "collector",
+          "selected": true,
+          "caption": "Unpin project"
+        },
+        {
+          "key": "salvager",
+          "selected": false,
+          "caption": "Pin project"
+        },
+        {
+          "key": "arena",
+          "selected": false,
+          "caption": "Pin project"
+        }
+      ],
+      "licenses": [],
+      "doneMessage": null,
+      "unavailable": false,
+      "counterFish": "3"
+    },
+    {
+      "id": "complete",
+      "sourceHash": "f29ea103498690d311ba5658d849005d68c40422b6a2e37ab334e5d479b2c444",
+      "cardButtons": [
+        {
+          "key": "collector",
+          "selected": true,
+          "caption": "Completed"
+        },
+        {
+          "key": "salvager",
+          "selected": false,
+          "caption": "Pin project"
+        },
+        {
+          "key": "arena",
+          "selected": false,
+          "caption": "Pin project"
+        }
+      ],
+      "licenses": [
+        {
+          "hull": "frigate",
+          "enabled": true,
+          "name": "Command Frigate"
+        }
+      ],
+      "doneMessage": null,
+      "unavailable": false,
+      "counterFish": "3"
+    },
+    {
+      "id": "unavailable",
+      "sourceHash": "43cf5a5a245c47c02567c145f3e81591a3ce211827653fc62143720161faad1d",
+      "cardButtons": [
+        {
+          "key": "collector",
+          "selected": true,
+          "caption": "Completed"
+        },
+        {
+          "key": "salvager",
+          "selected": false,
+          "caption": "Pin project"
+        },
+        {
+          "key": "arena",
+          "selected": false,
+          "caption": "Pin project"
+        }
+      ],
+      "licenses": [
+        {
+          "hull": "interceptor",
+          "enabled": false,
+          "name": "Interceptor"
+        },
+        {
+          "hull": "frigate",
+          "enabled": false,
+          "name": "Command Frigate"
+        }
+      ],
+      "doneMessage": null,
+      "unavailable": true,
+      "counterFish": "3"
+    },
+    {
+      "id": "claimed",
+      "sourceHash": "74417c93d3b1c64fba2a769617af960b1d4fde2219cd1d0960f50f36fc996c46",
+      "cardButtons": [],
+      "licenses": [],
+      "doneMessage": "License earned: Command Frigate. Select it in the Hangar.",
+      "unavailable": false,
+      "counterFish": null
+    },
+    {
+      "id": "both",
+      "sourceHash": "86c968121e6c9d02bbdd95f530606c1ee38ebc3bf6e090b63f3db2b8bb98423d",
+      "cardButtons": [],
+      "licenses": [],
+      "doneMessage": "You already own both license ships.",
+      "unavailable": false,
+      "counterFish": null
+    }
+  ]
+}

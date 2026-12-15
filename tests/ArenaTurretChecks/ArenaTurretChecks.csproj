@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TurretSource Condition="'$(TurretSource)' == ''">$(MSBuildThisFileDirectory)../../native/Unity/Assets/QUB3/Core</TurretSource>
+    <TurretBridge Condition="'$(TurretBridge)' == ''">$(MSBuildThisFileDirectory)../../native/Unity/Assets/QUB3/Runtime/NativeSourceNoticeBridge.cs</TurretBridge>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/><Compile Include="$(TurretSource)/*.cs"/>
+    <Compile Include="../NoticeChecks/ViewStub.cs"/>
+    <Compile Include="$(TurretBridge)"/>
+    <Compile Include="../../native/Unity/Assets/QUB3/Runtime/SectorNavigation.cs"/>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
+  </ItemGroup>
+</Project>

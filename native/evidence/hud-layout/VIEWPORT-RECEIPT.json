@@ -1,0 +1,22 @@
+{
+  "privateVirtualDisplay": "1280x720 :96",
+  "largeWindowRenderedBeyondVirtualDesktop": true,
+  "viewports": [
+    {
+      "size": "640x360",
+      "actualScreenshotSize": [640, 360],
+      "processExitCode": 0,
+      "movementAndReconnectPassed": true,
+      "fullUiAccepted": false,
+      "remainingDefects": "640: raw supplemental panel crosses ship/traffic labels and scaled HUD text is small;1920: font/scale consistency/full source layout not accepted; neither is physical display/input or browser pixel proof"
+    },
+    {
+      "size": "1920x1080",
+      "actualScreenshotSize": [1920, 1080],
+      "processExitCode": 0,
+      "movementAndReconnectPassed": true,
+      "fullUiAccepted": false,
+      "remainingDefects": "640: raw supplemental panel crosses ship/traffic labels and scaled HUD text is small;1920: font/scale consistency/full source layout not accepted; neither is physical display/input or browser pixel proof"
+    }
+  ]
+}

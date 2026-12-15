@@ -1,0 +1,325 @@
+{
+  "passed": true,
+  "renderingErrors": 0,
+  "cases": [
+    {
+      "id": "haven_crumbpod",
+      "passed": true,
+      "modelPixels": 176337,
+      "cachedTemplates": 1,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_pillowfin",
+      "passed": true,
+      "modelPixels": 223766,
+      "cachedTemplates": 2,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_buttonwhorl",
+      "passed": true,
+      "modelPixels": 184280,
+      "cachedTemplates": 3,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_peachskip",
+      "passed": true,
+      "modelPixels": 174803,
+      "cachedTemplates": 4,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_lintbell",
+      "passed": true,
+      "modelPixels": 171105,
+      "cachedTemplates": 5,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_teacrest",
+      "passed": true,
+      "modelPixels": 141376,
+      "cachedTemplates": 6,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_mittenray",
+      "passed": true,
+      "modelPixels": 139308,
+      "cachedTemplates": 7,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_nubbock",
+      "passed": true,
+      "modelPixels": 179270,
+      "cachedTemplates": 8,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_lanternloaf",
+      "passed": true,
+      "modelPixels": 228889,
+      "cachedTemplates": 9,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_apronwing",
+      "passed": true,
+      "modelPixels": 170753,
+      "cachedTemplates": 10,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_velvetknuckle",
+      "passed": true,
+      "modelPixels": 191392,
+      "cachedTemplates": 11,
+      "activeInstances": 1
+    },
+    {
+      "id": "haven_porchback",
+      "passed": true,
+      "modelPixels": 238432,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_rivetgill",
+      "passed": true,
+      "modelPixels": 256912,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_crookmantle",
+      "passed": true,
+      "modelPixels": 110103,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_sootspindle",
+      "passed": true,
+      "modelPixels": 95056,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_latchling",
+      "passed": true,
+      "modelPixels": 259653,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_tarnishsail",
+      "passed": true,
+      "modelPixels": 134079,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_shimgrazer",
+      "passed": true,
+      "modelPixels": 163078,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_gasketcoil",
+      "passed": true,
+      "modelPixels": 232081,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_offsetdrum",
+      "passed": true,
+      "modelPixels": 119990,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_chimneyfrond",
+      "passed": true,
+      "modelPixels": 150528,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_mottlefork",
+      "passed": true,
+      "modelPixels": 192791,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_pleatstalker",
+      "passed": true,
+      "modelPixels": 222730,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "drift_keelwander",
+      "passed": true,
+      "modelPixels": 151848,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_hushkite",
+      "passed": true,
+      "modelPixels": 49980,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_rednotch",
+      "passed": true,
+      "modelPixels": 217379,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_veilcomb",
+      "passed": true,
+      "modelPixels": 201940,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_siltprism",
+      "passed": true,
+      "modelPixels": 98667,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_palesocket",
+      "passed": true,
+      "modelPixels": 171361,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_foldmorrow",
+      "passed": true,
+      "modelPixels": 211956,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_needlechoir",
+      "passed": true,
+      "modelPixels": 46351,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_umberscreen",
+      "passed": true,
+      "modelPixels": 100249,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_hollowbead",
+      "passed": true,
+      "modelPixels": 131334,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_stillcairn",
+      "passed": true,
+      "modelPixels": 114274,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_vesperglass",
+      "passed": true,
+      "modelPixels": 95061,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "rim_farwake",
+      "passed": true,
+      "modelPixels": 84453,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "junk_cargo_tab",
+      "passed": true,
+      "modelPixels": 209259,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "junk_bent_clip",
+      "passed": true,
+      "modelPixels": 158378,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "junk_packing_block",
+      "passed": true,
+      "modelPixels": 264148,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "junk_blind_gauge",
+      "passed": true,
+      "modelPixels": 202079,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "junk_frayed_sleeve",
+      "passed": true,
+      "modelPixels": 236118,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "junk_loose_spacer",
+      "passed": true,
+      "modelPixels": 303032,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "junk_blank_marker",
+      "passed": true,
+      "modelPixels": 232952,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "junk_split_shroud",
+      "passed": true,
+      "modelPixels": 172187,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    },
+    {
+      "id": "junk_empty_mount",
+      "passed": true,
+      "modelPixels": 181779,
+      "cachedTemplates": 12,
+      "activeInstances": 1
+    }
+  ],
+  "activeAfterCleanup": 0,
+  "cachedAfterCleanup": 0,
+  "fishingGameplayTested": false,
+  "pixelAlignedBrowserComparison": false
+}

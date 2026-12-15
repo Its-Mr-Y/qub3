@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><UseSharedCompilation>false</UseSharedCompilation></PropertyGroup>
+ <ItemGroup><Compile Include="Program.cs"/><Compile Include="$(RigCoreSource)"/><Compile Include="../../Unity/Assets/QUB3/Runtime/NativeRigPreparation.cs"/><PackageReference Include="Newtonsoft.Json" Version="13.0.3"/></ItemGroup>
+ <PropertyGroup><RigCoreSource Condition="'$(RigCoreSource)' == ''">../../Unity/Assets/QUB3/Core/RigPreparationPresentation.cs</RigCoreSource></PropertyGroup>
+</Project>

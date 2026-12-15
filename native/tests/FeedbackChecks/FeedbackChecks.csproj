@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><UseSharedCompilation>false</UseSharedCompilation></PropertyGroup>
+  <PropertyGroup><FeedbackApiSource Condition="'$(FeedbackApiSource)' == ''">../../Unity/Assets/QUB3/Core/NativeFeedbackApi.cs</FeedbackApiSource></PropertyGroup>
+  <PropertyGroup><FeedbackDraftSource Condition="'$(FeedbackDraftSource)' == ''">../../Unity/Assets/QUB3/Core/NativeFeedbackDraft.cs</FeedbackDraftSource></PropertyGroup>
+  <ItemGroup><Compile Include="Program.cs"/><Compile Include="$(FeedbackApiSource)"/><Compile Include="$(FeedbackDraftSource)"/><Compile Include="../../Unity/Assets/QUB3/Core/NativeFeedbackNavigation.cs"/><PackageReference Include="Newtonsoft.Json" Version="13.0.3"/><Compile Include="../../Unity/Assets/QUB3/Core/AccountApi.cs"/></ItemGroup>
+</Project>

@@ -1,0 +1,31 @@
+{
+  "reason": "Reviewed remote/tether changes only; original server/protocol/browser and all unaffected native pins retained",
+  "changes": [
+    {
+      "file": "native/Unity/Assets/QUB3/Core/CombatClock.cs",
+      "old": "98367ab2bfc4ed975a690f10717ff9fdfef64413a950582305fa62331e3526fc",
+      "new": "58d2a3e04d5ca0454b12b4e59557399ff6363f12e7518a0079ac26c6b00f442e"
+    },
+    {
+      "file": "native/Unity/Assets/QUB3/Core/Flight.cs",
+      "old": "8bb0fc02588839258cc746bde2a20a45fea22a3cf778543be98084f05216844c",
+      "new": "c31c417e06a2f5c0c966750119da7af89fc1a4753231a57b1cf6e7932fa2e366"
+    },
+    {
+      "file": "native/Unity/Assets/QUB3/Core/Game.cs",
+      "old": "f4ef33796699730bf697019eead50c4688228fd00f9fef1a2bb5118bff9b7dd7",
+      "new": "b25624e2c97b58a62f9bf928fa66823b0d7e3cd748c1397b35f465ea980af430"
+    },
+    {
+      "file": "native/Unity/Assets/QUB3/Core/RemoteMotionSampler.cs",
+      "old": null,
+      "new": "d8ef9e586b1883e4b198c85b9797f9a0a82c0e840501c0ec9d7fcfdd5ae094c2"
+    },
+    {
+      "file": "native/Unity/Assets/QUB3/Runtime/WorldView.cs",
+      "old": "841cf0034cb01bffd212fa112c8eecec5ee6b4c90debeeb53282123d39420fcf",
+      "new": "b6a4426b96de361e9ef0821bb58edd6a11e2e4d295e2955a464381686e3c22d6"
+    }
+  ],
+  "unchanged_old_entries": 35
+}

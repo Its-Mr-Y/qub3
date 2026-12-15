@@ -1,0 +1,117 @@
+# Runs on every pull request and every push to main. The same checks run locally with:
+#   pnpm check && pnpm test:unit
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: Software WebGL regression (shard ${{ matrix.shard }})
+    # PRs validate the integration tree before merging. Main's delivery workflow
+    # independently repeats the full suite before publishing its exact artifact.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      QUB3_SOFTWARE_WEBGL: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Verify software WebGL 2
+        run: node test-support/check-browser.cjs
+      - name: Verify game shaders before regression
+        env:
+          DEBUG: pw:browser
+        run: node test-support/run.cjs --suite=three-render
+      # Each group (including the real game-shader suite) runs in one shard.
+      - name: Run default regression groups assigned to this shard
+        run: node test-support/run.cjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Preserve regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-evidence-shard-${{ matrix.shard }}
+          path: |
+            .test-runs/run-*/summary.json
+            .test-runs/run-*/results.json
+            .test-runs/run-*/logs/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+
+  check:
+    name: Checks and unit tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 20: what production runs (docs/status.md). 24: the documented development version.
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@v5
+
+      # pnpm's version comes from "packageManager" in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies (lockfile only)
+        run: pnpm install --frozen-lockfile
+
+      # Dependencies are installed above with Node 24, because pnpm 11 itself needs Node 22.13+.
+      # The game and its tests then run on the target version. No cache here: that would run pnpm on Node 20.
+      - name: Switch to Node ${{ matrix.node }}
+        if: matrix.node != 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+
+      - name: Formatting, and build output matches its sources
+        run: node --version && node tools/check.cjs
+
+      - name: Unit tests
+        run: node test-support/run.cjs --unit
+
+      - name: Pre-commit regression tests
+        run: node --test tools/check.test.cjs
+
+      - name: Deployment safety regression tests
+        run: node --test tools/deploy/deploy.test.cjs tools/deploy/release.test.cjs tools/deploy/bundle.test.cjs
+
+      - name: Keep test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-runs-node-${{ matrix.node }}
+          path: |
+            .test-runs/run-*/
+            !.test-runs/run-*/source/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore

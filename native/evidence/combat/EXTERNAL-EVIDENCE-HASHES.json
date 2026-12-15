@@ -1,0 +1,20 @@
+{
+  "location": "/mnt/c/Users/defyd/OneDrive/Desktop/PROJECT QUB3/output/native-combat-20261212",
+  "files": {
+    "unity-build1.log": "94c413a7686caf50d8d1502367a90600d3868671bbec65d4e900f6c71a4c0458",
+    "unity-build2.log": "2f11cbd2331c9febe10f4d9dc21a8163a7b1cfaade91451b7a5cbe5063c197fa",
+    "players2-status.log": "a802fe51c0e18eeaab2db11933812bd087b7db12b39208bf43e33e0c6668006a",
+    "validation-final2.log": "47505b47e4818f718642bf323b2b935a87bff7f3ad353c14dbafc44fb129f871",
+    "core-regress1-status.log": "c9dbb5de19b75620109b3c8565a480a4ab41b3d4cdcf70ea727880a697c5f425",
+    "core-regress2-status.log": "dfe365c23cb538f0f738bdda4515a4dff2914b8edca176e03b11ed45004edb90",
+    "node-regress1-status.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "node-regress2-status.log": "33caeec6df1758f96957794cd59a3ba3b4c71e46a0379bd65d1f145aa9e51c57",
+    "native-protocol2.log": "f0a4645ebe7f6f488a2beaf8d210dd35be6eb1f35024990c99724440258a19af",
+    "unit2.log": "cccb485c93db6b8b6da95a726cbe7681a5d23feb61c00ecff845c51ad9dc7151",
+    "actor-oracle-final2.log": "2f277792d296ece8fb607d8141ced113c719d1369559aeb29084b113b8eb5c3c",
+    "actor-core-final2.log": "3f2c4a2fe2a38253f2f0e8dcc235c1d6b7c97e297ff401e3982842d5e10ff510",
+    "source-amend.log": "ba50b062ea872de9160093e9e130113af4ca78b389ecc7ba37151f49e50297ba",
+    "push-source-status.log": "addc5583d03182c8b76838075ad4b18d783e59515dcb033c491ad24a3acbc311",
+    "extracted-players-status.log": "6e38e7799970a3e6623c876ba290d479e254fa24a9eb47206a208cd2e540e6be"
+  }
+}

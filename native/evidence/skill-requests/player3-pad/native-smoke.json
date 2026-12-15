@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "reason": "same-pilot reconnect / virtual InputSystem gamepad / positive-up axis and default buttons",
+  "unity": "6000.0.62f1",
+  "platform": "LinuxPlayer",
+  "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "graphicsApi": "OpenGLCore",
+  "inputDevice": "virtual InputSystem Gamepad",
+  "padChecks": {
+    "throttle": true,
+    "pitch": true,
+    "liftUp": true,
+    "liftDown": true,
+    "boost": true,
+    "brake": true,
+    "forwardDistance": 306.53872968149705
+  },
+  "maxSpeed": 137.84834950730706,
+  "distance": 570.34999204172823,
+  "elapsedSeconds": 10.318794718,
+  "physicalInputTested": false,
+  "renderingErrors": 0,
+  "cockpitMode": false,
+  "cockpitSoakRequestedSeconds": 0,
+  "cockpitVisible": false,
+  "nativeSignup": false
+}

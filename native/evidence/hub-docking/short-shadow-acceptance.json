@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "initialGeneration": 1,
+  "finalGeneration": 2,
+  "lastAck": 0,
+  "sequence": 2,
+  "pendingInputs": 2,
+  "transportStatus": "Hub · online",
+  "reason": "real-input approach / virtual G docking and takeoff / same-pilot reconnect",
+  "phase": 4,
+  "distanceMeters": 401.18808118182955,
+  "elapsedSeconds": 15.165853460000001,
+  "renderingErrors": 0,
+  "unity": "6000.0.62f1",
+  "platform": "LinuxPlayer",
+  "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "physicalInputTested": false,
+  "dockedSoakSecondsRequested": 0,
+  "maxSettledDockHeightErrorMeters": 0.038381775578650634,
+  "approachInput": "normal native flight commands",
+  "gearInput": "virtual keyboard G"
+}

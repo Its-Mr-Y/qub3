@@ -1,0 +1,1810 @@
+{
+  "format": 1,
+  "source": {
+    "fishvox.js": "2908add361a564b122c06fa2a9599f3941e72702417280a91b7b06582dce979d",
+    "shared.js": "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa",
+    "public/_fishart.js": "774c76b0a2bb1dc82a7c369a33aa764114ab832577859132c9b21c3e88173702"
+  },
+  "models": {
+    "haven_crumbpod": {
+      "voxelCount": 212,
+      "min": [
+        -5.5,
+        -2.5,
+        -5.5
+      ],
+      "max": [
+        5.5,
+        3.5,
+        5.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1278,
+          "triangles": 426,
+          "geometrySha256": "4dfdc34fd61458a48554822f77da86563fe1d02d84db9e31a65eeb370f29c956"
+        },
+        "b": {
+          "vertices": 594,
+          "triangles": 198,
+          "geometrySha256": "9baab1359ad8b81a79596882a1801631658c483988a5b08cb4420d0eb4788951"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "f8b0013e6197fd6071e860a70d11b52c0984695366c95502b35c60fab687b69b"
+        },
+        "e": {
+          "vertices": 96,
+          "triangles": 32,
+          "geometrySha256": "d94dd708fbc656dce898edef6ba19c0e74b34524ae69b9384d7ef62a0c6c7e4b"
+        },
+        "r": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "3f7c0fbb58737fe6f3e35b38632d4b2849cc3782c6e0ea741ea6c442d345218d"
+        }
+      }
+    },
+    "haven_pillowfin": {
+      "voxelCount": 276,
+      "min": [
+        -4.5,
+        -2.5,
+        -7.5
+      ],
+      "max": [
+        4.5,
+        2.5,
+        5.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1506,
+          "triangles": 502,
+          "geometrySha256": "d2d01dc117684f1b5424d2a133e4910b09457d3fac4ee6b9c3c57c0ca774dd0f"
+        },
+        "e": {
+          "vertices": 96,
+          "triangles": 32,
+          "geometrySha256": "aa1a11365c255db24e2155e0744284d33e02ea8b10bfa8147fd631ad4e5572eb"
+        },
+        "b": {
+          "vertices": 498,
+          "triangles": 166,
+          "geometrySha256": "20de1187f129bb44d2c96b8e56c875fcd6ce323e81becef7db81c10640bde610"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "f8b0013e6197fd6071e860a70d11b52c0984695366c95502b35c60fab687b69b"
+        },
+        "r": {
+          "vertices": 36,
+          "triangles": 12,
+          "geometrySha256": "50f4e5a3e30f3fee2096fda65f7a15dd9496bad9f5cfa194fbf47275c4a18064"
+        }
+      }
+    },
+    "haven_buttonwhorl": {
+      "voxelCount": 87,
+      "min": [
+        -4.5,
+        -0.5,
+        -3.5
+      ],
+      "max": [
+        4.5,
+        3.5,
+        3.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 570,
+          "triangles": 190,
+          "geometrySha256": "8a0ba6e7b41631129892534db5c62a3cb35b4e6eac9074849af13e12a662a0c7"
+        },
+        "b": {
+          "vertices": 396,
+          "triangles": 132,
+          "geometrySha256": "cea993497c43ba8e8ee5eef1dcbe2827a8f3698662b706057f4ed030ad84eb2f"
+        },
+        "g": {
+          "vertices": 18,
+          "triangles": 6,
+          "geometrySha256": "908477e5e3c79f70cd78db088c7b5573712d2e90e25c9da88adc7b1223c75a43"
+        },
+        "e": {
+          "vertices": 90,
+          "triangles": 30,
+          "geometrySha256": "f15045b9dbc24e16903a541e83774d976cb454152cc8f0f5d78e56dcbeef8b19"
+        },
+        "p": {
+          "vertices": 30,
+          "triangles": 10,
+          "geometrySha256": "eb401385dcb2edc18a5ad45de54bee7341d149bf3bbca4145ef1134948f4d2ff"
+        }
+      }
+    },
+    "haven_peachskip": {
+      "voxelCount": 383,
+      "min": [
+        -5.5,
+        -3.5,
+        -6.5
+      ],
+      "max": [
+        5.5,
+        4.5,
+        5.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1536,
+          "triangles": 512,
+          "geometrySha256": "6c2ae4c968747a31611d0b97cc4aad48d38ef3fdb4162ce6e300cb24e7b2d4be"
+        },
+        "r": {
+          "vertices": 24,
+          "triangles": 8,
+          "geometrySha256": "3e179af9d916dd284414768d748ba9192d822ae9ef420c92d3774cd38b297fd1"
+        },
+        "b": {
+          "vertices": 984,
+          "triangles": 328,
+          "geometrySha256": "35841dc18ad596cd189ac96d054d93574045c6888301cf44a48874a4cd89d3e3"
+        },
+        "e": {
+          "vertices": 222,
+          "triangles": 74,
+          "geometrySha256": "65fa5a14038e264f17bbe91d9e8f0251d936fbdfa3851857ebe1c6d6c2e4d815"
+        },
+        "p": {
+          "vertices": 90,
+          "triangles": 30,
+          "geometrySha256": "62a6dc0581e5c45a0a9c624201f304df5030a5535beb857a1fce892dad33697f"
+        }
+      }
+    },
+    "haven_lintbell": {
+      "voxelCount": 216,
+      "min": [
+        -4.5,
+        -4.5,
+        -4.5
+      ],
+      "max": [
+        4.5,
+        4.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1956,
+          "triangles": 652,
+          "geometrySha256": "51246a51852b1b9c1bb64fbc05d18751ef03ecc651aed13d9d8236d8e135a5ad"
+        },
+        "r": {
+          "vertices": 12,
+          "triangles": 4,
+          "geometrySha256": "6a932e85e1aea232e6a9aca1086e0b5029c27dc714da4bc12d1158dc92bb0bb8"
+        },
+        "e": {
+          "vertices": 84,
+          "triangles": 28,
+          "geometrySha256": "7f11788a5a1bd82fc7f0aabbf58e6bdd4d16d26afaae3edfea99dc222f18bd84"
+        },
+        "p": {
+          "vertices": 24,
+          "triangles": 8,
+          "geometrySha256": "f35adf381af94ad9dae1c5d5988d892e101851cff268830d2ca6a7a0af9e9244"
+        },
+        "b": {
+          "vertices": 816,
+          "triangles": 272,
+          "geometrySha256": "53da9bc8be63ea9b1a92dd9339673122fabe60cd38969057ce05a1648dbc07f0"
+        }
+      }
+    },
+    "haven_teacrest": {
+      "voxelCount": 400,
+      "min": [
+        -5.5,
+        -1.5,
+        -9.5
+      ],
+      "max": [
+        5.5,
+        7.5,
+        6.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 2142,
+          "triangles": 714,
+          "geometrySha256": "2c4e33ef1c9a876796662ede4ea3f7601abf02476baa09472fec7c5e961ec712"
+        },
+        "e": {
+          "vertices": 96,
+          "triangles": 32,
+          "geometrySha256": "f6760a0c48281add0c90bd06b87fc95f411c1be578402f2a4e0c031ce8eabffb"
+        },
+        "p": {
+          "vertices": 48,
+          "triangles": 16,
+          "geometrySha256": "e2e01e6a1c4d96239b123ce675e494dbca325393f64af8769f7c1743ffb619fc"
+        },
+        "b": {
+          "vertices": 894,
+          "triangles": 298,
+          "geometrySha256": "0b59d581998b63f6eb8ad8e9c816a48a42b6570b2b1ec2dffb758aefc5a717d9"
+        },
+        "r": {
+          "vertices": 48,
+          "triangles": 16,
+          "geometrySha256": "dc21bb60c65ef440b70da1e794d39cc4f709222efcb171c79da590594073875a"
+        }
+      }
+    },
+    "haven_mittenray": {
+      "voxelCount": 333,
+      "min": [
+        -6.5,
+        -3.5,
+        -9.5
+      ],
+      "max": [
+        6.5,
+        4.5,
+        6.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 2004,
+          "triangles": 668,
+          "geometrySha256": "ac8142dce19e2d35c3c4d5c9295fcaa2cbadc60577532b1cfca9f7edf03c249d"
+        },
+        "e": {
+          "vertices": 120,
+          "triangles": 40,
+          "geometrySha256": "439e5b358a81efcc081287410fe5d8d63d19ef185e9dda2a6c8f5601fdde0de8"
+        },
+        "b": {
+          "vertices": 756,
+          "triangles": 252,
+          "geometrySha256": "907581288363121a8470e87b54904221fc0b1d319e518f3e46fd692081392be5"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "86e2b5bc5e537bee2499b396a15b3eb91c8940e777c8fb5f9f8d9b28fd5ddc2f"
+        },
+        "r": {
+          "vertices": 72,
+          "triangles": 24,
+          "geometrySha256": "e5c0a0128597e2200afe231ed431a0db3693a6f722f4c649fa28db84b53886f0"
+        }
+      }
+    },
+    "haven_nubbock": {
+      "voxelCount": 348,
+      "min": [
+        -4.5,
+        -3.5,
+        -5.5
+      ],
+      "max": [
+        4.5,
+        5.5,
+        5.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1656,
+          "triangles": 552,
+          "geometrySha256": "a15fa82d678ad7916bc2ebdbae41bde0cd2aa9d237f8a8261656cfc28de8a8da"
+        },
+        "b": {
+          "vertices": 708,
+          "triangles": 236,
+          "geometrySha256": "3f44a189b9548bfc9b6f0ba710610e78bce5dfef91f955a0006f44d6f10775ce"
+        },
+        "e": {
+          "vertices": 168,
+          "triangles": 56,
+          "geometrySha256": "61582314179b12c3de9c4737c3575094c85e2ee6816c5770c5a435732a5c3724"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "d5367422e7bccdc6ad80302af314d149427c7578a66dd418de6bbcd624444138"
+        },
+        "r": {
+          "vertices": 48,
+          "triangles": 16,
+          "geometrySha256": "3e4a01879822b15503218b655df9d140748a86e50de1e49cca90d4d8df254c10"
+        }
+      }
+    },
+    "haven_lanternloaf": {
+      "voxelCount": 786,
+      "min": [
+        -5.5,
+        -3.5,
+        -8.5
+      ],
+      "max": [
+        5.5,
+        4.5,
+        9.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 3186,
+          "triangles": 1062,
+          "geometrySha256": "ac6f77b27e24da76c63734d8cbfa839e05c75c2b99d39e72493faae24e0869cd"
+        },
+        "b": {
+          "vertices": 288,
+          "triangles": 96,
+          "geometrySha256": "703aa5f302241337bd603e214ef9bd2e2c3f18d1902653db5fd6236118356fbe"
+        },
+        "r": {
+          "vertices": 12,
+          "triangles": 4,
+          "geometrySha256": "c6ae7c0c923ed531a66715da43c133d2528bb5fae4aedeaaf69cf66b91c760a1"
+        },
+        "g": {
+          "vertices": 390,
+          "triangles": 130,
+          "geometrySha256": "0823dfaa2f84554d2bf2586e194b35c296366738791b5dceef15e215a64400b9"
+        },
+        "e": {
+          "vertices": 120,
+          "triangles": 40,
+          "geometrySha256": "c2c2771fe70a04e8a8538abfd06fa7b26fb5d6d63d9b5b47c5deba7eca771f01"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "127628cbb6e7109a2f8024b7b9f9a17c83a5d90e38bc0d5da4be5e3d505efd5a"
+        }
+      }
+    },
+    "haven_apronwing": {
+      "voxelCount": 352,
+      "min": [
+        -8.5,
+        -1.5,
+        -11.5
+      ],
+      "max": [
+        8.5,
+        1.5,
+        8.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "b": {
+          "vertices": 1860,
+          "triangles": 620,
+          "geometrySha256": "98afa034da1a1d9be50cd24decfd70f0a9684bc2ca923cf615fddf67b5a058a0"
+        },
+        "a": {
+          "vertices": 1152,
+          "triangles": 384,
+          "geometrySha256": "e5928a9eb28ae62a677f62e126edfe2cdf036134bd9f51f651b8c35dfed0a87b"
+        },
+        "e": {
+          "vertices": 132,
+          "triangles": 44,
+          "geometrySha256": "f5e6e7a2606ed95c43190bf79c79f86797bad8e72f997f89ff6a7b6cd676757a"
+        },
+        "p": {
+          "vertices": 36,
+          "triangles": 12,
+          "geometrySha256": "55a344560b406ffd3c3772468ad0c850f3389571fededf362482cdbbd6b9ef4a"
+        },
+        "r": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "2601d66c6839e5274da9750442d655daf8b7b28d380b699066fc0c5de8cff0e4"
+        }
+      }
+    },
+    "haven_velvetknuckle": {
+      "voxelCount": 567,
+      "min": [
+        -4.5,
+        -3.5,
+        -9.5
+      ],
+      "max": [
+        4.5,
+        4.5,
+        12.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 2100,
+          "triangles": 700,
+          "geometrySha256": "2989aaa19703bd0251bff4bee2093b5983cf5fcb71d9b1dab28ee6e82bcc1737"
+        },
+        "b": {
+          "vertices": 1236,
+          "triangles": 412,
+          "geometrySha256": "6b6ba82fe8eb2b719661ab3a7046b6c164bad2cdc9ca2870c9f9a8e506660d1a"
+        },
+        "e": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "907cdd5ebe32a878faf4441875bf535e7644a7a3897bfc78987d4abe58d92186"
+        },
+        "r": {
+          "vertices": 36,
+          "triangles": 12,
+          "geometrySha256": "1c2dbce2d36aef034fc24114ed37ed1851eb5c1ea5b67a002adb5c0cf2be8a00"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "8196cf8873fd2db7d64f6fff23fb1db1d74bb23999741b8344787a4e9679fc1e"
+        }
+      }
+    },
+    "haven_porchback": {
+      "voxelCount": 1759,
+      "min": [
+        -8.5,
+        -3.5,
+        -13.5
+      ],
+      "max": [
+        8.5,
+        5.5,
+        13.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "b": {
+          "vertices": 4152,
+          "triangles": 1384,
+          "geometrySha256": "1afcbfd48dbd3d1320c398ec93040668fcd93141a82abbd84294b494b011eae9"
+        },
+        "a": {
+          "vertices": 4644,
+          "triangles": 1548,
+          "geometrySha256": "1eb715f027b390606051e54d84010bbb75e4bae62763ddee32d9ee2c43f1b007"
+        },
+        "g": {
+          "vertices": 180,
+          "triangles": 60,
+          "geometrySha256": "bfef4fa230ba93e8047bba072761779064f0c5e2b5a852c70621a12a1130bbd0"
+        },
+        "r": {
+          "vertices": 24,
+          "triangles": 8,
+          "geometrySha256": "c7f714c3eb05ff86ed5b5ac7b98695eb4ac860dd97a8a1924dcb4fbe54f993cb"
+        },
+        "e": {
+          "vertices": 168,
+          "triangles": 56,
+          "geometrySha256": "60c59de47c5195b7a2558ecd4ec5b09f7547bb8de0d531172cd551fbb34924c1"
+        },
+        "p": {
+          "vertices": 36,
+          "triangles": 12,
+          "geometrySha256": "afc3f5b3773131dd3d59973e869e361986d86bdc13515f7ad6d7e4ec8f222057"
+        },
+        "k": {
+          "vertices": 936,
+          "triangles": 312,
+          "geometrySha256": "fc0aeb46e8e0cd0a6c630ea08d9eb8ffd4aaaacfb2cbb191aea68666df693172"
+        }
+      }
+    },
+    "drift_rivetgill": {
+      "voxelCount": 120,
+      "min": [
+        -2.5,
+        -1.5,
+        -7.5
+      ],
+      "max": [
+        3.5,
+        1.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 708,
+          "triangles": 236,
+          "geometrySha256": "dcf6f723739827382a2dfb619d9da1de925f51e80bd3cddd617942c236d082e5"
+        },
+        "e": {
+          "vertices": 96,
+          "triangles": 32,
+          "geometrySha256": "5b5342895762e2cbdf67a10f912ffe3b4152dc71fe5e548ebfc670c8ea5324f2"
+        },
+        "b": {
+          "vertices": 456,
+          "triangles": 152,
+          "geometrySha256": "2b64d86c6ff8cf6f5f607a1ce0971cb48cacc358a0978cf7889ac47fba03d562"
+        },
+        "p": {
+          "vertices": 48,
+          "triangles": 16,
+          "geometrySha256": "b2f4f4596dc95866ea98fedf2f9377db0f859e6f4326c4ff5623319c38d88079"
+        }
+      }
+    },
+    "drift_crookmantle": {
+      "voxelCount": 264,
+      "min": [
+        -5.5,
+        -8.5,
+        -4.5
+      ],
+      "max": [
+        5.5,
+        5.5,
+        6.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "g": {
+          "vertices": 786,
+          "triangles": 262,
+          "geometrySha256": "f4bf170fba87b95160d781a775e831b7fa03785c4db592c91c2835496c75afb6"
+        },
+        "a": {
+          "vertices": 3216,
+          "triangles": 1072,
+          "geometrySha256": "61e7ab4054a7428502598e2774028c7574a2dd5f8e10590189ea9e8d080a109d"
+        },
+        "k": {
+          "vertices": 300,
+          "triangles": 100,
+          "geometrySha256": "0b4f4b24e966547a661d94ef183062ca3d76460028c1b3c14e9211e19716ff83"
+        },
+        "b": {
+          "vertices": 102,
+          "triangles": 34,
+          "geometrySha256": "5e3c78979e26974f3a866998e92ed16380dbdbe4fbf7fc34e69337935dcc148e"
+        },
+        "e": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "64eb10d6ee91d3c6df340a824aa7287db0497ec62132a20cdf14ba6396cac090"
+        },
+        "p": {
+          "vertices": 24,
+          "triangles": 8,
+          "geometrySha256": "52b57e27b5c380d3318d75722185c9eeb1df4f272d7de17f69fe1103a451c65c"
+        }
+      }
+    },
+    "drift_sootspindle": {
+      "voxelCount": 77,
+      "min": [
+        -3.5,
+        -2.5,
+        -6.5
+      ],
+      "max": [
+        4.5,
+        4.5,
+        6.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 738,
+          "triangles": 246,
+          "geometrySha256": "ab7c25cf5b8f64c8dbf713a29dd99506ea980b44b6124fa5c8d8f074217e0953"
+        },
+        "b": {
+          "vertices": 270,
+          "triangles": 90,
+          "geometrySha256": "fe6e8ba94dd7ee4c84fdae89ee55337fcb884696bf17757747f94aec2f9f1334"
+        },
+        "e": {
+          "vertices": 108,
+          "triangles": 36,
+          "geometrySha256": "819c42f5e5be76c41018855358e9399910c5e959de0ca308f1ff21f7bacfc257"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "dbc6934bc7bfddb46bd2cc6252601ce0180c7848317b53a782e5a066011a8d20"
+        }
+      }
+    },
+    "drift_latchling": {
+      "voxelCount": 184,
+      "min": [
+        -3.5,
+        -3.5,
+        -4.5
+      ],
+      "max": [
+        3.5,
+        2.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1104,
+          "triangles": 368,
+          "geometrySha256": "3d3099f5819a2be5d21f612e48a8e57b6b7e484df896491ce2e30cc359d485ff"
+        },
+        "b": {
+          "vertices": 516,
+          "triangles": 172,
+          "geometrySha256": "c7454554fd2f170917f958dfd343936332dc55a991f8400fff12f41ae36e5b96"
+        },
+        "e": {
+          "vertices": 72,
+          "triangles": 24,
+          "geometrySha256": "1e6997ea3561dfe050b64f7d4a90f2e77f00281b710b5748a378e821dc78dcec"
+        },
+        "p": {
+          "vertices": 48,
+          "triangles": 16,
+          "geometrySha256": "6c6cbf712e48e4641a2c83dd30d3c0ebb415da9f80dcec71e0b3ba98d97613ba"
+        }
+      }
+    },
+    "drift_tarnishsail": {
+      "voxelCount": 143,
+      "min": [
+        -6.5,
+        -0.5,
+        -12.5
+      ],
+      "max": [
+        7.5,
+        2.5,
+        7.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1590,
+          "triangles": 530,
+          "geometrySha256": "058edabd5892b1f0840da546c4daebb283663a2eb083895e95654a165f65d1ce"
+        },
+        "b": {
+          "vertices": 294,
+          "triangles": 98,
+          "geometrySha256": "5ebcfca8fac2496a29fcc8a3dcbe8672eae355ae5a861937f83e5fb0531ff666"
+        },
+        "e": {
+          "vertices": 312,
+          "triangles": 104,
+          "geometrySha256": "ef1c417f28b4f77b6d3fe7c97c3ee9064ebc46904abc2ed43c3852a3d61cc2b7"
+        },
+        "p": {
+          "vertices": 96,
+          "triangles": 32,
+          "geometrySha256": "ba8bb25d7fd0b4b1086410ced59636298e1d3e74dacfcb6aec9f033a44dacc8c"
+        }
+      }
+    },
+    "drift_shimgrazer": {
+      "voxelCount": 345,
+      "min": [
+        -4.5,
+        -3.5,
+        -6.5
+      ],
+      "max": [
+        5.5,
+        3.5,
+        11.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1938,
+          "triangles": 646,
+          "geometrySha256": "e226eae00e9c2f1812c42a958bd17f4b4796315497e1b0db0d656f9a21feb59f"
+        },
+        "b": {
+          "vertices": 600,
+          "triangles": 200,
+          "geometrySha256": "03900b798c13aa52df36e38b3e79ff3bdc1627dcde5e010c1eb8136084cbb447"
+        },
+        "e": {
+          "vertices": 132,
+          "triangles": 44,
+          "geometrySha256": "c9144ccc6deeb2260fc4b0133eb560b3a581bcb0487d08408b85c16cbc3a5f71"
+        },
+        "p": {
+          "vertices": 54,
+          "triangles": 18,
+          "geometrySha256": "e24f63103201b2e0625a432dfbb49fb2010687d4e1d3d8b46743989854e4bd72"
+        }
+      }
+    },
+    "drift_gasketcoil": {
+      "voxelCount": 223,
+      "min": [
+        -6.5,
+        -2.5,
+        -5.5
+      ],
+      "max": [
+        6.5,
+        2.5,
+        7.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1398,
+          "triangles": 466,
+          "geometrySha256": "ac01c6cf18abab3c39ea3b6225bb5b1e9ecb7eaea65f24745dc101ca643b917b"
+        },
+        "b": {
+          "vertices": 966,
+          "triangles": 322,
+          "geometrySha256": "310b0394ebec9c432cdd1b12e6f65f72a582fc65a6245502d65c016a852d459f"
+        },
+        "e": {
+          "vertices": 120,
+          "triangles": 40,
+          "geometrySha256": "c19ff353d52fa6c51637fc63e31f06b6be5d4302538fb011c182d2499cbd9165"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "3340eabacfca314d4efb716bb7433e1ee3087937b0e363e4bede9c6620b27f73"
+        }
+      }
+    },
+    "drift_offsetdrum": {
+      "voxelCount": 558,
+      "min": [
+        -8.5,
+        -4.5,
+        -9.5
+      ],
+      "max": [
+        7.5,
+        4.5,
+        9.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 3120,
+          "triangles": 1040,
+          "geometrySha256": "efb25ad20cd8a8f81b36f693c37ee10330399e3d7e175368ee2f5edd096fa89a"
+        },
+        "b": {
+          "vertices": 522,
+          "triangles": 174,
+          "geometrySha256": "0cdd2c73bf1241c3f1929d3ba900ffd151dba6d158d9731abf154f91789d4a42"
+        },
+        "g": {
+          "vertices": 6,
+          "triangles": 2,
+          "geometrySha256": "343137dbf13a1493c6c1e471f2ec171d90b7b942a2945c84013291079d397c3b"
+        },
+        "e": {
+          "vertices": 174,
+          "triangles": 58,
+          "geometrySha256": "772366b49d4000a7b59c4348d41c6385bf7884d24b74addd3ea4b42b85212bce"
+        },
+        "p": {
+          "vertices": 90,
+          "triangles": 30,
+          "geometrySha256": "e6ef1fb05df34fd2ec736dcafc3c3d1a45faef6263c25b191d299de8773b1b9d"
+        }
+      }
+    },
+    "drift_chimneyfrond": {
+      "voxelCount": 535,
+      "min": [
+        -7.5,
+        -6.5,
+        -2.5
+      ],
+      "max": [
+        7.5,
+        8.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1698,
+          "triangles": 566,
+          "geometrySha256": "d75ce98722316b6ad1ae8eba5972487f75d57b2718f5eca1e12fc982dc0dea0a"
+        },
+        "k": {
+          "vertices": 54,
+          "triangles": 18,
+          "geometrySha256": "1ca7167dda662b3ace578ea2306eb51438e20e2bb41d65d6df7f25e087ef6339"
+        },
+        "b": {
+          "vertices": 2760,
+          "triangles": 920,
+          "geometrySha256": "9c0875ad4489f3ae16fea39beeb129c887fce2e73d9f6a6ca625fec9c10e76a4"
+        },
+        "e": {
+          "vertices": 120,
+          "triangles": 40,
+          "geometrySha256": "ed1661298b8e68e82aba1ef6ff8a90840c6ea064c10bc8f6c4e2d039db63df68"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "60e8ca76a632dc633294934c9aa3b8890f50dab5d872818f995aee10f0f4389d"
+        }
+      }
+    },
+    "drift_mottlefork": {
+      "voxelCount": 396,
+      "min": [
+        -5.5,
+        -3.5,
+        -10.5
+      ],
+      "max": [
+        4.5,
+        2.5,
+        12.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 2010,
+          "triangles": 670,
+          "geometrySha256": "dcb19f0cb93274994346d8b072a6037f6f2b9682c38f4fa1ccdda8f8d9a7b8ea"
+        },
+        "b": {
+          "vertices": 1242,
+          "triangles": 414,
+          "geometrySha256": "c4a0cbb1bb611b2f4f3612e63b2d72c5185212bd47b443610881c9d11f35fd8f"
+        },
+        "e": {
+          "vertices": 132,
+          "triangles": 44,
+          "geometrySha256": "045b666772a6e91093e2446a8685a4de873db7721c76732effe6af674f65fc48"
+        },
+        "p": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "5098b2ee9ec68b4e4169a40f7aa0596236b03b72ad8c70ca61542139022f0ef1"
+        }
+      }
+    },
+    "drift_pleatstalker": {
+      "voxelCount": 373,
+      "min": [
+        -4.5,
+        -3.5,
+        -9.5
+      ],
+      "max": [
+        5.5,
+        4.5,
+        8.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "b": {
+          "vertices": 1308,
+          "triangles": 436,
+          "geometrySha256": "b18bad5a6bc64f20d089bdb6679bcb52f4406100420f92d80c1b58f04b255eb6"
+        },
+        "a": {
+          "vertices": 3744,
+          "triangles": 1248,
+          "geometrySha256": "4ede6f1c0b02e53307fb4ff55d35992d4a89812da11449f641871102bac8f478"
+        },
+        "e": {
+          "vertices": 132,
+          "triangles": 44,
+          "geometrySha256": "03f9076f667252973da9011cd9b1230c008742e20b053f8ab4a738de94db6466"
+        },
+        "p": {
+          "vertices": 48,
+          "triangles": 16,
+          "geometrySha256": "d3d40554bd6c870b17e176d91ef8748469405f29ad8b1b6bb18fd0ebe021dcae"
+        }
+      }
+    },
+    "drift_keelwander": {
+      "voxelCount": 401,
+      "min": [
+        -5.5,
+        -4.5,
+        -13.5
+      ],
+      "max": [
+        5.5,
+        8.5,
+        12.5
+      ],
+      "dir": [
+        1,
+        0.35,
+        0.45
+      ],
+      "groups": {
+        "b": {
+          "vertices": 2178,
+          "triangles": 726,
+          "geometrySha256": "6f62276cad95d631a121bb9ca3269dbf9bfa9229b62f7c71d9ee2d153bdd00a4"
+        },
+        "a": {
+          "vertices": 1506,
+          "triangles": 502,
+          "geometrySha256": "711e797d0e9e833d2d8953ed8935772d2641f02df93d8f528f7ff6edc5812b51"
+        },
+        "k": {
+          "vertices": 468,
+          "triangles": 156,
+          "geometrySha256": "d6f57772d29b035aa46dc77ebe9661cdc63af041f00d6d580b7290a3b325789a"
+        },
+        "g": {
+          "vertices": 294,
+          "triangles": 98,
+          "geometrySha256": "aba008b5407033379b71431b7e6c7feecaeca7087a3f87a119649af7af554628"
+        },
+        "e": {
+          "vertices": 96,
+          "triangles": 32,
+          "geometrySha256": "024d21f97403d50b145acee14b7d529d7f17b144b952aad0564f39da4c54cb14"
+        },
+        "p": {
+          "vertices": 42,
+          "triangles": 14,
+          "geometrySha256": "2b930f1a10b2d064c48651e7ffc4a269ecb9f6220ac6191f82205722625fef8e"
+        }
+      }
+    },
+    "rim_hushkite": {
+      "voxelCount": 137,
+      "min": [
+        -6.5,
+        -1.5,
+        -20.5
+      ],
+      "max": [
+        6.5,
+        3.5,
+        9.5
+      ],
+      "dir": [
+        0.55,
+        1.2,
+        0.8
+      ],
+      "groups": {
+        "g": {
+          "vertices": 276,
+          "triangles": 92,
+          "geometrySha256": "eb38d2c3220723d1f8947df6601108bfd5d05c212a4cc1410f72a9fb979f5d07"
+        },
+        "a": {
+          "vertices": 1848,
+          "triangles": 616,
+          "geometrySha256": "a85db462eb14285a87dd340c326778385c0c9939db0906daca4d795714feef0e"
+        },
+        "b": {
+          "vertices": 180,
+          "triangles": 60,
+          "geometrySha256": "ddb4ba1feac764d19ccf079dff98b730253e83194c003d6fc4f441534e0d79c1"
+        },
+        "w": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "bd0d14e9547733b47e5662ab04f29189406058a196f0b4207497df6dcd09c833"
+        }
+      }
+    },
+    "rim_rednotch": {
+      "voxelCount": 66,
+      "min": [
+        -4.5,
+        -1.5,
+        -3.5
+      ],
+      "max": [
+        4.5,
+        1.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 762,
+          "triangles": 254,
+          "geometrySha256": "1b966d725717112fdedf330897ffe27f6e1af885246e99249808c90da5c81370"
+        },
+        "g": {
+          "vertices": 336,
+          "triangles": 112,
+          "geometrySha256": "74b59878d057dc1ed5d5ec8a46f83179a3332b77c7cb469e5944e761fb452aed"
+        },
+        "w": {
+          "vertices": 18,
+          "triangles": 6,
+          "geometrySha256": "626b1423f4812f9bafb2cf27bd4cee6c42b4d26561d05173ee2ecbde7edbf666"
+        }
+      }
+    },
+    "rim_veilcomb": {
+      "voxelCount": 118,
+      "min": [
+        -4.5,
+        -0.5,
+        -5.5
+      ],
+      "max": [
+        4.5,
+        2.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1788,
+          "triangles": 596,
+          "geometrySha256": "3d5e804f36c240025c58415197b1ef7da321050f98ac928287828ebe6845951b"
+        },
+        "g": {
+          "vertices": 120,
+          "triangles": 40,
+          "geometrySha256": "731014de274d35d43e877d8b5f5c44c31fa7d7371c565a904cf0c02f8e70c45b"
+        },
+        "w": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "561816db09eca65c039db3e6bb6cbc021e9ed9107b65ddbc0357d6d21d73cc2c"
+        }
+      }
+    },
+    "rim_siltprism": {
+      "voxelCount": 472,
+      "min": [
+        -5.5,
+        -6.5,
+        -4.5
+      ],
+      "max": [
+        5.5,
+        5.5,
+        5.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "g": {
+          "vertices": 606,
+          "triangles": 202,
+          "geometrySha256": "cca0e4f7b9cdd0eb654a608b44e6320b84cd157eb6440ebec7d399f119486836"
+        },
+        "a": {
+          "vertices": 2556,
+          "triangles": 852,
+          "geometrySha256": "25803f5ac1f7c2ebbfb71dbbdfafc8a01d5fa3dd03fd11c465e36f130c1b8ef5"
+        },
+        "w": {
+          "vertices": 90,
+          "triangles": 30,
+          "geometrySha256": "61c866f810704df41a4bd85a6354843dfe538d47fcdfba7ff809704e4b4d9f0d"
+        }
+      }
+    },
+    "rim_palesocket": {
+      "voxelCount": 226,
+      "min": [
+        -6.5,
+        -2.5,
+        -4.5
+      ],
+      "max": [
+        6.5,
+        2.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        1.3,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 2082,
+          "triangles": 694,
+          "geometrySha256": "5eceb8dcb3d7d1c112fed7fa62b010e02e63619d5e05f9ffcec8be3461eaf86d"
+        },
+        "g": {
+          "vertices": 696,
+          "triangles": 232,
+          "geometrySha256": "c0b2b3602bed79dc25fc85bd07b325f70fe66f9656cab47e6c54bb6fc3ca56d9"
+        },
+        "b": {
+          "vertices": 228,
+          "triangles": 76,
+          "geometrySha256": "db4b745739d7485eea7b509257821060c5fb2a187a5faff63998e615a9f103d7"
+        },
+        "w": {
+          "vertices": 30,
+          "triangles": 10,
+          "geometrySha256": "a89aed645c18abf66a79a4735356a273110403bb053b7050c7704a269c49dafc"
+        }
+      }
+    },
+    "rim_foldmorrow": {
+      "voxelCount": 183,
+      "min": [
+        -5.5,
+        -2.5,
+        -8.5
+      ],
+      "max": [
+        5.5,
+        1.5,
+        7.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 2202,
+          "triangles": 734,
+          "geometrySha256": "25f6a88b94f6178fdc1c7393717c7c1c5cf0af6d4def4a1fa12e3df16e6a739b"
+        },
+        "g": {
+          "vertices": 630,
+          "triangles": 210,
+          "geometrySha256": "9e1c3bc480248a9f8cd2d9a550436e61b882fe35d2df76db60b9487ef86e9665"
+        },
+        "w": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "856324a2a30aaeff566e2935ac0c449ab43d09b58b635269708edefab9e9caef"
+        }
+      }
+    },
+    "rim_needlechoir": {
+      "voxelCount": 157,
+      "min": [
+        -6.5,
+        -5.5,
+        -7.5
+      ],
+      "max": [
+        8.5,
+        7.5,
+        9.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1428,
+          "triangles": 476,
+          "geometrySha256": "d9a24e3d77d1192d42b89f63b2809ced4c687a14c9a4b1090ef63600efa0ff3f"
+        },
+        "g": {
+          "vertices": 180,
+          "triangles": 60,
+          "geometrySha256": "5ba9693bfe4f24098f5f8635d12d0d99bb5b98a27b880aa082809f9bf8c2227c"
+        },
+        "w": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "01960b64eee0343c3be5f4a885be793bd0d6574142bfcc5c3fd665e09b8b19bc"
+        }
+      }
+    },
+    "rim_umberscreen": {
+      "voxelCount": 113,
+      "min": [
+        -7.5,
+        -5.5,
+        -1.5
+      ],
+      "max": [
+        7.5,
+        7.5,
+        2.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "g": {
+          "vertices": 282,
+          "triangles": 94,
+          "geometrySha256": "c2fb7a5810f0bdcdd7e20217e34b742906663b5d476b8aa5528a0569757fa245"
+        },
+        "a": {
+          "vertices": 2046,
+          "triangles": 682,
+          "geometrySha256": "5147b4509887e79e3218ab6c0fab042a22988331035154e786dcb86ad6f06bee"
+        },
+        "w": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "b7b887e919567d021e2a0a05d7aaf2841397711768c6848ab8081d3a78d2e5d3"
+        }
+      }
+    },
+    "rim_hollowbead": {
+      "voxelCount": 406,
+      "min": [
+        -3.5,
+        -2.5,
+        -10.5
+      ],
+      "max": [
+        3.5,
+        2.5,
+        10.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 3000,
+          "triangles": 1000,
+          "geometrySha256": "40484c868f6b38008cc95e0445faac890c8769222e523a450910945c6cda0c3a"
+        },
+        "g": {
+          "vertices": 96,
+          "triangles": 32,
+          "geometrySha256": "2712b852994489c4e75c8ad4a46ae03e9aec77898d317d907442e68fb836fab3"
+        },
+        "b": {
+          "vertices": 48,
+          "triangles": 16,
+          "geometrySha256": "4f97bf70a988c4744d25155c2223d241061f44a4ec9603af133504c72fd2b2ce"
+        },
+        "w": {
+          "vertices": 24,
+          "triangles": 8,
+          "geometrySha256": "fe4c4e41b56e35baaeb591f4aeedca85a1fcb0d201bd9a07afaa6f7e967d0f68"
+        }
+      }
+    },
+    "rim_stillcairn": {
+      "voxelCount": 1152,
+      "min": [
+        -4.5,
+        -4.5,
+        -4.5
+      ],
+      "max": [
+        7.5,
+        13.5,
+        5.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "g": {
+          "vertices": 2244,
+          "triangles": 748,
+          "geometrySha256": "be74125156236567e69ce06bc19eb9b8cf454986ac66d341ce938a25fb428abd"
+        },
+        "a": {
+          "vertices": 2448,
+          "triangles": 816,
+          "geometrySha256": "5a83a7b96205c615fb58f31f35b4d27665b78605e6e90766ea77accca47bf1cf"
+        },
+        "w": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "b6edb4b69b057636cfef1c764c8a9d9d8a74f83688f1f33b5d228990126153cf"
+        }
+      }
+    },
+    "rim_vesperglass": {
+      "voxelCount": 566,
+      "min": [
+        -6.5,
+        -8.5,
+        -4.5
+      ],
+      "max": [
+        6.5,
+        7.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "g": {
+          "vertices": 2940,
+          "triangles": 980,
+          "geometrySha256": "5c37031f3b8078d6395a65234e6a9802cdea704ced60984549f059ebb35bea56"
+        },
+        "t": {
+          "vertices": 1470,
+          "triangles": 490,
+          "geometrySha256": "48950863c98e5694cb6a811a95f2cd12c603cd031eddd74f3f5d7fe3c2bb9d89"
+        },
+        "a": {
+          "vertices": 1248,
+          "triangles": 416,
+          "geometrySha256": "1e272fa84a7e5892b1d467d9724d52e04bfdf7a8b92ac7fd278605887e888ff0"
+        },
+        "w": {
+          "vertices": 144,
+          "triangles": 48,
+          "geometrySha256": "d51451ccce26af466488ef6dbac63c29c05d68d28845615d6c3abc5da06dcc6a"
+        }
+      }
+    },
+    "rim_farwake": {
+      "voxelCount": 1249,
+      "min": [
+        -5.5,
+        -8.5,
+        -13.5
+      ],
+      "max": [
+        5.5,
+        7.5,
+        13.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 7968,
+          "triangles": 2656,
+          "geometrySha256": "26e22cfcaedb1fcbdcfe71648b04d4b0dfc67b8cf2d12bbd7c92cbdef3af984b"
+        },
+        "x": {
+          "vertices": 1776,
+          "triangles": 592,
+          "geometrySha256": "39222f4ef7902d8cb5a0bfa5e2c5af6f3f862e563c6eb21f6fcb1c0b3d2e0578"
+        },
+        "g": {
+          "vertices": 432,
+          "triangles": 144,
+          "geometrySha256": "044b34663727aac3daf12b95b1502bb53a7fd56b84a4c40e85b36fa6750625d3"
+        },
+        "w": {
+          "vertices": 60,
+          "triangles": 20,
+          "geometrySha256": "9ba108c4562ef0a4b011717e8d8645046e53ca05ab75e726b8bb34e8fc7a38ea"
+        }
+      }
+    },
+    "junk_cargo_tab": {
+      "voxelCount": 55,
+      "min": [
+        -3.5,
+        -0.5,
+        -3.5
+      ],
+      "max": [
+        3.5,
+        1.5,
+        3.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 666,
+          "triangles": 222,
+          "geometrySha256": "dbc8f7dfee32a03dc0f8b6eb6cf337645b7d65ac8bde6af66b378aeba32a1197"
+        },
+        "k": {
+          "vertices": 126,
+          "triangles": 42,
+          "geometrySha256": "df92385883cc9af32f1ff46ed5fa277f8121d9b371a66db6f0a2a8ba432da819"
+        }
+      }
+    },
+    "junk_bent_clip": {
+      "voxelCount": 17,
+      "min": [
+        -2.5,
+        -0.5,
+        -3.5
+      ],
+      "max": [
+        2.5,
+        2.5,
+        3.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 348,
+          "triangles": 116,
+          "geometrySha256": "6878f3067cf5d3c2b55dd10b9b8cc5443aa6fc2ab3035e54a9e6d7e31b075158"
+        },
+        "b": {
+          "vertices": 72,
+          "triangles": 24,
+          "geometrySha256": "08317f35bc3ccc0c14c1132c0b956202e7edbef02e0c818f1ff00337f673a46a"
+        }
+      }
+    },
+    "junk_packing_block": {
+      "voxelCount": 340,
+      "min": [
+        -3.5,
+        -3.5,
+        -3.5
+      ],
+      "max": [
+        3.5,
+        3.5,
+        3.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1764,
+          "triangles": 588,
+          "geometrySha256": "2eed0936a98c98057fd5031e147fca2324029d11562f0297eacdb00a9c854f4f"
+        },
+        "b": {
+          "vertices": 72,
+          "triangles": 24,
+          "geometrySha256": "474b5e302e4f870c47c69124fdf2bafd1267f401b184b10a5f0b21a7c8d262d2"
+        }
+      }
+    },
+    "junk_blind_gauge": {
+      "voxelCount": 177,
+      "min": [
+        -3.5,
+        -1.5,
+        -3.5
+      ],
+      "max": [
+        3.5,
+        3.5,
+        3.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 942,
+          "triangles": 314,
+          "geometrySha256": "54c6ca4a454b0f81b132d03526f5d90a4e0640aa7817aa79434be8a4506fd37d"
+        },
+        "k": {
+          "vertices": 240,
+          "triangles": 80,
+          "geometrySha256": "1ac90e4c89220c862c5513e60d0d86676a066968731337fa3b730593a698cc0c"
+        },
+        "b": {
+          "vertices": 102,
+          "triangles": 34,
+          "geometrySha256": "77cfec0cdd0c21398d1af56f653e1e5439ebd2b989eefc235dda9bf5acbe29fd"
+        }
+      }
+    },
+    "junk_frayed_sleeve": {
+      "voxelCount": 182,
+      "min": [
+        -3.5,
+        -3.5,
+        -4.5
+      ],
+      "max": [
+        3.5,
+        3.5,
+        7.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 2280,
+          "triangles": 760,
+          "geometrySha256": "9bd19a49e0ee780798ead09b22985f45426d27712766cb6ff79ccbce1610bdc2"
+        },
+        "b": {
+          "vertices": 360,
+          "triangles": 120,
+          "geometrySha256": "94bb5ababc67145f58922c1ea229f8c9233ca2b8f02f0e2cf02fe7ee6a1474cb"
+        }
+      }
+    },
+    "junk_loose_spacer": {
+      "voxelCount": 130,
+      "min": [
+        -4.5,
+        -0.5,
+        -4.5
+      ],
+      "max": [
+        4.5,
+        1.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "b": {
+          "vertices": 240,
+          "triangles": 80,
+          "geometrySha256": "ffc1880babd36c0c33c8a64264ffa0eb07d3030815675149d4ec06859b616c78"
+        },
+        "a": {
+          "vertices": 1164,
+          "triangles": 388,
+          "geometrySha256": "816789dd179cd2ec0c45eb53bb1aaab2c79980953d21d3b3565f6099b284d3c8"
+        }
+      }
+    },
+    "junk_blank_marker": {
+      "voxelCount": 66,
+      "min": [
+        -3.5,
+        -0.5,
+        -4.5
+      ],
+      "max": [
+        3.5,
+        1.5,
+        4.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "g": {
+          "vertices": 48,
+          "triangles": 16,
+          "geometrySha256": "5041af4e6382bf7752c47718b166f78489b851cc79d3872c86b18b1a9320e0ad"
+        },
+        "a": {
+          "vertices": 882,
+          "triangles": 294,
+          "geometrySha256": "5a4981049c14a76e36724d7241a2a6641c60567f9fbecfb1d05b8799453df1f6"
+        },
+        "b": {
+          "vertices": 66,
+          "triangles": 22,
+          "geometrySha256": "a6741bfb451633a8f1f5695ed0ca5233a2687bb8a135eccfde53ed0bc0a2641f"
+        }
+      }
+    },
+    "junk_split_shroud": {
+      "voxelCount": 110,
+      "min": [
+        -5.5,
+        -1.5,
+        -5.5
+      ],
+      "max": [
+        5.5,
+        1.5,
+        5.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 1104,
+          "triangles": 368,
+          "geometrySha256": "c2d235bd17698bc44ed2b2f0fa64a5d553144360f377ba90739d8cdc515e1cc9"
+        },
+        "b": {
+          "vertices": 1164,
+          "triangles": 388,
+          "geometrySha256": "7f11b15d242631b2249b1b6906314047bd39b6aee30025f26313c355b1b61a27"
+        }
+      }
+    },
+    "junk_empty_mount": {
+      "voxelCount": 70,
+      "min": [
+        -3.5,
+        -0.5,
+        -3.5
+      ],
+      "max": [
+        3.5,
+        3.5,
+        3.5
+      ],
+      "dir": [
+        0.85,
+        0.5,
+        1
+      ],
+      "groups": {
+        "a": {
+          "vertices": 678,
+          "triangles": 226,
+          "geometrySha256": "8eee9f8be76cc495db00b2af7dc53a6f193c096b6e57c0210d293f3ccccbbced"
+        },
+        "b": {
+          "vertices": 312,
+          "triangles": 104,
+          "geometrySha256": "4ac885258873f88f3ebe8300e3ac9159e96ff2656fcb5dce9344c9c076ee82ba"
+        },
+        "k": {
+          "vertices": 120,
+          "triangles": 40,
+          "geometrySha256": "2203d85429d1be8eef518f6ac5d4241d82f89bc98efe0a79f45cffad0d84fbd2"
+        },
+        "g": {
+          "vertices": 6,
+          "triangles": 2,
+          "geometrySha256": "34e3de28b6b643849952cc54c598affee6fb7780a2192cad7a057e6dedd76d1e"
+        }
+      }
+    }
+  }
+}

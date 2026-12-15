@@ -1,0 +1,99 @@
+{
+  "warning": "Only actual Unity player captures are performance evidence. Software sample-to-LateUpdate is not input-to-photon latency.",
+  "frames": 3509,
+  "metadata": [
+    "# Unity 6000.0.62f1; Linux 6.18 Ubuntu 24.04 64bit; CPU=13th Gen Intel(R) Core(TM) i9-13900F; GPU=llvmpipe (LLVM 20.1.2, 256 bits)",
+    "# login_completed_s=3.81770645956916",
+    "# world_ready_s=4.45107113256916",
+    "# world_ready_s=45.3788530645692",
+    "# world_ready_s=53.1919151275692"
+  ],
+  "metrics": {
+    "elapsed_s": {
+      "samples": 3509,
+      "min": 3.448965,
+      "p50": 37.677813,
+      "p95": 52.122585,
+      "p99": 54.684337,
+      "max": 56.04339
+    },
+    "frame_ms": {
+      "samples": 3509,
+      "min": 1.8333,
+      "p50": 16.5281,
+      "p95": 27.8333,
+      "p99": 38.0721,
+      "max": 3113.552
+    },
+    "cpu_frame_ms": {
+      "samples": 3505,
+      "min": 1.8329,
+      "p50": 16.5243,
+      "p95": 27.7333,
+      "p99": 37.8969,
+      "max": 1583.6066
+    },
+    "gpu_frame_ms": {
+      "available": false
+    },
+    "unity_allocated_bytes": {
+      "samples": 3509,
+      "min": 70944064,
+      "p50": 100230156,
+      "p95": 114282890,
+      "p99": 128457713,
+      "max": 131041211
+    },
+    "process_working_set_bytes": {
+      "samples": 3509,
+      "min": 372572160,
+      "p50": 745955328,
+      "p95": 1046040576,
+      "p99": 1055809536,
+      "max": 1055973376
+    },
+    "received_bytes": {
+      "samples": 3509,
+      "min": 0,
+      "p50": 1186160,
+      "p95": 8487640,
+      "p99": 15627469,
+      "max": 15657173
+    },
+    "sent_bytes": {
+      "samples": 3509,
+      "min": 0,
+      "p50": 247454,
+      "p95": 302707,
+      "p99": 308161,
+      "max": 312816
+    },
+    "correction_m": {
+      "samples": 3509,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0
+    },
+    "sample_to_lateupdate_ms": {
+      "samples": 147,
+      "min": 0.5468,
+      "p50": 5.7226,
+      "p95": 14.1268,
+      "p99": 21.8963,
+      "max": 117.634
+    },
+    "main_thread_ms": {
+      "samples": 3508,
+      "min": 1.8318,
+      "p50": 16.5258,
+      "p95": 27.8147,
+      "p99": 37.8955,
+      "max": 1583.6043
+    },
+    "render_thread_ms": {
+      "available": false
+    }
+  }
+}

@@ -1,0 +1,7 @@
+Unity 6000.0.62f1 Linux Mono development/profile player
+Source code a97896d15f92f088281cf5501fb7b6e045127f76
+PASS source landing gear transforms: 448 cases
+PASS original browser vs native voxel geometry: 16 hulls
+Native preview built: /mnt/c/Users/defyd/.codex/worktrees/qub3-native-unity/qub3/native/Unity/Builds/Linux/QUB3-Native
+Shader compiler errors: 0
+Windows module not installed. No console build or certification.

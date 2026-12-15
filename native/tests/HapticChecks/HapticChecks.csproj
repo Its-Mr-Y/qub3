@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><UseSharedCompilation>false</UseSharedCompilation></PropertyGroup>
+  <ItemGroup><Compile Include="Program.cs" /><Compile Include="../../Unity/Assets/QUB3/Core/SourceHaptics.cs" /><Compile Include="../../Unity/Assets/QUB3/Core/DeathPresentation.cs" /><Compile Include="../../Unity/Assets/QUB3/Runtime/NativeSettings.cs" /></ItemGroup>
+</Project>

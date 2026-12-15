@@ -1,0 +1,49 @@
+{
+  "pass": true,
+  "compileOnly": true,
+  "expectedUnity": "6000.0.62f1 (f99f05b3e950)",
+  "language": "C# 9.0",
+  "runtimeProfile": ".NET Standard 2.1",
+  "startedUtc": "2026-12-12T11:32:11.226Z",
+  "finishedUtc": "2026-12-12T11:32:26.754Z",
+  "effectiveSourceFingerprint": "45e47d49b4bf21d3a7371c313d0848a729f0e750f5df233136cee400afe8d5fa",
+  "inputsUnchanged": true,
+  "changedSources": [],
+  "changedOverlaySources": [],
+  "changedReferences": [],
+  "changedSnapshotSources": [],
+  "windows": {
+    "supported": false,
+    "playerBuilt": false,
+    "reason": "Windows Build Support is not installed. Windows player/runtime validation is unsupported; not passed."
+  },
+  "compilations": [
+    {
+      "name": "linux-player-profile",
+      "pass": true,
+      "exitCode": 0,
+      "sourceCount": 74,
+      "referenceCount": 172,
+      "assemblySha256": "93081724f26b6b111993ae9e15fc89afcab116a42f59519861853190f954d691",
+      "errors": []
+    },
+    {
+      "name": "editor-context-runtime",
+      "pass": true,
+      "exitCode": 0,
+      "sourceCount": 74,
+      "referenceCount": 218,
+      "assemblySha256": "cc0f95dc740c0925107532966b51479e020bc7f2301feef42f2287ca4296d9f6",
+      "errors": []
+    },
+    {
+      "name": "editor-tools",
+      "pass": true,
+      "exitCode": 0,
+      "sourceCount": 21,
+      "referenceCount": 254,
+      "assemblySha256": "06cffb2b04cad17d4197763fb67cb34c95c21b8f0db2f788c76c1125abfd4523",
+      "errors": []
+    }
+  ]
+}

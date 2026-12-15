@@ -1,0 +1,16 @@
+{
+  "passed": false,
+  "reason": "timed out in phase 0",
+  "phase": 0,
+  "distanceMeters": 407.16645789517122,
+  "elapsedSeconds": 65.003946349,
+  "renderingErrors": 0,
+  "unity": "6000.0.62f1",
+  "platform": "LinuxPlayer",
+  "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "physicalInputTested": false,
+  "dockedSoakSecondsRequested": 0,
+  "maxSettledDockHeightErrorMeters": 0.0,
+  "approachInput": "normal native flight commands",
+  "gearInput": "virtual keyboard G"
+}

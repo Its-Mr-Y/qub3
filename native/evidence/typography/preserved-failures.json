@@ -1,0 +1,7 @@
+{
+  "displayUnavailable": "FROZEN 361 files\nTraceback (most recent call last):\n  File \"/mnt/c/Users/defyd/OneDrive/Desktop/PROJECT QUB3/output/native-typography-20261212/run-isolated-player.py\", line 15, in <module>\n    d=x.XOpenDisplay(b':96');assert d,'Dedicated Xvfb not available'\n                                    ^\nAssertionError: Dedicated Xvfb not available\n",
+  "build2CaptureLabelRace": "account-Signup.png recorded Recovery due deferred CaptureScreenshot; fixed synchronous post-EndOfFrame capture in build3",
+  "build2Soak": "deliberately stopped ~15s after start to rebuild corrected test helpers; NOT a five-minute acceptance run",
+  "build1BuildDiagnostic": "Unity reported Build Finished Result:Success and required shader checks passed, but build-pipeline trace JSON parser emitted AggregateException for fractional dur; build2/build3 normal success",
+  "archiveFirstAttempt": "foreground packaging tool timed out at30s; incomplete tar retained as interrupted-package*.partial.tar.gz, final archive rebuilt independently and all197 extracted files verified"
+}

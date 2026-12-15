@@ -1,0 +1,46 @@
+{
+  "files": 471,
+  "unchangedApartFromApprovedWhitespace": true,
+  "changed": [
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/drift-sky.jpg.meta",
+      "approvedWhitespace": true
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/haven-sky.jpg.meta",
+      "approvedWhitespace": true
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/hub-sky.jpg.meta",
+      "approvedWhitespace": true
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/rim-sky.jpg.meta",
+      "approvedWhitespace": true
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/stars.png.meta",
+      "approvedWhitespace": true
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-1-starless-d0aab598.jpg.meta",
+      "approvedWhitespace": true
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-3-unsmooth-315aa31f.jpg.meta",
+      "approvedWhitespace": true
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-4-b9d05f58.jpg.meta",
+      "approvedWhitespace": true
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-5-starless-5722bc71.jpg.meta",
+      "approvedWhitespace": true
+    },
+    {
+      "file": "native/Unity/ProjectSettings/ProjectSettings.asset",
+      "approvedWhitespace": true
+    }
+  ]
+}

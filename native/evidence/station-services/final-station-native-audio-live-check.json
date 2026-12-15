@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "reason": "Actual Game.LiveContext flight/dock/takeoff music passed",
+  "elapsedSeconds": 28.310027932999997,
+  "syntheticContextOverride": false,
+  "server": "disposable loopback fixture",
+  "gesture": "explicit development virtual music gesture",
+  "audioSettingsTemporarilyScoped": true,
+  "physicalSpeakersMeasured": false,
+  "checks": [
+    {
+      "check": "real server-confirmed dock selects looping Docked and disables Next",
+      "generation": 1,
+      "flightPositionBeforeDock": 9.9839906692504883,
+      "dockedMusicTime": 0.0,
+      "nonzeroMusicSamples": 948270
+    },
+    {
+      "check": "real takeoff restores interrupted flight playlist and seek",
+      "savedSeconds": 9.9839906692504883,
+      "resumedSeconds": 10.005329132080078,
+      "confirmedDock": false,
+      "source": "/music/enigma.wav"
+    }
+  ]
+}

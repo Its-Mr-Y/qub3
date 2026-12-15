@@ -1,0 +1,924 @@
+{
+  "source": "public/_partB.js CTLMAP/controlsHUD; public/_partC.js ACTIONS/keyName/padActionName/controlHeld/padHeld",
+  "scenarios": [
+    {
+      "id": "hub-key",
+      "sector": "hub",
+      "keys": [
+        "KeyW",
+        "Mouse0",
+        "ShiftLeft"
+      ],
+      "visible": true,
+      "rows": [
+        {
+          "label": "Throttle",
+          "buttons": [
+            {
+              "action": "thrUp",
+              "full": "W",
+              "short": "W",
+              "held": true
+            },
+            {
+              "action": "thrDown",
+              "full": "S",
+              "short": "S",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Boost",
+          "buttons": [
+            {
+              "action": "boost",
+              "full": "Left Shift",
+              "short": "Shift",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Fire",
+          "buttons": [
+            {
+              "action": "fire1",
+              "full": "Left mouse",
+              "short": "LMB",
+              "held": true
+            },
+            {
+              "action": "fire2",
+              "full": "Right mouse",
+              "short": "RMB",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Air brake",
+          "buttons": [
+            {
+              "action": "brake",
+              "full": "X",
+              "short": "X",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Tool",
+          "buttons": [
+            {
+              "action": "mode",
+              "full": "T",
+              "short": "T",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "buttons": [
+            {
+              "action": "pov",
+              "full": "V",
+              "short": "V",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Engines",
+          "buttons": [
+            {
+              "action": "engine",
+              "full": "Y",
+              "short": "Y",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Landing gear",
+          "buttons": [
+            {
+              "action": "gear",
+              "full": "N",
+              "short": "N",
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arena-key",
+      "sector": null,
+      "keys": [
+        "KeyX",
+        "KeyF"
+      ],
+      "visible": true,
+      "rows": [
+        {
+          "label": "Throttle",
+          "buttons": [
+            {
+              "action": "thrUp",
+              "full": "W",
+              "short": "W",
+              "held": false
+            },
+            {
+              "action": "thrDown",
+              "full": "S",
+              "short": "S",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Boost",
+          "buttons": [
+            {
+              "action": "boost",
+              "full": "Left Shift",
+              "short": "Shift",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Fire",
+          "buttons": [
+            {
+              "action": "fire1",
+              "full": "Left mouse",
+              "short": "LMB",
+              "held": false
+            },
+            {
+              "action": "fire2",
+              "full": "Right mouse",
+              "short": "RMB",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Flares",
+          "buttons": [
+            {
+              "action": "flare",
+              "full": "F",
+              "short": "F",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Repair",
+          "buttons": [
+            {
+              "action": "repair",
+              "full": "R",
+              "short": "R",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Air brake",
+          "buttons": [
+            {
+              "action": "brake",
+              "full": "X",
+              "short": "X",
+              "held": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "haven-pad",
+      "sector": "haven",
+      "pad": true,
+      "padButtons": [
+        7,
+        8,
+        12
+      ],
+      "lx": -0.4,
+      "ly": -0.6,
+      "rx": 0.5,
+      "visible": true,
+      "rows": [
+        {
+          "label": "Steer",
+          "buttons": [
+            {
+              "action": "steer",
+              "full": "Right stick",
+              "short": "RS",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Throttle",
+          "buttons": [
+            {
+              "action": "thrUp",
+              "full": "Left stick ↑",
+              "short": "LS ↑",
+              "held": true
+            },
+            {
+              "action": "thrDown",
+              "full": "Left stick ↓",
+              "short": "LS ↓",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Boost",
+          "buttons": [
+            {
+              "action": "boost",
+              "full": "Left stick press",
+              "short": "L3",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Strafe",
+          "buttons": [
+            {
+              "action": "strafeL",
+              "full": "Left stick ←",
+              "short": "LS ←",
+              "held": true
+            },
+            {
+              "action": "strafeR",
+              "full": "Left stick →",
+              "short": "LS →",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Roll",
+          "buttons": [
+            {
+              "action": "rollL",
+              "full": "LB",
+              "short": "LB",
+              "held": false
+            },
+            {
+              "action": "rollR",
+              "full": "RB",
+              "short": "RB",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Up/down",
+          "buttons": [
+            {
+              "action": "up",
+              "full": "A",
+              "short": "A",
+              "held": false
+            },
+            {
+              "action": "down",
+              "full": "B",
+              "short": "B",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Fire",
+          "buttons": [
+            {
+              "action": "fire1",
+              "full": "RT",
+              "short": "RT",
+              "held": true
+            },
+            {
+              "action": "fire2",
+              "full": "LT",
+              "short": "LT",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Air brake",
+          "buttons": [
+            {
+              "action": "brake",
+              "full": "X",
+              "short": "X",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Tool",
+          "buttons": [
+            {
+              "action": "mode",
+              "full": "D-pad right",
+              "short": "D→",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "buttons": [
+            {
+              "action": "pov",
+              "full": "Right stick press",
+              "short": "R3",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Engines",
+          "buttons": [
+            {
+              "action": "engine",
+              "full": "View + D-pad up",
+              "short": "View+D↑",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Landing gear",
+          "buttons": [
+            {
+              "action": "gear",
+              "full": "View + D-pad down",
+              "short": "View+D↓",
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arena-pad",
+      "sector": null,
+      "pad": true,
+      "padButtons": [
+        4,
+        10
+      ],
+      "lx": 0.8,
+      "ly": 0.3,
+      "ry": -0.5,
+      "visible": true,
+      "rows": [
+        {
+          "label": "Steer",
+          "buttons": [
+            {
+              "action": "steer",
+              "full": "Right stick",
+              "short": "RS",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Throttle",
+          "buttons": [
+            {
+              "action": "thrUp",
+              "full": "Left stick ↑",
+              "short": "LS ↑",
+              "held": false
+            },
+            {
+              "action": "thrDown",
+              "full": "Left stick ↓",
+              "short": "LS ↓",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Boost",
+          "buttons": [
+            {
+              "action": "boost",
+              "full": "Left stick press",
+              "short": "L3",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Strafe",
+          "buttons": [
+            {
+              "action": "strafeL",
+              "full": "Left stick ←",
+              "short": "LS ←",
+              "held": false
+            },
+            {
+              "action": "strafeR",
+              "full": "Left stick →",
+              "short": "LS →",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Roll",
+          "buttons": [
+            {
+              "action": "rollL",
+              "full": "LB",
+              "short": "LB",
+              "held": true
+            },
+            {
+              "action": "rollR",
+              "full": "RB",
+              "short": "RB",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Up/down",
+          "buttons": [
+            {
+              "action": "up",
+              "full": "A",
+              "short": "A",
+              "held": false
+            },
+            {
+              "action": "down",
+              "full": "B",
+              "short": "B",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Fire",
+          "buttons": [
+            {
+              "action": "fire1",
+              "full": "RT",
+              "short": "RT",
+              "held": false
+            },
+            {
+              "action": "fire2",
+              "full": "LT",
+              "short": "LT",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Flares",
+          "buttons": [
+            {
+              "action": "flare",
+              "full": "Y",
+              "short": "Y",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Repair",
+          "buttons": [
+            {
+              "action": "repair",
+              "full": "D-pad up",
+              "short": "D↑",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Air brake",
+          "buttons": [
+            {
+              "action": "brake",
+              "full": "X",
+              "short": "X",
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tutorial-0",
+      "sector": null,
+      "tutorial": 0,
+      "keys": [
+        "KeyW"
+      ],
+      "visible": true,
+      "rows": [
+        {
+          "label": "Throttle",
+          "buttons": [
+            {
+              "action": "thrUp",
+              "full": "W",
+              "short": "W",
+              "held": true
+            },
+            {
+              "action": "thrDown",
+              "full": "S",
+              "short": "S",
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tutorial-3",
+      "sector": null,
+      "tutorial": 3,
+      "keys": [
+        "KeyC"
+      ],
+      "visible": true,
+      "rows": [
+        {
+          "label": "Ship skill",
+          "buttons": [
+            {
+              "action": "skill",
+              "full": "C",
+              "short": "C",
+              "held": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tutorial-4",
+      "sector": null,
+      "tutorial": 4,
+      "visible": false,
+      "rows": []
+    },
+    {
+      "id": "tutorial-4-pad",
+      "sector": null,
+      "tutorial": 4,
+      "pad": true,
+      "rx": 0.6,
+      "visible": false,
+      "rows": []
+    },
+    {
+      "id": "no-controls",
+      "sector": "hub",
+      "showControls": false,
+      "visible": false,
+      "rows": []
+    },
+    {
+      "id": "dead",
+      "sector": "hub",
+      "alive": false,
+      "visible": false,
+      "rows": []
+    },
+    {
+      "id": "released",
+      "sector": "hub",
+      "released": true,
+      "visible": false,
+      "rows": []
+    },
+    {
+      "id": "overlay",
+      "sector": "hub",
+      "overlay": true,
+      "visible": false,
+      "rows": []
+    },
+    {
+      "id": "swapped-pad",
+      "sector": "hub",
+      "pad": true,
+      "padSwap": true,
+      "ly": -0.2,
+      "rx": 0.6,
+      "visible": true,
+      "rows": [
+        {
+          "label": "Steer",
+          "buttons": [
+            {
+              "action": "steer",
+              "full": "Left stick",
+              "short": "LS",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Throttle",
+          "buttons": [
+            {
+              "action": "thrUp",
+              "full": "Right stick ↑",
+              "short": "RS ↑",
+              "held": true
+            },
+            {
+              "action": "thrDown",
+              "full": "Right stick ↓",
+              "short": "RS ↓",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Boost",
+          "buttons": [
+            {
+              "action": "boost",
+              "full": "Left stick press",
+              "short": "L3",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Strafe",
+          "buttons": [
+            {
+              "action": "strafeL",
+              "full": "Right stick ←",
+              "short": "RS ←",
+              "held": false
+            },
+            {
+              "action": "strafeR",
+              "full": "Right stick →",
+              "short": "RS →",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Roll",
+          "buttons": [
+            {
+              "action": "rollL",
+              "full": "LB",
+              "short": "LB",
+              "held": false
+            },
+            {
+              "action": "rollR",
+              "full": "RB",
+              "short": "RB",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Up/down",
+          "buttons": [
+            {
+              "action": "up",
+              "full": "A",
+              "short": "A",
+              "held": false
+            },
+            {
+              "action": "down",
+              "full": "B",
+              "short": "B",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Fire",
+          "buttons": [
+            {
+              "action": "fire1",
+              "full": "RT",
+              "short": "RT",
+              "held": false
+            },
+            {
+              "action": "fire2",
+              "full": "LT",
+              "short": "LT",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Air brake",
+          "buttons": [
+            {
+              "action": "brake",
+              "full": "X",
+              "short": "X",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Tool",
+          "buttons": [
+            {
+              "action": "mode",
+              "full": "D-pad right",
+              "short": "D→",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "buttons": [
+            {
+              "action": "pov",
+              "full": "Right stick press",
+              "short": "R3",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Engines",
+          "buttons": [
+            {
+              "action": "engine",
+              "full": "View + D-pad up",
+              "short": "View+D↑",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Landing gear",
+          "buttons": [
+            {
+              "action": "gear",
+              "full": "View + D-pad down",
+              "short": "View+D↓",
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "remapped",
+      "sector": "hub",
+      "keys": [
+        "KeyJ"
+      ],
+      "binds": {
+        "boost": {
+          "k": "KeyJ"
+        },
+        "fire1": {
+          "k": "Mouse4"
+        }
+      },
+      "visible": true,
+      "rows": [
+        {
+          "label": "Throttle",
+          "buttons": [
+            {
+              "action": "thrUp",
+              "full": "W",
+              "short": "W",
+              "held": false
+            },
+            {
+              "action": "thrDown",
+              "full": "S",
+              "short": "S",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Boost",
+          "buttons": [
+            {
+              "action": "boost",
+              "full": "J",
+              "short": "J",
+              "held": true
+            }
+          ]
+        },
+        {
+          "label": "Fire",
+          "buttons": [
+            {
+              "action": "fire1",
+              "full": "Mouse 5",
+              "short": "Mouse 5",
+              "held": false
+            },
+            {
+              "action": "fire2",
+              "full": "Right mouse",
+              "short": "RMB",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Air brake",
+          "buttons": [
+            {
+              "action": "brake",
+              "full": "X",
+              "short": "X",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Tool",
+          "buttons": [
+            {
+              "action": "mode",
+              "full": "T",
+              "short": "T",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "buttons": [
+            {
+              "action": "pov",
+              "full": "V",
+              "short": "V",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Engines",
+          "buttons": [
+            {
+              "action": "engine",
+              "full": "Y",
+              "short": "Y",
+              "held": false
+            }
+          ]
+        },
+        {
+          "label": "Landing gear",
+          "buttons": [
+            {
+              "action": "gear",
+              "full": "N",
+              "short": "N",
+              "held": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

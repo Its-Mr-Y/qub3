@@ -1,0 +1,2 @@
+check: ok
+PASS original art source/binary hashes, 16 hulls, 78 paints, 9 engines, 6 skins, 11 animated Hub nodes, 251 source-derived appearance cases

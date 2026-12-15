@@ -1,0 +1,32 @@
+{
+  "passed": false,
+  "reason": "lost Drift scope before PCM acceptance",
+  "source": "combat-only AudioSource child OnAudioFilterRead, gain stage unspecified",
+  "ownReceivedBeam": 6,
+  "ownReceivedBolt": 6,
+  "ownStartedBeam": 0,
+  "ownStartedBolt": 0,
+  "pristineLaserSources": 0,
+  "pristineKineticSources": 0,
+  "laser": {
+    "starts": 0,
+    "callbackBlocks": 0,
+    "frames": 0,
+    "nonzeroFrames": 0,
+    "nonfiniteFrames": 0,
+    "meanAbsFilterInput": 0.0
+  },
+  "kinetic": {
+    "starts": 0,
+    "callbackBlocks": 0,
+    "frames": 0,
+    "nonzeroFrames": 0,
+    "nonfiniteFrames": 0,
+    "meanAbsFilterInput": 0.0
+  },
+  "unity": "6000.0.62f1",
+  "outputSampleRate": 48000,
+  "sourceVolumeOrBusGainMeasured": false,
+  "audioListenerMixerSpeakerMeasured": false,
+  "browserBitIdentical": false
+}

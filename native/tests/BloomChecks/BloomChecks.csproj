@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <MaxDegreeOfParallelism>1</MaxDegreeOfParallelism>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Unity/Assets/QUB3/Runtime/SelectiveBloomPolicy.cs" Link="SelectiveBloomPolicy.cs" />
+    <Compile Include="../../Unity/Assets/QUB3/Runtime/SelectiveBloomRegistry.cs" Link="SelectiveBloomRegistry.cs" />
+  </ItemGroup>
+</Project>

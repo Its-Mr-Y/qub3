@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework><LangVersion>9.0</LangVersion>
+    <DefineConstants>UNITY_5_3_OR_NEWER;DEVELOPMENT_BUILD</DefineConstants>
+    <ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Unity/Assets/QUB3/Core/*.cs"/>
+    <Compile Include="../../Unity/Assets/QUB3/Runtime/*.cs"/>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
+    <Reference Include="$(UnityManaged)/*.dll"/>
+    <Reference Include="Unity.InputSystem"><HintPath>$(InputSystemAssembly)</HintPath></Reference>
+  </ItemGroup>
+</Project>

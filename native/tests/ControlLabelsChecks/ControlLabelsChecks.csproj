@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup><Compile Include="Program.cs"/><Compile Include="../../Unity/Assets/QUB3/Core/NativeInputOptions.cs"/><Compile Include="../../Unity/Assets/QUB3/Core/SourceControlLabels.cs"/><Compile Include="../../Unity/Assets/QUB3/Core/ControllerCommandMap.cs"/><Compile Include="../../Unity/Assets/QUB3/Core/ThrottleInput.cs"/></ItemGroup>
+</Project>

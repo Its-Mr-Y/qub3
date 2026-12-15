@@ -1,0 +1,5 @@
+# Utility-object leaf checks
+
+`Program.cs`: 30 focused C#9/NET8 receive-only checks on wall13/mine7/beacon7/tether3 schemas, canonical type-prefixed keys, team colors, wall/health/armed rules, exact endpoint scope and negative rows, atomic full replacement, absent/explicit-null ob, stale generation/epoch/MID and finite 512-object cap. `source-oracle.cjs` executes original `Match.objSnap` method in a pure VM with synthetic ships/objects and original `native-protocol.cjs:actorSnapshot` to prove team-filtered enemy mine visibility, tether source, and unchanged `ob` passthrough; NO server/fixture/player is launched. `RuntimeCompile.csproj` compiles the owned Unity view against real Unity 6000.0.62f1 managed assemblies and compile-only host stubs; NOT an Editor or player acceptance test. `pins.py` is a small static original-source binding check, not browser pixel parity. The lead-owned host bridge is an unapplied patch in the task output and must be reviewed against current host source before use.
+
+Use `run-limited.py` for both .NET jobs. The test and compile projects share `obj/` so rerun normal restore when switching projects; never commit `bin/` or `obj/`.

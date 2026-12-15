@@ -1,0 +1,16 @@
+{
+  "exitCode": 0,
+  "elapsedSeconds": 20.524669718997757,
+  "isolatedDisplay": ":96",
+  "nullSink": "qub3_lead_settings_audio_test",
+  "events": [
+    {
+      "seconds": 2.492026765998162,
+      "ownedAudioStreamRoutedToNullSink": 288
+    },
+    {
+      "seconds": 4.4720776100002695,
+      "virtualWindowFocused": "QUB3 Native Preview"
+    }
+  ]
+}

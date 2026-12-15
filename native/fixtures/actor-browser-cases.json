@@ -1,0 +1,1496 @@
+{
+  "provenance": "Derived run evidence from immutable original source-cases.json through CURRENT actual native actorSnapshot; original browser addShip prefix re-executed independently. Not a golden refresh.",
+  "cases": [
+    {
+      "name": "pirate-normal",
+      "info": {
+        "npc": null,
+        "id": 1,
+        "name": "Marrow",
+        "team": 1,
+        "lo": {
+          "hull": "frigate",
+          "wep": "rocket",
+          "wep2": "rocket",
+          "shd": "blast",
+          "skin": "",
+          "trail": "",
+          "paint": 39,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 4
+        },
+        "up": {
+          "hull": 0,
+          "shield": 0,
+          "engine": 0,
+          "cool": 0
+        },
+        "human": false,
+        "rating": 880,
+        "alive": true,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 1,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 1.5,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          -33.6
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -33.6,
+        360,
+        158,
+        5,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 900,
+          "sh": 525,
+          "visualHp": 1200
+        }
+      ],
+      "maxHp": 900,
+      "maxShield": 525,
+      "expectedStage": 2,
+      "browserMaxHp": 1200,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "pirate-normal-near-full",
+      "info": {
+        "npc": null,
+        "id": 1,
+        "name": "Marrow",
+        "team": 1,
+        "lo": {
+          "hull": "frigate",
+          "wep": "rocket",
+          "wep2": "rocket",
+          "shd": "blast",
+          "skin": "",
+          "trail": "",
+          "paint": 39,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 4
+        },
+        "up": {
+          "hull": 0,
+          "shield": 0,
+          "engine": 0,
+          "cool": 0
+        },
+        "human": false,
+        "rating": 880,
+        "alive": true,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 1,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 1.5,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          -33.6
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -33.6,
+        720,
+        158,
+        5,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 900,
+          "sh": 525,
+          "visualHp": 1200
+        }
+      ],
+      "maxHp": 900,
+      "maxShield": 525,
+      "expectedStage": 0,
+      "browserMaxHp": 1200,
+      "legacyBrowserStage": 1
+    },
+    {
+      "name": "pirate-elite",
+      "info": {
+        "npc": null,
+        "id": 2,
+        "name": "Black Fen (elite)",
+        "team": 1,
+        "lo": {
+          "hull": "fighter",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "refractor",
+          "skin": "",
+          "trail": "",
+          "paint": 7,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 1,
+          "shield": 1,
+          "engine": 1,
+          "cool": 1
+        },
+        "human": false,
+        "rating": 1450,
+        "alive": true,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 1,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 1.5,
+        "thr": 0.8,
+        "v": [
+          31.99,
+          12.8,
+          31.92
+        ],
+        "p": [
+          -770.71,
+          -308.28,
+          -769.11
+        ],
+        "q": [
+          -0.0527,
+          0.9149,
+          -0.127,
+          -0.3795
+        ]
+      },
+      "row": [
+        2,
+        -770.71,
+        -308.28,
+        -769.11,
+        -0.0527,
+        0.9149,
+        -0.127,
+        -0.3795,
+        31.99,
+        12.8,
+        31.92,
+        279,
+        135,
+        5,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 698.25,
+          "sh": 449.34999999999997,
+          "visualHp": 735
+        }
+      ],
+      "maxHp": 698.25,
+      "maxShield": 449.34999999999997,
+      "expectedStage": 2,
+      "browserMaxHp": 735,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "pirate-elite-near-full",
+      "info": {
+        "npc": null,
+        "id": 2,
+        "name": "Black Fen (elite)",
+        "team": 1,
+        "lo": {
+          "hull": "fighter",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "refractor",
+          "skin": "",
+          "trail": "",
+          "paint": 7,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 1,
+          "shield": 1,
+          "engine": 1,
+          "cool": 1
+        },
+        "human": false,
+        "rating": 1450,
+        "alive": true,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 1,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 1.5,
+        "thr": 0.8,
+        "v": [
+          31.99,
+          12.8,
+          31.92
+        ],
+        "p": [
+          -770.71,
+          -308.28,
+          -769.11
+        ],
+        "q": [
+          -0.0527,
+          0.9149,
+          -0.127,
+          -0.3795
+        ]
+      },
+      "row": [
+        2,
+        -770.71,
+        -308.28,
+        -769.11,
+        -0.0527,
+        0.9149,
+        -0.127,
+        -0.3795,
+        31.99,
+        12.8,
+        31.92,
+        531,
+        135,
+        5,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 698.25,
+          "sh": 449.34999999999997,
+          "visualHp": 735
+        }
+      ],
+      "maxHp": 698.25,
+      "maxShield": 449.34999999999997,
+      "expectedStage": 0,
+      "browserMaxHp": 735,
+      "legacyBrowserStage": 1
+    },
+    {
+      "name": "hunter-upgraded",
+      "info": {
+        "npc": null,
+        "id": 3,
+        "name": "Cold Tithe",
+        "team": 1,
+        "lo": {
+          "hull": "engineer",
+          "wep": "mag",
+          "wep2": "mag",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 70,
+          "trim": 70,
+          "gearPaint": -1,
+          "eng": 8
+        },
+        "up": {
+          "hull": 2,
+          "shield": 2,
+          "engine": 2,
+          "cool": 2
+        },
+        "human": false,
+        "rating": 1550,
+        "alive": true,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 1,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 1.5,
+        "thr": 0.8,
+        "v": [
+          -30.31,
+          -12.12,
+          -30.28
+        ],
+        "p": [
+          1685.18,
+          674.07,
+          1683.58
+        ],
+        "q": [
+          -0.127,
+          0.3793,
+          0.0526,
+          0.915
+        ]
+      },
+      "row": [
+        3,
+        1685.18,
+        674.07,
+        1683.58,
+        -0.127,
+        0.3793,
+        0.0526,
+        0.915,
+        -30.31,
+        -12.12,
+        -30.28,
+        334,
+        165,
+        5,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 836,
+          "sh": 550,
+          "visualHp": 836
+        }
+      ],
+      "maxHp": 836,
+      "maxShield": 550,
+      "expectedStage": 2,
+      "browserMaxHp": 836,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "guardian",
+      "info": {
+        "npc": "guardian",
+        "id": 4,
+        "name": "guardian",
+        "team": 0,
+        "lo": {
+          "hull": "frigate",
+          "wep": "laser",
+          "wep2": "rocket",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 0,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {},
+        "human": false,
+        "rating": 0,
+        "alive": true,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 1,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.35,
+        "v": [
+          11.07,
+          0,
+          -0.1
+        ],
+        "p": [
+          11.07,
+          380,
+          1229.95
+        ],
+        "q": [
+          0,
+          -0.7038,
+          0,
+          0.7104
+        ]
+      },
+      "row": [
+        4,
+        11.07,
+        380,
+        1229.95,
+        0,
+        -0.7038,
+        0,
+        0.7104,
+        11.07,
+        0,
+        -0.1,
+        12000,
+        1800,
+        1,
+        0.35,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 30000,
+          "sh": 6000,
+          "visualHp": 30000
+        }
+      ],
+      "maxHp": 30000,
+      "maxShield": 6000,
+      "expectedStage": 2,
+      "browserMaxHp": 30000,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "civilian",
+      "info": {
+        "npc": "civilian",
+        "id": 5,
+        "name": "civilian",
+        "team": 0,
+        "lo": {
+          "hull": "engineer",
+          "wep": "laser",
+          "wep2": "rocket",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 0,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {},
+        "human": false,
+        "rating": 0,
+        "alive": true,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 1,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.35,
+        "v": [
+          0.86,
+          5.37,
+          15.54
+        ],
+        "p": [
+          -133.28,
+          165.38,
+          -2420.77
+        ],
+        "q": [
+          -0.0046,
+          0.9858,
+          -0.1654,
+          -0.0271
+        ]
+      },
+      "row": [
+        5,
+        -133.28,
+        165.38,
+        -2420.77,
+        -0.0046,
+        0.9858,
+        -0.1654,
+        -0.0271,
+        0.86,
+        5.37,
+        15.54,
+        304,
+        150,
+        1,
+        0.35,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 760,
+          "sh": 500,
+          "visualHp": 760
+        }
+      ],
+      "maxHp": 760,
+      "maxShield": 500,
+      "expectedStage": 2,
+      "browserMaxHp": 760,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "dreadnought",
+      "info": {
+        "npc": "dreadnought",
+        "id": 6,
+        "name": "dreadnought",
+        "team": 1,
+        "lo": {
+          "hull": "frigate",
+          "wep": "laser",
+          "wep2": "rocket",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 0,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {},
+        "human": false,
+        "rating": 0,
+        "alive": true,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 1,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.35,
+        "v": [
+          6.9,
+          0,
+          -0.04
+        ],
+        "p": [
+          6.9,
+          1550,
+          1149.98
+        ],
+        "q": [
+          0,
+          -0.7049,
+          0,
+          0.7093
+        ]
+      },
+      "row": [
+        6,
+        6.9,
+        1550,
+        1149.98,
+        0,
+        -0.7049,
+        0,
+        0.7093,
+        6.9,
+        0,
+        -0.04,
+        7200,
+        1800,
+        1,
+        0.35,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 18000,
+          "sh": 6000,
+          "visualHp": 18000
+        }
+      ],
+      "maxHp": 18000,
+      "maxShield": 6000,
+      "expectedStage": 2,
+      "browserMaxHp": 18000,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "interceptor-level0-no-fit",
+      "info": {
+        "npc": null,
+        "id": 100,
+        "name": "synthetic",
+        "team": 0,
+        "lo": {
+          "hull": "interceptor",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 2,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 0,
+          "shield": 0
+        },
+        "mount": {
+          "hold": "racks",
+          "winch": "port"
+        },
+        "cargoUnits": 150,
+        "st": {
+          "hp": 480,
+          "sh": 320
+        },
+        "human": true,
+        "alive": false,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 0,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          0
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        100,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        192,
+        96,
+        0,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 480,
+          "sh": 320,
+          "visualHp": 480
+        }
+      ],
+      "maxHp": 480,
+      "maxShield": 320,
+      "expectedStage": 2,
+      "browserMaxHp": 480,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "interceptor-level0-armor1",
+      "info": {
+        "npc": null,
+        "id": 101,
+        "name": "synthetic",
+        "team": 0,
+        "lo": {
+          "hull": "interceptor",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 2,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 0,
+          "shield": 0
+        },
+        "mount": {
+          "hold": "racks",
+          "winch": "port"
+        },
+        "cargoUnits": 150,
+        "st": {
+          "hp": 552,
+          "sh": 394.24000000000007
+        },
+        "human": true,
+        "alive": false,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 0,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          0
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        101,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        221,
+        118,
+        0,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 552,
+          "sh": 394.24000000000007,
+          "visualHp": 552
+        }
+      ],
+      "maxHp": 552,
+      "maxShield": 394.24000000000007,
+      "expectedStage": 2,
+      "browserMaxHp": 552,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "interceptor-level3-no-fit",
+      "info": {
+        "npc": null,
+        "id": 102,
+        "name": "synthetic",
+        "team": 0,
+        "lo": {
+          "hull": "interceptor",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 2,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 3,
+          "shield": 3
+        },
+        "mount": {
+          "hold": "racks",
+          "winch": "port"
+        },
+        "cargoUnits": 150,
+        "st": {
+          "hp": 552,
+          "sh": 368
+        },
+        "human": true,
+        "alive": false,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 0,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          0
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        102,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        221,
+        110,
+        0,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 552,
+          "sh": 368,
+          "visualHp": 552
+        }
+      ],
+      "maxHp": 552,
+      "maxShield": 368,
+      "expectedStage": 2,
+      "browserMaxHp": 552,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "interceptor-level3-armor1",
+      "info": {
+        "npc": null,
+        "id": 103,
+        "name": "synthetic",
+        "team": 0,
+        "lo": {
+          "hull": "interceptor",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 2,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 3,
+          "shield": 3
+        },
+        "mount": {
+          "hold": "racks",
+          "winch": "port"
+        },
+        "cargoUnits": 150,
+        "st": {
+          "hp": 634.8,
+          "sh": 453.3760000000001
+        },
+        "human": true,
+        "alive": false,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 0,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          0
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        103,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        254,
+        136,
+        0,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 634.8,
+          "sh": 453.3760000000001,
+          "visualHp": 634.8
+        }
+      ],
+      "maxHp": 634.8,
+      "maxShield": 453.3760000000001,
+      "expectedStage": 2,
+      "browserMaxHp": 634.8,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "fighter-level0-no-fit",
+      "info": {
+        "npc": null,
+        "id": 108,
+        "name": "synthetic",
+        "team": 0,
+        "lo": {
+          "hull": "fighter",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 2,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 0,
+          "shield": 0
+        },
+        "mount": {
+          "hold": "racks",
+          "winch": "port"
+        },
+        "cargoUnits": 150,
+        "st": {
+          "hp": 700,
+          "sh": 450
+        },
+        "human": true,
+        "alive": false,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 0,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          0
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        108,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        280,
+        135,
+        0,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 700,
+          "sh": 450,
+          "visualHp": 700
+        }
+      ],
+      "maxHp": 700,
+      "maxShield": 450,
+      "expectedStage": 2,
+      "browserMaxHp": 700,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "fighter-level0-armor1",
+      "info": {
+        "npc": null,
+        "id": 109,
+        "name": "synthetic",
+        "team": 0,
+        "lo": {
+          "hull": "fighter",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 2,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 0,
+          "shield": 0
+        },
+        "mount": {
+          "hold": "racks",
+          "winch": "port"
+        },
+        "cargoUnits": 150,
+        "st": {
+          "hp": 804.9999999999999,
+          "sh": 554.4000000000001
+        },
+        "human": true,
+        "alive": false,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 0,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          0
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        109,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        322,
+        166,
+        0,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 804.9999999999999,
+          "sh": 554.4000000000001,
+          "visualHp": 804.9999999999999
+        }
+      ],
+      "maxHp": 804.9999999999999,
+      "maxShield": 554.4000000000001,
+      "expectedStage": 2,
+      "browserMaxHp": 804.9999999999999,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "fighter-level3-no-fit",
+      "info": {
+        "npc": null,
+        "id": 110,
+        "name": "synthetic",
+        "team": 0,
+        "lo": {
+          "hull": "fighter",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 2,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 3,
+          "shield": 3
+        },
+        "mount": {
+          "hold": "racks",
+          "winch": "port"
+        },
+        "cargoUnits": 150,
+        "st": {
+          "hp": 805,
+          "sh": 518
+        },
+        "human": true,
+        "alive": false,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 0,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          0
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        110,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        322,
+        155,
+        0,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 805,
+          "sh": 518,
+          "visualHp": 805
+        }
+      ],
+      "maxHp": 805,
+      "maxShield": 518,
+      "expectedStage": 2,
+      "browserMaxHp": 805,
+      "legacyBrowserStage": 2
+    },
+    {
+      "name": "fighter-level3-armor1",
+      "info": {
+        "npc": null,
+        "id": 111,
+        "name": "synthetic",
+        "team": 0,
+        "lo": {
+          "hull": "fighter",
+          "wep": "laser",
+          "wep2": "laser",
+          "shd": "adaptive",
+          "skin": "",
+          "trail": "",
+          "paint": 2,
+          "trim": 6,
+          "gearPaint": -1,
+          "eng": 0
+        },
+        "up": {
+          "hull": 3,
+          "shield": 3
+        },
+        "mount": {
+          "hold": "racks",
+          "winch": "port"
+        },
+        "cargoUnits": 150,
+        "st": {
+          "hp": 925.7499999999999,
+          "sh": 638.1760000000002
+        },
+        "human": true,
+        "alive": false,
+        "k": 0,
+        "a": 0,
+        "d": 0,
+        "c": 0,
+        "dmg": 0,
+        "sp": 0,
+        "eo": false,
+        "gd": false,
+        "park": 0,
+        "prot": 0,
+        "thr": 0.8,
+        "v": [
+          0,
+          0,
+          0
+        ],
+        "p": [
+          0,
+          0,
+          0
+        ],
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "row": [
+        111,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        370,
+        191,
+        0,
+        0.8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        {
+          "hp": 925.7499999999999,
+          "sh": 638.1760000000002,
+          "visualHp": 925.7499999999999
+        }
+      ],
+      "maxHp": 925.7499999999999,
+      "maxShield": 638.1760000000002,
+      "expectedStage": 2,
+      "browserMaxHp": 925.7499999999999,
+      "legacyBrowserStage": 2
+    }
+  ],
+  "sourceCasesSha256": "1e94e3d744520717fd1d6b44dca6775d09e9bda021ecaaa2d7d2ec19b207761b",
+  "currentProtocolSha256": "fcd24545687db5140efb25e4fdd93342031e71470a23ee9ce14ab8dfa739f21b"
+}

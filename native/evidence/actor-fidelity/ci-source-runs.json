@@ -1,0 +1,16 @@
+[
+  {
+    "conclusion": "failure",
+    "databaseId": 48960264585,
+    "headSha": "8de5b47b9d66cd10fcaac8da573f1a8187225c4d",
+    "status": "completed",
+    "workflowName": "CI"
+  },
+  {
+    "conclusion": "failure",
+    "databaseId": 48960264597,
+    "headSha": "8de5b47b9d66cd10fcaac8da573f1a8187225c4d",
+    "status": "completed",
+    "workflowName": "Native core (not Unity build)"
+  }
+]

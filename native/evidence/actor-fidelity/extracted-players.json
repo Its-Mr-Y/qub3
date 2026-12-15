@@ -1,0 +1,71 @@
+[
+  {
+    "case": "flight-input",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 10.967202392996114,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 1.9691418899965356,
+          "ownedAudioStreamRoutedToNullSink": 117
+        },
+        {
+          "seconds": 3.153265292996366,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipt": {
+      "passed": true,
+      "physical": false,
+      "unity": "6000.0.62f1",
+      "ackAdvanced": true,
+      "initialAck": 0,
+      "lastAck": 92,
+      "description": "virtual InputSystem states -> NativeApp.LastCommand -> server ACK",
+      "checkCount": 16
+    }
+  },
+  {
+    "case": "pad",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 16.821502418999444,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 1.150901804001478,
+          "ownedAudioStreamRoutedToNullSink": 119
+        },
+        {
+          "seconds": 2.268970976001583,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipt": {
+      "passed": true,
+      "reason": "same-pilot reconnect / virtual InputSystem gamepad / positive-up axis and default buttons",
+      "unity": "6000.0.62f1",
+      "platform": "LinuxPlayer",
+      "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+      "graphicsApi": "OpenGLCore",
+      "inputDevice": "virtual InputSystem Gamepad",
+      "maxSpeed": 137.84343285392399,
+      "distance": 564.6028321684986,
+      "elapsedSeconds": 10.270977850000001,
+      "physicalInputTested": false,
+      "renderingErrors": 0,
+      "cockpitMode": false,
+      "cockpitSoakRequestedSeconds": 0,
+      "cockpitVisible": false,
+      "nativeSignup": false,
+      "checkCount": 7
+    }
+  }
+]

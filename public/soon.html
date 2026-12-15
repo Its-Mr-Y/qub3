@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QUB3 · Build, fly and fight in a voxel galaxy · Coming to Steam</title>
+<meta name="description" content="QUB3 is a space game of voxel ships and many ways to play: mine and craft in safe space, loot wrecks in open PvP sectors, risk your cargo in Black Rim, or queue for 5v5 ranked dogfights. Sixteen hulls. Coming to Steam Early Access.">
+<meta property="og:title" content="QUB3 · Build, fly and fight in a voxel galaxy">
+<meta property="og:description" content="Voxel ships and many ways to play: mining and crafting in Haven, loot and cargo runs in the Drift, open PvP in Black Rim, and 5v5 ranked dogfights. Sixteen hulls. Coming to Steam Early Access.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://qub3.dev/media/combat-poster.jpg">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Oxanium:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* Same palette and type as the game: deep space ground, teal for your wing, coral for theirs. */
+:root{color-scheme:dark;--bg:#070a12;--ink:#e9eff1;--dim:#93a1ad;--line:#2b3540;--ally:#3ee8d2;--enemy:#ff5a4c}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:17px/1.55 "Chakra Petch",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+main{position:relative;min-height:100vh;display:grid;align-content:center;gap:56px;padding:72px 24px 40px;max-width:1080px;margin:0 auto}
+.eyebrow{font:600 14px Oxanium,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:var(--ally);margin:0 0 18px}
+h1{font:800 clamp(88px,19vw,210px)/.86 Oxanium,sans-serif;letter-spacing:.02em;margin:0;text-shadow:0 0 60px rgba(62,232,210,.18)}
+h1 span{color:var(--ally)}
+.lede{max-width:34em;font-size:clamp(18px,2.2vw,22px);color:#cfd8dd;margin:26px 0 0}
+.status{display:inline-flex;align-items:center;gap:12px;margin-top:30px;padding:12px 18px;border:1px solid var(--line);background:rgba(10,14,22,.72);font-weight:600}
+.status i{width:9px;height:9px;background:var(--ally);box-shadow:0 0 12px var(--ally);animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.feat{background:rgba(8,11,18,.86);padding:22px 22px 24px}
+.feat b{display:block;font:600 22px Oxanium,sans-serif;margin-bottom:8px}
+.feat p{margin:0;color:var(--dim);font-size:16px}
+.feat em{font-style:normal;color:var(--ink)}
+footer a{color:var(--ally);text-decoration:none}footer a:hover{text-decoration:underline}
+h2{font:600 14px Oxanium,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:var(--ally);margin:0 0 18px}
+.interest{margin-top:26px;max-width:560px}
+.interest label{display:block;font-weight:600;margin-bottom:10px}
+.interest .row{display:flex;gap:0;border:1px solid var(--line);background:rgba(10,14,22,.8)}
+.interest input{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:0;padding:13px 16px;outline:none}
+.interest .row:focus-within{border-color:var(--ally)}
+.interest button{font:600 17px "Chakra Petch",sans-serif;color:#041311;background:var(--ally);border:0;padding:0 22px;cursor:pointer;white-space:nowrap}
+.interest button:hover{filter:brightness(1.1)}.interest button:disabled{opacity:.6;cursor:default}
+.interest .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.interest .msg{margin:10px 0 0;font-size:15px;color:var(--dim)}.interest .msg.ok{color:var(--ally)}.interest .msg.bad{color:var(--enemy)}
+.clip{margin:0;border:1px solid var(--line);background:#000}
+.clip video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#05070c}
+.clip figcaption{display:flex;gap:14px;flex-wrap:wrap;padding:12px 16px;color:var(--dim);font-size:15px;border-top:1px solid var(--line);background:rgba(8,11,18,.9)}
+.clip figcaption span{color:var(--ink);font-weight:600}
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--dim);font-size:14px;border-top:1px solid var(--line);padding-top:18px}
+@media(max-width:900px){.feats{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.feats{grid-template-columns:1fr}main{gap:40px;padding-top:56px}.interest .row{flex-direction:column}.interest button{padding:13px}}
+@media(prefers-reduced-motion:reduce){.status i{animation:none}}
+.topnav{position:absolute;top:22px;right:24px;z-index:2;display:flex;gap:20px}.topnav a{color:var(--dim);text-decoration:none;font-weight:600;letter-spacing:.02em}.topnav a:hover{color:var(--ink)}
+.feat a{color:var(--ally)}
+.lede .tag{display:block;color:var(--ink);font-weight:600;margin-bottom:8px}
+/* Hero: title and intro on the left, combat clip on the right. */
+main{max-width:1240px}
+.hero{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:44px;align-items:center}
+.hero h1{font-size:clamp(64px,7.4vw,112px)}
+.hero .eyebrow{margin-bottom:14px}
+.hero .lede{font-size:17px;margin-top:18px}
+.hero .status{margin-top:20px;padding:9px 14px;font-size:15px}
+.hero .interest{margin-top:20px}
+.hero .clip video{cursor:pointer}
+.hero .clip figcaption{padding:8px 12px;font-size:13px;gap:10px}
+@media(max-width:900px){.hero{grid-template-columns:1fr;gap:28px}.hero .lede{font-size:18px}}
+</style></head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<main>
+ <nav class="topnav" aria-label="Site"><a href="/hulls">Hulls</a></nav>
+ <div class="hero">
+ <header>
+  <p class="eyebrow">Coming to Steam Early Access</p>
+  <h1>QUB<span>3</span></h1>
+  <p class="lede"><strong class="tag">Build, fly and fight in a voxel galaxy.</strong> QUB3 is a space game of voxel ships and many ways to play. Mine and craft in the safety of Haven, haul cargo and loot wrecks through the Drift, risk your haul against hunters and rival pilots in Black Rim, or queue for 5v5 ranked dogfights where skill matters more than gear. Pick from sixteen hulls, tune your guns and shields, and fly it your way.</p>
+  <div class="status"><i></i>In closed testing</div>
+  <form class="interest" id="interest" novalidate>
+   <label for="em">Want to help test? Leave your email and we'll send an invite.</label>
+   <div class="row">
+    <input id="em" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button type="submit">Register interest</button>
+   </div>
+   <p class="msg" id="imsg" role="status" aria-live="polite">We'll only email you about QUB3 testing.</p>
+  </form>
+ </header>
+ <figure class="clip">
+  <video id="clip" muted loop playsinline controls preload="auto" poster="/media/combat-poster.jpg" aria-label="QUB3 combat footage: voxel ships trading fire in a Team Deathmatch">
+   <source src="/media/combat.mp4" type="video/mp4">
+  </video>
+  <figcaption><span>Combat footage</span> A practice Team Deathmatch in the current test build.</figcaption>
+ </figure>
+ </div>
+ <script>
+ // Autoplay muted (the only kind browsers allow) unless the visitor asked for reduced motion; then the poster and play button stay.
+ (()=>{const v=document.getElementById('clip');if(matchMedia('(prefers-reduced-motion: reduce)').matches){v.preload='metadata';return}
+  v.muted=true;v.autoplay=true;const go=()=>v.play().catch(()=>{});go();v.addEventListener('canplay',go,{once:true})})();
+ </script>
+ <section aria-labelledby="fh">
+  <h2 id="fh">What's in the test build</h2>
+  <div class="feats">
+   <div class="feat"><b>Sixteen hulls</b><p>From the fast <em>Interceptor</em> and cloaking <em>Recon</em> to the tethering <em>Harpoon</em>, wall-building <em>Aegis</em> and mine-laying <em>Sapper</em>. Each has its own skill. <a href="/hulls">Meet every hull</a>.</p></div>
+   <div class="feat"><b>Guns vs. shields</b><p><em>Pulse Laser, Autocannon, Rocket Pods</em> and a <em>Mag Driver</em> that hits with all three damage types. Every ship can fit any gun and shield, so read the other wing and counter it.</p></div>
+   <div class="feat"><b>Lock-on and flares</b><p>Hold a target in your sights to lock it and send homing rockets after it. When you're the one locked, you'll hear it. Pop <em>flares</em> or a <em>repair kit</em> and get out.</p></div>
+   <div class="feat"><b>Ranked ladder</b><p>Every match moves your rating, from <em>Rust</em> up to <em>Ace</em>. Team Deathmatch and Domination. No gear tiers in ranked: everyone flies the same stats, so the better pilot wins.</p></div>
+   <div class="feat"><b>Never an empty lobby</b><p>Bots take every open seat, so a match starts within a minute. Bring friends: queue as a <em>party of up to five</em> and fly on the same wing.</p></div>
+   <div class="feat"><b>Open sectors</b><p>Launch from the <em>Hub</em> station and pick your risk. Mine and craft in safe <em>Haven</em>, hack wrecks and haul cargo through PvP in <em>The Drift</em>, or fight in <em>Black Rim</em>, where wrecks hold your cargo and fitted modules survive. Level your skills as you go.</p></div>
+  </div>
+ </section>
+ <footer><span>© 2026 QUB3</span><span>Wishlist link arrives with the Steam page.</span></footer>
+</main>
+<script>
+// Background: a slow starfield with voxel debris drifting past, and now and then two ships trading fire far off.
+(()=>{const cv=document.getElementById('bg'),cx=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let W=0,H=0,D=1;const stars=[],cubes=[],ships=[],bolts=[];const R=(a,b)=>a+Math.random()*(b-a);
+ function size(){D=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0)}
+ size();addEventListener('resize',size);
+ for(let i=0;i<260;i++)stars.push({x:Math.random(),y:Math.random(),z:R(.2,1)});
+ const COL=[['#3ee8d2','#9ff4ec','#1fa898'],['#ff5a4c','#ffb3a8','#b8372d'],['#5b6672','#8b96a2','#3a434d']];
+ for(let i=0;i<26;i++)cubes.push({x:R(0,1),y:R(0,1),z:R(.25,1),s:R(4,13),v:R(.004,.016),c:COL[Math.random()<.16?0:Math.random()<.14?1:2]});
+ function cube(x,y,s,c,a){const h=s*.58;cx.globalAlpha=a;
+  cx.fillStyle=c[1];cx.beginPath();cx.moveTo(x,y-s);cx.lineTo(x+s,y-s+h);cx.lineTo(x,y-s+2*h);cx.lineTo(x-s,y-s+h);cx.fill();
+  cx.fillStyle=c[0];cx.beginPath();cx.moveTo(x-s,y-s+h);cx.lineTo(x,y-s+2*h);cx.lineTo(x,y+2*h-s+s*.9);cx.lineTo(x-s,y+h-s+s*.9);cx.fill();
+  cx.fillStyle=c[2];cx.beginPath();cx.moveTo(x+s,y-s+h);cx.lineTo(x,y-s+2*h);cx.lineTo(x,y+2*h-s+s*.9);cx.lineTo(x+s,y+h-s+s*.9);cx.fill();cx.globalAlpha=1}
+ function ship(x,y,dir,c,s){// a tiny voxel fighter: hull row, wings, engine glow
+  const px=(i,j,col)=>{cx.fillStyle=col;cx.fillRect(x+dir*i*s,y+j*s,s,s)};
+  for(let i=-3;i<=3;i++)px(i,0,c[0]);px(3*1,-1,c[1]);px(-1,-1,c[2]);px(-1,1,c[2]);px(0,-2,c[1]);px(0,2,c[1]);px(-2,-1,c[2]);px(-2,1,c[2]);
+  cx.fillStyle='rgba(255,190,120,.9)';cx.fillRect(x-dir*4*s,y,s,s)}
+ let t0=performance.now(),next=2;
+ function frame(now){const dt=Math.min(.05,(now-t0)/1000);t0=now;cx.clearRect(0,0,W,H);
+  const g=cx.createRadialGradient(W*.78,H*.2,0,W*.78,H*.2,Math.max(W,H)*.7);g.addColorStop(0,'rgba(255,140,80,.10)');g.addColorStop(.5,'rgba(62,232,210,.03)');g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  for(const s of stars){if(!still){s.x-=dt*.004*s.z;if(s.x<0)s.x+=1}cx.globalAlpha=.25+.6*s.z;cx.fillStyle='#dfe8ff';cx.fillRect(s.x*W,s.y*H,s.z*1.6,s.z*1.6)}cx.globalAlpha=1;
+  for(const c of cubes){if(!still){c.x-=dt*c.v*c.z;if(c.x<-.05){c.x=1.05;c.y=R(0,1)}}cube(c.x*W,c.y*H,c.s*c.z,c.c,.25+.55*c.z)}
+  if(!still){next-=dt;if(next<=0&&ships.length<2){next=R(5,9);const y=R(.15,.85)*H,dir=Math.random()<.5?1:-1,x0=dir>0?-60:W+60;
+    ships.push({x:x0,y,dir,v:R(70,110),c:COL[0],fire:R(.2,.5)},{x:x0-dir*R(90,150),y:y+R(-30,30),dir,v:0,c:COL[1],fire:R(.15,.35),chase:true})}
+   for(let i=ships.length-1;i>=0;i--){const s=ships[i];if(s.chase){const l=ships[i-1];s.v=l?l.v*1.02:100;if(l)s.y+=(l.y-s.y)*dt*.8}s.x+=s.dir*s.v*dt;
+    s.fire-=dt;if(s.chase&&s.fire<=0){s.fire=R(.18,.4);bolts.push({x:s.x+s.dir*16,y:s.y+2,v:s.dir*520,l:.7})}
+    ship(s.x,s.y,s.dir,s.c,3.4);if(s.x<-200||s.x>W+200)ships.splice(i,1)}
+   for(let i=bolts.length-1;i>=0;i--){const b=bolts[i];b.x+=b.v*dt;b.l-=dt;cx.fillStyle='rgba(255,138,110,.95)';cx.fillRect(b.x,b.y,Math.sign(b.v)*14,2);if(b.l<=0)bolts.splice(i,1)}}
+  if(!still)requestAnimationFrame(frame)}
+ requestAnimationFrame(frame);if(still)addEventListener('resize',()=>requestAnimationFrame(frame))})();
+</script>
+<script>
+// Register interest: the server stores the address and emails it to dev@qub3.dev
+(()=>{const f=document.getElementById('interest'),m=document.getElementById('imsg'),b=f.querySelector('button'),e=f.elements.email;
+ const say=(t,c)=>{m.textContent=t;m.className='msg'+(c?' '+c:'')};
+ f.addEventListener('submit',async ev=>{ev.preventDefault();const email=e.value.trim();
+  if(!e.checkValidity()||!email){say('Enter a full email address, like you@example.com.','bad');e.focus();return}
+  b.disabled=true;say('Sending…');
+  try{const r=await fetch('/api/interest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,website:f.elements.website.value})}),j=await r.json().catch(()=>({}));
+   if(r.ok){say(j.again?"You're already registered — check your email for your QUB3 invite link.":j.autoApproved?"You're in! Check your email for your QUB3 account setup link and Launcher download.":"You're on the list. We'll email you when there's a test slot.",'ok');e.value=''}
+   else say(j.error||'Something went wrong. Try again in a minute.','bad')}
+  catch(err){say('Could not reach the server. Try again in a minute.','bad')}
+  b.disabled=false})})();
+</script>
+</body></html>

@@ -1,0 +1,349 @@
+{
+  "models": {
+    "hub-motion-10": {
+      "bytes": 59930,
+      "triangles": 1824,
+      "instances": 25,
+      "geometries": 25,
+      "sha256": "6b0db00c78e272abac2057cc6a11804066870ed18f640dd1bbbc380d77c32666"
+    },
+    "hub-motion-9": {
+      "bytes": 90398,
+      "triangles": 3216,
+      "instances": 14,
+      "geometries": 14,
+      "sha256": "0ef5971b027f6d0b5e2e82d28f28dba52506e9e88b4c17e4e0b38cf715c03763"
+    },
+    "hub-motion-8": {
+      "bytes": 902,
+      "triangles": 12,
+      "instances": 1,
+      "geometries": 1,
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    "hub-motion-7": {
+      "bytes": 902,
+      "triangles": 12,
+      "instances": 1,
+      "geometries": 1,
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    "hub-motion-6": {
+      "bytes": 902,
+      "triangles": 12,
+      "instances": 1,
+      "geometries": 1,
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    "hub-motion-5": {
+      "bytes": 902,
+      "triangles": 12,
+      "instances": 1,
+      "geometries": 1,
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    "hub-motion-4": {
+      "bytes": 902,
+      "triangles": 12,
+      "instances": 1,
+      "geometries": 1,
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    "hub-motion-3": {
+      "bytes": 902,
+      "triangles": 12,
+      "instances": 1,
+      "geometries": 1,
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    "hub-motion-2": {
+      "bytes": 902,
+      "triangles": 12,
+      "instances": 1,
+      "geometries": 1,
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    "hub-motion-1": {
+      "bytes": 902,
+      "triangles": 12,
+      "instances": 1,
+      "geometries": 1,
+      "sha256": "87fc6063060ddb524e97ada85da0c2b334224a48159c1d15d2670d10c5f565c4"
+    },
+    "hub-motion-0": {
+      "bytes": 224694,
+      "triangles": 22912,
+      "instances": 1636,
+      "geometries": 5,
+      "sha256": "f923a82b1ce16e4c0d34597fd7366054c48bdd3954b1f171ee2930885895fdcf"
+    },
+    "hub": {
+      "bytes": 352813,
+      "triangles": 14388,
+      "instances": 512,
+      "geometries": 8,
+      "sha256": "c72684a5acfdaa25ebf16589d88b6aebe07f96c0976340876fe06cdc9f2235bb"
+    },
+    "guardian": {
+      "bytes": 174002,
+      "triangles": 1608,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "5b3ceb06397f550b4341067ac56682ff07621743ec04f653fa83376c906f1fba"
+    },
+    "dreadnought": {
+      "bytes": 183074,
+      "triangles": 1692,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "981bedec3dc3e61f7599d758c70a7aaed8a54f814ed4a4651623efa65513d345"
+    },
+    "interceptor": {
+      "bytes": 285026,
+      "triangles": 2636,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "f5af49ce2f3c7278d284bc59179b91ead92a4456c49a97fb90ac2b41527eb49f"
+    },
+    "recon": {
+      "bytes": 301874,
+      "triangles": 2792,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "e0ac485c22f4c54b536cb58709031c8a01e3666a8778c85256a9be81ec49b7d1"
+    },
+    "fighter": {
+      "bytes": 597794,
+      "triangles": 5532,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "d025847a0b9a63626e52836f4b5e524e7e212beeb0e800d207781a3e07357176"
+    },
+    "fighter--frog": {
+      "bytes": 1662242,
+      "triangles": 15388,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "87e10ea7609514427bbb46a9a69a2679b2dddc2392b842a6bc498861df3f87fb"
+    },
+    "fighter--bee": {
+      "bytes": 1788386,
+      "triangles": 16556,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "e7285ad53d807e67051588d29b8cd292a48c239b06ec96c18e4b2d4fedc62424"
+    },
+    "fighter--strawberry": {
+      "bytes": 1409090,
+      "triangles": 13044,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "13ba26af01a167d8ed0f7eb22df0e3763d1588a6a5ee091d6be7bfd20c12b27b"
+    },
+    "fighter--carrot": {
+      "bytes": 1408226,
+      "triangles": 13036,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "5f5f81a63cbf59d8789837e4cf296f19d71fe51effdb46072fc9c78c7e5d1573"
+    },
+    "fighter--eggplant": {
+      "bytes": 1429394,
+      "triangles": 13232,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "80b5aade9236a3ec0d3e7e9b91de90dd850fc29aa36783068dde6fa92689b583"
+    },
+    "fighter--pea-pod": {
+      "bytes": 2166386,
+      "triangles": 20056,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "650132e380292dad8b594ee849e381c3c3564c0c0f9454f52fdd147f2c5b7e08"
+    },
+    "engineer": {
+      "bytes": 426722,
+      "triangles": 3948,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "8c72b3db1c9cb451e612756786bde1a2160862d37058abed8e64176b57ffe957"
+    },
+    "lancer": {
+      "bytes": 476402,
+      "triangles": 4408,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "de86a65e0d5503f1e0c627d407121754f6c6838572fc49dcdfa6ef742a7dfcca"
+    },
+    "frigate": {
+      "bytes": 724802,
+      "triangles": 6708,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "9d3a6c4ea4ab847755dae119b02bc89647ec6b3e6d12aa098fc5322156ec7ccc"
+    },
+    "harpoon": {
+      "bytes": 407282,
+      "triangles": 3768,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "36fdf057eaa7c816cc87c741f9e995245ca3218adbdaf30b3f47e1d0efa30926"
+    },
+    "mirage": {
+      "bytes": 329522,
+      "triangles": 3048,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "0a5dc1ca87ac6eedf445dbb51b3cceecc0ba7706ac7cf3a79ca952604d7a03b4"
+    },
+    "aegis": {
+      "bytes": 700178,
+      "triangles": 6480,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "c43fcd2b7a7408a34cdb1c8925b66a89807031285c7dc37426ce348b866d435f"
+    },
+    "prism": {
+      "bytes": 281138,
+      "triangles": 2600,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "9568e4c63b24000741fe8e04b5716a8260b861cb82d5b5f5a5e326b82a5a6521"
+    },
+    "sapper": {
+      "bytes": 451778,
+      "triangles": 4180,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "815c433a67de21c2f22b5f77d7eb7ff2f7f5e9a13f7c17f1e1df621bc0f20b0f"
+    },
+    "breaker": {
+      "bytes": 383954,
+      "triangles": 3552,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "c6ed996b542a58df807493b398d56469ce39c08934d9c95a6e412627120f0b23"
+    },
+    "breacher": {
+      "bytes": 557618,
+      "triangles": 5160,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "d6b62c0e3f178b0063864458858e19ec28d745a80fa11369ec50fd2609ca1130"
+    },
+    "anchor": {
+      "bytes": 271634,
+      "triangles": 2512,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "de75d2644ee34451748c13829bfe6b302fe48bbdee244517a2f40a15206f4d63"
+    },
+    "oracle": {
+      "bytes": 392594,
+      "triangles": 3632,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "d417a3931dbceeec9713411de9e2a20c29f5945377a93a8d641654632199e534"
+    },
+    "furnace": {
+      "bytes": 584402,
+      "triangles": 5408,
+      "instances": 2,
+      "geometries": 2,
+      "sha256": "9df595921a8a7467032399c97c7bde6f561038a61008d8cc2015910e7d26ed48"
+    }
+  },
+  "source": "2b67c77",
+  "panoramas": {
+    "hub": "qub3-skybox-4-b9d05f58.jpg",
+    "haven": "qub3-skybox-1-starless-d0aab598.jpg",
+    "drift": "qub3-skybox-3-unsmooth-315aa31f.jpg",
+    "rim": "qub3-skybox-5-starless-5722bc71.jpg"
+  },
+  "counts": {},
+  "hubMotion": [
+    {
+      "name": "hub-motion-0",
+      "parent": -1,
+      "speed": 0.018,
+      "lift": null,
+      "angle": 0
+    },
+    {
+      "name": "hub-motion-1",
+      "parent": 0,
+      "speed": 0,
+      "lift": 0,
+      "angle": 0
+    },
+    {
+      "name": "hub-motion-2",
+      "parent": 0,
+      "speed": 0,
+      "lift": 4,
+      "angle": 0.7853981633974483
+    },
+    {
+      "name": "hub-motion-3",
+      "parent": 0,
+      "speed": 0,
+      "lift": 8,
+      "angle": 1.5707963267948966
+    },
+    {
+      "name": "hub-motion-4",
+      "parent": 0,
+      "speed": 0,
+      "lift": 12,
+      "angle": 2.356194490192345
+    },
+    {
+      "name": "hub-motion-5",
+      "parent": 0,
+      "speed": 0,
+      "lift": 16,
+      "angle": 3.141592653589793
+    },
+    {
+      "name": "hub-motion-6",
+      "parent": 0,
+      "speed": 0,
+      "lift": 20,
+      "angle": 3.9269908169872414
+    },
+    {
+      "name": "hub-motion-7",
+      "parent": 0,
+      "speed": 0,
+      "lift": 24,
+      "angle": 4.71238898038469
+    },
+    {
+      "name": "hub-motion-8",
+      "parent": 0,
+      "speed": 0,
+      "lift": 28,
+      "angle": 5.497787143782138
+    },
+    {
+      "name": "hub-motion-9",
+      "parent": -1,
+      "speed": -0.025,
+      "lift": null,
+      "angle": 0
+    },
+    {
+      "name": "hub-motion-10",
+      "parent": -1,
+      "speed": 0.035,
+      "lift": null,
+      "angle": 0
+    }
+  ],
+  "sourceHashes": {
+    "shared.js": "95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394",
+    "public/_partA.js": "cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece",
+    "public/_world.js": "9dc4cd1e2d66a9564fa11d70556ee79421682156106d57433f912d878f9e9af5",
+    "public/_garden.js": "67d46fc53d8b365f1a79bbfa28073297f98d6d20b14b4f6f8a7bf7bbcede9d74"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "warning": "Controlled renderer-only pose after disabling message reception in a disposable debug browser. NOT server docking evidence or pixel-aligned native parity.",
+  "errors": [],
+  "calls": 91,
+  "lost": false,
+  "canvases": [
+    {
+      "w": 537,
+      "h": 302,
+      "display": "block",
+      "visibility": "visible",
+      "opacity": "1"
+    },
+    {
+      "w": 1280,
+      "h": 720,
+      "display": "block",
+      "visibility": "visible",
+      "opacity": "1"
+    },
+    {
+      "w": 280,
+      "h": 160,
+      "display": "inline",
+      "visibility": "visible",
+      "opacity": "1"
+    },
+    {
+      "w": 640,
+      "h": 270,
+      "display": "block",
+      "visibility": "visible",
+      "opacity": "1"
+    }
+  ],
+  "p": [
+    -1.3657202046,
+    1.81,
+    558.675811411
+  ],
+  "q": [
+    0,
+    0,
+    0,
+    1
+  ],
+  "r": 3.8,
+  "lo": {
+    "hull": "fighter",
+    "wep": "laser",
+    "wep2": "laser",
+    "shd": "adaptive",
+    "skin": "",
+    "trail": "",
+    "paint": 2,
+    "trim": 6,
+    "gearPaint": -1,
+    "eng": 0
+  },
+  "cam": [
+    -1.3657202046,
+    7.31,
+    577.955811411
+  ],
+  "camQ": [
+    0,
+    0,
+    0,
+    1
+  ],
+  "fov": 70,
+  "enhanced": false,
+  "graphics": "WebKit WebGL"
+}

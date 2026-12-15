@@ -1,0 +1,183 @@
+{
+  "passed": true,
+  "reason": "All imported-media and real AudioSource checks passed",
+  "phase": "reset-and-cleanup",
+  "elapsedSeconds": 7.0353066690000006,
+  "unity": "6000.0.62f1",
+  "platform": "LinuxPlayer",
+  "audioSampleRateHz": 48000,
+  "audioDriverCapabilities": "Stereo",
+  "audioDiagnostics": {
+    "listenerPaused": false,
+    "listenerVolume": 1.0,
+    "listeners": 1,
+    "focused": true,
+    "frames": 0,
+    "nonzero": 0,
+    "energy": 0.0,
+    "playing": false,
+    "time": 0.0,
+    "sourceVolume": 0.0,
+    "virtualSource": false,
+    "loadState": "NoClip"
+  },
+  "unityErrors": 0,
+  "errorMessages": [],
+  "syntheticServerStateOnly": true,
+  "serverOrAuthRequired": false,
+  "physicalSpeakerOutputMeasured": false,
+  "checks": [
+    {
+      "title": "Enigma",
+      "route": "/music/enigma.wav",
+      "clip": "enigma",
+      "frequencyHz": 44100,
+      "channels": 2,
+      "durationSeconds": 138.058746,
+      "timeBefore": 0.14931972324848175,
+      "timeAfter": 0.277324259,
+      "outputFrames": 6144,
+      "nonzeroOutputSamples": 9820,
+      "sumSquaredOutputSamples": 2.679371068
+    },
+    {
+      "title": "Docked",
+      "route": "/music/docked.mp3",
+      "clip": "docked",
+      "frequencyHz": 44100,
+      "channels": 2,
+      "durationSeconds": 111.020409,
+      "timeBefore": 0.12798185646533966,
+      "timeAfter": 0.3199773,
+      "outputFrames": 11264,
+      "nonzeroOutputSamples": 2174,
+      "sumSquaredOutputSamples": 0.000109342
+    },
+    {
+      "check": "confirmed docking / next disabled / exact track + seek restore",
+      "flightSavedSeconds": 4.0,
+      "flightResumedSeconds": 4.0639910697937012
+    },
+    {
+      "check": "volume multiply / lost-focus and hidden background mute / zero-volume pause and resume",
+      "mutedTimeSeconds": 4.0639910697937012
+    },
+    {
+      "title": "Stalled",
+      "route": "/music/stalled.wav",
+      "clip": "stalled",
+      "frequencyHz": 44100,
+      "channels": 2,
+      "durationSeconds": 111.819206,
+      "timeBefore": 0.12798185646533966,
+      "timeAfter": 0.3199773,
+      "outputFrames": 10240,
+      "nonzeroOutputSamples": 18440,
+      "sumSquaredOutputSamples": 0.01499711
+    },
+    {
+      "title": "Fling",
+      "route": "/music/fling.mp3",
+      "clip": "fling",
+      "frequencyHz": 44100,
+      "channels": 2,
+      "durationSeconds": 113.841629,
+      "timeBefore": 0.08532879501581192,
+      "timeAfter": 0.234648526,
+      "outputFrames": 5120,
+      "nonzeroOutputSamples": 5721,
+      "sumSquaredOutputSamples": 2.24104821
+    },
+    {
+      "title": "Adrift",
+      "route": "/music/adrift.mp3",
+      "clip": "adrift",
+      "frequencyHz": 44100,
+      "channels": 2,
+      "durationSeconds": 106.448982,
+      "timeBefore": 0.12798185646533966,
+      "timeAfter": 1.2586621,
+      "outputFrames": 56320,
+      "nonzeroOutputSamples": 8705,
+      "sumSquaredOutputSamples": 0.001350375
+    },
+    {
+      "title": "Enigma",
+      "route": "/music/enigma.wav",
+      "clip": "enigma",
+      "frequencyHz": 44100,
+      "channels": 2,
+      "durationSeconds": 138.058746,
+      "timeBefore": 0.14931972324848175,
+      "timeAfter": 0.277324259,
+      "outputFrames": 6144,
+      "nonzeroOutputSamples": 9820,
+      "sumSquaredOutputSamples": 2.679371068
+    },
+    {
+      "check": "real WAV AudioSource end advances playlist",
+      "seekNearEndSeconds": 136.80874633789063,
+      "advancedTo": "Stalled"
+    },
+    {
+      "title": "Stalled",
+      "route": "/music/stalled.wav",
+      "clip": "stalled",
+      "frequencyHz": 44100,
+      "channels": 2,
+      "durationSeconds": 111.819206,
+      "timeBefore": 0.12798185646533966,
+      "timeAfter": 0.34131518,
+      "outputFrames": 10240,
+      "nonzeroOutputSamples": 18440,
+      "sumSquaredOutputSamples": 0.01499711
+    },
+    {
+      "check": "development-injected clip load failure (no mock PCM)",
+      "title": "Fling",
+      "error": "Injected clip load failure (development-only)",
+      "paused": true,
+      "blocked": true
+    },
+    {
+      "title": "Fling",
+      "route": "/music/fling.mp3",
+      "clip": "fling",
+      "frequencyHz": 44100,
+      "channels": 2,
+      "durationSeconds": 113.841629,
+      "timeBefore": 0.12798185646533966,
+      "timeAfter": 0.2559864,
+      "outputFrames": 6144,
+      "nonzeroOutputSamples": 7769,
+      "sumSquaredOutputSamples": 3.356995539
+    },
+    {
+      "check": "same-track gesture retries failed real Fling load",
+      "selectedTitle": "Fling",
+      "selectedSource": "/music/fling.mp3"
+    },
+    {
+      "title": "Adrift",
+      "route": "/music/adrift.mp3",
+      "clip": "adrift",
+      "frequencyHz": 44100,
+      "channels": 2,
+      "durationSeconds": 106.448982,
+      "timeBefore": 0.12798185646533966,
+      "timeAfter": 1.2586621,
+      "outputFrames": 55296,
+      "nonzeroOutputSamples": 6729,
+      "sumSquaredOutputSamples": 0.000182749
+    },
+    {
+      "check": "pure selector rejects stale play-start failure and recovers on gesture",
+      "oldToken": 1,
+      "currentToken": 2,
+      "notAnAsyncUnityLoadTest": true
+    },
+    {
+      "check": "context restored, soundtrack removed and active clip released"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "unity": "6000.0.62f1",
+  "passed": true,
+  "cycles": [
+    {
+      "generatedMeshes": 2,
+      "activeMeshCount": 32,
+      "afterClearMeshCount": 30
+    },
+    {
+      "generatedMeshes": 2,
+      "activeMeshCount": 32,
+      "afterClearMeshCount": 30
+    },
+    {
+      "generatedMeshes": 2,
+      "activeMeshCount": 32,
+      "afterClearMeshCount": 30
+    },
+    {
+      "generatedMeshes": 2,
+      "activeMeshCount": 32,
+      "afterClearMeshCount": 30
+    }
+  ],
+  "baselineMeshesAfterTemplateWarmup": 30,
+  "baselineMaterialsAfterTemplateWarmup": 35,
+  "afterViewDestroyMaterials": 34,
+  "whaleEmissiveHex": "122033",
+  "templateCloneSurvived": true,
+  "qualitySettingsRestored": true
+}

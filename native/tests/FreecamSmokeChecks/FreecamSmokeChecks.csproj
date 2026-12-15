@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <PropertyGroup Condition="'$(MenuNeutralSource)' != ''"><DefineConstants>$(DefineConstants);MENU_SMOKE_PROBE</DefineConstants></PropertyGroup>
+  <ItemGroup><Compile Include="FreecamSmokeChecks.cs"/><Compile Include="$(MenuNeutralSource)" Condition="'$(MenuNeutralSource)' != ''"/><Compile Include="../../Unity/Assets/QUB3/Core/*.cs" Exclude="../../Unity/Assets/QUB3/Core/NativeFreecamSmokeGuard.cs"/><Compile Include="$(SmokeGuardSource)" Condition="'$(SmokeGuardSource)' != ''"/><Compile Include="../../Unity/Assets/QUB3/Core/NativeFreecamSmokeGuard.cs" Condition="'$(SmokeGuardSource)' == ''"/><PackageReference Include="Newtonsoft.Json" Version="13.0.3"/></ItemGroup>
+</Project>

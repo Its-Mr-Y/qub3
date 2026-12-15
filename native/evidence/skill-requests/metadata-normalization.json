@@ -1,0 +1,65 @@
+{
+  "afterFinalPlayers": true,
+  "changed": [
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/drift-sky.jpg.meta",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "09d623e965bdf60ccbe46d33e5b76ebaae6dd1dcf41aa96195debbeae9ac7856",
+      "after": "b409f64a4f33f0d2613ae96fe392c55ab0c0567ca86ac66cb3c6e87b576af396"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/haven-sky.jpg.meta",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "a4a9f277450dd981a711b89e5b21b938ca32f5591ba78fff826d174fc4dc84a7",
+      "after": "c1a6cd3834f6da1972ef4ed1b959d8100c7f96126f8a1b93f0be90d559adfd32"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/hub-sky.jpg.meta",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "db10b13d3a5e851374a7cd1162452d317d9d56ba53b8fecd72bdffcd60b4e009",
+      "after": "2c547b40e9c951aace8608bbde1fd8206ca8c85c6d185d9a621de383266a637c"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/rim-sky.jpg.meta",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "531b572dcd3812503d5b9d60d294b95b3fd6730d44b3a2cc8704accf86bc83a6",
+      "after": "c0814d12e493ea2623345ea1051d65d935c41c8b458b2a0c71e8966c3f289d5a"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalArt/stars.png.meta",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "a9cfd969fbdd2f1cd4d9986563239df6d43cd5d4b75fea55ae4e140111317939",
+      "after": "2aec8384e6bd6dbb01820c0b2fed76a1e39ae71d1af63a6f949b32cf8a96ba07"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-1-starless-d0aab598.jpg.meta",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "a551e6e4bce571843e23b022ada7be32a50535878f5fa1ea0629e4511639677a",
+      "after": "cda30039740811534bfdc8c404e9bfcb99d052de03137854a974a709aceefd9c"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-3-unsmooth-315aa31f.jpg.meta",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "e6136d6e3b41371892ea3656693c06f084329f538e35666276f26a783eb55e5f",
+      "after": "5ec9af1ee7ee7f62e79c65e7f608dd8e79a8fc90399754f674d6add246979634"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-4-b9d05f58.jpg.meta",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "f854b8d00fa298e219f9376aebf82be67b60b387f5a12fe97acca2b29008cedd",
+      "after": "2d4ccffbaadaa140ac17e8a6171a2a07e4ccffa54b4d14bac1be0402cff251d0"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/OriginalSectors/qub3-skybox-5-starless-5722bc71.jpg.meta",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "d07222aa79f63f77b484aedd0425b633076c908e0072454fa68164c82784ada5",
+      "after": "fcc4189bb69a80be164cdba897a5001a6b12ad1404c0fae06e5d6d17c90f6a20"
+    },
+    {
+      "file": "native/Unity/ProjectSettings/ProjectSettings.asset",
+      "kind": "only trailing empty YAML value whitespace",
+      "before": "c6ebaf2a3cf229873b58de30d8da28e9c37de12afa7c54c22149d9cdb5f2e7bd",
+      "after": "6942d377116fc0fc3a83503deaff897d80f78f384946c34db9628e3d94df2d16"
+    }
+  ]
+}

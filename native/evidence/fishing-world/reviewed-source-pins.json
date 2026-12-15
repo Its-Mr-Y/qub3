@@ -1,0 +1,14 @@
+{
+  "native/Unity/Assets/QUB3/Core/World.cs": {
+    "oldSha256": "253db5f1c3b0d1917ddcda9a0b1a7ca19da7160ae41fcf18770fe68afbd0c8f8",
+    "newSha256": "fd1945efd9dc23c7668a5ef20eec5d2a41c2101216370d1031e1dc6d9c45f4b2",
+    "oldBytes": 21999,
+    "newBytes": 22866
+  },
+  "native/Unity/Assets/QUB3/Core/SectorVoxelEdits.cs": {
+    "oldSha256": "ab8d16e061a7e2e43a12972631730900537b547e057cc3752ea061fd10173039",
+    "newSha256": "7e3d087ac4ada942d066c424ecfa1173c0836a638e477d64664c8db6c554995b",
+    "oldBytes": 15780,
+    "newBytes": 16292
+  }
+}

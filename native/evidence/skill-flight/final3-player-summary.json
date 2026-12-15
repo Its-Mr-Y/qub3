@@ -1,0 +1,1779 @@
+[
+  {
+    "case": "final3-flight-input",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 11.35151521700027,
+    "isolatedDisplay": ":96",
+    "nullSink": "qub3_lead_sector_test",
+    "observations": {
+      "native-flight-input-smoke.json": {
+        "passed": true,
+        "checks": [
+          "initial-zero-no-spin",
+          "mouse-center",
+          "mouse-right-up",
+          "mouse-recenter",
+          "pad-subdeadzone",
+          "pad-second-deadzone",
+          "pad-moderate-raw-axes",
+          "mouse-reclaim",
+          "keyboard-OR-additive-brake-arrows",
+          "arrows-no-steer",
+          "wheel-ten-up-clamp",
+          "wheel-up-then-down-order",
+          "wheel-down",
+          "wheel-65th-down-after-high-clamp",
+          "wheel-65th-up-after-low-clamp",
+          "ack-advance"
+        ]
+      }
+    }
+  },
+  {
+    "case": "final3-settings",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 16.27800779899553,
+    "isolatedDisplay": ":96",
+    "nullSink": "qub3_lead_sector_test",
+    "observations": {
+      "native-settings-smoke.json": {
+        "passed": true,
+        "reason": "settings input, persistence, reset, scroll, and closing-frame guards",
+        "checks": [
+          {
+            "action": 0,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 0,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 0,
+            "check": "pause menu opened",
+            "passed": true
+          },
+          {
+            "action": 1,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 1,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 1,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 1,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 2,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 2,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 2,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 2,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 3,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 3,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 3,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 3,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 3,
+            "check": "settings opened from menu",
+            "passed": true
+          },
+          {
+            "action": 4,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 4,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 4,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 4,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 4,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 4,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 4,
+            "check": "navigated to preference row 0",
+            "passed": true
+          },
+          {
+            "action": 4,
+            "check": "preference persisted and reloaded at row 0",
+            "passed": true
+          },
+          {
+            "action": 4,
+            "check": "preference changed at row 0",
+            "passed": true
+          },
+          {
+            "action": 5,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 5,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 5,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 5,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 5,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 5,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 5,
+            "check": "window mode restored after fullscreen adjustment (actual=False, initial=False, before=True, focused=False)",
+            "passed": true
+          },
+          {
+            "action": 6,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 6,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 6,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 6,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 6,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 6,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 6,
+            "check": "navigated to preference row 1",
+            "passed": true
+          },
+          {
+            "action": 7,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 7,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 7,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 7,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 7,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 7,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 7,
+            "check": "navigated to preference row 1",
+            "passed": true
+          },
+          {
+            "action": 7,
+            "check": "preference persisted and reloaded at row 1",
+            "passed": true
+          },
+          {
+            "action": 7,
+            "check": "preference changed at row 1",
+            "passed": true
+          },
+          {
+            "action": 8,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 8,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 8,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 8,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 8,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 8,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 8,
+            "check": "navigated to preference row 2",
+            "passed": true
+          },
+          {
+            "action": 9,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 9,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 9,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 9,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 9,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 9,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 9,
+            "check": "navigated to preference row 2",
+            "passed": true
+          },
+          {
+            "action": 9,
+            "check": "preference persisted and reloaded at row 2",
+            "passed": true
+          },
+          {
+            "action": 9,
+            "check": "preference changed at row 2",
+            "passed": true
+          },
+          {
+            "action": 10,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 10,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 10,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 10,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 10,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 10,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 10,
+            "check": "navigated to preference row 3",
+            "passed": true
+          },
+          {
+            "action": 11,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 11,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 11,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 11,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 11,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 11,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 11,
+            "check": "navigated to preference row 3",
+            "passed": true
+          },
+          {
+            "action": 11,
+            "check": "preference persisted and reloaded at row 3",
+            "passed": true
+          },
+          {
+            "action": 11,
+            "check": "preference changed at row 3",
+            "passed": true
+          },
+          {
+            "action": 12,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 12,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 12,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 12,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 12,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 12,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 12,
+            "check": "navigated to preference row 4",
+            "passed": true
+          },
+          {
+            "action": 13,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 13,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 13,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 13,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 13,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 13,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 13,
+            "check": "navigated to preference row 4",
+            "passed": true
+          },
+          {
+            "action": 13,
+            "check": "preference persisted and reloaded at row 4",
+            "passed": true
+          },
+          {
+            "action": 13,
+            "check": "preference changed at row 4",
+            "passed": true
+          },
+          {
+            "action": 14,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 14,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 14,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 14,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 14,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 14,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 14,
+            "check": "navigated to preference row 5",
+            "passed": true
+          },
+          {
+            "action": 15,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 15,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 15,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 15,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 15,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 15,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 15,
+            "check": "navigated to preference row 5",
+            "passed": true
+          },
+          {
+            "action": 15,
+            "check": "preference persisted and reloaded at row 5",
+            "passed": true
+          },
+          {
+            "action": 15,
+            "check": "preference changed at row 5",
+            "passed": true
+          },
+          {
+            "action": 16,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 16,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 16,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 16,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 16,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 16,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 16,
+            "check": "navigated to preference row 6",
+            "passed": true
+          },
+          {
+            "action": 17,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 17,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 17,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 17,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 17,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 17,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 17,
+            "check": "navigated to preference row 6",
+            "passed": true
+          },
+          {
+            "action": 17,
+            "check": "preference persisted and reloaded at row 6",
+            "passed": true
+          },
+          {
+            "action": 17,
+            "check": "preference changed at row 6",
+            "passed": true
+          },
+          {
+            "action": 18,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 18,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 18,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 18,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 18,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 18,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 18,
+            "check": "navigated to preference row 7",
+            "passed": true
+          },
+          {
+            "action": 19,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 19,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 19,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 19,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 19,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 19,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 19,
+            "check": "navigated to preference row 7",
+            "passed": true
+          },
+          {
+            "action": 19,
+            "check": "preference persisted and reloaded at row 7",
+            "passed": true
+          },
+          {
+            "action": 19,
+            "check": "preference changed at row 7",
+            "passed": true
+          },
+          {
+            "action": 20,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 20,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 20,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 20,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 20,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 20,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 20,
+            "check": "navigated to preference row 8",
+            "passed": true
+          },
+          {
+            "action": 21,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 21,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 21,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 21,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 21,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 21,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 21,
+            "check": "navigated to preference row 8",
+            "passed": true
+          },
+          {
+            "action": 21,
+            "check": "preference persisted and reloaded at row 8",
+            "passed": true
+          },
+          {
+            "action": 21,
+            "check": "preference changed at row 8",
+            "passed": true
+          },
+          {
+            "action": 22,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 22,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 22,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 22,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 22,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 22,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 22,
+            "check": "Reset selected",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "native-settings-reset.png uses 720px window",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "native-settings-reset.png uses 720px window",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 23,
+            "check": "Back selected",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "native-settings-back.png uses 720px window",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "native-settings-back.png uses 720px window",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 24,
+            "check": "returned to Reset",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "Reset persisted all nine defaults; pure model reload from actual PlayerPrefs",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "reset wrote allowlisted key qub3.native.settings.fullscreen",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "reset wrote allowlisted key qub3.native.settings.vsync",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "reset wrote allowlisted key qub3.native.settings.frameCap",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "reset wrote allowlisted key qub3.native.settings.fov",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "reset wrote allowlisted key qub3.native.settings.cockpit",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "reset wrote allowlisted key qub3.native.soundtrack.master",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "reset wrote allowlisted key qub3.native.soundtrack.music",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "reset wrote allowlisted key qub3.native.soundtrack.eng",
+            "passed": true
+          },
+          {
+            "action": 25,
+            "check": "reset wrote allowlisted key qub3.native.soundtrack.bgMute",
+            "passed": true
+          },
+          {
+            "action": 26,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 26,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 26,
+            "check": "settings stayed open until explicit Back/East",
+            "passed": true
+          },
+          {
+            "action": 26,
+            "check": "measured selection visible after repaint",
+            "passed": true
+          },
+          {
+            "action": 26,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 26,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 27,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 27,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 27,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 27,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 27,
+            "check": "Back closed settings without resuming flight",
+            "passed": true
+          },
+          {
+            "action": 28,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 28,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 28,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 28,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 28,
+            "check": "reopened settings from flight menu",
+            "passed": true
+          },
+          {
+            "action": 29,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 29,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 29,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 29,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 29,
+            "check": "pad East closed settings without resuming flight",
+            "passed": true
+          },
+          {
+            "action": 30,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 30,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 30,
+            "check": "actual LastCommand neutral including throttle and boost",
+            "passed": true
+          },
+          {
+            "action": 30,
+            "check": "G/O/Y and select+D-pad did not toggle gear or engine",
+            "passed": true
+          },
+          {
+            "action": 30,
+            "check": "resume did not reopen settings",
+            "passed": true
+          },
+          {
+            "action": 31,
+            "check": "first resumed flight frame did not toggle gear or engine or reopen settings",
+            "passed": true
+          }
+        ],
+        "elapsedSeconds": 9.680585089,
+        "physicalInputTested": false
+      }
+    }
+  },
+  {
+    "case": "final3-pad",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 17.092215803000727,
+    "isolatedDisplay": ":96",
+    "nullSink": "qub3_lead_sector_test",
+    "observations": {
+      "native-smoke.json": {
+        "passed": true,
+        "reason": "same-pilot reconnect / virtual InputSystem gamepad / positive-up axis and default buttons",
+        "elapsedSeconds": 10.387640428000001,
+        "distance": 575.5298506263726,
+        "physicalInputTested": false
+      }
+    }
+  },
+  {
+    "case": "final3-account-ui",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 9.649286643005325,
+    "isolatedDisplay": ":96",
+    "nullSink": "qub3_lead_sector_test",
+    "observations": {
+      "native-account-ui.json": {
+        "passed": true
+      }
+    }
+  },
+  {
+    "case": "final3-engine-audio",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 16.49590948500554,
+    "isolatedDisplay": ":96",
+    "nullSink": "qub3_lead_sector_test",
+    "observations": {
+      "native-engine-audio-smoke.json": {
+        "passed": true,
+        "reason": "native callback PCM and independent soundtrack checks passed",
+        "phase": "soundtrack-independent",
+        "checks": [
+          {
+            "phase": "live-flight",
+            "callbacks": 20,
+            "frames": 20480,
+            "nonzero": 20480,
+            "nonfinite": 0,
+            "meanAbsolute": 0.029729250634765624,
+            "presentationOnly": false
+          },
+          {
+            "phase": "carrier-over-two-seconds",
+            "callbacksAfter": 128,
+            "clipLength": 1.0,
+            "isPlaying": true
+          },
+          {
+            "phase": "presentation-on",
+            "callbacks": 17,
+            "frames": 17408,
+            "nonzero": 17408,
+            "nonfinite": 0,
+            "meanAbsolute": 0.039649205250459556,
+            "presentationOnly": true
+          },
+          {
+            "phase": "first-muted-callbacks",
+            "mutedCallbacks": 2,
+            "mutedNonzero": 0
+          },
+          {
+            "phase": "immediate-bus-mute",
+            "callbacks": 12,
+            "frames": 12288,
+            "nonzero": 0,
+            "nonfinite": 0,
+            "meanAbsolute": 0.0,
+            "presentationOnly": true
+          },
+          {
+            "phase": "unmuted",
+            "callbacks": 18,
+            "frames": 18432,
+            "nonzero": 18432,
+            "nonfinite": 0,
+            "meanAbsolute": 0.026791746148003472,
+            "presentationOnly": true
+          },
+          {
+            "phase": "engine-off-envelope",
+            "earlyMean": 0.006161669990007268,
+            "lateMean": 2.2361177884615385e-5,
+            "onMean": 0.039649205250459556
+          },
+          {
+            "phase": "engine-on-return",
+            "callbacks": 20,
+            "frames": 20480,
+            "nonzero": 20479,
+            "nonfinite": 0,
+            "meanAbsolute": 0.033139163671875,
+            "presentationOnly": true
+          },
+          {
+            "phase": "boost-target-pcm",
+            "callbacks": 18,
+            "frames": 18432,
+            "nonzero": 18432,
+            "nonfinite": 0,
+            "meanAbsolute": 0.026979384168836804,
+            "presentationOnly": true
+          },
+          {
+            "phase": "master-zero",
+            "callbacks": 12,
+            "frames": 12288,
+            "nonzero": 0,
+            "nonfinite": 0,
+            "meanAbsolute": 0.0,
+            "presentationOnly": true
+          },
+          {
+            "phase": "engine-bus-zero",
+            "callbacks": 14,
+            "frames": 14336,
+            "nonzero": 0,
+            "nonfinite": 0,
+            "meanAbsolute": 0.0,
+            "presentationOnly": true
+          },
+          {
+            "phase": "mix-restored",
+            "callbacks": 18,
+            "frames": 18432,
+            "nonzero": 18432,
+            "nonfinite": 0,
+            "meanAbsolute": 0.03070225705295139,
+            "presentationOnly": true
+          },
+          {
+            "phase": "soundtrack-independent",
+            "title": "Enigma",
+            "playheadBefore": 0.0,
+            "playheadAfter": 5.01331043,
+            "isPlaying": true
+          }
+        ],
+        "elapsedSeconds": 10.068319008,
+        "unityErrors": 0
+      }
+    }
+  },
+  {
+    "case": "final3-collection",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 40.69847907900112,
+    "isolatedDisplay": ":96",
+    "nullSink": "qub3_lead_sector_test",
+    "observations": {
+      "native-docking-smoke.json": {
+        "passed": true,
+        "reason": "real-input approach / virtual G docking and takeoff / same-pilot reconnect",
+        "phase": 4,
+        "elapsedSeconds": 31.817272922,
+        "physicalInputTested": false
+      },
+      "native-station-smoke.json": {
+        "passed": true,
+        "checks": [
+          {
+            "step": 0,
+            "check": "protocol 1.2 and exact catalog capability",
+            "passed": true
+          },
+          {
+            "step": 0,
+            "check": "automatic unload receipt survived cg-before-m ordering",
+            "passed": true
+          },
+          {
+            "step": 0,
+            "check": "receipt matches synthetic cargo",
+            "passed": true
+          },
+          {
+            "step": 0,
+            "check": "server unloaded cargo",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "selected collection image is fully inside native scroll viewport",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "collection uses explicit server fixture log",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "server-logged species reveals original colors",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "collection owns one bounded art lease",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "collection uses same rotation button path",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "selected collection image is fully inside native scroll viewport",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "collection uses explicit server fixture log",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "unlogged species remains silhouette",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "collection owns one bounded art lease",
+            "passed": true
+          },
+          {
+            "step": 5,
+            "check": "leaving Journey releases preview texture and art instance",
+            "passed": true
+          },
+          {
+            "step": 6,
+            "check": "refine server material conversion",
+            "passed": true
+          },
+          {
+            "step": 6,
+            "check": "refine authoritative XP",
+            "passed": true
+          },
+          {
+            "step": 7,
+            "check": "craft server recipe costs and result",
+            "passed": true
+          },
+          {
+            "step": 8,
+            "check": "fit consumes vault module",
+            "passed": true
+          },
+          {
+            "step": 9,
+            "check": "upgrade server debit and level",
+            "passed": true
+          },
+          {
+            "step": 10,
+            "check": "hull purchase ownership and debit",
+            "passed": true
+          },
+          {
+            "step": 11,
+            "check": "hull equip confirmed in profile",
+            "passed": true
+          },
+          {
+            "step": 12,
+            "check": "paint equip confirmed in profile",
+            "passed": true
+          },
+          {
+            "step": 14,
+            "check": "sell listing escrow and listing tax",
+            "passed": true
+          },
+          {
+            "step": 15,
+            "check": "cancel returns item escrow, not listing tax",
+            "passed": true
+          },
+          {
+            "step": 16,
+            "check": "buy listing reserves funds plus tax",
+            "passed": true
+          },
+          {
+            "step": 17,
+            "check": "cancel returns credit escrow, not listing tax",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "all service actions completed before reconnect",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "same-pilot reconnect preserves vault",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "same-pilot reconnect preserves cargo",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "same-pilot reconnect preserves credits",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "same-pilot reconnect preserves up",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "same-pilot reconnect preserves owned",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "same-pilot reconnect preserves fit",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "same-pilot reconnect preserves lo",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "same-pilot reconnect preserves tradeSeq",
+            "passed": true
+          },
+          {
+            "step": 18,
+            "check": "same-pilot reconnect preserves skills",
+            "passed": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "case": "final3-cockpit",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 17.316104664001614,
+    "isolatedDisplay": ":96",
+    "nullSink": "qub3_lead_sector_test",
+    "observations": {
+      "native-cockpit.json": {
+        "passed": true,
+        "meshes": 124,
+        "screens": [
+          {
+            "id": "quest",
+            "bound": true,
+            "width": 768,
+            "height": 351,
+            "brightPixels": 16596
+          },
+          {
+            "id": "nav",
+            "bound": true,
+            "width": 768,
+            "height": 351,
+            "brightPixels": 14992
+          },
+          {
+            "id": "flight",
+            "bound": true,
+            "width": 768,
+            "height": 479,
+            "brightPixels": 33058
+          },
+          {
+            "id": "cargo",
+            "bound": true,
+            "width": 768,
+            "height": 351,
+            "brightPixels": 11136
+          },
+          {
+            "id": "abilities",
+            "bound": true,
+            "width": 768,
+            "height": 351,
+            "brightPixels": 22418
+          }
+        ],
+        "physicalInputTested": false
+      },
+      "native-smoke.json": {
+        "passed": true,
+        "reason": "same-pilot reconnect / real native keyboard event path",
+        "elapsedSeconds": 10.209735416000001,
+        "distance": 716.6101930577191,
+        "physicalInputTested": false
+      }
+    }
+  },
+  {
+    "case": "final3-skills-cockpit",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 17.048958495004626,
+    "isolatedDisplay": ":96",
+    "nullSink": "qub3_lead_sector_test",
+    "observations": {
+      "native-cockpit.json": {
+        "passed": true,
+        "meshes": 124,
+        "screens": [
+          {
+            "id": "quest",
+            "bound": true,
+            "width": 768,
+            "height": 351,
+            "brightPixels": 16596
+          },
+          {
+            "id": "nav",
+            "bound": true,
+            "width": 768,
+            "height": 351,
+            "brightPixels": 14980
+          },
+          {
+            "id": "flight",
+            "bound": true,
+            "width": 768,
+            "height": 479,
+            "brightPixels": 31180
+          },
+          {
+            "id": "cargo",
+            "bound": true,
+            "width": 768,
+            "height": 351,
+            "brightPixels": 11136
+          },
+          {
+            "id": "abilities",
+            "bound": true,
+            "width": 768,
+            "height": 351,
+            "brightPixels": 14919
+          }
+        ],
+        "physicalInputTested": false
+      },
+      "native-skills-smoke.json": {
+        "passed": true,
+        "reason": "real virtual skill edges, accepted self timers, ACK and same-pilot recovery",
+        "phase": 9,
+        "checks": [
+          "signed-in-ready-hub-1.5-known-authoritative-hull-cards",
+          "slot-0-single-admitted-mask-and-server-self-timer",
+          "slot-1-single-admitted-mask-and-server-self-timer",
+          "slot-2-positive-predictor-flight-field-and-independent-server-timer",
+          "slot-2-single-admitted-mask-and-server-self-timer",
+          "last-skill-seq-server-acknowledged-no-R-reconnect",
+          "ordinary-same-pilot-reconnect-known-metadata",
+          "no-observed-pending-edge-replay-after-reconnect"
+        ],
+        "seconds": 9.320718131999998,
+        "reconnected": true,
+        "physicalInputTested": false,
+        "preReconnectAck": 94,
+        "lastSkillSeq": 68,
+        "acceptedHull": "interceptor",
+        "acceptedHullSkill": "dash",
+        "flightTimerPositiveBeforeAck": true
+      }
+    }
+  },
+  {
+    "case": "final3-combat",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 60.246648002001166,
+    "isolatedDisplay": ":96",
+    "nullSink": "qub3_lead_sector_test",
+    "observations": {
+      "native-combat-smoke.json": {
+        "passed": true,
+        "reason": "virtual mouse/trigger -> host fire -> ACK + own server bz/f -> normal Drift recovery",
+        "checks": [
+          "neutral",
+          "mouse0-held",
+          "mouse0-release",
+          "mouse2-held",
+          "mouse2-release",
+          "rt-below-035",
+          "rt-above-035",
+          "rt-release",
+          "lt-below-035",
+          "lt-above-035",
+          "lt-release",
+          "menu-open-same-frame",
+          "menu-held",
+          "menu-close-same-frame",
+          "menu-release",
+          "input-commands-server-acknowledged",
+          "ordinary-gate-to-drift-real-loadout",
+          "server-own-bz-slot0",
+          "server-own-f-slot1",
+          "both-fire-commands-server-acknowledged",
+          "same-pilot-reconnect-cleared-combat-pools"
+        ],
+        "seconds": 51.319413768,
+        "travelMeters": 3879.0915023051703,
+        "ownBeam": true,
+        "ownBolt": true,
+        "reconnected": true,
+        "physicalInputTested": false,
+        "damageOrDeathTested": false
+      }
+    }
+  },
+  {
+    "case": "final3-haven",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 190.09461922400078,
+    "observations": {
+      "passed": true,
+      "reason": "ordinary roundtrip plus separately labeled Haven-to-Hub recovery probe",
+      "route": "haven",
+      "routeCompleted": 2,
+      "recoveriesCompleted": 2,
+      "havenRecoveryProbeRequired": true,
+      "havenRecoveryProbeStarted": true,
+      "havenRecoveryProbeComplete": true,
+      "elapsedSeconds": 176.97619139900002,
+      "distanceMeters": 18000.51650541611,
+      "samePilot": true,
+      "renderingErrors": 0,
+      "errors": [],
+      "physicalInputTested": false,
+      "cargoLossScenarioTested": false,
+      "cargoScope": "Exact stationary recovery comparisons only. Black Rim death/ghost expiry may lose cargo; no universal preservation claim."
+    }
+  }
+]

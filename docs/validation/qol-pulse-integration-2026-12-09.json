@@ -1,0 +1,596 @@
+{
+  "build": "c16c2415f3",
+  "baseCommit": "b3d6d91fe0ff2bf832fa16ac23f60557dbc3dd40",
+  "defaultGroupsPassed": 31,
+  "passingDistinctGroups": 37,
+  "unitTests": 98,
+  "allPassedGroups": [
+    "unit",
+    "save-safety",
+    "creature-art",
+    "creature-browser",
+    "physics",
+    "world-routes",
+    "startup",
+    "leaderboards",
+    "landing-gear",
+    "quiet-flight",
+    "music",
+    "monitor",
+    "hub-skybox",
+    "production-client",
+    "fishing-protocol",
+    "fishing-rope",
+    "social",
+    "social-edge",
+    "fishing-browser",
+    "chat-access",
+    "malformed-requests",
+    "onboarding",
+    "station",
+    "cockpit",
+    "engine-stealth",
+    "flight-qol",
+    "controller-overlay",
+    "hub-first-flight",
+    "three-render",
+    "living-world",
+    "pulse-beam",
+    "flight-shadows",
+    "visualfx",
+    "visualfx-load",
+    "visuals-production",
+    "network-review",
+    "webgpu-production"
+  ],
+  "runs": {
+    "run-SNGTYV": {
+      "passed": false,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "unit",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.6,
+          "log": "logs\\unit.log"
+        },
+        {
+          "name": "save-safety",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 16.6,
+          "log": "logs\\save-safety.log"
+        },
+        {
+          "name": "creature-art",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.2,
+          "log": "logs\\creature-art.log"
+        },
+        {
+          "name": "creature-browser",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 9.6,
+          "log": "logs\\creature-browser.log"
+        },
+        {
+          "name": "physics",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 1.3,
+          "log": "logs\\physics.log"
+        },
+        {
+          "name": "world-routes",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.7,
+          "log": "logs\\world-routes.log"
+        },
+        {
+          "name": "startup",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 19.3,
+          "log": "logs\\startup.log"
+        },
+        {
+          "name": "leaderboards",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 9,
+          "log": "logs\\leaderboards.log"
+        },
+        {
+          "name": "landing-gear",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 17.2,
+          "log": "logs\\landing-gear.log"
+        },
+        {
+          "name": "quiet-flight",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 16.7,
+          "log": "logs\\quiet-flight.log"
+        },
+        {
+          "name": "music",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 6.1,
+          "log": "logs\\music.log"
+        },
+        {
+          "name": "monitor",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 7,
+          "log": "logs\\monitor.log"
+        },
+        {
+          "name": "hub-skybox",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 7.9,
+          "log": "logs\\hub-skybox.log"
+        },
+        {
+          "name": "production-client",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 7.6,
+          "log": "logs\\production-client.log"
+        },
+        {
+          "name": "fishing-protocol",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 85.4,
+          "log": "logs\\fishing-protocol.log"
+        },
+        {
+          "name": "fishing-rope",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 5.3,
+          "log": "logs\\fishing-rope.log"
+        },
+        {
+          "name": "social",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 58.5,
+          "log": "logs\\social.log"
+        },
+        {
+          "name": "social-edge",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 5.2,
+          "log": "logs\\social-edge.log"
+        },
+        {
+          "name": "living-world",
+          "passed": false,
+          "exitCode": 1,
+          "seconds": 56.5,
+          "log": "logs\\living-world.log"
+        },
+        {
+          "name": "fishing-browser",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 36.8,
+          "log": "logs\\fishing-browser.log"
+        },
+        {
+          "name": "chat-access",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 21.1,
+          "log": "logs\\chat-access.log"
+        },
+        {
+          "name": "malformed-requests",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 1.3,
+          "log": "logs\\malformed-requests.log"
+        },
+        {
+          "name": "onboarding",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 10,
+          "log": "logs\\onboarding.log"
+        },
+        {
+          "name": "station",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 7.7,
+          "log": "logs\\station.log"
+        },
+        {
+          "name": "cockpit",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 27.2,
+          "log": "logs\\cockpit.log"
+        },
+        {
+          "name": "engine-stealth",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 16.1,
+          "log": "logs\\engine-stealth.log"
+        },
+        {
+          "name": "flight-qol",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 19,
+          "log": "logs\\flight-qol.log"
+        },
+        {
+          "name": "pulse-beam",
+          "passed": false,
+          "exitCode": 1,
+          "seconds": 15.6,
+          "log": "logs\\pulse-beam.log"
+        },
+        {
+          "name": "controller-overlay",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 13.7,
+          "log": "logs\\controller-overlay.log"
+        },
+        {
+          "name": "hub-first-flight",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 47.4,
+          "log": "logs\\hub-first-flight.log"
+        },
+        {
+          "name": "three-render",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 9.2,
+          "log": "logs\\three-render.log"
+        }
+      ]
+    },
+    "run-8M296z": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "living-world",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 29.7,
+          "log": "logs\\living-world.log"
+        }
+      ]
+    },
+    "run-rGvVim": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "pulse-beam",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 16.2,
+          "log": "logs\\pulse-beam.log"
+        }
+      ]
+    },
+    "run-i7xCaS": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "controller-overlay",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 15,
+          "log": "logs\\controller-overlay.log"
+        }
+      ]
+    },
+    "run-3Xj3Qn": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "flight-shadows",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 29.4,
+          "log": "logs\\flight-shadows.log"
+        }
+      ]
+    },
+    "run-tiPYmk": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "visualfx",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 124.5,
+          "log": "logs\\visualfx.log"
+        }
+      ]
+    },
+    "run-NQ80HX": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "visualfx-load",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 27.8,
+          "log": "logs\\visualfx-load.log"
+        }
+      ]
+    },
+    "run-CewM5L": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "visuals-production",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 9,
+          "log": "logs\\visuals-production.log"
+        }
+      ]
+    },
+    "run-lt2de9": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "network-review",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 105.8,
+          "log": "logs\\network-review.log"
+        }
+      ]
+    },
+    "run-bW2L84": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "webgpu-production",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 8.1,
+          "log": "logs\\webgpu-production.log"
+        }
+      ]
+    },
+    "run-7vMICh": {
+      "passed": false,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "webgpu",
+          "passed": false,
+          "exitCode": 1,
+          "seconds": 53.3,
+          "log": "logs\\webgpu.log"
+        }
+      ]
+    },
+    "run-77k3VH": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "build-station",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-station.log"
+        },
+        {
+          "name": "station",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 9.4,
+          "log": "logs\\station.log"
+        }
+      ]
+    },
+    "run-J82BMh": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "build-production-client",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-production-client.log"
+        },
+        {
+          "name": "production-client",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 6.6,
+          "log": "logs\\production-client.log"
+        }
+      ]
+    },
+    "run-AYJRtT": {
+      "passed": true,
+      "sourceUnchanged": true,
+      "storeFindings": 0,
+      "results": [
+        {
+          "name": "build-pulse-beam",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 0.1,
+          "log": "logs\\build-pulse-beam.log"
+        },
+        {
+          "name": "pulse-beam",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 15.2,
+          "log": "logs\\pulse-beam.log"
+        }
+      ]
+    }
+  },
+  "baselineWebgpu": {
+    "run": "run-8hMLLs",
+    "passed": false,
+    "runtimeMatchesMain": true,
+    "fixtureChange": "Serve tracked sky media in the disposable auth stub",
+    "errors": [
+      "THREE.NodeBuilder: Material \"ShaderMaterial\" is not compatible.",
+      "THREE.WebGPURenderer: Uncaptured WebGPU GPUValidationError: Texture size ([Extent3D width:10000, height:6000, depthOrArrayLayers:1]) exceeded maximum texture size ([Extent3D width:8192, height:8192, depthOrArrayLayers:256]). This adapter supports a higher maxTextureDimension2D of 16384, which can be specified in requiredLimits when calling requestDevice(). Limits differ by hardware, so always check the adapter limits prior to requesting a higher limit.",
+      "THREE.THREE.WebGPURenderer: WebGPU Device Lost:"
+    ]
+  },
+  "runtimeHashes": {
+    "accounts.js": "7f8b940bd641038b863d349c524357d355a04babd5089142352b21e72479a5f6",
+    "admin.js": "e616aadb820e1bfc06999747ab6f38b69c6e2d483363797586cad818152d58d0",
+    "build.cjs": "f1f52e9ec3e763d889e0ebd024e7cdf360d39629c1e913e616f69594ab8c9b3b",
+    "fishvox.js": "2908add361a564b122c06fa2a9599f3941e72702417280a91b7b06582dce979d",
+    "guidance.js": "23c038c0bb0adc3a7b7eba3187cfd26112613a04fe935a52960e727415cb2a72",
+    "monitor.js": "1590df9afb3b6661dd65857e911dc7d6e25e2dad28b600340a9f3bccedf4a1a3",
+    "package.json": "f19d4998bed717d0cf5164c9fed0acab3bbba0af18b183a33d544ab1aa9c1a76",
+    "pnpm-lock.yaml": "ba5b11f84569ab11666e142503cbd119f24e45e916d84e56c5917ccfc84a4fd8",
+    "progression.js": "4eabbdc0e9cfa35ddb7b4e16f03cd153caa8768c7a8463b86f105f29985bc6b3",
+    "public/_client.js": "f732a688a0ff059fce6f1f51e1b1176c43d3eef14fb13546bf01e6e5be7518df",
+    "public/_cockpit.js": "5f2f34883d0f814910753a5aa8b257c3b577a97b425209f6a13456cba6250981",
+    "public/_fishart.js": "bc6ede090e95a37ff1b81a4e0a81719f4344d73f61206ef6be3c9d4101cbebc6",
+    "public/_garden.js": "67d46fc53d8b365f1a79bbfa28073297f98d6d20b14b4f6f8a7bf7bbcede9d74",
+    "public/_guidance.js": "fcdf1f08de1168e2e2af9d0029b13be028a6d537ea239367cfb594c20227133d",
+    "public/_head.html": "f965a5549d71ce8c6ea83472d5b405d16e7890a728afdc39b20f5d4ef3ac5ae4",
+    "public/_partA.js": "eea56adcd6bfe9e170f144a0699cc6cc71ef8132c602e87fd8deaf4be8289a5c",
+    "public/_partB.js": "d4bb6f3b9373253c2592e2f782428364ea43f96a80245cf321d6bb870c71ef42",
+    "public/_partC.js": "b5bac996df75f4f31a10845da6660e798f96fd6f5249eb231da60599d4654222",
+    "public/_visualfx.js": "01bada753482c559a94011010d00d95d6b5863faada9040849004bfa676a7333",
+    "public/_visuals.js": "0129827aa176729673b5ef4cdeee22e1de9bbc79d3f2aa24ce21bcb4b8b21803",
+    "public/_world.js": "a09d78e1f9d9adf0f4f4283eaab8fbd862f9eb9fcdd5ad5f4074b4dd375a547f",
+    "public/assets/workshop/fishing-rig-v1.png": "e288a1c880650a72a9fe8b5d1341186f6804e2f2d77ada33cfe4cf7d9e6ba2b0",
+    "public/assets/workshop/fishing-rig-v2.png": "a1ffdf203c7efbf02533f7aeda15e26fa576747caa0f6e40faecdd3fbc5e58f6",
+    "public/assets/workshop/mining-laser-v1.png": "fd7708cb681d2d0f1cf89e8b6541a809e54fa3220755b502c751dc74daa4d733",
+    "public/assets/workshop/mining-laser-v2.png": "90aed63a0699b5a225f0e829afed424fd988321bb62da2516ae24bd0c2d7ebe4",
+    "public/favicon.svg": "f5b34a24e29db95232a6059e5cfa2bb88273b8276734ffbe01b247cf447555de",
+    "public/hulls.html": "25dce1c7d707aaad3a0b4958bc6bb1f02ca50ad484203fee3e17c044eedf93f8",
+    "public/index.html": "12aadf596a7227acdc301e5cd1d725a6ebf50490ad15d83b70ccc9e158fe9d9a",
+    "public/login.html": "164c6a96390103498037dfb0530a65fac2980d1c67cdc4a26d3ad4c5eaf317a1",
+    "public/media/qub3-starbox-v1.png": "75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25",
+    "public/media/qub3testskybox3-v1.jpg": "fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead",
+    "public/monitor-app.js": "bb30f3da5bab4a340ae6bdea4d9cb58768732e5d2e0c74edd4a8f799e6b2a2af",
+    "public/monitor.css": "ddc0cddae2d974985d18edb95260a619a97ad3b3d48691d27f066a6852729d52",
+    "public/monitor.html": "df6afb44c77f478a747832a082d7e9b727f84131b08ad979f491a8b3887ac9d8",
+    "public/qub3menumusic.wav": "7656270e0d6fd63fea3cf07f87561501c804add97d7675236045e03e4b2f67d0",
+    "public/qub3spacemusic.wav": "18a178ef437e6e1c46891e4268fb6774bdbef54cfe9bcb9172a2923c6ceebe02",
+    "public/soon.html": "da114ab3416bdd416f30bb5f546caef4e6d6925c6561152c7b5f5bc91ed89d49",
+    "racing.js": "1adcb66a1ce466b0aefe9269db9c84ccbc3ee013cdd668e35ddc7623cb6ddb23",
+    "server.js": "d58b95a2bd2479577c2f09653889a571959b9222c037d793e568b61ae2a1bc9f",
+    "shared.js": "2ec7a33ecaa46e6881850f66fba3a6802dce3fa5ac54de6c27b6db50ef5d8509",
+    "site.js": "65d37b883767c6c4ac92a33aec7ee1c43f78ea2a39663d7830af56a0ced42c91",
+    "store.js": "1b5d127215cecd10f0b183f7625bd2354522cf6747fc4ae98cbda912d577aa63",
+    "testers.js": "543f375a0fddc8904c9d4b6bbdcfd71dcd4df88fdfcaf42ca135c357df965527",
+    "public/_freecam.js": "676ba8bb6dfd58ea0833ab978040642c7c6df89e33513b6716e53a6f630fb0bf",
+    "public/assets/workshop/pulse-laser-v1.png": "b454d997804753e211f652e26928987bfc9095b2f149f740fa7fd8e0be5a3792",
+    "public/assets/workshop/autocannon-v1.png": "943c21d303216e0e374c30051544ebdb90d0e51e658c233d44d6b77be9cfa7bc",
+    "public/assets/workshop/rocket-pods-v1.png": "669f4a28118fb39a89176dd758694a7fbd50b67f25edb3020615953d5e659ca9",
+    "public/assets/workshop/mag-driver-v1.png": "e8b1244ea2766bbfcec9cce4ed45b4bd50ee29de9cf295a4438da5d860e056a3",
+    "public/assets/workshop/cargo-pod-v1.png": "2d67352f40182afff8b3ed29fd665eb8b86e2b04d12322546376d3c6e595e55a",
+    "public/assets/workshop/armor-plating-v1.png": "706184532eca866d9d2d91734306ed6c02b2af7d3172c3902f4f10a5c846e80a",
+    "public/assets/workshop/weapon-tuning-kit-v1.png": "03ca8c7827ced2046a87f7719c078912c74ba71b4d9bd2e4941edf60382bf7f4",
+    "public/assets/workshop/shield-booster-v1.png": "a34f293dffe6124ed87bc6a8c0518b236d1697a3d7ec6c6b60addd90218bfcb9",
+    "public/assets/workshop/qubite-lattice-v1.png": "f0d1eb0726d86953f6e5a1b448e0cbe771c339114166ef75065bb1c28654945b"
+  },
+  "sourceProtectedHashes": {
+    "server.js": "d58b95a2bd2479577c2f09653889a571959b9222c037d793e568b61ae2a1bc9f",
+    "store.js": "1b5d127215cecd10f0b183f7625bd2354522cf6747fc4ae98cbda912d577aa63",
+    "public/monitor-app.js": "bb30f3da5bab4a340ae6bdea4d9cb58768732e5d2e0c74edd4a8f799e6b2a2af",
+    "public/media/qub3testskybox3-v1.jpg": "fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead",
+    "public/media/qub3-starbox-v1.png": "75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25",
+    "shared.js": "2ec7a33ecaa46e6881850f66fba3a6802dce3fa5ac54de6c27b6db50ef5d8509",
+    "accounts.js": "7f8b940bd641038b863d349c524357d355a04babd5089142352b21e72479a5f6",
+    "monitor.js": "1590df9afb3b6661dd65857e911dc7d6e25e2dad28b600340a9f3bccedf4a1a3",
+    "progression.js": "4eabbdc0e9cfa35ddb7b4e16f03cd153caa8768c7a8463b86f105f29985bc6b3",
+    "racing.js": "1adcb66a1ce466b0aefe9269db9c84ccbc3ee013cdd668e35ddc7623cb6ddb23",
+    "site.js": "65d37b883767c6c4ac92a33aec7ee1c43f78ea2a39663d7830af56a0ced42c91",
+    "testers.js": "543f375a0fddc8904c9d4b6bbdcfd71dcd4df88fdfcaf42ca135c357df965527",
+    "public/_head.html": "f965a5549d71ce8c6ea83472d5b405d16e7890a728afdc39b20f5d4ef3ac5ae4",
+    "public/_partA.js": "eea56adcd6bfe9e170f144a0699cc6cc71ef8132c602e87fd8deaf4be8289a5c",
+    "public/_partB.js": "d4bb6f3b9373253c2592e2f782428364ea43f96a80245cf321d6bb870c71ef42",
+    "public/_freecam.js": "676ba8bb6dfd58ea0833ab978040642c7c6df89e33513b6716e53a6f630fb0bf",
+    "public/_partC.js": "b5bac996df75f4f31a10845da6660e798f96fd6f5249eb231da60599d4654222",
+    "public/_world.js": "a09d78e1f9d9adf0f4f4283eaab8fbd862f9eb9fcdd5ad5f4074b4dd375a547f",
+    "public/_cockpit.js": "5f2f34883d0f814910753a5aa8b257c3b577a97b425209f6a13456cba6250981",
+    "public/_visuals.js": "0129827aa176729673b5ef4cdeee22e1de9bbc79d3f2aa24ce21bcb4b8b21803",
+    "public/_visualfx.js": "01bada753482c559a94011010d00d95d6b5863faada9040849004bfa676a7333",
+    "public/_fishart.js": "bc6ede090e95a37ff1b81a4e0a81719f4344d73f61206ef6be3c9d4101cbebc6",
+    "fishvox.js": "2908add361a564b122c06fa2a9599f3941e72702417280a91b7b06582dce979d",
+    "guidance.js": "23c038c0bb0adc3a7b7eba3187cfd26112613a04fe935a52960e727415cb2a72",
+    "public/_guidance.js": "fcdf1f08de1168e2e2af9d0029b13be028a6d537ea239367cfb594c20227133d",
+    "public/_garden.js": "67d46fc53d8b365f1a79bbfa28073297f98d6d20b14b4f6f8a7bf7bbcede9d74",
+    "public/index.html": "12aadf596a7227acdc301e5cd1d725a6ebf50490ad15d83b70ccc9e158fe9d9a",
+    "public/_client.js": "f732a688a0ff059fce6f1f51e1b1176c43d3eef14fb13546bf01e6e5be7518df",
+    "build.cjs": "f1f52e9ec3e763d889e0ebd024e7cdf360d39629c1e913e616f69594ab8c9b3b",
+    "package.json": "f19d4998bed717d0cf5164c9fed0acab3bbba0af18b183a33d544ab1aa9c1a76",
+    "pnpm-lock.yaml": "ba5b11f84569ab11666e142503cbd119f24e45e916d84e56c5917ccfc84a4fd8",
+    "test-support/run.cjs": "bd92fd2c4496e6c58e463bf36a83e2502c785485c5b6d036d37e52ad033d2efc",
+    "test-support/browser.cjs": "62ae689a81fbb9358458cb35c9963772716d6a79b2713cd7d238568c475652d4",
+    "test-support/stage-tests.cjs": "7facad91bcf39f473a7065838694b583002d8b6a0e0042f6d23006be600d3956",
+    "test-support/staging.test.cjs": "834dc11e6477357c87a3112950f8b6ff4499f00ab06eecf0a799cd2a7b88bcba",
+    "tests/fixtures/site-stub-for-tests.js": "b01487ac1e633326a708830f2fd1b1b93fbdd519ff181bc765ff383400cce84d"
+  },
+  "deployed": false,
+  "artworkFollowup": {
+    "previousBuild": "c5fe403dea",
+    "sourceBuild": "e8794c67c5",
+    "assets": {
+      "public/assets/workshop/pulse-laser-v1.png": "b454d997804753e211f652e26928987bfc9095b2f149f740fa7fd8e0be5a3792",
+      "public/assets/workshop/autocannon-v1.png": "943c21d303216e0e374c30051544ebdb90d0e51e658c233d44d6b77be9cfa7bc",
+      "public/assets/workshop/rocket-pods-v1.png": "669f4a28118fb39a89176dd758694a7fbd50b67f25edb3020615953d5e659ca9",
+      "public/assets/workshop/mag-driver-v1.png": "e8b1244ea2766bbfcec9cce4ed45b4bd50ee29de9cf295a4438da5d860e056a3",
+      "public/assets/workshop/cargo-pod-v1.png": "2d67352f40182afff8b3ed29fd665eb8b86e2b04d12322546376d3c6e595e55a",
+      "public/assets/workshop/armor-plating-v1.png": "706184532eca866d9d2d91734306ed6c02b2af7d3172c3902f4f10a5c846e80a",
+      "public/assets/workshop/weapon-tuning-kit-v1.png": "03ca8c7827ced2046a87f7719c078912c74ba71b4d9bd2e4941edf60382bf7f4",
+      "public/assets/workshop/shield-booster-v1.png": "a34f293dffe6124ed87bc6a8c0518b236d1697a3d7ec6c6b60addd90218bfcb9",
+      "public/assets/workshop/qubite-lattice-v1.png": "f0d1eb0726d86953f6e5a1b448e0cbe771c339114166ef75065bb1c28654945b"
+    },
+    "scope": "Station mappings, explicit asset routes and nine approved illustrations; focused station, production and beam reruns passed."
+  }
+}

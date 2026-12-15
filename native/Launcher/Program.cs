@@ -1,0 +1,1538 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace Qub3.Launcher
+{
+    static class Program
+    {
+        public const string DefaultServer = "https://qub3.dev/";
+        public const string LauncherVersion = "2.2.0";
+
+        [STAThread]
+        static int Main(string[] args)
+        {
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)3072;
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+
+            bool checkOnly = false;
+            string cliServer = null;
+            string screenshotPath = null;
+            int initialTab = 0;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--check-only") checkOnly = true;
+                else if (args[i] == "--server" && i + 1 < args.Length) cliServer = args[++i];
+                else if (args[i] == "--screenshot" && i + 1 < args.Length) screenshotPath = args[++i];
+                else if (args[i] == "--tab" && i + 1 < args.Length) int.TryParse(args[++i], out initialTab);
+            }
+
+            if (checkOnly)
+            {
+                try
+                {
+                    string srv = LauncherCore.NormalizeServer(cliServer ?? DefaultServer);
+                    var task = LauncherCore.CheckRemoteAsync(srv, baseDir);
+                    task.Wait(15000);
+                    var r = task.Result;
+                    Console.WriteLine(string.Format(
+                        "{{\"ok\":{0},\"server\":\"{1}\",\"serverOnline\":{2},\"serverBuild\":\"{3}\",\"installedCommit\":\"{4}\",\"remoteCommit\":\"{5}\",\"remoteVersion\":\"{6}\",\"remoteFile\":\"{7}\",\"updateAvailable\":{8},\"gamePresent\":{9}}}",
+                        r.ManifestOk ? "true" : "false",
+                        EscapeJson(srv),
+                        r.ServerOnline ? "true" : "false",
+                        EscapeJson(r.ServerBuild ?? ""),
+                        EscapeJson(r.InstalledCommit ?? ""),
+                        EscapeJson(r.RemoteCommit ?? ""),
+                        EscapeJson(r.RemoteVersion ?? ""),
+                        EscapeJson(r.RemoteFile ?? ""),
+                        r.UpdateAvailable ? "true" : "false",
+                        r.GamePresent ? "true" : "false"
+                    ));
+                    return r.ServerOnline ? 0 : 2;
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("CHECK_ERROR: " + ex.Message);
+                    return 1;
+                }
+            }
+
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new LauncherForm(baseDir, cliServer, screenshotPath, initialTab));
+            return 0;
+        }
+
+        static string EscapeJson(string s)
+        {
+            return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", " ");
+        }
+    }
+
+    sealed class LocalVersionInfo
+    {
+        public string Version = "";
+        public string Commit = "";
+    }
+
+    sealed class NewsEntry
+    {
+        public string Title = "";
+        public string Body = "";
+    }
+
+    sealed class NewsGroup
+    {
+        public string DateLabel = "";
+        public List<NewsEntry> Entries = new List<NewsEntry>();
+    }
+
+    sealed class CheckResult
+    {
+        public bool ServerOnline;
+        public string ServerBuild;
+        public string ServerCommit;
+        public bool ManifestOk;
+        public string ManifestError;
+        public string RemoteVersion;
+        public string RemoteCommit;
+        public string RemoteFile;
+        public string RemoteSha256;
+        public long RemoteSize;
+        public string RemoteNotes;
+        public string RemoteLauncherFile;
+        public string RemoteLauncherSha256;
+        public string InstalledVersion;
+        public string InstalledCommit;
+        public bool GamePresent;
+        public bool UpdateAvailable;
+        public bool LauncherUpdateAvailable;
+        public List<NewsGroup> News = new List<NewsGroup>();
+    }
+
+    static class LauncherCore
+    {
+        public static readonly HttpClient Http = CreateClient();
+
+        static HttpClient CreateClient()
+        {
+            var c = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("QUB3-Launcher/" + Program.LauncherVersion);
+            return c;
+        }
+
+        public static string NormalizeServer(string raw)
+        {
+            string s = (raw ?? "").Trim();
+            if (string.IsNullOrEmpty(s)) s = Program.DefaultServer;
+            if (!s.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
+                !s.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                s = "https://" + s;
+            Uri uri;
+            if (!Uri.TryCreate(s, UriKind.Absolute, out uri))
+                throw new ArgumentException("Invalid server URL.");
+            bool ok = uri.Scheme == "https" || (uri.Scheme == "http" && uri.IsLoopback);
+            if (!ok)
+                throw new ArgumentException("Server must use https:// (plain http:// is allowed only on localhost).");
+            return uri.GetLeftPart(UriPartial.Authority) + "/";
+        }
+
+        public static string VersionPath(string baseDir) { return Path.Combine(baseDir, "version.json"); }
+        public static string GameDir(string baseDir) { return Path.Combine(baseDir, "game"); }
+        public static string GameExe(string baseDir) { return Path.Combine(GameDir(baseDir), "QUB3-Native.exe"); }
+
+        public static LocalVersionInfo LoadLocalVersion(string baseDir)
+        {
+            var v = new LocalVersionInfo();
+            try
+            {
+                string path = VersionPath(baseDir);
+                if (File.Exists(path))
+                {
+                    string text = File.ReadAllText(path, Encoding.UTF8);
+                    v.Version = ReadJsonString(text, "version") ?? "";
+                    v.Commit = ReadJsonString(text, "commit") ?? "";
+                }
+            }
+            catch { }
+            return v;
+        }
+
+        public static void SaveLocalVersion(string baseDir, string version, string commit)
+        {
+            string json = "{\n  \"version\": \"" + Escape(version ?? "") + "\",\n  \"commit\": \"" + Escape(commit ?? "") + "\"\n}\n";
+            File.WriteAllText(VersionPath(baseDir), json, Encoding.UTF8);
+        }
+
+        static string Escape(string s)
+        {
+            return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"");
+        }
+
+        static string ReadJsonString(string json, string key)
+        {
+            var m = Regex.Match(json ?? "", "\"" + Regex.Escape(key) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+            return m.Success ? UnescapeJson(m.Groups[1].Value) : null;
+        }
+
+        static string UnescapeJson(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return Regex.Replace(s, @"\\([""\\/bfnrt]|u[0-9a-fA-F]{4})", m =>
+            {
+                string g = m.Groups[1].Value;
+                switch (g[0])
+                {
+                    case '"': return "\"";
+                    case '\\': return "\\";
+                    case '/': return "/";
+                    case 'b': return "\b";
+                    case 'f': return "\f";
+                    case 'n': return "\n";
+                    case 'r': return "\r";
+                    case 't': return "\t";
+                    case 'u':
+                        int code;
+                        if (int.TryParse(g.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out code))
+                            return ((char)code).ToString();
+                        return m.Value;
+                    default: return g;
+                }
+            });
+        }
+
+        static string FormatDateLabel(string iso)
+        {
+            DateTime dt;
+            if (DateTime.TryParseExact(iso ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                return dt.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture).ToUpperInvariant();
+            return (iso ?? "").ToUpperInvariant();
+        }
+
+        static List<NewsGroup> ParseLauncherNewsJson(string json)
+        {
+            var groups = new List<NewsGroup>();
+            if (string.IsNullOrEmpty(json)) return groups;
+            var gm = Regex.Matches(json, "\"date\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"entries\"\\s*:\\s*\\[(.*?)\\]", RegexOptions.Singleline);
+            foreach (Match m in gm)
+            {
+                var g = new NewsGroup { DateLabel = FormatDateLabel(m.Groups[1].Value) };
+                string entriesBlock = m.Groups[2].Value;
+                var em = Regex.Matches(entriesBlock, "\"title\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*,\\s*\"body\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOptions.Singleline);
+                foreach (Match e in em)
+                {
+                    g.Entries.Add(new NewsEntry
+                    {
+                        Title = UnescapeJson(e.Groups[1].Value),
+                        Body = UnescapeJson(e.Groups[2].Value)
+                    });
+                }
+                if (g.Entries.Count > 0) groups.Add(g);
+            }
+            return groups;
+        }
+
+        static Dictionary<string, string> ParseSimpleYml(string text)
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrEmpty(text)) return map;
+            string currentKey = null;
+            var block = new StringBuilder();
+            foreach (string rawLine in text.Replace("\r\n", "\n").Split('\n'))
+            {
+                if (currentKey != null)
+                {
+                    if (rawLine.StartsWith("  ") || rawLine.Length == 0)
+                    {
+                        if (block.Length > 0) block.AppendLine();
+                        block.Append(rawLine.Length >= 2 ? rawLine.Substring(2) : "");
+                        continue;
+                    }
+                    map[currentKey] = block.ToString().TrimEnd();
+                    currentKey = null;
+                    block.Clear();
+                }
+                string line = rawLine.Trim();
+                if (line.Length == 0 || line.StartsWith("#")) continue;
+                int colon = line.IndexOf(':');
+                if (colon <= 0) continue;
+                string k = line.Substring(0, colon).Trim();
+                string val = line.Substring(colon + 1).Trim();
+                if (val == "|")
+                {
+                    currentKey = k;
+                    block.Clear();
+                }
+                else
+                {
+                    if ((val.StartsWith("\"") && val.EndsWith("\"")) || (val.StartsWith("'") && val.EndsWith("'")))
+                        if (val.Length >= 2) val = val.Substring(1, val.Length - 2);
+                    map[k] = val;
+                }
+            }
+            if (currentKey != null) map[currentKey] = block.ToString().TrimEnd();
+            return map;
+        }
+
+        public static string Sha256File(string path)
+        {
+            using (var sha = SHA256.Create())
+            using (var fs = File.OpenRead(path))
+            {
+                byte[] hash = sha.ComputeHash(fs);
+                var sb = new StringBuilder(hash.Length * 2);
+                foreach (byte b in hash) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        public static async Task<CheckResult> CheckRemoteAsync(string serverRoot, string baseDir)
+        {
+            var res = new CheckResult();
+            var local = LoadLocalVersion(baseDir);
+            res.InstalledVersion = local.Version;
+            res.InstalledCommit = local.Commit;
+            res.GamePresent = File.Exists(GameExe(baseDir));
+
+            // 1. Live server health/version
+            try
+            {
+                using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8)))
+                using (var resp = await Http.GetAsync(serverRoot + "api/version", cts.Token).ConfigureAwait(false))
+                {
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        res.ServerOnline = true;
+                        res.ServerBuild = ReadJsonString(body, "build") ?? "";
+                        res.ServerCommit = ReadJsonString(body, "commit") ?? "";
+                    }
+                }
+            }
+            catch { res.ServerOnline = false; }
+
+            // 2. Native client update manifest
+            try
+            {
+                using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+                using (var resp = await Http.GetAsync(serverRoot + "download/native-latest.yml", cts.Token).ConfigureAwait(false))
+                {
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        string yml = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var d = ParseSimpleYml(yml);
+                        d.TryGetValue("version", out res.RemoteVersion);
+                        d.TryGetValue("commit", out res.RemoteCommit);
+                        d.TryGetValue("file", out res.RemoteFile);
+                        d.TryGetValue("sha256", out res.RemoteSha256);
+                        d.TryGetValue("notes", out res.RemoteNotes);
+                        d.TryGetValue("launcherFile", out res.RemoteLauncherFile);
+                        d.TryGetValue("launcherSha256", out res.RemoteLauncherSha256);
+                        string sizeStr;
+                        if (d.TryGetValue("size", out sizeStr)) long.TryParse(sizeStr, out res.RemoteSize);
+
+                        if (!string.IsNullOrEmpty(res.RemoteFile) &&
+                            Regex.IsMatch(res.RemoteFile, @"^[\w.\-]+\.zip$") &&
+                            !string.IsNullOrEmpty(res.RemoteSha256) &&
+                            Regex.IsMatch(res.RemoteSha256, @"^[a-fA-F0-9]{64}$"))
+                        {
+                            res.ManifestOk = true;
+                            bool sameCommit = !string.IsNullOrEmpty(res.InstalledCommit) &&
+                                string.Equals(res.InstalledCommit, res.RemoteCommit, StringComparison.OrdinalIgnoreCase);
+                            res.UpdateAvailable = !res.GamePresent || !sameCommit;
+
+                            if (!string.IsNullOrEmpty(res.RemoteLauncherFile) &&
+                                Regex.IsMatch(res.RemoteLauncherFile, @"^[\w.\-]+\.exe$") &&
+                                !string.IsNullOrEmpty(res.RemoteLauncherSha256) &&
+                                Regex.IsMatch(res.RemoteLauncherSha256, @"^[a-fA-F0-9]{64}$"))
+                            {
+                                string selfPath = Assembly.GetExecutingAssembly().Location;
+                                if (File.Exists(selfPath))
+                                {
+                                    string selfSha = Sha256File(selfPath);
+                                    res.LauncherUpdateAvailable = !string.Equals(selfSha, res.RemoteLauncherSha256, StringComparison.OrdinalIgnoreCase);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            res.ManifestError = "Update manifest missing file or SHA-256.";
+                        }
+                    }
+                    else
+                    {
+                        res.ManifestError = "No update manifest published yet (HTTP " + (int)resp.StatusCode + ").";
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                res.ManifestError = "Update check failed: " + ex.Message;
+            }
+
+            // 3. Build news feed (prepend Unity port release highlights + live launcher-news.yml)
+            var unityGroup = new NewsGroup { DateLabel = "DECEMBER 14, 2026" };
+            unityGroup.Entries.Add(new NewsEntry
+            {
+                Title = "QUB3 Native Unity Engine is live",
+                Body = "QUB3 now runs natively on Windows with Ultra RTX lighting, 4K shadows, 3440x1440 ultrawide fullscreen auto-detect, first-person 3D cockpit panels, and custom UI themes."
+            });
+            if (!string.IsNullOrWhiteSpace(res.RemoteNotes))
+            {
+                string compact = Regex.Replace(res.RemoteNotes.Replace("\r\n", "\n").Trim(), @"\n\s*-\s*", "  ·  ");
+                compact = Regex.Replace(compact, @"^-\s*", "");
+                unityGroup.Entries.Add(new NewsEntry
+                {
+                    Title = "Latest patch (" + (res.RemoteVersion ?? res.RemoteCommit ?? "current") + ")",
+                    Body = compact
+                });
+            }
+            res.News.Add(unityGroup);
+
+            try
+            {
+                using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8)))
+                using (var resp = await Http.GetAsync(serverRoot + "download/launcher-news.yml", cts.Token).ConfigureAwait(false))
+                {
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        string newsText = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        res.News.AddRange(ParseLauncherNewsJson(newsText));
+                    }
+                }
+            }
+            catch { }
+
+            return res;
+        }
+
+        public static async Task DownloadAndInstallAsync(
+            string serverRoot,
+            string baseDir,
+            CheckResult info,
+            Action<int, string> onProgress,
+            CancellationToken ct)
+        {
+            if (!info.ManifestOk) throw new InvalidOperationException("No valid update manifest available.");
+            string updateRoot = Path.Combine(baseDir, "_update");
+            string zipPath = Path.Combine(updateRoot, "payload.zip");
+            string stagedDir = Path.Combine(updateRoot, "staged");
+            string backupDir = Path.Combine(updateRoot, "backup");
+            string gameDir = GameDir(baseDir);
+
+            StopRunningGameProcesses(gameDir);
+
+            RetryIo(() => { if (Directory.Exists(updateRoot)) Directory.Delete(updateRoot, true); });
+            Directory.CreateDirectory(updateRoot);
+
+            string url = serverRoot + "download/" + info.RemoteFile;
+            onProgress(2, "Connecting to " + serverRoot + "...");
+            using (var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            {
+                resp.EnsureSuccessStatusCode();
+                long total = resp.Content.Headers.ContentLength ?? info.RemoteSize;
+                using (var input = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                using (var output = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+                {
+                    byte[] buf = new byte[81920];
+                    long done = 0;
+                    var sw = Stopwatch.StartNew();
+                    int read;
+                    while ((read = await input.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false)) > 0)
+                    {
+                        await output.WriteAsync(buf, 0, read, ct).ConfigureAwait(false);
+                        done += read;
+                        if (sw.ElapsedMilliseconds >= 120 || done == total)
+                        {
+                            double mbDone = done / (1024.0 * 1024.0);
+                            double mbTot = total > 0 ? total / (1024.0 * 1024.0) : 0;
+                            int pct = total > 0 ? (int)Math.Min(78, Math.Max(3, (done * 78) / total)) : 35;
+                            string msg = total > 0
+                                ? string.Format("Downloading update... {0:0.0} / {1:0.0} MB", mbDone, mbTot)
+                                : string.Format("Downloading update... {0:0.0} MB", mbDone);
+                            onProgress(pct, msg);
+                            sw.Restart();
+                        }
+                    }
+                }
+            }
+
+            onProgress(80, "Verifying SHA-256 integrity...");
+            string actualSha = Sha256File(zipPath);
+            if (!string.Equals(actualSha, info.RemoteSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Download integrity check failed (SHA-256 mismatch).");
+
+            onProgress(84, "Extracting update files...");
+            Directory.CreateDirectory(stagedDir);
+            ZipFile.ExtractToDirectory(zipPath, stagedDir);
+
+            string payloadRoot = stagedDir;
+            if (!File.Exists(Path.Combine(payloadRoot, "QUB3-Native.exe")))
+            {
+                string[] subdirs = Directory.GetDirectories(stagedDir);
+                if (subdirs.Length == 1 && File.Exists(Path.Combine(subdirs[0], "QUB3-Native.exe")))
+                    payloadRoot = subdirs[0];
+            }
+            if (!File.Exists(Path.Combine(payloadRoot, "QUB3-Native.exe")))
+                throw new InvalidOperationException("Update archive is missing QUB3-Native.exe.");
+
+            onProgress(93, "Installing update...");
+            StopRunningGameProcesses(gameDir);
+            bool backedUp = false;
+            try
+            {
+                if (Directory.Exists(gameDir))
+                {
+                    RetryIo(() => Directory.Move(gameDir, backupDir));
+                    backedUp = true;
+                }
+                RetryIo(() => Directory.Move(payloadRoot, gameDir));
+                SaveLocalVersion(baseDir, info.RemoteVersion ?? "", info.RemoteCommit ?? "");
+            }
+            catch
+            {
+                if (backedUp && !Directory.Exists(gameDir) && Directory.Exists(backupDir))
+                    try { RetryIo(() => Directory.Move(backupDir, gameDir)); } catch { }
+                throw;
+            }
+
+            onProgress(98, "Cleaning up temporary files...");
+            try { RetryIo(() => { if (Directory.Exists(updateRoot)) Directory.Delete(updateRoot, true); }, 3, 300); } catch { }
+            onProgress(100, "Your desktop build is up to date.");
+        }
+
+        static void StopRunningGameProcesses(string gameDir)
+        {
+            var targets = new List<Process>();
+            foreach (var proc in Process.GetProcessesByName("QUB3-Native"))
+            {
+                try
+                {
+                    if (proc.HasExited) continue;
+                    string path = null;
+                    try { path = proc.MainModule != null ? proc.MainModule.FileName : null; } catch { }
+                    if (string.IsNullOrEmpty(path) || path.StartsWith(gameDir, StringComparison.OrdinalIgnoreCase))
+                        targets.Add(proc);
+                }
+                catch { }
+            }
+            if (targets.Count == 0) return;
+
+            foreach (var p in targets)
+            {
+                try { if (!p.HasExited) p.CloseMainWindow(); } catch { }
+            }
+            var waitUntil = DateTime.UtcNow.AddMilliseconds(1500);
+            while (DateTime.UtcNow < waitUntil)
+            {
+                bool anyAlive = false;
+                foreach (var p in targets)
+                {
+                    try { if (!p.HasExited) anyAlive = true; } catch { }
+                }
+                if (!anyAlive) break;
+                Thread.Sleep(100);
+            }
+            foreach (var p in targets)
+            {
+                try
+                {
+                    if (!p.HasExited)
+                    {
+                        p.Kill();
+                        p.WaitForExit(3000);
+                    }
+                }
+                catch { }
+                finally
+                {
+                    try { p.Dispose(); } catch { }
+                }
+            }
+            Thread.Sleep(250);
+        }
+
+        static void RetryIo(Action action, int attempts = 6, int delayMs = 450)
+        {
+            Exception last = null;
+            for (int i = 0; i < attempts; i++)
+            {
+                try
+                {
+                    action();
+                    return;
+                }
+                catch (IOException ex) { last = ex; }
+                catch (UnauthorizedAccessException ex) { last = ex; }
+                Thread.Sleep(delayMs);
+            }
+            if (last != null) throw last;
+        }
+
+        public static async Task DownloadAndSelfUpdateLauncherAsync(
+            string serverRoot,
+            string baseDir,
+            CheckResult info,
+            Action<int, string> onProgress,
+            CancellationToken ct)
+        {
+            if (!info.LauncherUpdateAvailable || string.IsNullOrEmpty(info.RemoteLauncherFile))
+                throw new InvalidOperationException("No launcher update available.");
+            string selfPath = Assembly.GetExecutingAssembly().Location;
+            if (string.IsNullOrEmpty(selfPath) || !File.Exists(selfPath))
+                throw new InvalidOperationException("Cannot locate running launcher executable.");
+
+            string updateRoot = Path.Combine(baseDir, "_update");
+            Directory.CreateDirectory(updateRoot);
+            string newExe = Path.Combine(updateRoot, "QUB3-Launcher.new.exe");
+            string swapCmd = Path.Combine(updateRoot, "swap-launcher.cmd");
+
+            string url = serverRoot + "download/" + info.RemoteLauncherFile;
+            onProgress(10, "Downloading launcher update...");
+            using (var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            {
+                resp.EnsureSuccessStatusCode();
+                long total = resp.Content.Headers.ContentLength ?? 0;
+                using (var input = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                using (var output = new FileStream(newExe, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true))
+                {
+                    byte[] buf = new byte[65536];
+                    long done = 0;
+                    int read;
+                    while ((read = await input.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false)) > 0)
+                    {
+                        await output.WriteAsync(buf, 0, read, ct).ConfigureAwait(false);
+                        done += read;
+                        int pct = total > 0 ? (int)Math.Min(80, Math.Max(12, 10 + (done * 70) / total)) : 50;
+                        onProgress(pct, "Downloading launcher update...");
+                    }
+                }
+            }
+
+            onProgress(86, "Verifying launcher SHA-256...");
+            string actualSha = Sha256File(newExe);
+            if (!string.Equals(actualSha, info.RemoteLauncherSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                try { File.Delete(newExe); } catch { }
+                throw new InvalidOperationException("Launcher update SHA-256 verification failed.");
+            }
+
+            onProgress(95, "Restarting into updated QUB3 Launcher...");
+            int pid = Process.GetCurrentProcess().Id;
+            string script =
+                "@echo off\r\n" +
+                "setlocal\r\n" +
+                "for /L %%i in (1,1,20) do (\r\n" +
+                "  tasklist /FI \"PID eq " + pid + "\" 2>NUL | find /I \"" + pid + "\" >NUL\r\n" +
+                "  if errorlevel 1 goto swap\r\n" +
+                "  ping -n 2 127.0.0.1 >NUL\r\n" +
+                ")\r\n" +
+                ":swap\r\n" +
+                "move /Y \"" + newExe + "\" \"" + selfPath + "\" >NUL\r\n" +
+                "start \"\" \"" + selfPath + "\"\r\n" +
+                "del \"%~f0\" >NUL 2>&1\r\n";
+            File.WriteAllText(swapCmd, script, Encoding.ASCII);
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = "/C \"" + swapCmd + "\"",
+                WorkingDirectory = baseDir,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                UseShellExecute = false
+            };
+            Process.Start(psi);
+        }
+
+        public static void CreateDesktopShortcut(string baseDir)
+        {
+            string exe = Assembly.GetExecutingAssembly().Location;
+            string ico = Path.Combine(baseDir, "QUB3.ico");
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            string lnk = Path.Combine(desktop, "QUB3.lnk");
+            Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null) throw new InvalidOperationException("WScript.Shell unavailable.");
+            dynamic shell = Activator.CreateInstance(shellType);
+            dynamic sc = shell.CreateShortcut(lnk);
+            sc.TargetPath = exe;
+            sc.WorkingDirectory = baseDir;
+            sc.Description = "QUB3 Space Flight Launcher";
+            sc.IconLocation = File.Exists(ico) ? (ico + ",0") : (exe + ",0");
+            sc.Save();
+        }
+    }
+
+    sealed class DoubleBufferedPanel : Panel
+    {
+        public DoubleBufferedPanel()
+        {
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+        }
+    }
+
+    sealed class LauncherForm : Form
+    {
+        // Classic wide QUB3 Launcher geometry + Dark Synthwave / Mint-Cyan polish
+        const int WinW = 1060;
+        const int WinH = 560;
+        const int BarH = 86;
+        const int DeckH = WinH - BarH; // 474
+        const int NewsW = 346;
+        const int HeroW = WinW - NewsW; // 714
+
+        static readonly Color Bg = Color.FromArgb(10, 14, 22);
+        static readonly Color NewsBg = Color.FromArgb(14, 19, 30);
+        static readonly Color BarBg = Color.FromArgb(9, 13, 20);
+        static readonly Color Divider = Color.FromArgb(34, 46, 62);
+        static readonly Color Mint = Color.FromArgb(124, 240, 212);
+        static readonly Color MintHover = Color.FromArgb(160, 250, 228);
+        static readonly Color Magenta = Color.FromArgb(255, 77, 184);
+        static readonly Color Cyan = Color.FromArgb(72, 224, 248);
+        static readonly Color Gold = Color.FromArgb(255, 194, 96);
+        static readonly Color Danger = Color.FromArgb(255, 78, 106);
+        static readonly Color Ink = Color.FromArgb(238, 244, 248);
+        static readonly Color InkDim = Color.FromArgb(146, 164, 180);
+        static readonly Color InkMuted = Color.FromArgb(104, 124, 142);
+
+        readonly string baseDir;
+        readonly string serverUrl;
+        readonly bool customServer;
+        readonly string screenshotPath;
+        CheckResult latest;
+        CancellationTokenSource busyCts;
+        bool busy;
+        int activeTab; // 0 = Tester rewards, 1 = Cloud fishing, 2 = Unity port
+        int hoverTab = -1;
+
+        Image iconImg, rewardsImg, fishingImg, unityImg;
+        DoubleBufferedPanel heroPanel;
+        Panel newsFeedHost;
+        Label serverDot, serverStateLbl, buildVerLbl, statusLbl, pctLbl;
+        Panel progressTrack, progressFill;
+        Button playBtn, checkBtn, shortcutBtn, repairBtn;
+        Rectangle[] tabRects = new Rectangle[3];
+        static readonly string[] TabNames = { "Tester rewards", "Cloud fishing", "Unity port" };
+        int progressPct;
+
+        [DllImport("dwmapi.dll")]
+        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        void ApplyDarkTitleBar()
+        {
+            try
+            {
+                int dark = 1;
+                DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int));
+            }
+            catch { }
+        }
+
+        public LauncherForm(string baseDir, string cliServer, string screenshotPath, int initialTab)
+        {
+            this.baseDir = baseDir;
+            this.screenshotPath = screenshotPath;
+            this.activeTab = Math.Max(0, Math.Min(2, initialTab));
+            serverUrl = Program.DefaultServer;
+            if (!string.IsNullOrEmpty(cliServer))
+            {
+                try
+                {
+                    serverUrl = LauncherCore.NormalizeServer(cliServer);
+                    customServer = true;
+                }
+                catch { }
+            }
+
+            Text = "QUB3 Launcher";
+            ClientSize = new Size(WinW, WinH);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Bg;
+            ForeColor = Ink;
+            DoubleBuffered = true;
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
+
+            try
+            {
+                string ico = Path.Combine(baseDir, "QUB3.ico");
+                if (File.Exists(ico)) Icon = new Icon(ico);
+                else Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
+            }
+            catch { }
+
+            iconImg = LoadEmbeddedImage("QUB3-Icon.png");
+            rewardsImg = LoadEmbeddedImage("tester-rewards.png");
+            fishingImg = LoadEmbeddedImage("cloud-fishing.png");
+            unityImg = LoadEmbeddedImage("unity-port.png");
+
+            BuildUi();
+            HandleCreated += (s, e) => ApplyDarkTitleBar();
+            Shown += async (s, e) =>
+            {
+                await RefreshAsync();
+                if (!string.IsNullOrEmpty(screenshotPath))
+                {
+                    await Task.Delay(350);
+                    CaptureForm(screenshotPath);
+                    Close();
+                }
+            };
+        }
+
+        void CaptureForm(string path)
+        {
+            try
+            {
+                using (var bmp = new Bitmap(ClientSize.Width, ClientSize.Height))
+                {
+                    DrawToBitmap(bmp, new Rectangle(0, 0, ClientSize.Width, ClientSize.Height));
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+            catch { }
+        }
+
+        Image LoadEmbeddedImage(string name)
+        {
+            try
+            {
+                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+                {
+                    if (stream != null) return Image.FromStream(stream);
+                }
+            }
+            catch { }
+            try
+            {
+                string p = Path.Combine(baseDir, name);
+                if (File.Exists(p)) return Image.FromFile(p);
+            }
+            catch { }
+            return null;
+        }
+
+        void BuildUi()
+        {
+            var tip = new ToolTip();
+
+            // 1. LEFT HERO PANEL (714 x 474)
+            heroPanel = new DoubleBufferedPanel
+            {
+                Location = new Point(0, 0),
+                Size = new Size(HeroW, DeckH),
+                BackColor = Bg
+            };
+            heroPanel.Paint += PaintHero;
+            heroPanel.MouseMove += (s, e) =>
+            {
+                int found = -1;
+                for (int i = 0; i < tabRects.Length; i++)
+                    if (tabRects[i].Contains(e.Location)) { found = i; break; }
+                if (found != hoverTab)
+                {
+                    hoverTab = found;
+                    heroPanel.Cursor = found >= 0 ? Cursors.Hand : Cursors.Default;
+                    heroPanel.Invalidate();
+                }
+            };
+            heroPanel.MouseLeave += (s, e) =>
+            {
+                if (hoverTab >= 0) { hoverTab = -1; heroPanel.Cursor = Cursors.Default; heroPanel.Invalidate(); }
+            };
+            heroPanel.MouseClick += (s, e) =>
+            {
+                for (int i = 0; i < tabRects.Length; i++)
+                {
+                    if (tabRects[i].Contains(e.Location))
+                    {
+                        if (activeTab != i)
+                        {
+                            activeTab = i;
+                            heroPanel.Invalidate();
+                        }
+                        break;
+                    }
+                }
+            };
+            Controls.Add(heroPanel);
+
+            // 2. RIGHT NEWS SIDEBAR (346 x 474)
+            var newsSidebar = new Panel
+            {
+                Location = new Point(HeroW, 0),
+                Size = new Size(NewsW, DeckH),
+                BackColor = NewsBg
+            };
+            newsSidebar.Paint += (s, e) =>
+            {
+                using (var pen = new Pen(Divider, 1))
+                {
+                    e.Graphics.DrawLine(pen, 0, 0, 0, DeckH);
+                    e.Graphics.DrawLine(pen, 20, 56, NewsW - 20, 56);
+                }
+            };
+
+            var newsHeading = new Label
+            {
+                Text = "Game news",
+                Location = new Point(22, 14),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 16f, FontStyle.Bold),
+                ForeColor = Ink,
+                BackColor = Color.Transparent
+            };
+            newsSidebar.Controls.Add(newsHeading);
+
+            shortcutBtn = MakeGhostIconButton("Icon", new Point(NewsW - 118, 16), new Size(46, 26));
+            shortcutBtn.Click += (s, e) => OnCreateShortcut();
+            tip.SetToolTip(shortcutBtn, "Create QUB3 Desktop shortcut with floating cube icon");
+            newsSidebar.Controls.Add(shortcutBtn);
+
+            repairBtn = MakeGhostIconButton("Repair", new Point(NewsW - 68, 16), new Size(50, 26));
+            repairBtn.Click += async (s, e) => await OnForceRepairAsync();
+            tip.SetToolTip(repairBtn, "Re-download & verify game files");
+            newsSidebar.Controls.Add(repairBtn);
+
+            newsFeedHost = new Panel
+            {
+                Location = new Point(4, 62),
+                Size = new Size(NewsW - 8, DeckH - 68),
+                BackColor = NewsBg,
+                AutoScroll = true
+            };
+            newsSidebar.Controls.Add(newsFeedHost);
+            Controls.Add(newsSidebar);
+
+            // 3. BOTTOM LAUNCH BAR (1060 x 86)
+            var bar = new Panel
+            {
+                Location = new Point(0, DeckH),
+                Size = new Size(WinW, BarH),
+                BackColor = BarBg
+            };
+            bar.Paint += (s, e) =>
+            {
+                using (var pen = new Pen(Divider, 1))
+                {
+                    e.Graphics.DrawLine(pen, 0, 0, WinW, 0);
+                    e.Graphics.DrawLine(pen, 192, 18, 192, BarH - 18);
+                }
+            };
+
+            var srvEyebrow = new Label
+            {
+                Text = "GAME SERVER",
+                Location = new Point(24, 20),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
+                ForeColor = InkMuted
+            };
+            bar.Controls.Add(srvEyebrow);
+
+            serverDot = new Label
+            {
+                Text = "●",
+                Location = new Point(22, 38),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+                ForeColor = Gold
+            };
+            bar.Controls.Add(serverDot);
+
+            serverStateLbl = new Label
+            {
+                Text = "Checking",
+                Location = new Point(39, 37),
+                Size = new Size(140, 24),
+                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
+                ForeColor = Ink
+            };
+            bar.Controls.Add(serverStateLbl);
+
+            // Center build + progress section
+            var buildEyebrow = new Label
+            {
+                Text = "DESKTOP BUILD",
+                Location = new Point(216, 18),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
+                ForeColor = InkMuted
+            };
+            bar.Controls.Add(buildEyebrow);
+
+            buildVerLbl = new Label
+            {
+                Text = "—",
+                Location = new Point(304, 17),
+                Size = new Size(220, 18),
+                Font = new Font("Consolas", 8.5f, FontStyle.Bold),
+                ForeColor = Ink
+            };
+            bar.Controls.Add(buildVerLbl);
+
+            checkBtn = new Button
+            {
+                Text = "↻",
+                Location = new Point(756, 12),
+                Size = new Size(30, 28),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = BarBg,
+                ForeColor = InkDim,
+                Cursor = Cursors.Hand,
+                Font = new Font("Segoe UI", 12f, FontStyle.Bold)
+            };
+            checkBtn.FlatAppearance.BorderSize = 0;
+            checkBtn.FlatAppearance.MouseOverBackColor = Color.FromArgb(24, 34, 48);
+            checkBtn.Click += async (s, e) => await RefreshAsync();
+            tip.SetToolTip(checkBtn, "Check for updates");
+            bar.Controls.Add(checkBtn);
+
+            statusLbl = new Label
+            {
+                Text = "Checking for updates...",
+                Location = new Point(216, 39),
+                Size = new Size(510, 20),
+                Font = new Font("Segoe UI", 9f, FontStyle.Regular),
+                ForeColor = InkDim
+            };
+            bar.Controls.Add(statusLbl);
+
+            pctLbl = new Label
+            {
+                Text = "",
+                Location = new Point(726, 39),
+                Size = new Size(58, 20),
+                TextAlign = ContentAlignment.MiddleRight,
+                Font = new Font("Consolas", 8.5f, FontStyle.Bold),
+                ForeColor = Mint
+            };
+            bar.Controls.Add(pctLbl);
+
+            progressTrack = new Panel
+            {
+                Location = new Point(216, 65),
+                Size = new Size(568, 4),
+                BackColor = Color.FromArgb(26, 36, 50)
+            };
+            progressFill = new Panel
+            {
+                Location = new Point(0, 0),
+                Size = new Size(0, 4),
+                BackColor = Mint
+            };
+            progressTrack.Controls.Add(progressFill);
+            bar.Controls.Add(progressTrack);
+
+            // Right primary PLAY / UPDATE button
+            playBtn = new Button
+            {
+                Text = "▶   PLAY",
+                UseMnemonic = false,
+                Location = new Point(814, 19),
+                Size = new Size(222, 48),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Mint,
+                ForeColor = Color.FromArgb(10, 18, 24),
+                Cursor = Cursors.Hand,
+                Font = new Font("Segoe UI", 12f, FontStyle.Bold)
+            };
+            playBtn.FlatAppearance.BorderSize = 0;
+            playBtn.FlatAppearance.MouseOverBackColor = MintHover;
+            playBtn.FlatAppearance.MouseDownBackColor = Mint;
+            playBtn.Click += async (s, e) => await OnPlayOrUpdateAsync();
+            bar.Controls.Add(playBtn);
+
+            Controls.Add(bar);
+        }
+
+        Button MakeGhostIconButton(string text, Point loc, Size size)
+        {
+            var b = new Button
+            {
+                Text = text,
+                Location = loc,
+                Size = size,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(20, 28, 42),
+                ForeColor = InkDim,
+                Cursor = Cursors.Hand,
+                Font = new Font("Segoe UI", 8f, FontStyle.Bold)
+            };
+            b.FlatAppearance.BorderSize = 1;
+            b.FlatAppearance.BorderColor = Divider;
+            b.FlatAppearance.MouseOverBackColor = Color.FromArgb(32, 44, 64);
+            return b;
+        }
+
+        void PaintHero(object sender, PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            Rectangle full = new Rectangle(0, 0, HeroW, DeckH);
+            Rectangle artArea = new Rectangle(0, 0, HeroW, DeckH - 44);
+
+            Image activeImg = activeTab == 0 ? rewardsImg : activeTab == 1 ? fishingImg : unityImg;
+            if (activeImg != null)
+            {
+                if (activeTab == 0)
+                {
+                    // Tester rewards graphic fits cleanly inside the upper hero stage with dark slate framing
+                    using (var bgBrush = new SolidBrush(Color.FromArgb(11, 20, 28)))
+                        g.FillRectangle(bgBrush, full);
+                    float scale = Math.Min((float)artArea.Width / activeImg.Width, (float)artArea.Height / activeImg.Height);
+                    int dw = (int)Math.Round(activeImg.Width * scale);
+                    int dh = (int)Math.Round(activeImg.Height * scale);
+                    int dx = (artArea.Width - dw) / 2;
+                    int dy = (artArea.Height - dh) / 2;
+                    g.DrawImage(activeImg, new Rectangle(dx, dy, dw, dh));
+                }
+                else
+                {
+                    // Aspect-fill full-bleed cover for Cloud Fishing and Unity Port
+                    float scale = Math.Max((float)full.Width / activeImg.Width, (float)full.Height / activeImg.Height);
+                    int dw = (int)Math.Round(activeImg.Width * scale);
+                    int dh = (int)Math.Round(activeImg.Height * scale);
+                    int dx = (full.Width - dw) / 2;
+                    int dy = (full.Height - dh) / 2;
+                    g.DrawImage(activeImg, new Rectangle(dx, dy, dw, dh));
+
+                    // Sleek gradient vignette for crisp overlay copy
+                    using (var grad = new LinearGradientBrush(
+                        new Rectangle(0, 0, HeroW, DeckH),
+                        Color.FromArgb(activeTab == 2 ? 215 : 155, 8, 10, 22),
+                        Color.FromArgb(activeTab == 2 ? 90 : 35, 8, 10, 22),
+                        LinearGradientMode.Horizontal))
+                    {
+                        g.FillRectangle(grad, full);
+                    }
+                    using (var bGrad = new LinearGradientBrush(
+                        new Rectangle(0, DeckH - 220, HeroW, 220),
+                        Color.FromArgb(0, 8, 12, 20),
+                        Color.FromArgb(225, 8, 12, 20),
+                        LinearGradientMode.Vertical))
+                    {
+                        g.FillRectangle(bGrad, new Rectangle(0, DeckH - 220, HeroW, 220));
+                    }
+
+                    if (activeTab == 1)
+                    {
+                        // Cloud fishing overlay (matches original launcher)
+                        using (var accentPen = new Pen(Mint, 3))
+                            g.DrawLine(accentPen, 42, 160, 42, 305);
+                        using (var eyeFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
+                        using (var titleFont = new Font("Segoe UI", 30f, FontStyle.Bold))
+                        using (var bodyFont = new Font("Segoe UI", 12f, FontStyle.Regular))
+                        using (var eyeBrush = new SolidBrush(Mint))
+                        using (var titleBrush = new SolidBrush(Ink))
+                        using (var bodyBrush = new SolidBrush(Color.FromArgb(210, 226, 236)))
+                        {
+                            g.DrawString("CLOUD FISHING", eyeFont, eyeBrush, 56, 160);
+                            g.DrawString("Fishing the\nOuter Rim", titleFont, titleBrush, 54, 184);
+                            g.DrawString("Follow the Hushkite into the gas clouds.", bodyFont, bodyBrush, 56, 294);
+                        }
+                    }
+                    else
+                    {
+                        // Unity Port hero overlay
+                        using (var accentPen = new Pen(Magenta, 3))
+                            g.DrawLine(accentPen, 42, 74, 42, 344);
+                        using (var eyeFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
+                        using (var titleFont = new Font("Segoe UI", 28f, FontStyle.Bold))
+                        using (var subFont = new Font("Segoe UI", 11f, FontStyle.Regular))
+                        using (var bulletTitleFont = new Font("Segoe UI", 10f, FontStyle.Bold))
+                        using (var bulletBodyFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+                        using (var eyeBrush = new SolidBrush(Magenta))
+                        using (var cyanBrush = new SolidBrush(Cyan))
+                        using (var inkBrush = new SolidBrush(Ink))
+                        using (var dimBrush = new SolidBrush(Color.FromArgb(205, 220, 235)))
+                        {
+                            g.DrawString("NATIVE WINDOWS CLIENT  ·  UNITY 6 ENGINE", eyeFont, eyeBrush, 58, 72);
+                            g.DrawString("The Unity Port", titleFont, inkBrush, 56, 94);
+                            g.DrawString("Rebuilt from the browser edition as a native Direct3D 11 Windows game\nwith full account, pilot, credit, and progression parity on qub3.dev.",
+                                subFont, dimBrush, 58, 148);
+
+                            string[,] items =
+                            {
+                                { "Ultra Graphics & 3440×1440 Native Support", "4K 4-cascade shadows, 8x MSAA, HDR bloom, dynamic thruster lights, and borderless ultrawide auto-detect." },
+                                { "First-Person 3D Cockpit & Live Panels", "Full enclosed canopy with 5 real-time instrument displays, radar, and Now Playing strip." },
+                                { "Custom UI Themes & Seamless Updates", "Dark Synthwave base theme with live color customization and automatic SHA-256 verified launcher updates." }
+                            };
+                            int y = 202;
+                            for (int i = 0; i < 3; i++)
+                            {
+                                g.DrawString("▸  " + items[i, 0], bulletTitleFont, cyanBrush, 58, y);
+                                g.DrawString(items[i, 1], bulletBodyFont, dimBrush, new RectangleF(76, y + 20, 560, 38));
+                                y += 60;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom strip inside left hero panel: QUB3 logo left + 3 tabs right
+            int stripY = DeckH - 44;
+            using (var stripBrush = new SolidBrush(Color.FromArgb(232, 9, 14, 22)))
+                g.FillRectangle(stripBrush, 0, stripY, HeroW, 44);
+            using (var topLine = new Pen(Color.FromArgb(140, 42, 58, 76), 1))
+                g.DrawLine(topLine, 0, stripY, HeroW, stripY);
+
+            // QUB3 cube icon + wordmark bottom-left
+            if (iconImg != null)
+                g.DrawImage(iconImg, new Rectangle(20, stripY + 10, 24, 24));
+            using (var brandFont = new Font("Segoe UI", 12.5f, FontStyle.Bold))
+            using (var whiteBrush = new SolidBrush(Ink))
+            using (var threeBrush = new SolidBrush(Mint))
+            {
+                g.DrawString("QUB", brandFont, whiteBrush, 48, stripY + 10);
+                g.DrawString("3", brandFont, threeBrush, 89, stripY + 10);
+            }
+
+            // Bottom-right feature tabs: Tester rewards | Cloud fishing | Unity port
+            using (var tabFont = new Font("Segoe UI", 9f, FontStyle.Bold))
+            {
+                int rightX = HeroW - 20;
+                for (int i = TabNames.Length - 1; i >= 0; i--)
+                {
+                    SizeF sz = g.MeasureString(TabNames[i], tabFont);
+                    int w = (int)Math.Ceiling(sz.Width) + 14;
+                    int x = rightX - w;
+                    tabRects[i] = new Rectangle(x, stripY + 6, w, 32);
+                    bool isActive = (i == activeTab);
+                    bool isHover = (i == hoverTab);
+                    Color fg = isActive ? Ink : isHover ? Color.FromArgb(205, 224, 236) : InkDim;
+                    using (var tb = new SolidBrush(fg))
+                        g.DrawString(TabNames[i], tabFont, tb, x + 7, stripY + 13);
+                    if (isActive)
+                    {
+                        Color lineCol = (i == 2) ? Magenta : Mint;
+                        using (var pen = new Pen(lineCol, 2))
+                            g.DrawLine(pen, x + 5, stripY + 35, x + w - 5, stripY + 35);
+                    }
+                    rightX = x - 8;
+                }
+            }
+        }
+
+        void PopulateNewsFeed(List<NewsGroup> groups)
+        {
+            newsFeedHost.SuspendLayout();
+            newsFeedHost.Controls.Clear();
+            int y = 6;
+            int contentW = NewsW - 44;
+
+            if (groups == null || groups.Count == 0)
+            {
+                var empty = new Label
+                {
+                    Text = "No news entries available yet.",
+                    Location = new Point(16, y),
+                    Size = new Size(contentW, 24),
+                    ForeColor = InkDim,
+                    Font = new Font("Segoe UI", 9f)
+                };
+                newsFeedHost.Controls.Add(empty);
+                newsFeedHost.ResumeLayout();
+                return;
+            }
+
+            foreach (var grp in groups)
+            {
+                var dateLbl = new Label
+                {
+                    Text = grp.DateLabel,
+                    Location = new Point(16, y),
+                    Size = new Size(contentW, 18),
+                    Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
+                    ForeColor = Cyan
+                };
+                newsFeedHost.Controls.Add(dateLbl);
+                y += 22;
+
+                foreach (var entry in grp.Entries)
+                {
+                    var titleLbl = new Label
+                    {
+                        Text = entry.Title,
+                        UseMnemonic = false,
+                        Location = new Point(16, y),
+                        MaximumSize = new Size(contentW, 0),
+                        AutoSize = true,
+                        Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
+                        ForeColor = Ink
+                    };
+                    newsFeedHost.Controls.Add(titleLbl);
+                    y += titleLbl.PreferredHeight + 4;
+
+                    var bodyLbl = new Label
+                    {
+                        Text = entry.Body,
+                        UseMnemonic = false,
+                        Location = new Point(16, y),
+                        MaximumSize = new Size(contentW, 0),
+                        AutoSize = true,
+                        Font = new Font("Segoe UI", 8.8f, FontStyle.Regular),
+                        ForeColor = InkDim
+                    };
+                    newsFeedHost.Controls.Add(bodyLbl);
+                    y += bodyLbl.PreferredHeight + 16;
+                }
+                y += 6;
+            }
+
+            newsFeedHost.ResumeLayout();
+        }
+
+        void SetProgress(int pct, string text)
+        {
+            if (InvokeRequired) { BeginInvoke(new Action(() => SetProgress(pct, text))); return; }
+            progressPct = Math.Max(0, Math.Min(100, pct));
+            progressFill.Width = (int)Math.Round(progressTrack.Width * (progressPct / 100.0));
+            pctLbl.Text = (progressPct > 0 && progressPct < 100) ? (progressPct + "%") : "";
+            if (text != null) statusLbl.Text = text;
+        }
+
+        void SetBusy(bool value)
+        {
+            busy = value;
+            playBtn.Enabled = !value;
+            checkBtn.Enabled = !value;
+            repairBtn.Enabled = !value;
+        }
+
+        async Task RefreshAsync()
+        {
+            if (busy) return;
+            SetBusy(true);
+            statusLbl.ForeColor = InkDim;
+            SetProgress(15, "Checking for updates...");
+            try
+            {
+                latest = await LauncherCore.CheckRemoteAsync(serverUrl, baseDir);
+                UpdateUiFromCheck(latest);
+            }
+            catch (Exception ex)
+            {
+                statusLbl.ForeColor = Danger;
+                SetProgress(0, "Error: " + ex.Message);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        void UpdateUiFromCheck(CheckResult r)
+        {
+            if (r.ServerOnline)
+            {
+                serverDot.ForeColor = Mint;
+                serverStateLbl.Text = "Online";
+            }
+            else
+            {
+                serverDot.ForeColor = Gold;
+                serverStateLbl.Text = "Offline";
+            }
+
+            string verDisplay = !string.IsNullOrEmpty(r.InstalledVersion)
+                ? r.InstalledVersion
+                : (r.ManifestOk ? (r.RemoteVersion ?? r.RemoteCommit) : "—");
+            buildVerLbl.Text = verDisplay;
+
+            PopulateNewsFeed(r.News);
+
+            if (r.LauncherUpdateAvailable && r.ManifestOk)
+            {
+                playBtn.Text = "↓   UPDATE LAUNCHER";
+                playBtn.BackColor = Magenta;
+                playBtn.ForeColor = Color.White;
+                statusLbl.ForeColor = Gold;
+                progressFill.BackColor = Magenta;
+                SetProgress(0, "A new QUB3 Launcher update is available. Click to self-update & restart.");
+            }
+            else if (r.UpdateAvailable && r.ManifestOk)
+            {
+                playBtn.Text = r.GamePresent ? "↓   UPDATE & PLAY" : "↓   DOWNLOAD & PLAY";
+                playBtn.BackColor = Magenta;
+                playBtn.ForeColor = Color.White;
+                statusLbl.ForeColor = Gold;
+                progressFill.BackColor = Magenta;
+                SetProgress(0, r.GamePresent
+                    ? "Update " + (r.RemoteVersion ?? r.RemoteCommit) + " is ready to install."
+                    : "Ready to download QUB3 (" + (r.RemoteVersion ?? r.RemoteCommit) + ").");
+            }
+            else if (r.GamePresent)
+            {
+                playBtn.Text = "▶   PLAY";
+                playBtn.BackColor = Mint;
+                playBtn.ForeColor = Color.FromArgb(10, 18, 24);
+                statusLbl.ForeColor = InkDim;
+                progressFill.BackColor = Mint;
+                SetProgress(100, "Your desktop build is up to date.");
+            }
+            else
+            {
+                playBtn.Text = "↓   DOWNLOAD";
+                playBtn.BackColor = Magenta;
+                playBtn.ForeColor = Color.White;
+                statusLbl.ForeColor = Gold;
+                progressFill.BackColor = Magenta;
+                SetProgress(0, "Game files not found locally. Click Download to install.");
+            }
+        }
+
+        async Task OnPlayOrUpdateAsync()
+        {
+            if (busy) return;
+            if (latest == null) await RefreshAsync();
+            if (latest != null && latest.LauncherUpdateAvailable && latest.ManifestOk)
+            {
+                await RunLauncherSelfUpdateAsync();
+                return;
+            }
+            if (latest != null && latest.UpdateAvailable && latest.ManifestOk)
+            {
+                await RunInstallAsync(true);
+                return;
+            }
+            LaunchGame();
+        }
+
+        async Task RunLauncherSelfUpdateAsync()
+        {
+            SetBusy(true);
+            busyCts = new CancellationTokenSource();
+            statusLbl.ForeColor = Cyan;
+            progressFill.BackColor = Magenta;
+            try
+            {
+                await LauncherCore.DownloadAndSelfUpdateLauncherAsync(
+                    serverUrl,
+                    baseDir,
+                    latest,
+                    (pct, msg) => SetProgress(pct, msg),
+                    busyCts.Token);
+                Application.Exit();
+            }
+            catch (Exception ex)
+            {
+                statusLbl.ForeColor = Danger;
+                SetProgress(0, "Launcher update failed: " + ex.Message);
+            }
+            finally
+            {
+                busyCts = null;
+                SetBusy(false);
+            }
+        }
+
+        async Task OnForceRepairAsync()
+        {
+            if (busy) return;
+            if (latest == null || !latest.ManifestOk) await RefreshAsync();
+            if (latest == null || !latest.ManifestOk)
+            {
+                statusLbl.ForeColor = Danger;
+                statusLbl.Text = "Cannot repair: update server manifest is unavailable.";
+                return;
+            }
+            await RunInstallAsync(false);
+        }
+
+        async Task RunInstallAsync(bool launchAfter)
+        {
+            SetBusy(true);
+            busyCts = new CancellationTokenSource();
+            statusLbl.ForeColor = Cyan;
+            progressFill.BackColor = Cyan;
+            try
+            {
+                await LauncherCore.DownloadAndInstallAsync(
+                    serverUrl,
+                    baseDir,
+                    latest,
+                    (pct, msg) => SetProgress(pct, msg),
+                    busyCts.Token);
+                latest = await LauncherCore.CheckRemoteAsync(serverUrl, baseDir);
+                UpdateUiFromCheck(latest);
+                if (launchAfter) LaunchGame();
+            }
+            catch (Exception ex)
+            {
+                statusLbl.ForeColor = Danger;
+                SetProgress(0, "Update failed: " + ex.Message);
+            }
+            finally
+            {
+                busyCts = null;
+                SetBusy(false);
+            }
+        }
+
+        void LaunchGame()
+        {
+            string exe = LauncherCore.GameExe(baseDir);
+            if (!File.Exists(exe))
+            {
+                statusLbl.ForeColor = Danger;
+                statusLbl.Text = "Missing " + exe + ". Click Repair.";
+                return;
+            }
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = exe,
+                    WorkingDirectory = Path.GetDirectoryName(exe),
+                    Arguments = customServer ? ("--native-server " + serverUrl) : "",
+                    UseShellExecute = true
+                };
+                Process.Start(psi);
+                statusLbl.ForeColor = Mint;
+                statusLbl.Text = "Launched QUB3. Fly safe!";
+            }
+            catch (Exception ex)
+            {
+                statusLbl.ForeColor = Danger;
+                statusLbl.Text = "Could not start QUB3: " + ex.Message;
+            }
+        }
+
+        void OnCreateShortcut()
+        {
+            try
+            {
+                LauncherCore.CreateDesktopShortcut(baseDir);
+                statusLbl.ForeColor = Mint;
+                statusLbl.Text = "Created Desktop shortcut (QUB3.lnk) with floating cube icon.";
+            }
+            catch (Exception ex)
+            {
+                statusLbl.ForeColor = Danger;
+                statusLbl.Text = "Shortcut failed: " + ex.Message;
+            }
+        }
+    }
+}

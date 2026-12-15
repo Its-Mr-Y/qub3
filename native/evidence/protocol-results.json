@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "name": "build-native-protocol",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 0.9,
+      "log": "logs/build-native-protocol.log"
+    },
+    {
+      "name": "native-protocol",
+      "passed": true,
+      "exitCode": 0,
+      "seconds": 7,
+      "log": "logs/native-protocol.log"
+    }
+  ]
+}

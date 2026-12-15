@@ -1,0 +1,259 @@
+{
+  "sourceSha256": "dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31",
+  "note": "Original fishMsg/fishCatch executed with controlled DOM/fishLine; not full game or server authority",
+  "cases": [
+    {
+      "t": "fs",
+      "ph": "wait",
+      "tracked": false,
+      "firstCatchHelp": false,
+      "b": [
+        12,
+        3,
+        4
+      ],
+      "line": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          12,
+          3,
+          4
+        ]
+      ],
+      "snag": false,
+      "len": 14,
+      "gas": false,
+      "drag": false,
+      "r": null,
+      "tn": 0,
+      "pg": 0,
+      "p": 0,
+      "w": 0
+    },
+    {
+      "t": "fs",
+      "ph": "bite",
+      "tracked": false,
+      "firstCatchHelp": true,
+      "b": [
+        13,
+        3,
+        4
+      ],
+      "line": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          13,
+          3,
+          4
+        ]
+      ],
+      "snag": false,
+      "len": 15,
+      "gas": true,
+      "drag": true,
+      "r": "common",
+      "tn": 0.1,
+      "pg": 0.2,
+      "p": 0.3,
+      "w": 1.8
+    },
+    {
+      "t": "fs",
+      "ph": "reel",
+      "tracked": true,
+      "firstCatchHelp": false,
+      "id": "haven_peachskip",
+      "b": [
+        14,
+        3,
+        4
+      ],
+      "line": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          5,
+          1,
+          1
+        ],
+        [
+          14,
+          3,
+          4
+        ]
+      ],
+      "snag": true,
+      "len": 17,
+      "gas": true,
+      "drag": true,
+      "r": "common",
+      "tn": 0.55,
+      "pg": 0.4,
+      "p": 0.8,
+      "w": 0
+    },
+    {
+      "t": "fs",
+      "ph": null,
+      "why": "reel"
+    },
+    {
+      "t": "fs",
+      "ph": "wait",
+      "tracked": false,
+      "firstCatchHelp": false,
+      "b": [
+        12,
+        3,
+        4
+      ],
+      "line": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          12,
+          3,
+          4
+        ]
+      ],
+      "snag": false,
+      "len": 14,
+      "gas": false,
+      "drag": false,
+      "r": null,
+      "tn": 0,
+      "pg": 0,
+      "p": 0,
+      "w": 0
+    },
+    {
+      "t": "fs",
+      "ph": "wait",
+      "why": "miss",
+      "b": [
+        15,
+        1,
+        4
+      ],
+      "gas": true,
+      "drag": false
+    },
+    {
+      "t": "fs",
+      "ph": null,
+      "why": "late"
+    },
+    {
+      "t": "fcatch",
+      "id": "haven_peachskip",
+      "xp": 20,
+      "kept": false,
+      "junk": false,
+      "first": true,
+      "lvl": 0,
+      "n": 1,
+      "tag": 7
+    }
+  ],
+  "result": [
+    {
+      "phase": "wait",
+      "hook": [
+        12,
+        3,
+        4
+      ],
+      "tension": 0,
+      "progress": 0,
+      "pathLength": 2,
+      "catchTag": null
+    },
+    {
+      "phase": "bite",
+      "hook": [
+        13,
+        3,
+        4
+      ],
+      "tension": 0.1,
+      "progress": 0.2,
+      "pathLength": 2,
+      "catchTag": null
+    },
+    {
+      "phase": "reel",
+      "hook": [
+        14,
+        3,
+        4
+      ],
+      "tension": 0.55,
+      "progress": 0.4,
+      "pathLength": 3,
+      "catchTag": null
+    },
+    {
+      "phase": null,
+      "hook": null,
+      "tension": null,
+      "progress": null,
+      "pathLength": null,
+      "catchTag": null
+    },
+    {
+      "phase": "wait",
+      "hook": [
+        12,
+        3,
+        4
+      ],
+      "tension": 0,
+      "progress": 0,
+      "pathLength": 2,
+      "catchTag": null
+    },
+    {
+      "phase": "wait",
+      "hook": [
+        15,
+        1,
+        4
+      ],
+      "tension": null,
+      "progress": null,
+      "pathLength": 2,
+      "catchTag": null
+    },
+    {
+      "phase": null,
+      "hook": null,
+      "tension": null,
+      "progress": null,
+      "pathLength": null,
+      "catchTag": null
+    },
+    {
+      "phase": null,
+      "hook": null,
+      "tension": null,
+      "progress": null,
+      "pathLength": null,
+      "catchTag": 7
+    }
+  ]
+}

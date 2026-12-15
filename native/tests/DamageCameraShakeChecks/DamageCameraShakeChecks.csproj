@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><UseSharedCompilation>false</UseSharedCompilation></PropertyGroup>
+  <ItemGroup><Compile Include="Checks.cs" /><Compile Include="../../Unity/Assets/QUB3/Core/DamageCameraShake.cs" /></ItemGroup>
+</Project>

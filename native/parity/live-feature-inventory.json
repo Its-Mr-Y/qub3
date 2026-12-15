@@ -1,0 +1,626 @@
+{
+  "baseline": "2b67c77bc6be24b82cf0e39433f7974e25cbb277",
+  "warning": "A source inventory is not completion. Missing/partial native paths must be implemented AND acceptance-tested before full parity is claimed.",
+  "operations": [
+    {
+      "name": "buy",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "cancel",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "chat",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "craft",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "duelaccept",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "duelcancel",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "duelchallenge",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "equipLivery",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "fishKeep",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "fishMark",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "fishTag",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "fishx",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "fit",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "hack",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "hackdone",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "hackx",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "hello",
+      "status": "implemented-slice"
+    },
+    {
+      "name": "in",
+      "status": "implemented-slice"
+    },
+    {
+      "name": "leave",
+      "status": "implemented-slice"
+    },
+    {
+      "name": "license",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "lo",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "mount",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "name",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "pcreate",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "ping",
+      "status": "implemented-slice"
+    },
+    {
+      "name": "pinvite",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "pjoin",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "pleave",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "pname",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "postBook",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "postOrder",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "practice",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "project",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "queue",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "refine",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "rimok",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "sector",
+      "status": "implemented-slice"
+    },
+    {
+      "name": "sell",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "starter",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "tp",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "trial",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "tutdone",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "tutoffer",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "tutorial",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "upgrade",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "workshopItem",
+      "status": "missing-native-ui-or-runtime"
+    },
+    {
+      "name": "worldtest",
+      "status": "missing-native-ui-or-runtime"
+    }
+  ],
+  "screens": [
+    {
+      "name": "menu",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "pnform",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "starter",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "station",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "skills",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "hangar",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "board",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "sbp",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "pause",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "hackov",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "loadout",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "lopp",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "setov",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "results",
+      "status": "needs-native-parity-review"
+    },
+    {
+      "name": "resp",
+      "status": "needs-native-parity-review"
+    }
+  ],
+  "catalogs": {
+    "MUSIC_TRACKS": {
+      "entries": 5,
+      "sha256": "1d94be816279b61a5af8da6d0573456c93073ea5ceffd2726b7914d1c768a7a7"
+    },
+    "DEFAULT_MOUNT": {
+      "entries": 2,
+      "sha256": "649a93951dcf0247c388cad4892b01de29ee0b3ddbf643b7919d139fe9ceecd1"
+    },
+    "SKINS": {
+      "entries": 6,
+      "sha256": "0630d6a25a49b99912c7c66568cb8e08dc708c4c3e6ec01163eb84962bc46e0c"
+    },
+    "HUB_HALO": {
+      "entries": 3,
+      "sha256": "7186cd9ced8a387bcb0be444952231526df2d5f15f0e7125aba703ba7922f515"
+    },
+    "HUB_PARTS": {
+      "entries": 32,
+      "sha256": "a00ffde8aa9a84bf9db58d66e60428a6c87f225c0dea33b436d6c4665fb7f7f3"
+    },
+    "HUB_DOCK": {
+      "entries": 4,
+      "sha256": "7b09167a51da824911f7afd177a37eb61dd3e53e33f12c5fad64fd2447c30622"
+    },
+    "PROJECTS": {
+      "entries": 3,
+      "sha256": "7b3dae551f1e7c09016d67f5fadb85a48cdfbe3b7ae4547e440233021d627b31"
+    },
+    "FISH": {
+      "entries": 45,
+      "sha256": "9155a6d1e9eafe1632ccf2985431854c6eebe6b8290f0833fb6c85da9e81b9d4"
+    },
+    "FISH_KEYS": {
+      "entries": 36,
+      "sha256": "bc4f91d45f9ad32f8b9bbeb3c9734cfbb5206e3e7d7e9eeedadcb2d055543c01"
+    },
+    "FISH_WAIT": {
+      "entries": 2,
+      "sha256": "39207ae2d207736ae987fac2fbf1fe8310d3599570e7ce2a8486c30db3e9eba4"
+    },
+    "FISH_XP": {
+      "entries": 3,
+      "sha256": "b2378b74cc0bd1ca40454e5778b661c2e6577129e5943fc6003ec0f50a369982"
+    },
+    "FISH_RAR": {
+      "entries": 5,
+      "sha256": "1f25d86cf899da13334bba9dd6a03cc821133bdc24a5196e5c774f56d9fdfefc"
+    },
+    "LEGEND": {
+      "entries": 2,
+      "sha256": "5be20e3e42a5e20ebf8c8d1a934d1df73c1f7b4dd0376b15ac12b57b0d1b93a3"
+    },
+    "FLAVOR": {
+      "entries": 43,
+      "sha256": "183b79c8a6fef8f9aaaa89517b14cd710a63a1ec99b24c4772f3ab603ecaa534"
+    },
+    "SECTOR_TEXT": {
+      "entries": 4,
+      "sha256": "7484ed23f8a5098594f2560272038d243b2aa7da900ff9b19158851ffdb11697"
+    },
+    "BARKS": {
+      "entries": 2,
+      "sha256": "4307dfa11c0ef4282bdefcfb187c6285dbc1f879a5a819faa5e4116a776d32ce"
+    },
+    "ACT_T": {
+      "entries": 5,
+      "sha256": "b6f1f7fa3f85cfcb7f4dde40eb7282d20961caee0ceb63e9741d62714ad34310"
+    },
+    "ARENA_HULK": {
+      "entries": 6,
+      "sha256": "5c619fbbd003e499d405e507f3f65f3a6fdc95fc8ccb5ee1119dbfd069b4de86"
+    },
+    "HACK_FAIL": {
+      "entries": 2,
+      "sha256": "4c5b5bc03020a4a6abb09d9a5f35e9ed53f1877067c8b203f3cdd7d96d4e4f86"
+    },
+    "ENGINES": {
+      "entries": 9,
+      "sha256": "238415e96f48b3bab2bc32ce9fad8babea6ee7639b15d928b7b3c01f85c45165"
+    },
+    "TRAIL_RECIPES": {
+      "entries": 6,
+      "sha256": "bd1839316480838e91628db35b17594cbdf6e0a243186a73e1d31f2066152797"
+    },
+    "TRAILS": {
+      "entries": 12,
+      "sha256": "f88b59d2ca0530073d27a458e97899b6290fb860399f49b4ea5dc3ce043dfac2"
+    },
+    "STARTERS": {
+      "entries": 1,
+      "sha256": "a5b759b42df265155083f411c10da79f0574893c49e4032c884b2e9383ec3ba0"
+    },
+    "ROLE": {
+      "entries": 16,
+      "sha256": "e2046dee7eb647d232348e97893727f9c790b71e1921bda9d4eec48d53646402"
+    },
+    "SALV": {
+      "entries": 3,
+      "sha256": "368e34e7b495b411f104ed43cfd5d2f57506db5edb04281834948570758ed41a"
+    },
+    "SALV_XP": {
+      "entries": 4,
+      "sha256": "68f2ecfd7880f513e04de2ef25a8368680dde38747931df04d4d34b56b82790d"
+    },
+    "RAW": {
+      "entries": 7,
+      "sha256": "a706c608ed813b5e45c9823bb68b11d1cda61807dcd34b9e3b1d61ac8cec612c"
+    },
+    "VALUE": {
+      "entries": 99,
+      "sha256": "c84d720f781704bfbf071e1d916b22bd7110cb7c06131795f3b0c1ca61461fe8"
+    },
+    "NAMES2": {
+      "entries": 121,
+      "sha256": "cd9bbc057eccf419aa27dfaa7138d4d5862a9d60bac825e319ee4e67090a911d"
+    },
+    "REFINE": {
+      "entries": 3,
+      "sha256": "a4ff769d8f763c337754babf3d271433090933a71d7aadfe6ad4c752aba27d45"
+    },
+    "CRAFT": {
+      "entries": 56,
+      "sha256": "c3fc57b9b63d3c78a5acaf14f179953771eb0c5677a13fa4bc5f2ff659c9a7e4"
+    },
+    "FIT_SLOTS": {
+      "entries": 5,
+      "sha256": "d371b30c9a7494221fe298f9e3d1f1167a2299487e9c70bbd7679ff5cbd57a9d"
+    },
+    "VAULT_KEYS": {
+      "entries": 166,
+      "sha256": "8f6e5ead19bee11e270b0f9f78dbffc4fdfb9613ed1e810499b4dd093407fe0f"
+    },
+    "BAITS": {
+      "entries": 4,
+      "sha256": "bd9fd22a6fcca806f84d79d7484edf00a8bd898c86d1c040531be622f7e5aa32"
+    },
+    "FINISHES": {
+      "entries": 56,
+      "sha256": "59e79c2dee2a7b9925eefd57acc60895554fc010e29b6818c319223bf9c8c6c7"
+    },
+    "PAINT_CASES": {
+      "entries": 3,
+      "sha256": "bb04d74dbd2a72a0f542fe1199dff7af05cd9d0e84e04dc61abf5e8286b1c46d"
+    },
+    "PAINT_TIERS": {
+      "entries": 5,
+      "sha256": "9713d26cfb79e2bca8ffaa643e9108b68ee34fd8bb3d606ebc336848ad339691"
+    },
+    "SECTORS": {
+      "entries": 4,
+      "sha256": "0a2b5125be44565a14b51e2ac55c8c2e5d02435dc8a50cfe9b8029a5457475d8"
+    },
+    "RACES": {
+      "entries": 3,
+      "sha256": "08e2eb19a23d98e8e4cfc3e639331f5fd8ad75875d51db85449d88563c697719"
+    },
+    "RACE_MEDALS": {
+      "entries": 3,
+      "sha256": "b772f279334057eaec1308e019d6d87f132ea834679c6598998c8dcd05d81800"
+    },
+    "ORES": {
+      "entries": 4,
+      "sha256": "1c40d8a1558dfa54dfce59a6b466df2358a34ad83998e07423e943b320fb18d2"
+    },
+    "ORE_XP": {
+      "entries": 4,
+      "sha256": "96e2272879422dfe33598e7e3a195771340119e2dc74a3d5d96c7014fa388a35"
+    },
+    "ORE_LVL": {
+      "entries": 4,
+      "sha256": "ba1c4c647d2650965d6179477c14f741884d63027dc7231d286aec00bf45a0de"
+    },
+    "CARGO": {
+      "entries": 16,
+      "sha256": "af500ad33f5ae371b5d96f9069be10e5abd8de38bc2fb9acd01e8d17de197b92"
+    },
+    "XP_AT": {
+      "entries": 61,
+      "sha256": "c05ffa6bee9d0898a98d8051fa36a76449f372316595b24002c31253e1267674"
+    },
+    "SKILLS": {
+      "entries": 18,
+      "sha256": "96d4fc7c3f0af90564cb56271a2e75be0fad815a2bd659e03403dd2a1c71294c"
+    },
+    "SHIPSKILL": {
+      "entries": 16,
+      "sha256": "c1e633192f8bc18a2efd7e2420a52e054d036d7630128c3ee967ec8ca5d0009e"
+    },
+    "DT": {
+      "entries": 3,
+      "sha256": "4e710f6cc7d51ce22f31c8003fe61c7fa275221f532142f705a0792ded7638ce"
+    },
+    "DTNAME": {
+      "entries": 3,
+      "sha256": "aab112379621cdd9a17d3d3fe11c3b4ac3911c2b63b6d7c877a187b40b7195d5"
+    },
+    "HULLS": {
+      "entries": 16,
+      "sha256": "5ea3991e8ba7a1bfe5e465d09b2c1f3a4b5aa5af19415fe6155dcf665ca36531"
+    },
+    "WEAPONS": {
+      "entries": 4,
+      "sha256": "9916aa9e7586804acae0c37ba495b71495540281aba6d989d2b3d51705a5ae44"
+    },
+    "SHIELDS": {
+      "entries": 4,
+      "sha256": "b93c91cc7eddd721ad116c25a430abe974977f83fac338d6693ec77e7b1979dd"
+    },
+    "PAINTS": {
+      "entries": 78,
+      "sha256": "b60d5f6cfff93f96c5271baa17819f9a038a96b4f59df7a92c183d6747e880a2"
+    },
+    "TIERS": {
+      "entries": 5,
+      "sha256": "9a00c24786ded1df14fca7589d02ab4dad0e6d1f7ecaad00249fc28d0749626f"
+    },
+    "NAMES": {
+      "entries": 120,
+      "sha256": "fc9388354bded91d7ff25c2da5bd20debb32072b9fcffc319a5468accb11fc7c"
+    },
+    "DEFLO": {
+      "entries": 8,
+      "sha256": "0bd74aaafaf6f5ce10596b3b6b68359698412876c7e10e9df723a701cb2f14ad"
+    },
+    "GUNS": {
+      "entries": 16,
+      "sha256": "401b1e9257507ab366d4233f1f455effb2bc42352b2d7e6654a8adbcea4ed27b"
+    },
+    "GUNS2": {
+      "entries": 16,
+      "sha256": "0756e72ea4b82ce8abb8f36408fc7348333645dbc7af0d516b6ff71464827a96"
+    },
+    "RING": {
+      "entries": 2,
+      "sha256": "bf0e57b290cf2004b4b49b8f3823f3809028952aed20a0da0aa2725327fcad08"
+    },
+    "MODES": {
+      "entries": 4,
+      "sha256": "e10b67a367ae7c887427e9b98f725c84e1470bba7eacebdaa6490a8d02d248b1"
+    },
+    "BEACONS": {
+      "entries": 3,
+      "sha256": "f8e1e98b630647bf30fe8f2385f5dafe4700be7357eca82607c9eed64780ce1a"
+    },
+    "PRICES": {
+      "entries": 3,
+      "sha256": "0f50f4b54c51bfc1d4600a87b87aa295f1b4cf78fec9483be32daf47fa86f9fd"
+    },
+    "UPGRADES": {
+      "entries": 4,
+      "sha256": "cf4634aba1e47f70abba86a82c5efbb409d97ccd9df2970abdc85c13d2f22b7b"
+    }
+  },
+  "assets": [
+    {
+      "file": "public/assets/workshop/ART-PROMPTS.md",
+      "sha256": "35174fdae5017bffb22c8309cf987fdb9e6ce42fd772ffa58bc191c7823b81e5"
+    },
+    {
+      "file": "public/assets/workshop/EXPANDED-ART-PROMPTS.md",
+      "sha256": "3fc336fcedd3d9eabcf8b66016ec016ad0d3aaf2347dfa25b90f58418f4bc0c0"
+    },
+    {
+      "file": "public/assets/workshop/armor-plating-v1.png",
+      "sha256": "706184532eca866d9d2d91734306ed6c02b2af7d3172c3902f4f10a5c846e80a"
+    },
+    {
+      "file": "public/assets/workshop/autocannon-v1.png",
+      "sha256": "943c21d303216e0e374c30051544ebdb90d0e51e658c233d44d6b77be9cfa7bc"
+    },
+    {
+      "file": "public/assets/workshop/cargo-pod-v1.png",
+      "sha256": "2d67352f40182afff8b3ed29fd665eb8b86e2b04d12322546376d3c6e595e55a"
+    },
+    {
+      "file": "public/assets/workshop/fishing-rig-v1.png",
+      "sha256": "e288a1c880650a72a9fe8b5d1341186f6804e2f2d77ada33cfe4cf7d9e6ba2b0"
+    },
+    {
+      "file": "public/assets/workshop/fishing-rig-v2.png",
+      "sha256": "a1ffdf203c7efbf02533f7aeda15e26fa576747caa0f6e40faecdd3fbc5e58f6"
+    },
+    {
+      "file": "public/assets/workshop/mag-driver-v1.png",
+      "sha256": "e8b1244ea2766bbfcec9cce4ed45b4bd50ee29de9cf295a4438da5d860e056a3"
+    },
+    {
+      "file": "public/assets/workshop/mining-laser-v1.png",
+      "sha256": "fd7708cb681d2d0f1cf89e8b6541a809e54fa3220755b502c751dc74daa4d733"
+    },
+    {
+      "file": "public/assets/workshop/mining-laser-v2.png",
+      "sha256": "90aed63a0699b5a225f0e829afed424fd988321bb62da2516ae24bd0c2d7ebe4"
+    },
+    {
+      "file": "public/assets/workshop/pulse-laser-v1.png",
+      "sha256": "b454d997804753e211f652e26928987bfc9095b2f149f740fa7fd8e0be5a3792"
+    },
+    {
+      "file": "public/assets/workshop/qubite-lattice-v1.png",
+      "sha256": "f0d1eb0726d86953f6e5a1b448e0cbe771c339114166ef75065bb1c28654945b"
+    },
+    {
+      "file": "public/assets/workshop/rocket-pods-v1.png",
+      "sha256": "669f4a28118fb39a89176dd758694a7fbd50b67f25edb3020615953d5e659ca9"
+    },
+    {
+      "file": "public/assets/workshop/shield-booster-v1.png",
+      "sha256": "a34f293dffe6124ed87bc6a8c0518b236d1697a3d7ec6c6b60addd90218bfcb9"
+    },
+    {
+      "file": "public/assets/workshop/weapon-tuning-kit-v1.png",
+      "sha256": "03ca8c7827ced2046a87f7719c078912c74ba71b4d9bd2e4941edf60382bf7f4"
+    },
+    {
+      "file": "public/media/qub3-skybox-1-starless-d0aab598.jpg",
+      "sha256": "642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4"
+    },
+    {
+      "file": "public/media/qub3-skybox-3-unsmooth-315aa31f.jpg",
+      "sha256": "d2532edb7d2ffd0019ac0cbe639bc142ad7d2af520507f84bb9696ec345f33f7"
+    },
+    {
+      "file": "public/media/qub3-skybox-4-b9d05f58.jpg",
+      "sha256": "6e8099b127ddc34ce76bbadaa3d78d43daeefc4b75e35097afccf0869c069e3f"
+    },
+    {
+      "file": "public/media/qub3-skybox-5-starless-5722bc71.jpg",
+      "sha256": "39697fceb76ae49de02e3ef675710dcc15d56377bfec2e788456d6bd47d1ed2d"
+    },
+    {
+      "file": "public/media/qub3-starbox-v1.png",
+      "sha256": "75a2cef1271139dfabc51c6accfc9c210a65ac93c10eb85147e271dc62b13d25"
+    },
+    {
+      "file": "public/media/qub3testskybox3-v1.jpg",
+      "sha256": "fd92bddc0086184784e4db87769ff7e4528334e62f808b306f7fddc1153f3ead"
+    },
+    {
+      "file": "public/music/adrift.mp3",
+      "sha256": "7121164b7acc0ed30733bfaf96dbb7a61b20804376060777f91fb02349287a42"
+    },
+    {
+      "file": "public/music/docked.mp3",
+      "sha256": "1abfca2db07135b77d13e7cd163f39262bc29ba154af100e01c924fcbf0a27f4"
+    },
+    {
+      "file": "public/music/enigma.wav",
+      "sha256": "7656270e0d6fd63fea3cf07f87561501c804add97d7675236045e03e4b2f67d0"
+    },
+    {
+      "file": "public/music/fling.mp3",
+      "sha256": "37d0c8778069d0ae284ac8093376b619aa76a6b477875067fdf85552d050c911"
+    },
+    {
+      "file": "public/music/stalled.wav",
+      "sha256": "18a178ef437e6e1c46891e4268fb6774bdbef54cfe9bcb9172a2923c6ceebe02"
+    }
+  ],
+  "technicalGates": {
+    "transport": "Native ClientWebSocket dedicated to existing authoritative Node protocol; not Unity legacy networking. Fusion/FishNet require a backend integration decision, not a drop-in replacement.",
+    "prediction": "Fixed-step custom double-precision flight; ack rewind/replay tested. Skills/docking/other sectors not yet at parity.",
+    "lagCompensation": "Existing Node server bounded history and hit rewind retained; native combat input/effects not ported yet.",
+    "ranked": "Existing Node MMR/parties/leaderboard preserved; native flows missing.",
+    "hosting": "Existing authoritative dedicated Node service retained; no peer hosting.",
+    "antiCheat": "Server validation preserved. EAC/BattlEye product access, integration and validation not available.",
+    "floatingOrigin": "Renderer-only rebasing at 4 km added; actual far-sector acceptance still required.",
+    "pooling": "Original meshes/materials cached, ship visuals retained until appearance changes. Projectile/missile/flare pools missing with combat."
+  }
+}

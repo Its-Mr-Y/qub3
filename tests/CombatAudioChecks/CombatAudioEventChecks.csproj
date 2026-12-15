@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="CombatAudioEventChecks.cs" />
+    <Compile Include="../../native/Unity/Assets/QUB3/Core/*.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <None Include="../../native/fixtures/combat-audio-source.json" Link="fixtures/combat-audio-source.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,3 @@
+# Ship surface material checks
+
+Run `node native/tests/ShipSurfaceChecks/ship-surface-source.cjs OWN_OUTPUT/source.json`, then `dotnet run --project native/tests/ShipSurfaceChecks/ShipSurfaceSourceChecks.csproj -- OWN_OUTPUT/source.json` and `node native/tests/ShipSurfaceChecks/ship-surface-lifecycle.cjs`. `node native/tests/ShipSurfaceChecks/ship-surface-mutants.cjs OWN_OUTPUT` compiles four deliberately changed policy copies there, requiring four semantic refusals. The real shared.js/newShip/useSkill/skillTick, _partA.js MAT_CLOAK, _partB.js material switch/typed cloak and actual installed Core Game.Accept/FlightSkillState are inputs. No player/Editor/shader image acceptance is inferred.

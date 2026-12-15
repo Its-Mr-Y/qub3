@@ -1,0 +1,29 @@
+[
+  {
+    "case": "extracted-skills",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 14.901857160999498,
+    "observations": {
+      "passed": true,
+      "reason": "real virtual skill edges, accepted self timers, ACK and same-pilot recovery",
+      "seconds": 6.309923957,
+      "acceptedHull": "breacher",
+      "preAckPredictionProven": true,
+      "preReconnectAck": 94,
+      "lastSkillSeq": 69,
+      "reconnected": true,
+      "errors": []
+    }
+  },
+  {
+    "case": "extracted-pad",
+    "runnerExitCode": 0,
+    "runnerElapsedSeconds": 18.89002861899644,
+    "observations": {
+      "passed": true,
+      "reason": "same-pilot reconnect / virtual InputSystem gamepad / positive-up axis and default buttons",
+      "elapsedSeconds": 10.445124517000002,
+      "distance": 566.7137064329353
+    }
+  }
+]

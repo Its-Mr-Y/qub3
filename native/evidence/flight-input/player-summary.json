@@ -1,0 +1,78 @@
+[
+  {
+    "case": "player3-flight-input",
+    "receipt": "native-flight-input-smoke.json",
+    "passed": true,
+    "runnerExit": 0,
+    "runnerElapsedSeconds": 10.147229207999771,
+    "checks": 14,
+    "ackAdvanced": true,
+    "reason": null
+  },
+  {
+    "case": "player3-settings",
+    "receipt": "native-settings-smoke.json",
+    "passed": true,
+    "runnerExit": 0,
+    "runnerElapsedSeconds": 17.3754317540006,
+    "checks": 236,
+    "ackAdvanced": null,
+    "reason": "settings input, persistence, reset, scroll, and closing-frame guards"
+  },
+  {
+    "case": "player3-pad",
+    "receipt": "native-smoke.json",
+    "passed": true,
+    "runnerExit": 0,
+    "runnerElapsedSeconds": 18.299828228999104,
+    "checks": null,
+    "ackAdvanced": null,
+    "reason": "same-pilot reconnect / virtual InputSystem gamepad / positive-up axis and default buttons"
+  },
+  {
+    "case": "player3-account-ui",
+    "receipt": "native-account-ui.json",
+    "passed": true,
+    "runnerExit": 0,
+    "runnerElapsedSeconds": 9.311916929997096,
+    "checks": null
+  },
+  {
+    "case": "player3-engine-audio",
+    "receipt": "native-engine-audio-smoke.json",
+    "passed": true,
+    "runnerExit": 0,
+    "runnerElapsedSeconds": 16.934430346002046,
+    "checks": 13,
+    "ackAdvanced": null,
+    "reason": "native callback PCM and independent soundtrack checks passed"
+  },
+  {
+    "case": "player3-collection",
+    "receipt": "native-station-smoke.json",
+    "passed": true,
+    "runnerExit": 0,
+    "runnerElapsedSeconds": 39.782719539995014,
+    "checks": 36
+  },
+  {
+    "case": "player3-cockpit",
+    "receipt": "native-smoke.json",
+    "passed": true,
+    "runnerExit": 0,
+    "runnerElapsedSeconds": 19.190256223002507,
+    "checks": null,
+    "ackAdvanced": null,
+    "reason": "same-pilot reconnect / real native keyboard event path"
+  },
+  {
+    "case": "player3-haven",
+    "receipt": "native-sector-smoke.json",
+    "passed": true,
+    "runnerExit": 0,
+    "runnerElapsedSeconds": 192.33975694100081,
+    "checks": null,
+    "ackAdvanced": null,
+    "reason": "ordinary roundtrip plus separately labeled Haven-to-Hub recovery probe"
+  }
+]

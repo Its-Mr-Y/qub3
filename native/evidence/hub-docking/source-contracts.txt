@@ -1,0 +1,24 @@
+source SHA256 native-protocol=bd3af52652f6565288495088f98bf24ed0b50b007ca215ca996aa203df2f8c09
+source SHA256 server=471cbf8bbbbf316502679b081b51c4b64e6a6a3d099e8197d8856fc8d7e92f1b patched=true
+✔ legacy and disabled negotiation; malformed JSON protocol versions fail closed (4.958166ms)
+✔ features and masks follow negotiated minor, not requested feature list (0.385609ms)
+✔ flight metadata comes from server-provided loadout and not client input (0.307188ms)
+✔ world frames preserve body order, integer quadruples and exact chunk boundaries (4.987745ms)
+✔ actual shared Hub geometry emits 32 boxes, halo, core and ring in collision order (16.596631ms)
+✔ source-derived input strips forged state, masks actions, bounds packets and rejects stale spawn/seq (1.164087ms)
+✔ fractional and huge native sequences cannot poison the next legitimate ack (0.294592ms)
+✔ authoritative -0.45 reverse is preserved and native controls use the full range (23.441656ms)
+✔ native boost requires boolean true; browser coercion stays unchanged (0.352628ms)
+✔ fractional native flags are rejected instead of truncated into docking/gear (0.265091ms)
+✔ negative native flags cannot become all valid actions (0.092518ms)
+PASS extracted server spawn resets only native counters; browser counters retained (synthetic ships)
+✔ native/tools/native-spawn.test.cjs (69.894163ms)
+✔ synthetic profile reduction preserves missing GPU and percentile units (1.956024ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 219.840639

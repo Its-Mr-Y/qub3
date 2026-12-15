@@ -1,0 +1,362 @@
+[
+  {
+    "case": "flight-input",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 10.53938784699858,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 0.8959745339961955,
+          "ownedAudioStreamRoutedToNullSink": 101
+        },
+        {
+          "seconds": 2.580101123996428,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipts": [
+      {
+        "file": "native-flight-input-smoke.json",
+        "result": {
+          "passed": true,
+          "physical": false,
+          "unity": "6000.0.62f1",
+          "ackAdvanced": true,
+          "initialAck": 0,
+          "lastAck": 106,
+          "description": "virtual InputSystem states -> NativeApp.LastCommand -> server ACK",
+          "checksCount": 16
+        }
+      }
+    ]
+  },
+  {
+    "case": "settings",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 16.916557064003428,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 1.7807621980027761,
+          "ownedAudioStreamRoutedToNullSink": 103
+        },
+        {
+          "seconds": 2.8538597990045673,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipts": [
+      {
+        "file": "native-settings-smoke.json",
+        "result": {
+          "passed": true,
+          "reason": "settings input, persistence, reset, scroll, and closing-frame guards",
+          "unity": "6000.0.62f1",
+          "platform": "LinuxPlayer",
+          "screen": "1280x720",
+          "input": "virtual InputSystem Keyboard + Gamepad",
+          "physicalInputTested": false,
+          "persistence": "NativeSettings.Load from actual PlayerPrefs, same process (no child restart)",
+          "fixtureKeysRestored": true,
+          "renderErrors": 0,
+          "elapsedSeconds": 10.173828051,
+          "checksCount": 236
+        }
+      }
+    ]
+  },
+  {
+    "case": "pad",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 17.56069875799585,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 1.5149797589983791,
+          "ownedAudioStreamRoutedToNullSink": 105
+        },
+        {
+          "seconds": 2.8742777919978835,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipts": [
+      {
+        "file": "native-smoke.json",
+        "result": {
+          "passed": true,
+          "reason": "same-pilot reconnect / virtual InputSystem gamepad / positive-up axis and default buttons",
+          "unity": "6000.0.62f1",
+          "platform": "LinuxPlayer",
+          "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+          "graphicsApi": "OpenGLCore",
+          "inputDevice": "virtual InputSystem Gamepad",
+          "maxSpeed": 137.84860264093007,
+          "distance": 578.4068592220403,
+          "elapsedSeconds": 10.361508738,
+          "physicalInputTested": false,
+          "renderingErrors": 0,
+          "cockpitMode": false,
+          "cockpitSoakRequestedSeconds": 0,
+          "cockpitVisible": false,
+          "nativeSignup": false,
+          "padChecksCount": 7
+        }
+      }
+    ]
+  },
+  {
+    "case": "account-ui",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 9.94296787899657,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 1.8602266989983036,
+          "ownedAudioStreamRoutedToNullSink": 107
+        },
+        {
+          "seconds": 3.284458893998817,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipts": [
+      {
+        "file": "native-account-ui.json",
+        "result": {
+          "passed": true,
+          "serverValidationField": "user",
+          "secretsCleared": true,
+          "physicalTextEntryTested": false,
+          "accountCreated": false,
+          "renderedFormsCount": 3
+        }
+      }
+    ]
+  },
+  {
+    "case": "engine-audio",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 16.22273990300164,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 1.4531799649994355,
+          "ownedAudioStreamRoutedToNullSink": 109
+        },
+        {
+          "seconds": 2.5737867160059977,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipts": [
+      {
+        "file": "native-engine-audio-smoke.json",
+        "result": {
+          "passed": true,
+          "reason": "native callback PCM and independent soundtrack checks passed",
+          "phase": "soundtrack-independent",
+          "unityErrors": 0,
+          "elapsedSeconds": 10.067163383,
+          "unity": "6000.0.62f1",
+          "platform": "LinuxPlayer",
+          "sampleRateHz": 48000,
+          "physicalSpeakerOutputMeasured": false,
+          "nullSinkIsNotPhysicalAudio": true,
+          "fixtureSessionRequired": true,
+          "presentationProbeDoesNotTestFlightEvents": true,
+          "checksCount": 13
+        }
+      }
+    ]
+  },
+  {
+    "case": "collection",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 40.19535779100261,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 1.8660489300018526,
+          "ownedAudioStreamRoutedToNullSink": 111
+        },
+        {
+          "seconds": 3.831601085999864,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipts": [
+      {
+        "file": "native-docking-smoke.json",
+        "result": {
+          "passed": true,
+          "initialGeneration": 1,
+          "finalGeneration": 2,
+          "lastAck": 0,
+          "sequence": 0,
+          "pendingInputs": 0,
+          "transportStatus": "hub \u00b7 online",
+          "reason": "real-input approach / virtual G docking and takeoff / same-pilot reconnect",
+          "phase": 4,
+          "distanceMeters": 387.0795762480919,
+          "elapsedSeconds": 31.345986025,
+          "renderingErrors": 0,
+          "unity": "6000.0.62f1",
+          "platform": "LinuxPlayer",
+          "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+          "physicalInputTested": false,
+          "dockedSoakSecondsRequested": 0,
+          "maxSettledDockHeightErrorMeters": 0.43581322452948656,
+          "approachInput": "normal native flight commands",
+          "gearInput": "virtual keyboard G"
+        }
+      },
+      {
+        "file": "native-station-smoke.json",
+        "result": {
+          "passed": true,
+          "step": 18,
+          "failure": null,
+          "fixture": "offline seeded disposable local-server --station-fixture; no live data",
+          "input": "native semantic controller button path; not physical device acceptance",
+          "checksCount": 36
+        }
+      }
+    ]
+  },
+  {
+    "case": "cockpit",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 19.12463169300463,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 2.111944685006165,
+          "ownedAudioStreamRoutedToNullSink": 113
+        },
+        {
+          "seconds": 3.914855468006863,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipts": [
+      {
+        "file": "native-cockpit.json",
+        "result": {
+          "passed": true,
+          "meshes": 124,
+          "fov": 76.60013,
+          "aspect": 1.77777779,
+          "physicalInputTested": false,
+          "pixelAlignedBrowserComparison": false,
+          "screensCount": 5
+        }
+      },
+      {
+        "file": "native-smoke.json",
+        "result": {
+          "passed": true,
+          "reason": "same-pilot reconnect / real native keyboard event path",
+          "unity": "6000.0.62f1",
+          "platform": "LinuxPlayer",
+          "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+          "graphicsApi": "OpenGLCore",
+          "inputDevice": "virtual InputSystem Keyboard",
+          "maxSpeed": 171.84228736751012,
+          "distance": 735.4915001625997,
+          "elapsedSeconds": 10.339287245,
+          "physicalInputTested": false,
+          "renderingErrors": 0,
+          "cockpitMode": true,
+          "cockpitSoakRequestedSeconds": 0,
+          "cockpitVisible": true,
+          "nativeSignup": false,
+          "padChecksCount": 7
+        }
+      }
+    ]
+  },
+  {
+    "case": "haven",
+    "runner": {
+      "exitCode": 0,
+      "elapsedSeconds": 191.37703733400122,
+      "isolatedDisplay": ":96",
+      "nullSink": "qub3_lead_sector_test",
+      "events": [
+        {
+          "seconds": 1.2155711939994944,
+          "ownedAudioStreamRoutedToNullSink": 115
+        },
+        {
+          "seconds": 2.5729796239975258,
+          "virtualWindowFocused": "QUB3 Native Preview"
+        }
+      ],
+      "x11Errors": []
+    },
+    "receipts": [
+      {
+        "file": "native-sector-smoke.json",
+        "result": {
+          "passed": true,
+          "reason": "ordinary roundtrip plus separately labeled Haven-to-Hub recovery probe",
+          "route": "haven",
+          "routeCompleted": 2,
+          "recoveriesCompleted": 2,
+          "havenRecoveryProbeRequired": true,
+          "havenRecoveryProbeStarted": true,
+          "havenRecoveryProbeComplete": true,
+          "phase": "ProbeRecovering",
+          "elapsedSeconds": 175.66329702500002,
+          "samePilot": true,
+          "finalGeneration": 4,
+          "finalSector": "hub",
+          "lastAck": 62,
+          "sequence": 65,
+          "distanceMeters": 17939.271896502327,
+          "maxSpeed": 137.93999999972647,
+          "rimDeclined": false,
+          "rimAccepted": false,
+          "renderingErrors": 0,
+          "physicalInputTested": false,
+          "input": "ordinary native Command axes; semantic risk UI buttons",
+          "commandSequenceScope": "sample sequence/ack are real Predictor counters; requestedCommand sequence is assigned later by Game.Step",
+          "cargoLossScenarioTested": false,
+          "cargoScope": "Exact stationary recovery comparisons only. Black Rim death/ghost expiry may lose cargo; no universal preservation claim.",
+          "unity": "6000.0.62f1",
+          "platform": "LinuxPlayer",
+          "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)"
+        }
+      }
+    ]
+  }
+]

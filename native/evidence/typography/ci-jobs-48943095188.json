@@ -1,0 +1,59 @@
+{
+  "total_count": 2,
+  "jobs": [
+    {
+      "id": 150532495921,
+      "run_id": 48943095188,
+      "workflow_name": "Native core (not Unity build)",
+      "head_branch": "dev/native-typography-20261212",
+      "run_url": "https://api.github.com/repos/Its-Mr-Y/qub3/actions/runs/48943095188",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWNYKF88AAAAjDG-aMQ",
+      "head_sha": "b5e1c5ab5898a23e7259e0c9f4a0af8f1d449d48",
+      "url": "https://api.github.com/repos/Its-Mr-Y/qub3/actions/jobs/150532495921",
+      "html_url": "https://github.com/Its-Mr-Y/qub3/actions/runs/48943095188/job/150532495921",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-12T06:43:35Z",
+      "started_at": "2026-12-12T06:43:35Z",
+      "completed_at": "2026-12-12T06:43:37Z",
+      "name": "parity (windows-latest)",
+      "steps": [],
+      "check_run_url": "https://api.github.com/repos/Its-Mr-Y/qub3/check-runs/150532495921",
+      "labels": [
+        "windows-latest"
+      ],
+      "runner_id": 0,
+      "runner_name": "",
+      "runner_group_id": 0,
+      "runner_group_name": ""
+    },
+    {
+      "id": 150532496186,
+      "run_id": 48943095188,
+      "workflow_name": "Native core (not Unity build)",
+      "head_branch": "dev/native-typography-20261212",
+      "run_url": "https://api.github.com/repos/Its-Mr-Y/qub3/actions/runs/48943095188",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWNYKF88AAAAjDG-bOg",
+      "head_sha": "b5e1c5ab5898a23e7259e0c9f4a0af8f1d449d48",
+      "url": "https://api.github.com/repos/Its-Mr-Y/qub3/actions/jobs/150532496186",
+      "html_url": "https://github.com/Its-Mr-Y/qub3/actions/runs/48943095188/job/150532496186",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-12T06:43:35Z",
+      "started_at": "2026-12-12T06:43:35Z",
+      "completed_at": "2026-12-12T06:43:37Z",
+      "name": "parity (ubuntu-latest)",
+      "steps": [],
+      "check_run_url": "https://api.github.com/repos/Its-Mr-Y/qub3/check-runs/150532496186",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 0,
+      "runner_name": "",
+      "runner_group_id": 0,
+      "runner_group_name": ""
+    }
+  ]
+}

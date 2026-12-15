@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><LangVersion>9.0</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Unity/Assets/QUB3/Core/*.cs"/>
+    <Compile Include="../../Unity/Assets/QUB3/Runtime/NativeSocialPanel.cs"/>
+    <Compile Include="Social8PanelHostStub.cs"/>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(UnityManaged)/UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(UnityManaged)/UnityEngine.IMGUIModule.dll</HintPath></Reference>
+    <Reference Include="Unity.InputSystem"><HintPath>$(InputSystemAssembly)</HintPath></Reference>
+  </ItemGroup>
+</Project>

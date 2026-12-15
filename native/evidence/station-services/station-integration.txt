@@ -1,0 +1,4 @@
+(node:92734) [THREE_CJS_DEPRECATED] DeprecationWarning: `require("three")` is deprecated and will be removed.
+Replace `const THREE = require("three")` with `import * as THREE from "three"`.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+PASS native 1.0/1.1 denial, 1.2 hub-services, undocked denial, real dock receipt, exact Exchange validation/escrow/cancel, same-pilot reconnect and legacy-browser profile parity

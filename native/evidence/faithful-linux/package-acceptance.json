@@ -1,0 +1,19 @@
+{
+  "codeCommit": "03c103e4f3a603ec9dd8c6e2380b78327696c0dc",
+  "artifact": "QUB3-Native-Linux-x86_64-development.tar.gz",
+  "sha256": "528694dc7606dc536cb116026c03c1df994bec86e72ab471302d9fb88ab762ef",
+  "extractedArchivePlayer": {
+    "passed": true,
+    "reason": "same-pilot reconnect / real native keyboard event path",
+    "unity": "6000.0.62f1",
+    "platform": "LinuxPlayer",
+    "graphics": "llvmpipe (LLVM 20.1.2, 256 bits)",
+    "graphicsApi": "OpenGLCore",
+    "maxSpeed": 137.85426846675932,
+    "distance": 611.2201789747552,
+    "elapsedSeconds": 10.727964461000001,
+    "physicalInputTested": false,
+    "renderingErrors": 0
+  },
+  "warning": "Local Linux development artifact. No physical GPU/controller, Windows, full parity or console acceptance."
+}

@@ -1,0 +1,43 @@
+{
+  "localOnly": true,
+  "mainMerged": false,
+  "deployed": false,
+  "reviewedMain": "2b67c77bc6be24b82cf0e39433f7974e25cbb277",
+  "unitAssertions": 147,
+  "stationAssertions": 28,
+  "recordedStationFrames": 156,
+  "recordedStationServerFrames": 90,
+  "throttleOracleSamples": 1000,
+  "movementSteps": 81600,
+  "movementCheckpoints": 2720,
+  "adversarialAssertions": 266,
+  "sourceSafetyTests": 13,
+  "focusedSuites": [
+    "native-protocol",
+    "trading-protocol",
+    "mounted-ships",
+    "save-safety"
+  ],
+  "combinedLinuxPlayers": {
+    "stationAndLiveAudio": true,
+    "allFiveDecodedMusicClips": true,
+    "virtualGamepad": true
+  },
+  "physicalPeripheralsTested": false,
+  "physicalGpuTested": false,
+  "windowsPlayerBuilt": false,
+  "fullParity": false,
+  "fullDefaultBrowserSuiteRun": false,
+  "ci": "Prior runs unable to start due billing/spending restriction; new PR CI not claimed green",
+  "receipts": [
+    "repository-check.txt",
+    "unit-groups.txt",
+    "native-protocol.txt",
+    "station-integration.txt",
+    "source-safety.txt",
+    "movement-art-adversarial.txt",
+    "trading-protocol.txt",
+    "mounted-ships.txt",
+    "save-safety.txt"
+  ]
+}

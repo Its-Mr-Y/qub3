@@ -1,0 +1,18 @@
+{
+  "artifact": "player1-remote-combat/native-combat-own-f-kinetic.png",
+  "sha256": "c79dbae470bd3059c076228e17abca3a3ec7116ac43255e0969fab922598411e",
+  "dimensions": [
+    1280,
+    720
+  ],
+  "actualNativePlayer": true,
+  "visuallyInspected": true,
+  "observations": [
+    "Original stepped voxel ship and holed asteroid geometry retained.",
+    "Supplemental Drift panel appears bounded at1280x720 with arrival and one gate row.",
+    "Lower gear/sector banner crosses the ship; nearby hostile labels remain crowded.",
+    "Read-only consumable cards are expected in explicit protocol1.4 combat capture, not proof that1.5 abilities failed."
+  ],
+  "browserSameSnapshotComparison": false,
+  "fullVisualParity": false
+}

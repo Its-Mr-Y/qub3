@@ -1,0 +1,17 @@
+{
+  "exitCode": 1,
+  "elapsedSeconds": 91.46463128199684,
+  "isolatedDisplay": ":96",
+  "nullSink": "qub3_lead_sector_test",
+  "events": [
+    {
+      "seconds": 1.4894440089992713,
+      "ownedAudioStreamRoutedToNullSink": 43
+    },
+    {
+      "seconds": 2.911185648001265,
+      "virtualWindowFocused": "QUB3 Native Preview"
+    }
+  ],
+  "x11Errors": []
+}

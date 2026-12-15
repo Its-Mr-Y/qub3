@@ -1,0 +1,1878 @@
+{
+  "build": "build3",
+  "hulls": 16,
+  "allRequestsTimersAckRecoveryPassed": true,
+  "fourBeforeAckFlightFieldsObserved": true,
+  "allDefaultFitsFiveEmptySlots": true,
+  "cases": [
+    {
+      "passed": true,
+      "acceptedHull": "aegis",
+      "acceptedHullSkill": "wall",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 69,
+      "flightAtFirstMask": {
+        "seq": 69,
+        "lastAck": 66,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 5.983333333333333
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 94,
+      "lastSkillSeq": 69,
+      "lastAck": 48,
+      "reconnected": true,
+      "seconds": 6.097221480999998,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.983333333333334,
+          "active": 2.9833333333333334,
+          "generation": 1,
+          "ack": 14,
+          "seconds": 2.4098311609999996
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.933333333333337,
+          "active": 3.9333333333333336,
+          "generation": 1,
+          "ack": 44,
+          "seconds": 2.916110016000001
+        },
+        {
+          "slot": 2,
+          "key": "wall",
+          "remaining": 27.96666666666667,
+          "active": 5.966666666666667,
+          "generation": 1,
+          "ack": 70,
+          "seconds": 3.3756672300000012
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 41,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 69,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "anchor",
+      "acceptedHullSkill": "recall",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 68,
+      "flightAtFirstMask": {
+        "seq": 68,
+        "lastAck": 66,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 9.983333333333333
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 92,
+      "lastSkillSeq": 68,
+      "lastAck": 52,
+      "reconnected": true,
+      "seconds": 6.068991494999999,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.983333333333334,
+          "active": 2.9833333333333334,
+          "generation": 1,
+          "ack": 14,
+          "seconds": 2.3857866260000007
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.96666666666667,
+          "active": 3.966666666666667,
+          "generation": 1,
+          "ack": 42,
+          "seconds": 2.8328708689999997
+        },
+        {
+          "slot": 2,
+          "key": "recall",
+          "remaining": 0.5499999999999998,
+          "active": 9.949999999999998,
+          "generation": 1,
+          "ack": 70,
+          "seconds": 3.303461809999999
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 41,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 68,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "breacher",
+      "acceptedHullSkill": "ram",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 68,
+      "flightAtFirstMask": {
+        "seq": 68,
+        "lastAck": 64,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 1.4833333333333334,
+        "active": 1.4833333333333334
+      },
+      "flightFieldSamples": [
+        {
+          "phase": 5,
+          "seq": 68,
+          "lastAck": 64,
+          "beforeAck": true,
+          "timer": 1.4833333333333334,
+          "field": "Ram",
+          "seconds": 3.130731481999999
+        },
+        {
+          "phase": 5,
+          "seq": 68,
+          "lastAck": 70,
+          "beforeAck": false,
+          "timer": 1.4333333333333336,
+          "field": "Ram",
+          "seconds": 3.179479637999999
+        }
+      ],
+      "flightTimerPositiveInInputPhase": true,
+      "flightTimerPositiveBeforeAck": true,
+      "flightTimerPositiveAfterAck": true,
+      "preAckPredictionProven": true,
+      "preReconnectAck": 92,
+      "lastSkillSeq": 68,
+      "lastAck": 48,
+      "reconnected": true,
+      "seconds": 5.972712681999997,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.950000000000003,
+          "active": 2.95,
+          "generation": 1,
+          "ack": 16,
+          "seconds": 2.2916201999999997
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.96666666666667,
+          "active": 3.966666666666667,
+          "generation": 1,
+          "ack": 42,
+          "seconds": 2.7487262279999998
+        },
+        {
+          "slot": 2,
+          "key": "ram",
+          "remaining": 19.950000000000003,
+          "active": 1.4500000000000002,
+          "generation": 1,
+          "ack": 70,
+          "seconds": 3.1794928109999985
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 41,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 68,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "breaker",
+      "acceptedHullSkill": "emp",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 70,
+      "flightAtFirstMask": {
+        "seq": 70,
+        "lastAck": 68,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 0.0
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 96,
+      "lastSkillSeq": 70,
+      "lastAck": 50,
+      "reconnected": true,
+      "seconds": 6.0323806310000005,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.91666666666667,
+          "active": 2.916666666666667,
+          "generation": 1,
+          "ack": 18,
+          "seconds": 2.280476582000001
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.950000000000003,
+          "active": 3.95,
+          "generation": 1,
+          "ack": 44,
+          "seconds": 2.736545958000001
+        },
+        {
+          "slot": 2,
+          "key": "emp",
+          "remaining": 29.950000000000003,
+          "active": null,
+          "generation": 1,
+          "ack": 72,
+          "seconds": 3.183531376
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 42,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 70,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "engineer",
+      "acceptedHullSkill": "deploy",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 68,
+      "flightAtFirstMask": {
+        "seq": 68,
+        "lastAck": 64,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 0.0
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 92,
+      "lastSkillSeq": 68,
+      "lastAck": 48,
+      "reconnected": true,
+      "seconds": 6.123508741000003,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.983333333333334,
+          "active": 2.9833333333333334,
+          "generation": 1,
+          "ack": 14,
+          "seconds": 2.459420992000002
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.933333333333337,
+          "active": 3.9333333333333336,
+          "generation": 1,
+          "ack": 44,
+          "seconds": 2.974858654000002
+        },
+        {
+          "slot": 2,
+          "key": "deploy",
+          "remaining": 29.983333333333334,
+          "active": 0.0,
+          "generation": 1,
+          "ack": 68,
+          "seconds": 3.3550205910000006
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 41,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 68,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "fighter",
+      "acceptedHullSkill": "overcharge",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 71,
+      "flightAtFirstMask": {
+        "seq": 71,
+        "lastAck": 66,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 0.0
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 96,
+      "lastSkillSeq": 71,
+      "lastAck": 50,
+      "reconnected": true,
+      "seconds": 6.31751526,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.96666666666667,
+          "active": 2.966666666666667,
+          "generation": 1,
+          "ack": 16,
+          "seconds": 2.50856839
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.933333333333337,
+          "active": 3.9333333333333336,
+          "generation": 1,
+          "ack": 46,
+          "seconds": 3.0063102669999995
+        },
+        {
+          "slot": 2,
+          "key": "overcharge",
+          "remaining": 27.933333333333337,
+          "active": 5.933333333333334,
+          "generation": 1,
+          "ack": 74,
+          "seconds": 3.4658027939999996
+        }
+      ],
+      "masks": [
+        {
+          "seq": 15,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 43,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 71,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "frigate",
+      "acceptedHullSkill": "bulwark",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 70,
+      "flightAtFirstMask": {
+        "seq": 70,
+        "lastAck": 68,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 0.0
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 96,
+      "lastSkillSeq": 70,
+      "lastAck": 48,
+      "reconnected": true,
+      "seconds": 6.300542914999999,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.983333333333334,
+          "active": 2.9833333333333334,
+          "generation": 1,
+          "ack": 14,
+          "seconds": 2.552257053
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.91666666666667,
+          "active": 3.916666666666667,
+          "generation": 1,
+          "ack": 46,
+          "seconds": 3.0836149660000007
+        },
+        {
+          "slot": 2,
+          "key": "bulwark",
+          "remaining": 29.950000000000003,
+          "active": 5.95,
+          "generation": 1,
+          "ack": 72,
+          "seconds": 3.5355445270000008
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 42,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 70,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "furnace",
+      "acceptedHullSkill": "vent",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 68,
+      "flightAtFirstMask": {
+        "seq": 68,
+        "lastAck": 62,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 0.0
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 94,
+      "lastSkillSeq": 68,
+      "lastAck": 48,
+      "reconnected": true,
+      "seconds": 6.080690141999998,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.950000000000003,
+          "active": 2.95,
+          "generation": 1,
+          "ack": 16,
+          "seconds": 2.3965064189999996
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.96666666666667,
+          "active": 3.966666666666667,
+          "generation": 1,
+          "ack": 42,
+          "seconds": 2.844029858999999
+        },
+        {
+          "slot": 2,
+          "key": "vent",
+          "remaining": 17.950000000000003,
+          "active": null,
+          "generation": 1,
+          "ack": 70,
+          "seconds": 3.300933282999999
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 41,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 68,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "harpoon",
+      "acceptedHullSkill": "tether",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 70,
+      "flightAtFirstMask": {
+        "seq": 70,
+        "lastAck": 66,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 3.9833333333333334
+      },
+      "flightFieldSamples": [
+        {
+          "phase": 5,
+          "seq": 70,
+          "lastAck": 66,
+          "beforeAck": true,
+          "timer": 3.9833333333333334,
+          "field": "Active",
+          "seconds": 3.326921753999999
+        },
+        {
+          "phase": 5,
+          "seq": 70,
+          "lastAck": 70,
+          "beforeAck": false,
+          "timer": 0.0,
+          "field": "Active",
+          "seconds": 3.373295751999999
+        }
+      ],
+      "flightTimerPositiveInInputPhase": true,
+      "flightTimerPositiveBeforeAck": true,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": true,
+      "preReconnectAck": 94,
+      "lastSkillSeq": 70,
+      "lastAck": 52,
+      "reconnected": true,
+      "seconds": 6.185100931999999,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.96666666666667,
+          "active": 2.966666666666667,
+          "generation": 1,
+          "ack": 16,
+          "seconds": 2.4599734689999995
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.950000000000003,
+          "active": 3.95,
+          "generation": 1,
+          "ack": 44,
+          "seconds": 2.9123982459999986
+        },
+        {
+          "slot": 2,
+          "key": "tether",
+          "remaining": 0.48333333333333334,
+          "active": 0.0,
+          "generation": 1,
+          "ack": 70,
+          "seconds": 3.3733242499999996
+        }
+      ],
+      "masks": [
+        {
+          "seq": 15,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 42,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 70,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "interceptor",
+      "acceptedHullSkill": "dash",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 69,
+      "flightAtFirstMask": {
+        "seq": 69,
+        "lastAck": 66,
+        "beforeAck": true,
+        "dash": 0.9833333333333333,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 0.0
+      },
+      "flightFieldSamples": [
+        {
+          "phase": 5,
+          "seq": 69,
+          "lastAck": 66,
+          "beforeAck": true,
+          "timer": 0.9833333333333333,
+          "field": "Dash",
+          "seconds": 3.4091546229999996
+        },
+        {
+          "phase": 5,
+          "seq": 69,
+          "lastAck": 72,
+          "beforeAck": false,
+          "timer": 0.883333333333333,
+          "field": "Dash",
+          "seconds": 3.5075240319999996
+        }
+      ],
+      "flightTimerPositiveInInputPhase": true,
+      "flightTimerPositiveBeforeAck": true,
+      "flightTimerPositiveAfterAck": true,
+      "preAckPredictionProven": true,
+      "preReconnectAck": 92,
+      "lastSkillSeq": 69,
+      "lastAck": 52,
+      "reconnected": true,
+      "seconds": 6.232442618999999,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.983333333333334,
+          "active": 2.9833333333333334,
+          "generation": 1,
+          "ack": 14,
+          "seconds": 2.5476174840000003
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.983333333333334,
+          "active": 3.9833333333333334,
+          "generation": 1,
+          "ack": 42,
+          "seconds": 2.9842693039999983
+        },
+        {
+          "slot": 2,
+          "key": "dash",
+          "remaining": 11.93333333333333,
+          "active": 0.9333333333333331,
+          "generation": 1,
+          "ack": 72,
+          "seconds": 3.5075440909999984
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 42,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 69,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "lancer",
+      "acceptedHullSkill": "siege",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 71,
+      "flightAtFirstMask": {
+        "seq": 71,
+        "lastAck": 66,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 6.983333333333333,
+        "ram": 0.0,
+        "active": 0.0
+      },
+      "flightFieldSamples": [
+        {
+          "phase": 5,
+          "seq": 71,
+          "lastAck": 66,
+          "beforeAck": true,
+          "timer": 6.983333333333333,
+          "field": "Siege",
+          "seconds": 3.355149730999999
+        },
+        {
+          "phase": 5,
+          "seq": 71,
+          "lastAck": 74,
+          "beforeAck": false,
+          "timer": 6.916666666666667,
+          "field": "Siege",
+          "seconds": 3.426384206
+        }
+      ],
+      "flightTimerPositiveInInputPhase": true,
+      "flightTimerPositiveBeforeAck": true,
+      "flightTimerPositiveAfterAck": true,
+      "preAckPredictionProven": true,
+      "preReconnectAck": 94,
+      "lastSkillSeq": 71,
+      "lastAck": 52,
+      "reconnected": true,
+      "seconds": 6.235480802,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.983333333333334,
+          "active": 2.9833333333333334,
+          "generation": 1,
+          "ack": 14,
+          "seconds": 2.470487498999999
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.933333333333337,
+          "active": 3.9333333333333336,
+          "generation": 1,
+          "ack": 46,
+          "seconds": 2.973441576999999
+        },
+        {
+          "slot": 2,
+          "key": "siege",
+          "remaining": 19.933333333333337,
+          "active": 6.933333333333334,
+          "generation": 1,
+          "ack": 74,
+          "seconds": 3.426396924999999
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 43,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 71,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "mirage",
+      "acceptedHullSkill": "phantom",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 68,
+      "flightAtFirstMask": {
+        "seq": 68,
+        "lastAck": 64,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 5.983333333333333
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 92,
+      "lastSkillSeq": 68,
+      "lastAck": 50,
+      "reconnected": true,
+      "seconds": 6.007280786999999,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.983333333333334,
+          "active": 2.9833333333333334,
+          "generation": 1,
+          "ack": 14,
+          "seconds": 2.285726344999999
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.96666666666667,
+          "active": 3.966666666666667,
+          "generation": 1,
+          "ack": 42,
+          "seconds": 2.755610596999999
+        },
+        {
+          "slot": 2,
+          "key": "phantom",
+          "remaining": 25.983333333333334,
+          "active": 5.983333333333333,
+          "generation": 1,
+          "ack": 68,
+          "seconds": 3.192154077
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 41,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 68,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "oracle",
+      "acceptedHullSkill": "scan",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 72,
+      "flightAtFirstMask": {
+        "seq": 72,
+        "lastAck": 66,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 4.983333333333333
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 98,
+      "lastSkillSeq": 72,
+      "lastAck": 50,
+      "reconnected": true,
+      "seconds": 6.407458496999999,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.91666666666667,
+          "active": 2.916666666666667,
+          "generation": 1,
+          "ack": 18,
+          "seconds": 2.6432879349999983
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.96666666666667,
+          "active": 3.966666666666667,
+          "generation": 1,
+          "ack": 44,
+          "seconds": 3.084887544999999
+        },
+        {
+          "slot": 2,
+          "key": "scan",
+          "remaining": 27.983333333333334,
+          "active": 4.983333333333333,
+          "generation": 1,
+          "ack": 72,
+          "seconds": 3.542274718999998
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 43,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 72,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "prism",
+      "acceptedHullSkill": "shift",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 67,
+      "flightAtFirstMask": {
+        "seq": 67,
+        "lastAck": 64,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 6.966666666666667
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 92,
+      "lastSkillSeq": 67,
+      "lastAck": 50,
+      "reconnected": true,
+      "seconds": 6.057805810000001,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.983333333333334,
+          "active": 2.9833333333333334,
+          "generation": 1,
+          "ack": 14,
+          "seconds": 2.3559938530000024
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.96666666666667,
+          "active": 3.966666666666667,
+          "generation": 1,
+          "ack": 42,
+          "seconds": 2.8011877780000023
+        },
+        {
+          "slot": 2,
+          "key": "shift",
+          "remaining": 23.96666666666667,
+          "active": 6.966666666666667,
+          "generation": 1,
+          "ack": 68,
+          "seconds": 3.241042808000001
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 41,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 67,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "recon",
+      "acceptedHullSkill": "cloak",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 70,
+      "flightAtFirstMask": {
+        "seq": 70,
+        "lastAck": 66,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 0.0
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 92,
+      "lastSkillSeq": 70,
+      "lastAck": 50,
+      "reconnected": true,
+      "seconds": 6.215757826999999,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.950000000000003,
+          "active": 2.95,
+          "generation": 1,
+          "ack": 16,
+          "seconds": 2.4674114899999977
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.950000000000003,
+          "active": 3.95,
+          "generation": 1,
+          "ack": 44,
+          "seconds": 2.927880238999998
+        },
+        {
+          "slot": 2,
+          "key": "cloak",
+          "remaining": 23.983333333333334,
+          "active": 5.983333333333333,
+          "generation": 1,
+          "ack": 70,
+          "seconds": 3.3842075039999986
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 42,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 70,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    },
+    {
+      "passed": true,
+      "acceptedHull": "sapper",
+      "acceptedHullSkill": "mines",
+      "fitProfileAccepted": true,
+      "acceptedFit": [
+        {
+          "slot": "tool",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "util",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "mod",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun1",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        },
+        {
+          "slot": "gun2",
+          "state": "empty",
+          "id": null,
+          "verifiedCatalog": true
+        }
+      ],
+      "flightRequestSeq": 70,
+      "flightAtFirstMask": {
+        "seq": 70,
+        "lastAck": 64,
+        "beforeAck": true,
+        "dash": 0.0,
+        "siege": 0.0,
+        "ram": 0.0,
+        "active": 0.0
+      },
+      "flightFieldSamples": [],
+      "flightTimerPositiveInInputPhase": false,
+      "flightTimerPositiveBeforeAck": false,
+      "flightTimerPositiveAfterAck": false,
+      "preAckPredictionProven": false,
+      "preReconnectAck": 96,
+      "lastSkillSeq": 70,
+      "lastAck": 50,
+      "reconnected": true,
+      "seconds": 6.048434771000001,
+      "errors": [],
+      "cards": [
+        {
+          "slot": 0,
+          "key": "flare",
+          "remaining": 17.983333333333334,
+          "active": 2.9833333333333334,
+          "generation": 1,
+          "ack": 14,
+          "seconds": 2.3446008490000017
+        },
+        {
+          "slot": 1,
+          "key": "repair",
+          "remaining": 29.983333333333334,
+          "active": 3.9833333333333334,
+          "generation": 1,
+          "ack": 42,
+          "seconds": 2.7693816500000006
+        },
+        {
+          "slot": 2,
+          "key": "mines",
+          "remaining": 24.950000000000003,
+          "active": null,
+          "generation": 1,
+          "ack": 72,
+          "seconds": 3.302763443000001
+        }
+      ],
+      "masks": [
+        {
+          "seq": 14,
+          "mask": 4,
+          "phase": 1,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 42,
+          "mask": 8,
+          "phase": 3,
+          "generation": 1,
+          "spawn": 1
+        },
+        {
+          "seq": 70,
+          "mask": 16,
+          "phase": 5,
+          "generation": 1,
+          "spawn": 1
+        }
+      ],
+      "runnerExitCode": 0
+    }
+  ],
+  "limits": "Not all effects, hits, VFX/SFX, real equipped-fit, physical input or pixel-aligned acceptance."
+}

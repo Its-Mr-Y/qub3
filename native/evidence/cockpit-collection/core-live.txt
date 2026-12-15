@@ -1,0 +1,12 @@
+PASS C# native transport entered Hub with 8 ships / 37 bodies
+PASS C# native flight; forcing transport disconnect
+{
+  "kind": "C# desktop transport smoke (NOT Unity rendering)",
+  "samePilot": true,
+  "transportSynchronizationContextPosts": 0,
+  "flightSteps": 240,
+  "distanceMeters": 178.65520586892362,
+  "bytesReceived": 585035,
+  "bytesSent": 12695,
+  "elapsedMs": 5714
+}

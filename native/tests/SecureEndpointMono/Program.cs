@@ -1,0 +1,2 @@
+using System;using System.Threading;using Qub3.Native;
+class E{static int Main(string[] a){try{using(var s=new Session(a[0])){var r=s.SignUp("secureone","password-123","Pilot One","fixture-invite").GetAwaiter().GetResult();Console.WriteLine("signup "+r.User+" status="+s.Status);s.Run();for(int i=0;i<60;i++){if(s.Incoming.TryDequeue(out var f)){Console.WriteLine("frame "+f.Message.ToString(Newtonsoft.Json.Formatting.None));return 0;}Thread.Sleep(100);}Console.WriteLine("no frame "+s.Status);return 2;}}catch(Exception e){Console.WriteLine(e.GetBaseException());return 1;}}}

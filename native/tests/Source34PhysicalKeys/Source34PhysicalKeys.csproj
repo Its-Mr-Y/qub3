@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><CoreFile Condition="'$(CoreFile)' == ''">../../Unity/Assets/QUB3/Core/NativeInputOptions.cs</CoreFile></PropertyGroup>
+  <ItemGroup><Compile Include="Program.cs"/><Compile Include="$(CoreFile)"/><Compile Include="../../Unity/Assets/QUB3/Core/ControllerCommandMap.cs"/><Compile Include="../../Unity/Assets/QUB3/Core/ThrottleInput.cs"/><Reference Include="Unity.InputSystem"><HintPath>/home/freehand/qub3-lead69-windows-coherent32-0a5d685b/native/Unity/Library/ScriptAssemblies/Unity.InputSystem.dll</HintPath></Reference></ItemGroup>
+</Project>

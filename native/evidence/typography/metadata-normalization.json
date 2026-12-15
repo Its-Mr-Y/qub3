@@ -1,0 +1,61 @@
+{
+  "afterAllPlayers": true,
+  "note": "empty-value trailing YAML whitespace only, explicit empty TagManager layer strings if needed; no runtime changes",
+  "files": [
+    {
+      "file": "native/Unity/Assets/StreamingAssets.meta",
+      "before": "8d8d336baf9589a588c59d0cf23683e71757a472f2252e4f35eed5f40960959f",
+      "after": "553c9f7f2f303e518c462d4dcb865193053b92b058a20a7bf6e102300b3a169e"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/Cockpit.meta",
+      "before": "fa486472ff9bbd337757065298cc47add4de064c68086cfd3bd0228ef4eca8b0",
+      "after": "3ba9445f0c305e35ee44609742fc776dd27db1c9a8ec001856df009e6a3e559a"
+    },
+    {
+      "file": "native/Unity/Assets/StreamingAssets/FontLicenses.meta",
+      "before": "3134966e6729f69c30a7af4954e50a6b49777a1103382f4d7ba896e6f10999d1",
+      "after": "c1816d10361b7ddc3e03a1a520b4a20ce3ab6978baf02ece8fae5bfc1a13d6f9"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/Cockpit/ChakraPetch-Medium.ttf.meta",
+      "before": "50bc2879b85784e17093ed8a7545c6d82c6710da52aac3d30269fc1ad21cd909",
+      "after": "53dd3dd9f2b0fc204435f48c3a5d54e0612e2bc38682cc83afe59ad241fe2954"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/Cockpit/ChakraPetch-Regular.ttf.meta",
+      "before": "bd3543cc3caa6617041019ee6bfb1149f0c23284a885da313b5dff135b4f1165",
+      "after": "520d279f9e502854686d5562652720cb60e98054ff3e8ede4d3c5fb5f047ebd1"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/Cockpit/ChakraPetch-SemiBold.ttf.meta",
+      "before": "bd006ece91c11c06fa827ecc9dbf185560254307cb6f5059a13be84b64eea871",
+      "after": "5b751427792b42e91ecf1474f3224e820ea3756a4e4e29c4c7e9559c05a62ffb"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/Cockpit/Oxanium-ExtraBold.ttf.meta",
+      "before": "f6817efe81aa9c4c32e5f649657ba61904c861bba6501c8c2cd24f4438b8db35",
+      "after": "ada548209a3b1612b2ec2381b329e86ba92f390a54119f44cf6c79d1aef347ac"
+    },
+    {
+      "file": "native/Unity/Assets/Resources/Cockpit/Oxanium-SemiBold.ttf.meta",
+      "before": "d546fe3687461b9e1989a8d67c34d0eb55e744e2fafe486e2a75e15618014356",
+      "after": "4307f70254c857fc756bad8276c016b4b2dd7712a5c407385f393526b07796c8"
+    },
+    {
+      "file": "native/Unity/Assets/StreamingAssets/FontLicenses/ChakraPetch-OFL.txt.meta",
+      "before": "d8b59a02ad4542a88db4768aa06102dfe2f4499d83eeceb3c1c3bc7fde5390c6",
+      "after": "339313d3d84e05573796f8e6ffa1980b6827725aac0f64ff860fa097b1e4b9e4"
+    },
+    {
+      "file": "native/Unity/Assets/StreamingAssets/FontLicenses/Oxanium-OFL.txt.meta",
+      "before": "5620195f2f473894148a1f57a823fcbaf89b461ccefe1254ac3b0d94d6ad22b7",
+      "after": "cfd18ba4871ff8f2fb5dda940ea334038d30b6469c1cc4ccb286dc1c899163bc"
+    },
+    {
+      "file": "native/Unity/ProjectSettings/ProjectSettings.asset",
+      "before": "c6ebaf2a3cf229873b58de30d8da28e9c37de12afa7c54c22149d9cdb5f2e7bd",
+      "after": "6942d377116fc0fc3a83503deaff897d80f78f384946c34db9628e3d94df2d16"
+    }
+  ]
+}

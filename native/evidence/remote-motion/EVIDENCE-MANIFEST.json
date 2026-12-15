@@ -1,0 +1,43 @@
+{
+  "schema": "qub3-native-remote-evidence-v1",
+  "sourceCommit": "2d9a30a6078f39136ef781eba8f39607e7e59382",
+  "developmentBranch": "dev/native-remote-flight-20261212",
+  "draftPR": 40,
+  "fullParity": false,
+  "fileHashes": {
+    "BUILD-MANIFEST-SUMMARY.json": "4fc7acfd841abb0f35bf6fcf4376c85de14b1814123544e73eeecb651bbf1abb",
+    "CI-STATUS.json": "1eed925e5114cfa4988f9a6a739e680fc662d9ca42da561d504e53b3bcc50d98",
+    "IMPLEMENTATION-NOTES.md": "6b5783a466bbc5618b95f9ec8f7639a644d93ed410f06946aba342aeb1b8d3cd",
+    "JOURNAL-RECEIPT.json": "7cfd14f78790234f3a8862b18520415bcef705b6685e190667e8e0896784f0bd",
+    "PACKAGE-RECEIPT.json": "af65a301d570c2172fc47ee933f9ff4927ad1fb65f9a9896582e31b3c9427219",
+    "REPORT.md": "8a6b27a80daeb1d90579eab82ea2bc5c6361398137409f4a1a47505dd615f6d5",
+    "RUN-LINUX.md": "b27686dc3932a68341f7dfb05b86d3f4afdb814d649148c8372cb2635ded3fc3",
+    "bounded-route-skill-summary.json": "a52defb3e03cfd64b2b950d6bd6d3edeee89ffc15729e66cb18b02cbd9905ac8",
+    "combat-reviewed-pin-changes.json": "4d83c994d15d6c573ed179d2821ea3c5a3fd59f573d46e602dbea6ca6a2dd61b",
+    "combat2-profile-summary.json": "d1b5f66a3522e6be8441df7e20b6f79324f0ba625044890d1d19f3be72c758fc",
+    "combat2-profile.csv.gz": "b46814680f3064ef7e853c7767f5aaa96d5191deef8352f90865da1dda7b43fc",
+    "core-results.log.txt": "99cafe6e90234a028efa881c2755e51429e6ea0e9b017373699b1a1ad2a13e1c",
+    "drift-arrived.png": "a5b883e604101add5c81fa76ed5696b8667d944d81b9d9818ba64c8c3d9dcd0b",
+    "drift-kinetic.png": "34b2d616fb67a34969da74776f7f72fd81c0700c26bbab9c7b639ecaeba0d3c3",
+    "editor-preflights.log.txt": "9ed1a8da576ad999e05de63a7e617b2465c66bcc25c072872418149c7e6920f9",
+    "extracted-acceptance-summary.json": "792aadc1961222782324e80194a0aaabedfa50626e5ac107d9976385b3226895",
+    "flight-input2-profile-summary.json": "df9bb03aa1fcfe5c458d39e17bc29019bfd2f13207b55ee232a4c3f956ce641f",
+    "flight-input2-profile.csv.gz": "c487327aa60dd88460a160fba701d25f4108408901d9933e657b016d64636551",
+    "genuine-compile-summary.json": "d9c62d425fc5988dc708af430b237d1cf9e8c45529520cd9a9e688a8f5dfac21",
+    "hub-player-summary.json": "bbf8bd6d87a9ebac6225013299f9c3da3c3d9acfd9aa101438b55d4c78ea5731",
+    "metadata-normalization.json": "72ec5a9ca69cad853d85cb7946164d5f72b8ac9c65e75b151c8a0b7f3e00d2de",
+    "package-readback.json": "25c441b53a0359efea0c69474fbad3978da58a8c7738d4779143a258c1749e1b",
+    "pad2-profile-summary.json": "25c15539cf233a575f690c22dd2da78fdd54ce095d5a36c5094806f5ad223b31",
+    "pad2-profile.csv.gz": "af05b07d708dadea7beebe0309a0faf303cbb5145884cd53dc50a47a13069505",
+    "remote-render.json": "86fc299e522f2599650a317cdb7c0b56e86711c5951aa09ecd97418d2b57bb4b",
+    "source-readback2.json": "c97a447d464c18074583ede22744a7a384331fdacd642299bbdc8f2d4c9db9e1"
+  },
+  "rawPrivateLogsExcluded": true,
+  "localPackage": {
+    "archive": "QUB3-Native-Linux-remote-flight-2d9a30a.tar.gz",
+    "bytes": 149234495,
+    "sha256": "bd46694aa21fa9597617d9fa981064ba108ec9eec8b50f97ddd8f20ee8cad08a",
+    "runtimeFiles": 197
+  },
+  "scope": "Real Linux development build2 and independent extracted player; software graphics. Core/Editor/player/observed lifecycle are separately bounded in REPORT.md."
+}

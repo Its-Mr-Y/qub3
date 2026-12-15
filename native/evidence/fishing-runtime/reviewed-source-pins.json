@@ -1,0 +1,18 @@
+{
+  "native/Unity/Assets/QUB3/Core/Game.cs": {
+    "beforeSha256": "bf8a4e187723f64aa72379408358f80a3db1c05e18d9c1e354bcf5162ad0c7c0",
+    "afterSha256": "5f7a05eb54e0db3ce1f67984d108d4fe850d5a200e0a753acf22931c313b3712"
+  },
+  "native/Unity/Assets/QUB3/Core/Flight.cs": {
+    "beforeSha256": "c31c417e06a2f5c0c966750119da7af89fc1a4753231a57b1cf6e7932fa2e366",
+    "afterSha256": "bcd64e596813247c94d896ccfd79383364222194ac723e5ae4d85b79ad35e6d0"
+  },
+  "native/Unity/Assets/QUB3/Runtime/NativeApp.cs": {
+    "beforeSha256": "60bd6d039a4a341cab21bc1ace0f746fb8959ec6fecb7af13bbc7e5c5e53de11",
+    "afterSha256": "b2f4b6a36bcb8aeead7943b796b9ef2d74f97ffff315d0dd968221b3d5a85e07"
+  },
+  "native/Unity/Assets/QUB3/Core/FishingMountCatalog.g.cs": {
+    "beforeSha256": "68c6d007da1d2224f709ca6d14703a928235b3711145d49f1df94b9427cf6166",
+    "afterSha256": "968da4db67a93f36ec99db115bf5a9729693bb06bca884f3db3a7830acfbcfcc"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "location": "/mnt/c/Users/defyd/OneDrive/Desktop/PROJECT QUB3/output/native-skills-20261212",
+  "privateAuthServerLogsExcluded": true,
+  "files": {
+    "unity-build1.log": "76230c23fd373cdea71ab59ec6773de351e6e983229483edbdc06021b88db0bf",
+    "unity-build2.log": "493ffd7399d4917b781fe077cffaaf759b3968281599feaaa9765583155833a0",
+    "unity-build3.log": "458939828abe8a16c145cf30eda679faacbee72c49f12d81d61b96248cd8d3db",
+    "players2-status.log": "1b89a35cc4e39892c92fa9830266497144912e3648d7ee902da391a4a6d2acd4",
+    "players3-status.log": "2ab694b17f18841299af8f1c1f40cfe37709d58690c59d6fc8f0126d5266b85f",
+    "regress1-status.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "regress2-status.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "unit2.log": "dc0e191b6ef55b10cd7212aed5c2e85132854b6bc4bb2a04ad67cf111b7cc371",
+    "unit3.log": "c4b367786403471f92b187eb6bd755ffe815d54e373e02fe76b504dfa756dcbe",
+    "native-protocol3.log": "657367e89c535bccd89f851548eacf894b59750979b00ceec76d1decd0941235",
+    "core-regress4-status.log": "b02e908b3dd1684c9ea13c6c7381b940c668cb3708e9312bcb77023bc84d965b",
+    "skill-final-validation-status.log": "5accee2ff763c58409da49a03e833af704799c9e50b0f9d8cf06f351cf02a6af",
+    "skill-core4.log": "329d3236d2caecd1430e9dbadd5ab77a635c126e6b8de3912bac948ad754d4aa",
+    "combat-core4.log": "86b4a4386a0b5c9418fb898739501dd5f9979c1b48ee207552f0f9847cf8f268",
+    "ghost-correct4.log": "5fb3dfad243037cda2e3a75e927347771e25e48a7dd8138a1934fcbae59f3759",
+    "actor-core4.log": "3f2c4a2fe2a38253f2f0e8dcc235c1d6b7c97e297ff401e3982842d5e10ff510",
+    "source-check4.log": "20f71de2b3afea3d31baa0101f1c1f2f1a60c5581ec9088111a78af3d04fdf7d",
+    "source-commit.log": "7a4a387f7322abb962c8d496cde427c6e805c3f3b479d335aebd22156a074f72",
+    "push-source-status.log": "bdcc0d8e9734fbaef85e9980e796ee1968feefd61bd8ebaac3bead5b5e29fd06",
+    "extracted-players-status.log": "62c3c8c709c26ded553b5754aeb6c5d9a2a4f76b7fdfd7c742c99cf1233bd320",
+    "extracted-players2-status.log": "3b8cc3454ded3c2386cc0f7018fa98b78afbe5b36564472a04c1aaf02781fa5c"
+  }
+}

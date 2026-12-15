@@ -1,0 +1,9 @@
+{
+  "head": "84ee04d5c54676cc69af145a1edfdb3c0be3494a",
+  "files": {
+    "Core/CombatPresentation.cs": "f91307fab5050fd0cdcef847fc2c8645f3ab122fce034b5359a13462dec9f98c",
+    "Core/Game.cs": "b25624e2c97b58a62f9bf928fa66823b0d7e3cd748c1397b35f465ea980af430",
+    "Runtime/NativeApp.cs": "ef28ec85afee6831d5eed24ce21d23fcccc08f260e6d335e8311376049eb6597",
+    "Runtime/WorldView.cs": "b6a4426b96de361e9ef0821bb58edd6a11e2e4d295e2955a464381686e3c22d6"
+  }
+}

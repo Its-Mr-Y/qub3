@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>QUB3 · Unity Engine Monitor</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/monitor/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">QUB3<span>UNITY ENGINE MONITOR</span></a>
+    <div class="topright">
+      <span id="sync">Loading…</span>
+      <a id="queueLink" class="btnlink" href="/" hidden>Approval Queue</a>
+      <a href="/">Launcher Downloads</a>
+      <button id="refresh" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="intro">
+      <div>
+        <p class="eyebrow">UNITY NATIVE · LIVE SERVER TELEMETRY</p>
+        <h1>QUB3 Operations Monitor</h1>
+        <p class="muted">Real-time Unity client builds, 8-sector MMO world state, pilot RPG builds, and playtest signups.</p>
+      </div>
+      <div class="private">ADMIN MONITOR · UNITY MMO</div>
+    </div>
+
+    <div id="status" role="status" hidden></div>
+    <section id="engineBar" class="enginebar" aria-label="Engine and OTA build versions"></section>
+    <section id="metrics" class="metrics" aria-label="Summary"></section>
+
+    <nav class="tabs" aria-label="Dashboard sections">
+      <button type="button" data-view="testers" aria-pressed="true">Testers &amp; Pilots</button>
+      <button type="button" data-view="world" aria-pressed="false">MMO &amp; World</button>
+      <button type="button" data-view="sessions" aria-pressed="false">Recent Sessions</button>
+      <button type="button" data-view="suggestions" aria-pressed="false">Feedback &amp; Bugs</button>
+    </nav>
+
+    <section id="testers">
+      <div class="sectionhead">
+        <div>
+          <h2>Tester Roster &amp; Pilot Builds</h2>
+          <p class="muted">Select a tester to inspect Unity MMO level, RPG stats, healing mastery, and weapon loadouts.</p>
+        </div>
+        <div class="filters">
+          <input id="search" type="search" placeholder="Search tester, account, pilot, guild…" aria-label="Search testers">
+          <select id="presence" aria-label="Filter by presence">
+            <option value="all">All testers</option>
+            <option value="online">Online now</option>
+            <option value="active">Seen in 7 days</option>
+          </select>
+          <button id="export" type="button">Export CSV</button>
+        </div>
+      </div>
+      <div class="workspace">
+        <div id="roster" class="roster"></div>
+        <aside id="detail" class="detail"></aside>
+      </div>
+      <p class="footnote">Unity Native gameplay sessions, MMO progression, RPG gear stats, and Healing Mastery are persisted live on the server.</p>
+    </section>
+
+    <section id="world" hidden>
+      <div class="sectionhead">
+        <div>
+          <h2>8-Sector MMO World &amp; Live Operations</h2>
+          <p class="muted">Live sector populations, active World Bosses, The Crucible Warfront, Guilds, and Playtest Queue.</p>
+        </div>
+      </div>
+      <div id="sectorGrid" class="worldgrid"></div>
+      <div id="worldCols" class="worldcols"></div>
+    </section>
+
+    <section id="sessions" hidden>
+      <div class="sectionhead">
+        <div>
+          <h2>Recent Unity Sessions</h2>
+          <p class="muted">Latest 100 live and completed client connections.</p>
+        </div>
+      </div>
+      <div id="sessionTable" class="roster"></div>
+    </section>
+
+    <section id="suggestions" hidden>
+      <div class="sectionhead">
+        <div>
+          <h2>Tester Feedback &amp; Bug Reports</h2>
+          <p class="muted">Submitted from the Unity client; saved durably before email delivery.</p>
+        </div>
+      </div>
+      <div id="feedback" class="feedback"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>QUB3 UNITY ENGINE · LIVE OPERATIONS</span>
+    <span>AUTO-REFRESH EVERY 15 SECONDS</span>
+  </footer>
+  <script src="/monitor/app.js"></script>
+</body>
+</html>

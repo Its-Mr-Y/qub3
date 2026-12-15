@@ -1,0 +1,135 @@
+PASS browser movement parity: settle/interceptor/ / 600 steps
+PASS browser movement parity: settle/interceptor/frog / 600 steps
+PASS browser movement parity: settle/interceptor/bee / 600 steps
+PASS browser movement parity: settle/interceptor/strawberry / 600 steps
+PASS browser movement parity: settle/interceptor/carrot / 600 steps
+PASS browser movement parity: settle/interceptor/eggplant / 600 steps
+PASS browser movement parity: settle/interceptor/pea-pod / 600 steps
+PASS browser movement parity: settle/recon/ / 600 steps
+PASS browser movement parity: settle/recon/frog / 600 steps
+PASS browser movement parity: settle/recon/bee / 600 steps
+PASS browser movement parity: settle/recon/strawberry / 600 steps
+PASS browser movement parity: settle/recon/carrot / 600 steps
+PASS browser movement parity: settle/recon/eggplant / 600 steps
+PASS browser movement parity: settle/recon/pea-pod / 600 steps
+PASS browser movement parity: settle/fighter/ / 600 steps
+PASS browser movement parity: settle/fighter/frog / 600 steps
+PASS browser movement parity: settle/fighter/bee / 600 steps
+PASS browser movement parity: settle/fighter/strawberry / 600 steps
+PASS browser movement parity: settle/fighter/carrot / 600 steps
+PASS browser movement parity: settle/fighter/eggplant / 600 steps
+PASS browser movement parity: settle/fighter/pea-pod / 600 steps
+PASS browser movement parity: settle/engineer/ / 600 steps
+PASS browser movement parity: settle/engineer/frog / 600 steps
+PASS browser movement parity: settle/engineer/bee / 600 steps
+PASS browser movement parity: settle/engineer/strawberry / 600 steps
+PASS browser movement parity: settle/engineer/carrot / 600 steps
+PASS browser movement parity: settle/engineer/eggplant / 600 steps
+PASS browser movement parity: settle/engineer/pea-pod / 600 steps
+PASS browser movement parity: settle/lancer/ / 600 steps
+PASS browser movement parity: settle/lancer/frog / 600 steps
+PASS browser movement parity: settle/lancer/bee / 600 steps
+PASS browser movement parity: settle/lancer/strawberry / 600 steps
+PASS browser movement parity: settle/lancer/carrot / 600 steps
+PASS browser movement parity: settle/lancer/eggplant / 600 steps
+PASS browser movement parity: settle/lancer/pea-pod / 600 steps
+PASS browser movement parity: settle/frigate/ / 600 steps
+PASS browser movement parity: settle/frigate/frog / 600 steps
+PASS browser movement parity: settle/frigate/bee / 600 steps
+PASS browser movement parity: settle/frigate/strawberry / 600 steps
+PASS browser movement parity: settle/frigate/carrot / 600 steps
+PASS browser movement parity: settle/frigate/eggplant / 600 steps
+PASS browser movement parity: settle/frigate/pea-pod / 600 steps
+PASS browser movement parity: settle/harpoon/ / 600 steps
+PASS browser movement parity: settle/harpoon/frog / 600 steps
+PASS browser movement parity: settle/harpoon/bee / 600 steps
+PASS browser movement parity: settle/harpoon/strawberry / 600 steps
+PASS browser movement parity: settle/harpoon/carrot / 600 steps
+PASS browser movement parity: settle/harpoon/eggplant / 600 steps
+PASS browser movement parity: settle/harpoon/pea-pod / 600 steps
+PASS browser movement parity: settle/mirage/ / 600 steps
+PASS browser movement parity: settle/mirage/frog / 600 steps
+PASS browser movement parity: settle/mirage/bee / 600 steps
+PASS browser movement parity: settle/mirage/strawberry / 600 steps
+PASS browser movement parity: settle/mirage/carrot / 600 steps
+PASS browser movement parity: settle/mirage/eggplant / 600 steps
+PASS browser movement parity: settle/mirage/pea-pod / 600 steps
+PASS browser movement parity: settle/aegis/ / 600 steps
+PASS browser movement parity: settle/aegis/frog / 600 steps
+PASS browser movement parity: settle/aegis/bee / 600 steps
+PASS browser movement parity: settle/aegis/strawberry / 600 steps
+PASS browser movement parity: settle/aegis/carrot / 600 steps
+PASS browser movement parity: settle/aegis/eggplant / 600 steps
+PASS browser movement parity: settle/aegis/pea-pod / 600 steps
+PASS browser movement parity: settle/prism/ / 600 steps
+PASS browser movement parity: settle/prism/frog / 600 steps
+PASS browser movement parity: settle/prism/bee / 600 steps
+PASS browser movement parity: settle/prism/strawberry / 600 steps
+PASS browser movement parity: settle/prism/carrot / 600 steps
+PASS browser movement parity: settle/prism/eggplant / 600 steps
+PASS browser movement parity: settle/prism/pea-pod / 600 steps
+PASS browser movement parity: settle/sapper/ / 600 steps
+PASS browser movement parity: settle/sapper/frog / 600 steps
+PASS browser movement parity: settle/sapper/bee / 600 steps
+PASS browser movement parity: settle/sapper/strawberry / 600 steps
+PASS browser movement parity: settle/sapper/carrot / 600 steps
+PASS browser movement parity: settle/sapper/eggplant / 600 steps
+PASS browser movement parity: settle/sapper/pea-pod / 600 steps
+PASS browser movement parity: settle/breaker/ / 600 steps
+PASS browser movement parity: settle/breaker/frog / 600 steps
+PASS browser movement parity: settle/breaker/bee / 600 steps
+PASS browser movement parity: settle/breaker/strawberry / 600 steps
+PASS browser movement parity: settle/breaker/carrot / 600 steps
+PASS browser movement parity: settle/breaker/eggplant / 600 steps
+PASS browser movement parity: settle/breaker/pea-pod / 600 steps
+PASS browser movement parity: settle/breacher/ / 600 steps
+PASS browser movement parity: settle/breacher/frog / 600 steps
+PASS browser movement parity: settle/breacher/bee / 600 steps
+PASS browser movement parity: settle/breacher/strawberry / 600 steps
+PASS browser movement parity: settle/breacher/carrot / 600 steps
+PASS browser movement parity: settle/breacher/eggplant / 600 steps
+PASS browser movement parity: settle/breacher/pea-pod / 600 steps
+PASS browser movement parity: settle/anchor/ / 600 steps
+PASS browser movement parity: settle/anchor/frog / 600 steps
+PASS browser movement parity: settle/anchor/bee / 600 steps
+PASS browser movement parity: settle/anchor/strawberry / 600 steps
+PASS browser movement parity: settle/anchor/carrot / 600 steps
+PASS browser movement parity: settle/anchor/eggplant / 600 steps
+PASS browser movement parity: settle/anchor/pea-pod / 600 steps
+PASS browser movement parity: settle/oracle/ / 600 steps
+PASS browser movement parity: settle/oracle/frog / 600 steps
+PASS browser movement parity: settle/oracle/bee / 600 steps
+PASS browser movement parity: settle/oracle/strawberry / 600 steps
+PASS browser movement parity: settle/oracle/carrot / 600 steps
+PASS browser movement parity: settle/oracle/eggplant / 600 steps
+PASS browser movement parity: settle/oracle/pea-pod / 600 steps
+PASS browser movement parity: settle/furnace/ / 600 steps
+PASS browser movement parity: settle/furnace/frog / 600 steps
+PASS browser movement parity: settle/furnace/bee / 600 steps
+PASS browser movement parity: settle/furnace/strawberry / 600 steps
+PASS browser movement parity: settle/furnace/carrot / 600 steps
+PASS browser movement parity: settle/furnace/eggplant / 600 steps
+PASS browser movement parity: settle/furnace/pea-pod / 600 steps
+PASS browser movement parity: tilted / 600 steps
+PASS browser movement parity: fast / 600 steps
+PASS browser movement parity: inner / 600 steps
+PASS browser movement parity: outer / 600 steps
+PASS browser movement parity: ceiling / 600 steps
+PASS browser movement parity: below / 600 steps
+PASS browser movement parity: takeoff / 600 steps
+PASS browser movement parity: engineoff / 600 steps
+PASS browser movement parity: coast-release / 600 steps
+PASS native docking confirmation is server-only, ack-guarded and cleared on reconnect
+PASS transport generation envelopes reject stale connection messages
+{
+  "kind": "C# core parity (NOT a Unity build or frame profile)",
+  "steps": 72600,
+  "checkpoints": 2420,
+  "maxPositionErrorMeters": 0.0,
+  "maxVelocityError": 0.0,
+  "maxAngularError": 0.0,
+  "maxQuaternionDotError": 2.220446049250313E-16,
+  "ackReplay": true,
+  "sourceCommit": "e639e81d188210a33cd1aabfb690d3dd32f9abf2",
+  "browserApplySha256": "1fb7708a274e02d02dabae99841b53ad9b6c2a87236dbb297df9100a0e0d9e3c"
+}

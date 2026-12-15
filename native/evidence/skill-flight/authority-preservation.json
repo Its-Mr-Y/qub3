@@ -1,0 +1,63 @@
+{
+  "comparedAgainst": "daa6272d090439be54afa8537e22aa4153294bf0",
+  "liveGameServiceAccessed": false,
+  "livePlayerDataAccessed": false,
+  "gameplayServerSourceChanged": false,
+  "originalSources": [
+    {
+      "file": "server.js",
+      "sha256": "28ff652d2659f1934bcd106a1ab71c2206d507a1dc4a865af874074254c594ed",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "shared.js",
+      "sha256": "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "store.js",
+      "sha256": "1b5d127215cecd10f0b183f7625bd2354522cf6747fc4ae98cbda912d577aa63",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "site.js",
+      "sha256": "65d37b883767c6c4ac92a33aec7ee1c43f78ea2a39663d7830af56a0ced42c91",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "trading.js",
+      "sha256": "2cd702d6d227efaf520aa8a61ccd48059e4783878f9c462b309a0bac68701909",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "progression.js",
+      "sha256": "bdf66e602b3737398dee33f33e377265c506ca8459ddcfa43ec3a131272ff1d7",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "native-protocol.cjs",
+      "sha256": "cf89a3876c857b23bdfd9683498a9ded1080e142f10e6009d7de44568658f769",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "public/_client.js",
+      "sha256": "be66a7f0329675db58060c17a810684ff9f2b1ea7f36320dee4f9257648e11e5",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "public/index.html",
+      "sha256": "07eee14dc508369aaf005df6d37d3576e6c92aee63b63709db69e8630b74247a",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "public/_partA.js",
+      "sha256": "cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece",
+      "unchangedFromAcceptedSkillRequests": true
+    },
+    {
+      "file": "public/_partB.js",
+      "sha256": "dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31",
+      "unchangedFromAcceptedSkillRequests": true
+    }
+  ]
+}
