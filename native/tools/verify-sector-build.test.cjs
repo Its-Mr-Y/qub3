@@ -203,7 +203,8 @@ test('additional module argument is explicit, repeatable and requires a value', 
 test('Unity version and player/Editor profiles cannot be replaced by other framework references', () => {
   const data = '/pinned/Editor/Data';
   const standard = path.join(data, 'NetStandard/ref/2.1.0/netstandard.dll');
-  const linux = path.join(data, 'PlaybackEngines/LinuxStandaloneSupport/Managed/UnityEngine.CoreModule.dll');
+  // This entry models a Linux player response regardless of the test host.
+  const linux = path.posix.join(data, 'PlaybackEngines/LinuxStandaloneSupport/Managed/UnityEngine.CoreModule.dll');
   const mscorlib = path.join(data, 'UnityReferenceAssemblies/unity-4.8-api/mscorlib.dll');
   const good = () => [
     { path: 'player.rsp', defines: ['UNITY_6000_0_62', 'NET_STANDARD_2_1'], references: [standard, linux] },
@@ -227,6 +228,9 @@ test('Unity version and player/Editor profiles cannot be replaced by other frame
   const noLinux = good();
   noLinux[0].references = [standard];
   assert.throws(() => V.validateProfiles(data, ...noLinux), /Linux player managed modules/);
+  const wrongPlayer = good();
+  wrongPlayer[0].references = [standard, linux.replace('LinuxStandaloneSupport', 'WindowsStandaloneSupport')];
+  assert.throws(() => V.validateProfiles(data, ...wrongPlayer), /Linux player managed modules/);
   const wrongTools = good();
   wrongTools[2].references = [standard];
   assert.throws(() => V.validateProfiles(data, ...wrongTools), /Editor-tools.*4.8/);
