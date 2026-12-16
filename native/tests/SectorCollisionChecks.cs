@@ -160,18 +160,24 @@ internal static class SectorCollisionChecks
     {
         try
         {
-            Require(args.Length == 1, "Supply repository root path");
+            Require(args.Length == 1 || (args.Length == 2 && args[1] == "--current"), "Supply repository root path");
             string root = Path.GetFullPath(args[0]);
-            Require(Sha(File.ReadAllBytes(Path.Combine(root, "shared.js"))) == SharedPin, "pinned shared.js source drift");
-            // The read-only Node verifier independently executes/pins the accepted git
-            // baseline serializer. This native check pins collision authority (shared.js)
-            // and wire geometry, not the proposed transport implementation under test.
+            bool current = args.Length == 2;
+            string suffix = current ? "-v325" : "";
+            string sharedHash = Sha(File.ReadAllBytes(Path.Combine(root, "shared.js")));
+            if (!current) Require(sharedHash == SharedPin, "pinned shared.js source drift");
+            // Historical mode retains its original immutable source and serializer pins.
+            // --current uses independently source-executed v325 geometry and exact current receipts.
             int cases = 0, cells = 0, sourceSweeps = 0;
             foreach (string mode in new[] { "haven", "drift", "rim" })
             {
-                var fixture = JObject.Parse(File.ReadAllText(Path.Combine(root, "native/fixtures/sector-collision-" + mode + ".json")));
-                Require((int)fixture["schema"] == 1 && (string)fixture["mode"] == mode, "fixture mode/schema");
-                Require((string)fixture["pins"]["shared"] == SharedPin && (string)fixture["pins"]["worldSerializer"] == SerializerPin, "fixture pin drift");
+                var fixture = JObject.Parse(File.ReadAllText(Path.Combine(root, "native/fixtures/sector-collision-" + mode + suffix + ".json")));
+                Require((int)fixture["schema"] == (current ? 2 : 1) && (string)fixture["mode"] == mode, "fixture mode/schema");
+                if (current) {
+                    CurrentFixtureReceipt.Verify(fixture,Path.Combine(root,"native/fixtures/sector-collision-" + mode + suffix + ".json"));
+                    Require((string)fixture["sourceHashes"]["shared.js"] == sharedHash, "current shared receipt drift");
+                    Require((string)fixture["sourceHashes"]["native-protocol.cjs"] == Sha(File.ReadAllBytes(Path.Combine(root,"native-protocol.cjs"))), "current serializer receipt drift");
+                } else Require((string)fixture["pins"]["shared"] == SharedPin && (string)fixture["pins"]["worldSerializer"] == SerializerPin, "fixture pin drift");
                 Require((bool)fixture["nativeSweepCoverage"] == false, "do not claim native projectile sweep parity");
                 CheckGeometry(fixture);
                 foreach (JObject test in (JArray)fixture["cases"])

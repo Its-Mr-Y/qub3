@@ -1,0 +1,411 @@
+{
+  "format": "QUB3-current-sectors-v325",
+  "sourceSha256": {
+    "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18",
+    "public/_partA.js": "33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030",
+    "public/media/qub3-skybox-1-starless-d0aab598.jpg": "642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4",
+    "public/media/qub3-skybox-3-unsmooth-315aa31f.jpg": "d2532edb7d2ffd0019ac0cbe639bc142ad7d2af520507f84bb9696ec345f33f7",
+    "public/media/qub3-skybox-4-b9d05f58.jpg": "6e8099b127ddc34ce76bbadaa3d78d43daeefc4b75e35097afccf0869c069e3f",
+    "public/media/qub3-skybox-5-starless-5722bc71.jpg": "39697fceb76ae49de02e3ef675710dcc15d56377bfec2e788456d6bd47d1ed2d"
+  },
+  "voxelMeters": 1.5,
+  "coarseVoxelMeters": 3,
+  "gateTriggerMeters": 42,
+  "gateGeometry": "gate",
+  "clouds": "clouds",
+  "references": "references",
+  "sectors": {
+    "hub": {
+      "name": "The Hub",
+      "pvp": false,
+      "cloudCount": 0,
+      "seed": 131071,
+      "fieldCount": 0,
+      "hulkCount": 2,
+      "fog": "091523",
+      "sun": "d5edff",
+      "sunIntensity": 1.25,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": null,
+      "gates": [
+        {
+          "to": "quarry",
+          "position": [
+            0,
+            180,
+            -2450
+          ],
+          "red": false
+        },
+        {
+          "to": "haven",
+          "position": [
+            1915,
+            160,
+            -1528
+          ],
+          "red": false
+        },
+        {
+          "to": "abyss",
+          "position": [
+            2388,
+            160,
+            545
+          ],
+          "red": false
+        },
+        {
+          "to": "drift",
+          "position": [
+            1063,
+            160,
+            2207
+          ],
+          "red": false
+        },
+        {
+          "to": "foundry",
+          "position": [
+            -1063,
+            160,
+            2207
+          ],
+          "red": false
+        },
+        {
+          "to": "reach",
+          "position": [
+            -2388,
+            160,
+            545
+          ],
+          "red": false
+        },
+        {
+          "to": "rim",
+          "position": [
+            -1915,
+            160,
+            -1528
+          ],
+          "red": false
+        },
+        {
+          "to": "gravlab",
+          "position": [
+            0,
+            -700,
+            -2300
+          ],
+          "red": false
+        }
+      ]
+    },
+    "gravlab": {
+      "name": "Gravity Test Range",
+      "pvp": false,
+      "cloudCount": 0,
+      "seed": 161216,
+      "fieldCount": 40,
+      "hulkCount": 1,
+      "fog": "0a0e1c",
+      "sun": "ffe4c4",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": null,
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            80,
+            -1800
+          ],
+          "red": false
+        }
+      ]
+    },
+    "haven": {
+      "name": "Solara Belt",
+      "pvp": false,
+      "cloudCount": 16,
+      "seed": 424242,
+      "fieldCount": 100,
+      "hulkCount": 2,
+      "fog": "08191a",
+      "sun": "ffe6af",
+      "sunIntensity": 1.2,
+      "panoramaFile": "qub3-skybox-1-starless-d0aab598.jpg",
+      "panoramaResource": "qub3-skybox-1-starless-d0aab598",
+      "gasColor": "74b6b0",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            -1750
+          ],
+          "red": false
+        }
+      ]
+    },
+    "quarry": {
+      "name": "Haven",
+      "pvp": false,
+      "cloudCount": 16,
+      "seed": 619421,
+      "fieldCount": 120,
+      "hulkCount": 0,
+      "fog": "0a0e1c",
+      "sun": "ffe4c4",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": "74b6b0",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            80,
+            -1800
+          ],
+          "red": false
+        }
+      ]
+    },
+    "abyss": {
+      "name": "Velvet Abyss",
+      "pvp": false,
+      "cloudCount": 16,
+      "seed": 518827,
+      "fieldCount": 85,
+      "hulkCount": 2,
+      "fog": "0a0e1c",
+      "sun": "ffe4c4",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": "ffffff",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            -1850
+          ],
+          "red": false
+        },
+        {
+          "to": "haven",
+          "position": [
+            -1600,
+            60,
+            -920
+          ],
+          "red": false
+        },
+        {
+          "to": "drift",
+          "position": [
+            1600,
+            60,
+            920
+          ],
+          "red": false
+        }
+      ]
+    },
+    "drift": {
+      "name": "The Drift",
+      "pvp": false,
+      "cloudCount": 16,
+      "seed": 977531,
+      "fieldCount": 110,
+      "hulkCount": 3,
+      "fog": "21130c",
+      "sun": "ffbd78",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-3-unsmooth-315aa31f.jpg",
+      "panoramaResource": "qub3-skybox-3-unsmooth-315aa31f",
+      "gasColor": "b69c70",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            1900
+          ],
+          "red": false
+        }
+      ]
+    },
+    "foundry": {
+      "name": "The Foundry",
+      "pvp": false,
+      "cloudCount": 16,
+      "seed": 734919,
+      "fieldCount": 125,
+      "hulkCount": 3,
+      "fog": "0a0e1c",
+      "sun": "ffe4c4",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": "ffffff",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            1950
+          ],
+          "red": false
+        },
+        {
+          "to": "drift",
+          "position": [
+            1680,
+            60,
+            -970
+          ],
+          "red": false
+        },
+        {
+          "to": "reach",
+          "position": [
+            -1680,
+            60,
+            -970
+          ],
+          "red": false
+        }
+      ]
+    },
+    "reach": {
+      "name": "Shattered Reach",
+      "pvp": false,
+      "cloudCount": 16,
+      "seed": 842161,
+      "fieldCount": 115,
+      "hulkCount": 5,
+      "fog": "0a0e1c",
+      "sun": "ffe4c4",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": "ffffff",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            -2050
+          ],
+          "red": false
+        },
+        {
+          "to": "foundry",
+          "position": [
+            1750,
+            60,
+            1020
+          ],
+          "red": false
+        },
+        {
+          "to": "rim",
+          "position": [
+            -1750,
+            60,
+            1020
+          ],
+          "red": false
+        }
+      ]
+    },
+    "rim": {
+      "name": "Black Rim",
+      "pvp": false,
+      "cloudCount": 16,
+      "seed": 660613,
+      "fieldCount": 130,
+      "hulkCount": 3,
+      "fog": "170909",
+      "sun": "ff7a5a",
+      "sunIntensity": 0.85,
+      "panoramaFile": "qub3-skybox-5-starless-5722bc71.jpg",
+      "panoramaResource": "qub3-skybox-5-starless-5722bc71",
+      "gasColor": "a56f9e",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            2300
+          ],
+          "red": false
+        }
+      ]
+    },
+    "crucible": {
+      "name": "The Crucible",
+      "pvp": true,
+      "cloudCount": 16,
+      "seed": 909091,
+      "fieldCount": 75,
+      "hulkCount": 4,
+      "fog": "0a0e1c",
+      "sun": "ffe4c4",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": "ffffff",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            -1850
+          ],
+          "red": false
+        }
+      ]
+    },
+    "strike": {
+      "name": "Strike Arena",
+      "pvp": false,
+      "cloudCount": 16,
+      "seed": 717173,
+      "fieldCount": 28,
+      "hulkCount": 2,
+      "fog": "0a0e1c",
+      "sun": "ffe4c4",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": "ffffff",
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            60,
+            -1650
+          ],
+          "red": false
+        }
+      ]
+    }
+  }
+}

@@ -17,6 +17,9 @@ for (const [file, hash] of Object.entries(fixture.sourceHashes)) {
   )
     throw Error('Station source drift: ' + file + '; review and deliberately re-record');
 }
+if (Object.keys(fixture.sourceHashes).sort().join(',') !== 'native-protocol.cjs,server.js,shared.js,trading.js')
+  throw Error('Complete station source receipts required');
+if (!Array.isArray(fixture.frames) || fixture.frames.length === 0) throw Error('Station recording is empty');
 const serialized = JSON.stringify(fixture);
 if (/"(?:pass|password|cookie|authorization)":/i.test(serialized)) throw Error('Credentials must not be in recording');
 console.log(

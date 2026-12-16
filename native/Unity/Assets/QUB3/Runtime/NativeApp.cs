@@ -1664,23 +1664,18 @@ namespace Qub3.UnityClient
                     throw new InvalidOperationException("Missing unmanaged original arena stars");
                 return;
             }
-            var catalogAsset = Resources.Load<TextAsset>("OriginalSectors/catalog");
-            if (!catalogAsset)
-                throw new InvalidOperationException("Missing sector catalog");
-            var catalog = JObject.Parse(catalogAsset.text);
-            var look = catalog["sectors"]?[sector]
-                ?? (sector == "quarry" ? catalog["sectors"]?["haven"] : null)
-                ?? ((sector == "crucible" || sector == "strike" || sector == "gravlab") ? catalog["sectors"]?["rim"] : null);
+            var catalog = CurrentSectorResources.LoadCatalog();
+            var look = CurrentSectorResources.Sector(catalog, sector);
             string panoramaName = (string)look?["panoramaResource"];
             if (
-                (string)catalog["format"] != "QUB3-original-sectors-1"
+                (string)catalog["format"] != CurrentSectorResources.Format
                 || string.IsNullOrEmpty(panoramaName)
                 || panoramaName.IndexOf('/') >= 0
                 || panoramaName.IndexOf('\\') >= 0
             )
                 throw new InvalidOperationException("Invalid required sector panorama");
             foreach (
-                string resource in new[] { "OriginalSectors/" + panoramaName, "OriginalArt/stars" }
+                string resource in new[] { CurrentSectorResources.Path(panoramaName), "OriginalArt/stars" }
             )
             {
                 var texture = Resources.Load<Texture2D>(resource);
@@ -1694,14 +1689,15 @@ namespace Qub3.UnityClient
                 {
                     "OriginalArt/catalog",
                     "OriginalArt/manifest",
-                    "OriginalSectors/clouds",
-                    "OriginalSectors/" + (string)catalog["gateGeometry"],
+                    CurrentSectorResources.Path((string)catalog["clouds"]),
+                    CurrentSectorResources.Path((string)catalog["gateGeometry"]),
                 }
             )
                 if (!Resources.Load<TextAsset>(resource))
                     throw new InvalidOperationException(
                         "Missing required sector resource: " + resource
                     );
+            CurrentSectorResources.LoadClouds(catalog, sector);
             // View helpers strictly validate actual geometry/cloud payloads and source identity.
             // This checks resource imports/support, not GPU fences, physical hardware or first present.
         }

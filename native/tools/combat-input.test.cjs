@@ -6,20 +6,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 const root = process.env.QUB3_REVIEW_SOURCE || path.resolve(__dirname, '../..');
 const hashes = {
   'native-protocol.cjs': '24032982bd74c0d980ff8c47d1be3d748ba000e91c641e4c60be09b27b20a6d6',
   'server.js': 'f4da7f758ce4af42272b9644932416d7b64b0fc402294e66b71e84a470efc62e',
   'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
 };
-for (const [name, expected] of Object.entries(hashes)) {
-  const actual = crypto
-    .createHash('sha256')
-    .update(fs.readFileSync(path.join(root, name)))
-    .digest('hex');
-  assert.equal(actual, expected, `source changed: ${name}; re-review before updating pin`);
-}
+const { current, admit } = require('./source-admission.cjs');
+for (const [name, expected] of Object.entries(hashes)) admit(root, name, expected);
 const N = require(path.join(root, 'native-protocol.cjs'));
 const T = require(path.join(root, 'node_modules/three'));
 const S = require(path.join(root, 'shared.js'))(T);
@@ -56,7 +50,7 @@ function receive(message = msg(), { minor = 4, native = true, alive = true, end 
   return { s, c, enemy, M };
 }
 test('real negotiation: explicit 1.4, default 1.2 and sector 1.3 stay fire-free', () => {
-  assert.equal(N.MINOR, 11);
+  assert.equal(N.MINOR, current ? 13 : 11);
   assert.deepEqual(N.negotiate(undefined, false), { legacy: true });
   for (const bad of [
     null,
@@ -203,3 +197,27 @@ test('optional actor row22 remains opt-in from 1.3 through 1.4, original snapsho
   assert.equal(N.actorSnapshot(snap, [a], { ...p(4), features: [] }, S), snap);
   assert.equal(N.actorSnapshot({ t: 'm', s: [row] }, [a], p(4), S).s[0].length, 22);
 });
+
+if (current)
+  test('current 1.12/1.13 additive admission preserves combat authorization and queue guards', () => {
+    for (const minor of [12, 13]) {
+      const protocol = p(minor);
+      assert.equal(protocol.minor, minor);
+      assert.equal(N.inputMask(protocol), N.inputMask(p(11)));
+      for (const operation of ['in', 'ping', 'sector', 'leave', 'queue', 'hack', 'fishx'])
+        assert.equal(N.allows(protocol, operation), true);
+      for (const operation of ['respawn', 'shot', 'tp']) assert.equal(N.allows(protocol, operation), false);
+      assert.equal(N.allows(protocol, 'trial'), minor === 13);
+      assert.equal(N.allows(protocol, 'tutorial'), true);
+      const accepted = receive(msg([cmd(3)]), { minor });
+      assert.equal(accepted.s.inQ[0][8], 3);
+      assert.equal(accepted.s.tgt.id, 55);
+      for (const patch of [{ mid: 42 }, { sp: 8 }])
+        assert.equal(receive({ ...msg(), ...patch }, { minor }).s.inQ.length, 0);
+      for (const options of [{ alive: false }, { end: true }])
+        assert.equal(receive(msg(), { minor, ...options }).s.inQ.length, 0);
+      assert.equal(receive(msg([cmd(3, 0)]), { minor }).s.inQ.length, 0);
+      const uncap = { ...protocol, features: [] };
+      assert.equal(N.inputMask(uncap) & 3, 0);
+    }
+  });

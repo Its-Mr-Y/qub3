@@ -22,7 +22,7 @@ static class Program
         h.Aligned(3, "stale event after m");
         h.Spawn(1, 4);
         h.Aligned(4, "accepted spawn event");
-        Need(h.Game.LocalAlive && !h.Game.Playing, "new spawn preserves readiness pause");
+        Need(h.Game.LocalAlive && h.Game.Playing && h.Game.World.Ready, "new spawn retains already admitted readiness");
         h.Self(4, 0);
         h.Snapshot();
         for (int i = 0; i < 36; i++)
@@ -50,7 +50,7 @@ static class Program
         Need(!h.Game.LocalAlive, "metadata does not grant life");
         h.Spawn(1, 7);
         h.Aligned(7, "new spawn after death");
-        Need(h.Game.LocalAlive && !h.Game.Playing, "existing respawn readiness retained");
+        Need(h.Game.LocalAlive && h.Game.Playing && h.Game.World.Ready, "respawn retains already admitted readiness");
         h.Self(7, 0);
         h.Snapshot();
         h.Step(.01);
@@ -73,6 +73,33 @@ static class Program
         h.Match(20, true);
         h.Self(20, 0);
         h.Aligned(20, "new generation");
+        packets += h.InputPackets;
+        scenarios++;
+    }
+    static void ReadinessGuards(int minor)
+    {
+        using var h = new Fixture(minor);
+        h.Match(10, false);
+        Need(!h.Game.Playing && !h.Game.World.Ready, "new match waits for world and self state");
+        h.Spawn(1, 11);
+        Need(h.Game.LocalAlive && !h.Game.Playing, "spawn alone does not grant readiness");
+        long seq = h.Game.Predictor.Sequence;
+        int sent = h.InputPackets;
+        h.Step(.01);
+        Need(h.Game.Predictor.Sequence == seq && h.InputPackets == sent,
+            "unready world blocks prediction and serialized input after spawn");
+        h.Self(11, 0);
+        Need(!h.Game.Playing, "self state before world cannot grant readiness");
+        h.World();
+        h.Step(.01);
+        Need(!h.Game.Playing && h.Game.Predictor.Sequence == seq && h.InputPackets == sent,
+            "world completion still waits for accepted self state");
+        h.Self(11, 0);
+        Need(h.Game.Playing && h.Game.LocalAlive, "world plus accepted self state grants readiness");
+        h.Step(.01);
+        Need(h.Game.Predictor.Sequence > seq && h.InputPackets > sent,
+            "ordinary input resumes only after both readiness facts");
+        steps++;
         packets += h.InputPackets;
         scenarios++;
     }
@@ -164,6 +191,7 @@ static class Program
             foreach (int minor in new[] { 2, 3, 4, 5 })
             {
                 for (int seed = 0; seed < 12; seed++) Lifecycle(minor, seed);
+                ReadinessGuards(minor);
                 RegistrationGuards(minor);
             }
             Console.WriteLine($"PASS OwnSpawnChecks: {assertions} assertions, {scenarios} scenarios, {steps} admitted steps, {packets} serialized inputs");

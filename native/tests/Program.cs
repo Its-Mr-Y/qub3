@@ -464,10 +464,11 @@ class Program
                 StationChecks.Recorded(args[1]);
                 return 0;
             }
-            if (args.Length == 2 && args[0] == "--flight-input")
+            if (args.Length == 2 && (args[0] == "--flight-input" || args[0] == "--current-flight-input"))
             {
                 FlightInputChecks.Run(
-                    new[] { Path.Combine(Path.GetDirectoryName(args[1]), "throttle.tsv"), args[1] }
+                    new[] { Path.Combine(Path.GetDirectoryName(args[1]), "throttle.tsv"), args[1] },
+                    strictCurrent: args[0] == "--current-flight-input"
                 );
                 return 0;
             }
@@ -490,6 +491,8 @@ class Program
                 AdversarialChecks.Run();
                 return 0;
             }
+            if (args.Length == 2 && args[0] == "--current-parity")
+                return CurrentParityChecks.Run(args[1]);
             if (args.Length == 2 && args[0] == "--parity")
                 return Parity(args[1]);
             if (args.Length == 2 && args[0] == "--recorded")

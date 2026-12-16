@@ -17,6 +17,11 @@ for (const e of fs.readdirSync(SOURCE, { withFileTypes: true }))
     fs.copyFileSync(path.join(SOURCE, e.name), path.join(stage, e.name));
 fs.mkdirSync(path.join(stage, 'public'));
 fs.copyFileSync(path.join(SOURCE, 'public', 'index.html'), path.join(stage, 'public', 'index.html'));
+// Server imports the public MMO source modules; stage code only, never persistent data.
+fs.cpSync(path.join(SOURCE, 'mmo'), path.join(stage, 'mmo'), {
+  recursive: true,
+  filter: file => fs.statSync(file).isDirectory() || /\.(?:c?js)$/.test(file),
+});
 fs.cpSync(path.join(SOURCE, 'test-support'), path.join(stage, 'test-support'), { recursive: true });
 fs.symlinkSync(
   path.join(SOURCE, 'node_modules'),
@@ -33,6 +38,7 @@ const data = path.join(root, 'data', 'qub3.json');
 const ledger = path.join(root, 'data', 'ledger.jsonl');
 const env = {
   ...isolatedEnvironment(process.env, root),
+  HOST: '127.0.0.1',
   QUB3_DATA: data,
   QUB3_LEDGER: ledger,
   QUB3_ALLOW_FRESH: '1',
@@ -145,16 +151,34 @@ async function flyToDock(o) {
   await wait(() => o.messages.find(m => m.t === 'match'));
   await wait(() => o.messages.find(m => m.t === 'm'));
   let seq = 0;
-  const target = new T.Vector3(0, 20, 540),
-    deadline = Date.now() + 28000;
+  // The station now docks on six orbiting discs, not the retired static ring.
+  // Choose the closest physical deck, then follow shared authoritative orbit position/velocity.
+  const position = new T.Vector3(...[...o.messages].reverse().find(x => x.t === 'm').p);
+  const clock = () => (Date.now() % 86400000) / 1000;
+  let disc = 0,
+    closest = Infinity;
+  for (let i = 0; i < 6; i++) {
+    const d = S.hubDiscPos(i, clock());
+    const distance = position.distanceTo(new T.Vector3(d.x, d.y, d.z));
+    if (distance < closest) {
+      closest = distance;
+      disc = i;
+    }
+  }
+  const deadline = Date.now() + 28000;
   while (Date.now() < deadline) {
     const m = [...o.messages].reverse().find(x => x.t === 'm');
     if (m.park > 0) return m;
+    const time = clock(),
+      deck = S.hubDiscPos(disc, time),
+      drift = S.hubDiscVel(disc, time);
+    const target = new T.Vector3(deck.x, deck.y + m.nativeFlight.landingHeight + 2, deck.z);
     const velocity = target
       .clone()
       .sub(new T.Vector3(...m.p))
       .multiplyScalar(0.5)
-      .clampLength(0, 45)
+      .clampLength(0, 35)
+      .add(new T.Vector3(drift.x, drift.y, drift.z))
       .applyQuaternion(new T.Quaternion(...m.q).invert());
     const clamp = (v, low = -1) => Math.max(low, Math.min(1, v));
     o.send({
@@ -178,7 +202,7 @@ async function flyToDock(o) {
   }
   const last = [...o.messages].reverse().find(x => x.t === 'm');
   assert.fail(
-    'Native physical approach must reach Hub parking ring: ' +
+    'Native physical approach must reach a moving Hub docking disc: ' +
       JSON.stringify({
         p: last.p,
         v: last.v,

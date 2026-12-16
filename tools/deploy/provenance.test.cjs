@@ -10,6 +10,7 @@ const { requireCleanMain, releaseOptions } = require('./package.cjs');
 const names = [
   'server.js',
   'package.json',
+  'pnpm-lock.yaml',
   '.github/workflows/ci.yml',
   'tools/deploy/package.cjs',
   'test-support/run.cjs',
@@ -141,4 +142,38 @@ test('runtime allowlist includes required MMO modules but never their tests or p
   ])
     assert.throws(() => validateManifest({ ...base, ...proof }), /provenance/);
   validateManifest({ ...base, ciCommit: 'b'.repeat(40), verificationHash: 'c'.repeat(64) });
+});
+
+test('the CI boundary cannot bless a substituted public runtime, native player, test, workflow or lockfile', async t => {
+  const f = repo(t),
+    ci = 'd'.repeat(40),
+    local = localSnapshot(f.dir, f.commit);
+  for (const file of names) {
+    let ciRequests = 0;
+    const request = async url => {
+      if (url.endsWith('git/ref/heads/main')) return { ok: true, json: async () => ({ object: { sha: ci } }) };
+      if (url.endsWith(`git/trees/${ci}?recursive=1`))
+        return {
+          ok: true,
+          json: async () => tree(local.map(e => (e.path === file ? { ...e, sha: 'e'.repeat(40) } : e))),
+        };
+      ciRequests++;
+      return {
+        ok: true,
+        json: async () => ({
+          workflow_runs: [
+            { head_sha: ci, head_branch: 'main', event: 'push', status: 'completed', conclusion: 'success' },
+          ],
+        }),
+      };
+    };
+    await assert.rejects(requireReleaseCI(f.dir, f.commit, '', request), /Public export differs/, file);
+    assert.equal(ciRequests, 0, 'green CI is not authority for mismatching source bytes');
+  }
+  for (const status of [403, 404, 500]) {
+    await assert.rejects(
+      requireReleaseCI(f.dir, f.commit, '', async () => ({ ok: false, status })),
+      new RegExp(String(status)),
+    );
+  }
 });

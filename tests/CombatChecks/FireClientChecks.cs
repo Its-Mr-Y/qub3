@@ -215,7 +215,10 @@ class ClientChecks
                 {
                     ["t"] = "welcome",
                     ["pid"] = "p",
-                    ["prof"] = new JObject { ["callsign"] = "fixture" },
+                    // Advertising hub-services requires the real pubProf inventory/sequence shape,
+                    // even though this scenario exercises combat capability admission.
+                    ["prof"] = new JObject { ["callsign"] = "fixture", ["cargo"] = new JObject(),
+                        ["vault"] = new JObject(), ["credits"] = 0, ["tradeSeq"] = 0 },
                     ["protocol"] = new JObject
                     {
                         ["name"] = "qub3-native",

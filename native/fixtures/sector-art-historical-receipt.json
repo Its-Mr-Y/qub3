@@ -1,0 +1,13 @@
+{
+  "format": "QUB3-retained-sector-art-receipt",
+  "resources": {
+    "catalog.json": "75cd42ee078f50b84e19a5b802f057c0aec3a05d2a713e350031e9f35f2584ce",
+    "clouds.json": "86d274e70b8f42fdf9325394abf325d7f9c5201df9a69e81bf106d2c78f0a925",
+    "gate.json": "8201dfb2a403d892be797f5f22db728a345c8e6f1487af3f3490721e83228290",
+    "qub3-skybox-1-starless-d0aab598.jpg": "642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4",
+    "qub3-skybox-3-unsmooth-315aa31f.jpg": "d2532edb7d2ffd0019ac0cbe639bc142ad7d2af520507f84bb9696ec345f33f7",
+    "qub3-skybox-4-b9d05f58.jpg": "6e8099b127ddc34ce76bbadaa3d78d43daeefc4b75e35097afccf0869c069e3f",
+    "qub3-skybox-5-starless-5722bc71.jpg": "39697fceb76ae49de02e3ef675710dcc15d56377bfec2e788456d6bd47d1ed2d",
+    "references.json": "9fa6acbafd6379d22ffda344777086b60badb3221fbfa7307c353c2296307821"
+  }
+}

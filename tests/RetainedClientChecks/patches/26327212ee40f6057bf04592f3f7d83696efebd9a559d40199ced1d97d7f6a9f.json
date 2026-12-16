@@ -1,0 +1,7 @@
+[
+  {
+    "atLine": 100,
+    "before": "            new[] { \"v32.5 · Gravity Test Range\", \"Fly through the violet gate below Haven in the Hub. Fight two practice drones, coast past 40 asteroids or fly through the derelict Meridian. Training gives no cargo or XP. Black Rim is PvE and your cargo stays safe.\" },\n            new[] { \"v32.5 · Discord sign-in\", \"Choose Sign in with Discord to approve access in your browser. The first time, confirm your Discord handle and sign in to your QUB3 account in the game. Sharing your sector remains optional.\" },\n",
+    "after": "            new[] { \"v32.4 · Gravity Test Range\", \"Follow the violet gate below Haven in the Hub. Coast with engines off, mine to reshape gravity wells and practise salvage around the planetoid. Training gives no cargo or XP. Black Rim is PvE and your cargo stays safe.\" },\n            new[] { \"v32.4 · Discord sign-in\", \"Choose Discord in the launcher or on the sign-in screen. Use Dockbot’s private /login code to link an existing pilot. Share your activity with Discord from the sign-in screen if you choose.\" },\n"
+  }
+]

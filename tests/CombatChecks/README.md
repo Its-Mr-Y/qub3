@@ -11,7 +11,7 @@ DOTNET=dotnet bash tests/CombatChecks/run.sh
 
 The runner verifies37 exact source/fragment pins before and after, executes
 immutable original-browser weapon/clock/death oracles and geometry/mount checks,
-and runs220 actual Core assertions:83 combat,35 death,29 client fire,
+and runs225 actual Core assertions:83 combat,40 death,29 client fire,
 13 clock,20 received-frame/reconnect,40 weapon-readout/intent checks.
 Fixtures contain synthetic non-authenticated state, not copied pilot data.
 The new clock source oracle has8 frames; its C# harness makes13 assertions.

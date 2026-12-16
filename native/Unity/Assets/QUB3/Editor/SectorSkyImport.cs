@@ -10,6 +10,10 @@ namespace Qub3.UnityClient.Editor
         {
             switch (path)
             {
+                case "Assets/Resources/CurrentSectorsV325/qub3-skybox-4-b9d05f58.jpg":
+                case "Assets/Resources/CurrentSectorsV325/qub3-skybox-1-starless-d0aab598.jpg":
+                case "Assets/Resources/CurrentSectorsV325/qub3-skybox-3-unsmooth-315aa31f.jpg":
+                case "Assets/Resources/CurrentSectorsV325/qub3-skybox-5-starless-5722bc71.jpg":
                 case "Assets/Resources/OriginalSectors/qub3-skybox-4-b9d05f58.jpg":
                 case "Assets/Resources/OriginalSectors/qub3-skybox-1-starless-d0aab598.jpg":
                 case "Assets/Resources/OriginalSectors/qub3-skybox-3-unsmooth-315aa31f.jpg":
@@ -26,7 +30,7 @@ namespace Qub3.UnityClient.Editor
             }
         }
 
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         void OnPreprocessTexture()
         {

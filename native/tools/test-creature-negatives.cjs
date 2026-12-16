@@ -10,8 +10,8 @@ const source = path.resolve(process.argv[2]),
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-creature-negative-'));
 const node = process.execPath,
   exportTool = path.join(__dirname, 'export-creatures.cjs');
-function run(output) {
-  return cp.spawnSync(node, [exportTool, source, output, '--verify'], { encoding: 'utf8' });
+function run(output, input = source, mode = '--verify') {
+  return cp.spawnSync(node, [exportTool, input, output, mode], { encoding: 'utf8', timeout: 30000 });
 }
 try {
   let folder = path.join(temp, 'native/Unity/Assets/Resources/OriginalCreatures');
@@ -43,7 +43,30 @@ try {
   b = fs.readFileSync(file, 'utf8').replace('"voxelCount":', '"voxelCounter":');
   fs.writeFileSync(file, b);
   assert.notEqual(run(temp).status, 0, 'differential mutation must fail');
-  console.log('PASS: three independent negative controls reject corrupted geometry, palette and reference');
+  // Source pins must reject real byte drift before loading modules or writing an
+  // export. A modified source plus a newly exported receipt cannot bless itself.
+  const sourceCopy = path.join(temp, 'source');
+  fs.mkdirSync(path.join(sourceCopy, 'public'), { recursive: true });
+  for (const name of ['fishvox.js', 'shared.js', 'public/_fishart.js'])
+    fs.copyFileSync(path.join(source, name), path.join(sourceCopy, name));
+  for (const name of ['fishvox.js', 'shared.js', 'public/_fishart.js']) {
+    const file = path.join(sourceCopy, name),
+      originalBytes = fs.readFileSync(file);
+    const changed = Buffer.from(originalBytes);
+    changed[changed.length - 1] ^= 1;
+    fs.writeFileSync(file, changed);
+    try {
+      for (const mode of ['--verify', '--export']) {
+        const child = run(temp, sourceCopy, mode);
+        assert.ifError(child.error);
+        assert.equal(child.status, 1, 'source mutation must fail: ' + name + ' ' + mode);
+        assert.match(child.stderr, /Reviewed creature source drift/);
+      }
+    } finally {
+      fs.writeFileSync(file, originalBytes);
+    }
+  }
+  console.log('PASS: nine negative controls reject geometry, palette, reference and source drift in verify/export');
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }

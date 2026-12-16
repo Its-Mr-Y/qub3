@@ -21,7 +21,7 @@ internal static class FlightInputChecks
             );
     }
 
-    public static void Run(string[] args)
+    public static void Run(string[] args, bool strictCurrent = false)
     {
         InputChecks.Run(args[0]); // browser-derived existing throttle 1000 rows
         var map = new ControllerCommandMap();
@@ -126,9 +126,11 @@ internal static class FlightInputChecks
             Near(cmd.Strafe, D(f, o++), id + " strafe");
             Near(cmd.Lift, D(f, o++), id + " lift");
             Near(cmd.PadThrottleY, D(f, o++), id + " padY");
-            // The oracle's older playerCtl clears boost while braking; live v26.1 reports both.
+            // Retain the historical API's documented compatibility adaptation.
+            // The explicit current API compares the received fixture cell verbatim:
+            // never reconstruct expected boost from native inputs under test.
             double boost = D(f, o++);
-            if (fly && cmd.Brake)
+            if (!strictCurrent && fly && cmd.Brake)
                 boost = k.Shift || (B(f, 10) && p.LeftStickClick) ? 1 : 0;
             Near(cmd.Boost ? 1 : 0, boost, id + " boost");
             Near(cmd.Brake ? 1 : 0, D(f, o++), id + " brake");
@@ -158,8 +160,11 @@ internal static class FlightInputChecks
             Near(held ? 1 : 0, D(f, o++), id + " throttleStop");
             count++;
         }
+        if (strictCurrent && count != 645)
+            throw new Exception("Current flight-input requires all 645 frozen rows");
         Console.WriteLine(
             $"PASS {count} rows pointer={pointer} released={released} keys={keyboard}"
+                + (strictCurrent ? " strict current cells (no expected-value adaptation)" : "")
         );
     }
 }

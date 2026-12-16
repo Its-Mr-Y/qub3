@@ -13,8 +13,9 @@ assert.equal(
   '8f2ded57ff7a69f8a83c0e03cbebe14aebf3585b47269294618ae936be1d0ef5',
   'immutable recorded actor fixture changed',
 );
-assert.equal(hash(read('public/_partB.js')), 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31');
-assert.equal(hash(read('shared.js')), '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa');
+const { admit, unchanged } = require('./source-admission.cjs');
+admit(root, 'public/_partB.js', 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31');
+admit(root, 'shared.js', '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa');
 const N = require('../../native-protocol.cjs');
 const T = require('three');
 const S = require('../../shared.js')(T);
@@ -22,6 +23,7 @@ const browser = read('public/_partB.js').toString();
 const start = browser.indexOf('function addShip(info) {');
 const end = browser.indexOf('  s.hub =', start);
 assert.ok(start >= 0 && end > start);
+unchanged('actor prefix', browser.slice(start, end));
 const original = new Function('S', 'T', 'info', browser.slice(browser.indexOf('{', start) + 1, end) + '\nreturn s;');
 const data = JSON.parse(fixture);
 for (const c of data.cases) {

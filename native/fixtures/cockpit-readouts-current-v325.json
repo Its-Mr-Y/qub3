@@ -1,0 +1,3048 @@
+{
+  "format": "QUB3-cockpit-readouts-current-v325",
+  "sourceHashes": {
+    "public/_partB.js": "5e3a8016efef0ffc92f69a08c73450951aed0c07f0aadf42f8b3b2337d965d2c",
+    "public/_cockpit.js": "86ad2d7574895371d79aba7656c9045b4bf4cc7dcc9bf9c447c5e2b62ee63aec",
+    "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18"
+  },
+  "catalog": {
+    "FISH_KEYS": [
+      "haven_crumbpod",
+      "haven_pillowfin",
+      "haven_buttonwhorl",
+      "haven_peachskip",
+      "haven_lintbell",
+      "haven_teacrest",
+      "haven_mittenray",
+      "haven_nubbock",
+      "haven_lanternloaf",
+      "haven_apronwing",
+      "haven_velvetknuckle",
+      "haven_porchback",
+      "drift_rivetgill",
+      "drift_crookmantle",
+      "drift_sootspindle",
+      "drift_latchling",
+      "drift_tarnishsail",
+      "drift_shimgrazer",
+      "drift_gasketcoil",
+      "drift_offsetdrum",
+      "drift_chimneyfrond",
+      "drift_mottlefork",
+      "drift_pleatstalker",
+      "drift_keelwander",
+      "rim_hushkite",
+      "rim_rednotch",
+      "rim_veilcomb",
+      "rim_siltprism",
+      "rim_palesocket",
+      "rim_foldmorrow",
+      "rim_needlechoir",
+      "rim_umberscreen",
+      "rim_hollowbead",
+      "rim_stillcairn",
+      "rim_vesperglass",
+      "rim_farwake"
+    ],
+    "VAULT_KEYS": [
+      "ferrite",
+      "lumen",
+      "pyrene",
+      "qubite",
+      "aetherium",
+      "solarium",
+      "voidstone",
+      "scrap",
+      "circuitry",
+      "core",
+      "fluxCore",
+      "plasmaCell",
+      "voidHeart",
+      "prism",
+      "hcore",
+      "plate",
+      "lens",
+      "charge",
+      "aetherIngot",
+      "solarBar",
+      "voidPrism",
+      "mlaser2",
+      "cargo1",
+      "armor1",
+      "wtune1",
+      "sboost1",
+      "mlaser3",
+      "mlaser4",
+      "mlaser5",
+      "mlaser6",
+      "cargo2",
+      "cargo3",
+      "cargo4",
+      "cargo5",
+      "armor2",
+      "armor3",
+      "armor4",
+      "armor5",
+      "wtune2",
+      "wtune3",
+      "wtune4",
+      "wtune5",
+      "sboost2",
+      "sboost3",
+      "sboost4",
+      "sboost5",
+      "plaser1",
+      "plaser2",
+      "plaser3",
+      "plaser4",
+      "plaser5",
+      "acan1",
+      "acan2",
+      "acan3",
+      "acan4",
+      "acan5",
+      "rpod1",
+      "rpod2",
+      "rpod3",
+      "rpod4",
+      "rpod5",
+      "mdrv1",
+      "mdrv2",
+      "mdrv3",
+      "mdrv4",
+      "mdrv5",
+      "sflak1",
+      "sflak2",
+      "sflak3",
+      "sflak4",
+      "sflak5",
+      "pmort1",
+      "pmort2",
+      "pmort3",
+      "pmort4",
+      "pmort5",
+      "aemit1",
+      "aemit2",
+      "aemit3",
+      "aemit4",
+      "aemit5",
+      "rgat1",
+      "rgat2",
+      "rgat3",
+      "rgat4",
+      "rgat5",
+      "mbeam1",
+      "mbeam2",
+      "mbeam3",
+      "mbeam4",
+      "mbeam5",
+      "rig1",
+      "rig2",
+      "rig3",
+      "rig4",
+      "rig5",
+      "scoop1",
+      "scoop2",
+      "scoop3",
+      "scoop4",
+      "scoop5",
+      "lattice",
+      "prismBait",
+      "softBait",
+      "peachBait",
+      "flashBait",
+      "pearlCase3",
+      "haven_crumbpod",
+      "haven_pillowfin",
+      "haven_buttonwhorl",
+      "haven_peachskip",
+      "haven_lintbell",
+      "haven_teacrest",
+      "haven_mittenray",
+      "haven_nubbock",
+      "haven_lanternloaf",
+      "haven_apronwing",
+      "haven_velvetknuckle",
+      "haven_porchback",
+      "drift_rivetgill",
+      "drift_crookmantle",
+      "drift_sootspindle",
+      "drift_latchling",
+      "drift_tarnishsail",
+      "drift_shimgrazer",
+      "drift_gasketcoil",
+      "drift_offsetdrum",
+      "drift_chimneyfrond",
+      "drift_mottlefork",
+      "drift_pleatstalker",
+      "drift_keelwander",
+      "rim_hushkite",
+      "rim_rednotch",
+      "rim_veilcomb",
+      "rim_siltprism",
+      "rim_palesocket",
+      "rim_foldmorrow",
+      "rim_needlechoir",
+      "rim_umberscreen",
+      "rim_hollowbead",
+      "rim_stillcairn",
+      "rim_vesperglass",
+      "rim_farwake",
+      "mineralCase",
+      "pearlCase",
+      "salvageCase",
+      "mineralCase1",
+      "mineralCase2",
+      "mineralCase3",
+      "mineralCase4",
+      "mineralCase5",
+      "pearlCase1",
+      "pearlCase2",
+      "pearlCase4",
+      "pearlCase5",
+      "salvageCase1",
+      "salvageCase2",
+      "salvageCase3",
+      "salvageCase4",
+      "salvageCase5",
+      "squadStencil",
+      "saltFog",
+      "claySlip",
+      "spruceDust",
+      "fadedIris",
+      "tinBlue",
+      "pennyRed",
+      "brassShaving",
+      "seaGlass",
+      "saffronDust",
+      "orchardPlum",
+      "dryLichen",
+      "stormSlate",
+      "riverNickel",
+      "malachiteWire",
+      "roseCopper",
+      "weldBlue",
+      "kilnVermilion",
+      "tidalInk",
+      "violetAsh",
+      "celadonShell",
+      "blueTitanium",
+      "sulfurGold",
+      "abaloneRose",
+      "oxidizedTurquoise",
+      "basaltNight",
+      "anemonePink",
+      "signalOchre",
+      "glacierMilk",
+      "amethystFoil",
+      "petrolSteel",
+      "coralSilver",
+      "moltenTopaz",
+      "eclipseCarbon",
+      "ultramarinePorcelain",
+      "redTide",
+      "lunarKaolin",
+      "coronaGold",
+      "deepwaterChrome",
+      "heliotropeChrome",
+      "palladiumIce",
+      "mineralPigment",
+      "pearlPigment",
+      "hunterGlow",
+      "wreckLead",
+      "seed_glowkelp",
+      "seed_starpepper",
+      "seed_cryomoss",
+      "seed_solbloom",
+      "seed_nebula_orchid",
+      "seed_voidspore",
+      "crop_glowkelp",
+      "crop_starpepper",
+      "crop_cryomoss",
+      "crop_solbloom",
+      "crop_nebula_orchid",
+      "crop_voidspore",
+      "bio_compost",
+      "gas_ion",
+      "gas_velvet",
+      "gas_amber",
+      "gas_slag",
+      "gas_aether",
+      "gas_void",
+      "food_solara_skewer",
+      "food_miners_feast",
+      "food_pepper_seared",
+      "food_cryo_broth",
+      "food_solar_elixir",
+      "food_orchid_tea",
+      "food_void_banquet",
+      "cons_hull_patch",
+      "cons_shield_cell",
+      "cons_thermal_purge",
+      "cons_overdrive_cell"
+    ],
+    "CRAFT": {
+      "mlaser2": {
+        "fam": "mlaser",
+        "tier": 1,
+        "fx": {
+          "mine": 0.18
+        },
+        "name": "Mining Laser Mk II",
+        "slot": "tool",
+        "eng": 5,
+        "cost": {
+          "plate": 12,
+          "lens": 4
+        },
+        "xp": 40,
+        "blurb": "Cuts a cube every 0.18 s instead of 0.25 s. Sectors only."
+      },
+      "cargo1": {
+        "fam": "cargo",
+        "tier": 1,
+        "fx": {
+          "cargo": 1.3
+        },
+        "name": "Cargo Pod I",
+        "slot": "util",
+        "eng": 5,
+        "cost": {
+          "plate": 15,
+          "scrap": 10
+        },
+        "xp": 40,
+        "blurb": "+30% cargo hold in sectors."
+      },
+      "armor1": {
+        "fam": "armor",
+        "tier": 1,
+        "fx": {
+          "hp": 1.15
+        },
+        "name": "Armor Plating I",
+        "slot": "util",
+        "eng": 10,
+        "cost": {
+          "plate": 20,
+          "scrap": 6
+        },
+        "xp": 60,
+        "blurb": "+15% hull in sectors."
+      },
+      "wtune1": {
+        "fam": "wtune",
+        "tier": 1,
+        "fx": {
+          "dmg": 1.08
+        },
+        "name": "Weapon Tuning Kit I",
+        "slot": "mod",
+        "eng": 5,
+        "cost": {
+          "plate": 8,
+          "circuitry": 4
+        },
+        "xp": 50,
+        "blurb": "+8% weapon damage in sectors."
+      },
+      "sboost1": {
+        "fam": "sboost",
+        "tier": 1,
+        "fx": {
+          "sh": 1.12
+        },
+        "name": "Shield Booster I",
+        "slot": "mod",
+        "eng": 10,
+        "cost": {
+          "lens": 6,
+          "circuitry": 4
+        },
+        "xp": 60,
+        "blurb": "+12% shield capacity in sectors."
+      },
+      "mlaser3": {
+        "name": "Mining Laser Mk III",
+        "slot": "tool",
+        "fam": "mlaser",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 24,
+          "lens": 8
+        },
+        "xp": 100,
+        "fx": {
+          "mine": 0.16
+        },
+        "blurb": "Cuts a cube every 0.16 s instead of 0.25 s. Sectors only."
+      },
+      "mlaser4": {
+        "name": "Mining Laser Mk IV",
+        "slot": "tool",
+        "fam": "mlaser",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "lens": 16,
+          "core": 1,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "mine": 0.14
+        },
+        "blurb": "Cuts a cube every 0.14 s instead of 0.25 s. Sectors only."
+      },
+      "mlaser5": {
+        "name": "Mining Laser Mk V",
+        "slot": "tool",
+        "fam": "mlaser",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "lens": 28,
+          "core": 2,
+          "qubite": 12,
+          "lattice": 2,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "mine": 0.12
+        },
+        "blurb": "Cuts a cube every 0.12 s instead of 0.25 s. Sectors only."
+      },
+      "mlaser6": {
+        "name": "Mining Laser Mk VI",
+        "slot": "tool",
+        "fam": "mlaser",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "lens": 48,
+          "core": 4,
+          "qubite": 24,
+          "lattice": 5,
+          "prism": 3,
+          "hcore": 1,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "mine": 0.1
+        },
+        "blurb": "Cuts a cube every 0.1 s instead of 0.25 s. Sectors only."
+      },
+      "cargo2": {
+        "name": "Cargo Pod II",
+        "slot": "util",
+        "fam": "cargo",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 30,
+          "scrap": 20
+        },
+        "xp": 100,
+        "fx": {
+          "cargo": 1.4
+        },
+        "blurb": "+40% cargo hold in sectors."
+      },
+      "cargo3": {
+        "name": "Cargo Pod III",
+        "slot": "util",
+        "fam": "cargo",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "scrap": 40,
+          "core": 1,
+          "qubite": 4,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "cargo": 1.5
+        },
+        "blurb": "+50% cargo hold in sectors."
+      },
+      "cargo4": {
+        "name": "Cargo Pod IV",
+        "slot": "util",
+        "fam": "cargo",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "scrap": 70,
+          "core": 2,
+          "qubite": 8,
+          "lattice": 2,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "cargo": 1.65
+        },
+        "blurb": "+65% cargo hold in sectors."
+      },
+      "cargo5": {
+        "name": "Cargo Pod V",
+        "slot": "util",
+        "fam": "cargo",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "scrap": 120,
+          "core": 4,
+          "qubite": 16,
+          "lattice": 5,
+          "prism": 1,
+          "hcore": 2,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "cargo": 1.8
+        },
+        "blurb": "+80% cargo hold in sectors."
+      },
+      "armor2": {
+        "name": "Armor Plating II",
+        "slot": "util",
+        "fam": "armor",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 40,
+          "scrap": 12
+        },
+        "xp": 100,
+        "fx": {
+          "hp": 1.2
+        },
+        "blurb": "+20% hull in sectors."
+      },
+      "armor3": {
+        "name": "Armor Plating III",
+        "slot": "util",
+        "fam": "armor",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "scrap": 24,
+          "core": 2,
+          "qubite": 4,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "hp": 1.25
+        },
+        "blurb": "+25% hull in sectors."
+      },
+      "armor4": {
+        "name": "Armor Plating IV",
+        "slot": "util",
+        "fam": "armor",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "scrap": 42,
+          "core": 4,
+          "qubite": 8,
+          "lattice": 2,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "hp": 1.3
+        },
+        "blurb": "+30% hull in sectors."
+      },
+      "armor5": {
+        "name": "Armor Plating V",
+        "slot": "util",
+        "fam": "armor",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "scrap": 72,
+          "core": 8,
+          "qubite": 16,
+          "lattice": 5,
+          "prism": 1,
+          "hcore": 2,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "hp": 1.35
+        },
+        "blurb": "+35% hull in sectors."
+      },
+      "wtune2": {
+        "name": "Weapon Tuning Kit II",
+        "slot": "mod",
+        "fam": "wtune",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 16,
+          "circuitry": 8
+        },
+        "xp": 100,
+        "fx": {
+          "dmg": 1.1
+        },
+        "blurb": "+10% weapon damage in sectors."
+      },
+      "wtune3": {
+        "name": "Weapon Tuning Kit III",
+        "slot": "mod",
+        "fam": "wtune",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "circuitry": 16,
+          "core": 2,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "dmg": 1.12
+        },
+        "blurb": "+12% weapon damage in sectors."
+      },
+      "wtune4": {
+        "name": "Weapon Tuning Kit IV",
+        "slot": "mod",
+        "fam": "wtune",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "circuitry": 28,
+          "core": 4,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "dmg": 1.15
+        },
+        "blurb": "+15% weapon damage in sectors."
+      },
+      "wtune5": {
+        "name": "Weapon Tuning Kit V",
+        "slot": "mod",
+        "fam": "wtune",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "circuitry": 48,
+          "core": 8,
+          "qubite": 24,
+          "lattice": 7,
+          "prism": 2,
+          "hcore": 2,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "dmg": 1.18
+        },
+        "blurb": "+18% weapon damage in sectors."
+      },
+      "sboost2": {
+        "name": "Shield Booster II",
+        "slot": "mod",
+        "fam": "sboost",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "lens": 12,
+          "circuitry": 8
+        },
+        "xp": 100,
+        "fx": {
+          "sh": 1.16
+        },
+        "blurb": "+16% shield capacity in sectors."
+      },
+      "sboost3": {
+        "name": "Shield Booster III",
+        "slot": "mod",
+        "fam": "sboost",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "lens": 24,
+          "circuitry": 16,
+          "core": 2,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "sh": 1.2
+        },
+        "blurb": "+20% shield capacity in sectors."
+      },
+      "sboost4": {
+        "name": "Shield Booster IV",
+        "slot": "mod",
+        "fam": "sboost",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "lens": 42,
+          "circuitry": 28,
+          "core": 4,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "sh": 1.25
+        },
+        "blurb": "+25% shield capacity in sectors."
+      },
+      "sboost5": {
+        "name": "Shield Booster V",
+        "slot": "mod",
+        "fam": "sboost",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "lens": 72,
+          "circuitry": 48,
+          "core": 8,
+          "qubite": 24,
+          "lattice": 7,
+          "prism": 2,
+          "hcore": 2,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "sh": 1.3
+        },
+        "blurb": "+30% shield capacity in sectors."
+      },
+      "plaser1": {
+        "name": "Pulse Laser Mk I",
+        "slot": "gun",
+        "wep": "laser",
+        "fam": "plaser",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 16,
+          "lens": 8,
+          "circuitry": 8
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Pulse Laser in sectors."
+      },
+      "plaser2": {
+        "name": "Pulse Laser Mk II",
+        "slot": "gun",
+        "wep": "laser",
+        "fam": "plaser",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 32,
+          "lens": 16,
+          "circuitry": 16
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Pulse Laser in sectors, +8% damage."
+      },
+      "plaser3": {
+        "name": "Pulse Laser Mk III",
+        "slot": "gun",
+        "wep": "laser",
+        "fam": "plaser",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "lens": 32,
+          "circuitry": 32,
+          "core": 2,
+          "qubite": 8,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Pulse Laser in sectors, +16% damage."
+      },
+      "plaser4": {
+        "name": "Pulse Laser Mk IV",
+        "slot": "gun",
+        "wep": "laser",
+        "fam": "plaser",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "lens": 56,
+          "circuitry": 56,
+          "core": 4,
+          "qubite": 16,
+          "lattice": 4,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Pulse Laser in sectors, +25% damage."
+      },
+      "plaser5": {
+        "name": "Pulse Laser Mk V",
+        "slot": "gun",
+        "wep": "laser",
+        "fam": "plaser",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "lens": 96,
+          "circuitry": 96,
+          "core": 8,
+          "qubite": 32,
+          "lattice": 10,
+          "prism": 4,
+          "hcore": 2,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Pulse Laser in sectors, +35% damage."
+      },
+      "acan1": {
+        "name": "Autocannon Mk I",
+        "slot": "gun",
+        "wep": "kinetic",
+        "fam": "acan",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 60,
+          "scrap": 50,
+          "circuitry": 20
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes an Autocannon in sectors."
+      },
+      "acan2": {
+        "name": "Autocannon Mk II",
+        "slot": "gun",
+        "wep": "kinetic",
+        "fam": "acan",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 120,
+          "scrap": 100,
+          "circuitry": 40
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes an Autocannon in sectors, +8% damage."
+      },
+      "acan3": {
+        "name": "Autocannon Mk III",
+        "slot": "gun",
+        "wep": "kinetic",
+        "fam": "acan",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "scrap": 200,
+          "circuitry": 80,
+          "core": 3,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes an Autocannon in sectors, +16% damage."
+      },
+      "acan4": {
+        "name": "Autocannon Mk IV",
+        "slot": "gun",
+        "wep": "kinetic",
+        "fam": "acan",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "scrap": 350,
+          "circuitry": 140,
+          "core": 6,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes an Autocannon in sectors, +25% damage."
+      },
+      "acan5": {
+        "name": "Autocannon Mk V",
+        "slot": "gun",
+        "wep": "kinetic",
+        "fam": "acan",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "scrap": 600,
+          "circuitry": 240,
+          "core": 12,
+          "qubite": 24,
+          "lattice": 8,
+          "prism": 2,
+          "hcore": 4,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes an Autocannon in sectors, +35% damage."
+      },
+      "rpod1": {
+        "name": "Rocket Pods Mk I",
+        "slot": "gun",
+        "wep": "rocket",
+        "fam": "rpod",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 24,
+          "charge": 10,
+          "circuitry": 12
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Rocket Pods in sectors."
+      },
+      "rpod2": {
+        "name": "Rocket Pods Mk II",
+        "slot": "gun",
+        "wep": "rocket",
+        "fam": "rpod",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 48,
+          "charge": 20,
+          "circuitry": 24
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Rocket Pods in sectors, +8% damage."
+      },
+      "rpod3": {
+        "name": "Rocket Pods Mk III",
+        "slot": "gun",
+        "wep": "rocket",
+        "fam": "rpod",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "charge": 40,
+          "circuitry": 48,
+          "core": 3,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Rocket Pods in sectors, +16% damage."
+      },
+      "rpod4": {
+        "name": "Rocket Pods Mk IV",
+        "slot": "gun",
+        "wep": "rocket",
+        "fam": "rpod",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "charge": 70,
+          "circuitry": 84,
+          "core": 6,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Rocket Pods in sectors, +25% damage."
+      },
+      "rpod5": {
+        "name": "Rocket Pods Mk V",
+        "slot": "gun",
+        "wep": "rocket",
+        "fam": "rpod",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "charge": 120,
+          "circuitry": 144,
+          "core": 12,
+          "qubite": 24,
+          "lattice": 8,
+          "prism": 3,
+          "hcore": 3,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Rocket Pods in sectors, +35% damage."
+      },
+      "mdrv1": {
+        "name": "Mag Driver Mk I",
+        "slot": "gun",
+        "wep": "mag",
+        "fam": "mdrv",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 60,
+          "lens": 16,
+          "charge": 8,
+          "circuitry": 20
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Mag Driver in sectors."
+      },
+      "mdrv2": {
+        "name": "Mag Driver Mk II",
+        "slot": "gun",
+        "wep": "mag",
+        "fam": "mdrv",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 120,
+          "lens": 32,
+          "charge": 16,
+          "circuitry": 40
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Mag Driver in sectors, +8% damage."
+      },
+      "mdrv3": {
+        "name": "Mag Driver Mk III",
+        "slot": "gun",
+        "wep": "mag",
+        "fam": "mdrv",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "lens": 64,
+          "charge": 32,
+          "circuitry": 80,
+          "core": 4,
+          "qubite": 10,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Mag Driver in sectors, +16% damage."
+      },
+      "mdrv4": {
+        "name": "Mag Driver Mk IV",
+        "slot": "gun",
+        "wep": "mag",
+        "fam": "mdrv",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "lens": 112,
+          "charge": 56,
+          "circuitry": 140,
+          "core": 8,
+          "qubite": 20,
+          "lattice": 5,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Mag Driver in sectors, +25% damage."
+      },
+      "mdrv5": {
+        "name": "Mag Driver Mk V",
+        "slot": "gun",
+        "wep": "mag",
+        "fam": "mdrv",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "lens": 192,
+          "charge": 96,
+          "circuitry": 240,
+          "core": 16,
+          "qubite": 40,
+          "lattice": 12,
+          "prism": 4,
+          "hcore": 4,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Mag Driver in sectors, +35% damage."
+      },
+      "sflak1": {
+        "name": "Scatter Flak Mk I",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 50,
+          "scrap": 45,
+          "circuitry": 16
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors."
+      },
+      "sflak2": {
+        "name": "Scatter Flak Mk II",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 100,
+          "scrap": 90,
+          "circuitry": 32
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors, +8% damage."
+      },
+      "sflak3": {
+        "name": "Scatter Flak Mk III",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "scrap": 180,
+          "circuitry": 64,
+          "core": 3,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors, +16% damage."
+      },
+      "sflak4": {
+        "name": "Scatter Flak Mk IV",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "scrap": 315,
+          "circuitry": 112,
+          "core": 6,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors, +25% damage."
+      },
+      "sflak5": {
+        "name": "Scatter Flak Mk V",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "scrap": 540,
+          "circuitry": 192,
+          "core": 12,
+          "qubite": 24,
+          "lattice": 8,
+          "prism": 2,
+          "hcore": 4,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors, +35% damage."
+      },
+      "pmort1": {
+        "name": "Plasma Mortar Mk I",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 28,
+          "lens": 10,
+          "charge": 12,
+          "circuitry": 14
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors."
+      },
+      "pmort2": {
+        "name": "Plasma Mortar Mk II",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 56,
+          "lens": 20,
+          "charge": 24,
+          "circuitry": 28
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors, +8% damage."
+      },
+      "pmort3": {
+        "name": "Plasma Mortar Mk III",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "lens": 40,
+          "charge": 48,
+          "circuitry": 56,
+          "core": 3,
+          "qubite": 8,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors, +16% damage."
+      },
+      "pmort4": {
+        "name": "Plasma Mortar Mk IV",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "lens": 70,
+          "charge": 84,
+          "circuitry": 98,
+          "core": 6,
+          "qubite": 16,
+          "lattice": 4,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors, +25% damage."
+      },
+      "pmort5": {
+        "name": "Plasma Mortar Mk V",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "lens": 120,
+          "charge": 144,
+          "circuitry": 168,
+          "core": 12,
+          "qubite": 32,
+          "lattice": 10,
+          "prism": 3,
+          "hcore": 4,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors, +35% damage."
+      },
+      "aemit1": {
+        "name": "Arc Emitter Mk I",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 24,
+          "lens": 12,
+          "circuitry": 16
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors."
+      },
+      "aemit2": {
+        "name": "Arc Emitter Mk II",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 48,
+          "lens": 24,
+          "circuitry": 32
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors, +8% damage."
+      },
+      "aemit3": {
+        "name": "Arc Emitter Mk III",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "lens": 48,
+          "circuitry": 64,
+          "core": 3,
+          "qubite": 8,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors, +16% damage."
+      },
+      "aemit4": {
+        "name": "Arc Emitter Mk IV",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "lens": 84,
+          "circuitry": 112,
+          "core": 6,
+          "qubite": 16,
+          "lattice": 4,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors, +25% damage."
+      },
+      "aemit5": {
+        "name": "Arc Emitter Mk V",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "lens": 144,
+          "circuitry": 192,
+          "core": 12,
+          "qubite": 32,
+          "lattice": 10,
+          "prism": 4,
+          "hcore": 3,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors, +35% damage."
+      },
+      "rgat1": {
+        "name": "Rotary Gatling Mk I",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 56,
+          "scrap": 48,
+          "circuitry": 18
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors."
+      },
+      "rgat2": {
+        "name": "Rotary Gatling Mk II",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 112,
+          "scrap": 96,
+          "circuitry": 36
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors, +8% damage."
+      },
+      "rgat3": {
+        "name": "Rotary Gatling Mk III",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "scrap": 192,
+          "circuitry": 72,
+          "core": 3,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors, +16% damage."
+      },
+      "rgat4": {
+        "name": "Rotary Gatling Mk IV",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "scrap": 336,
+          "circuitry": 126,
+          "core": 6,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors, +25% damage."
+      },
+      "rgat5": {
+        "name": "Rotary Gatling Mk V",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "scrap": 576,
+          "circuitry": 216,
+          "core": 12,
+          "qubite": 24,
+          "lattice": 8,
+          "prism": 2,
+          "hcore": 4,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors, +35% damage."
+      },
+      "mbeam1": {
+        "name": "Nanite Repair Beam Mk I",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 30,
+          "lens": 18,
+          "circuitry": 16
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors."
+      },
+      "mbeam2": {
+        "name": "Nanite Repair Beam Mk II",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 60,
+          "lens": 36,
+          "circuitry": 32
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors, +8% repair & damage."
+      },
+      "mbeam3": {
+        "name": "Nanite Repair Beam Mk III",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "lens": 72,
+          "circuitry": 64,
+          "core": 3,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors, +16% repair & damage."
+      },
+      "mbeam4": {
+        "name": "Nanite Repair Beam Mk IV",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "lens": 126,
+          "circuitry": 112,
+          "core": 6,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors, +25% repair & damage."
+      },
+      "mbeam5": {
+        "name": "Nanite Repair Beam Mk V",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "lens": 216,
+          "circuitry": 192,
+          "core": 12,
+          "qubite": 24,
+          "lattice": 8,
+          "prism": 4,
+          "hcore": 3,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors, +35% repair & damage."
+      },
+      "rig1": {
+        "name": "Fishing Rig Mk I",
+        "slot": "tool",
+        "fam": "rig",
+        "tier": 1,
+        "eng": 1,
+        "cost": {
+          "plate": 2
+        },
+        "xp": 4,
+        "fx": {
+          "fish": {
+            "t": 1,
+            "reel": 0.14,
+            "tens": 1,
+            "hook": 0.8,
+            "luck": 0,
+            "range": 140
+          }
+        },
+        "blurb": "Cast freely outside the Hub in tool mode. Tow the hook through gas clouds for bites."
+      },
+      "rig2": {
+        "name": "Fishing Rig Mk II",
+        "slot": "tool",
+        "fam": "rig",
+        "tier": 2,
+        "eng": 10,
+        "cost": {
+          "plate": 20,
+          "lens": 6,
+          "scrap": 10
+        },
+        "xp": 60,
+        "fx": {
+          "fish": {
+            "t": 2,
+            "reel": 0.155,
+            "tens": 0.93,
+            "hook": 0.9,
+            "luck": 0.02,
+            "range": 160
+          }
+        },
+        "blurb": "Reels 11% faster, 7% less line strain, longer hook window, slightly better catches. Sectors only."
+      },
+      "rig3": {
+        "name": "Fishing Rig Mk III",
+        "slot": "tool",
+        "fam": "rig",
+        "tier": 3,
+        "eng": 25,
+        "cost": {
+          "plate": 24,
+          "lens": 16,
+          "circuitry": 12,
+          "core": 1,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 180,
+        "fx": {
+          "fish": {
+            "t": 3,
+            "reel": 0.17,
+            "tens": 0.86,
+            "hook": 1,
+            "luck": 0.04,
+            "range": 180
+          }
+        },
+        "blurb": "Reels 21% faster, 14% less line strain, 1 s hook window, better catches. Sectors only."
+      },
+      "rig4": {
+        "name": "Fishing Rig Mk IV",
+        "slot": "tool",
+        "fam": "rig",
+        "tier": 4,
+        "eng": 40,
+        "cost": {
+          "plate": 36,
+          "lens": 30,
+          "core": 2,
+          "qubite": 10,
+          "lattice": 2,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 500,
+        "fx": {
+          "fish": {
+            "t": 4,
+            "reel": 0.19,
+            "tens": 0.79,
+            "hook": 1.1,
+            "luck": 0.07,
+            "range": 200
+          }
+        },
+        "blurb": "Reels 36% faster, 21% less line strain, 1.1 s hook window, much better catches. Sectors only."
+      },
+      "rig5": {
+        "name": "Fishing Rig Mk V",
+        "slot": "tool",
+        "fam": "rig",
+        "tier": 5,
+        "eng": 55,
+        "cost": {
+          "plate": 48,
+          "lens": 50,
+          "core": 4,
+          "qubite": 24,
+          "lattice": 5,
+          "prism": 2,
+          "hcore": 1,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1400,
+        "fx": {
+          "fish": {
+            "t": 5,
+            "reel": 0.21,
+            "tens": 0.72,
+            "hook": 1.25,
+            "luck": 0.1,
+            "range": 220
+          }
+        },
+        "blurb": "Reels 50% faster, 28% less line strain, 1.25 s hook window, the best catches. Sectors only."
+      },
+      "scoop1": {
+        "name": "Fuel Scoop Mk I",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 1,
+        "eng": 1,
+        "cost": {
+          "plate": 2,
+          "lens": 1
+        },
+        "xp": 6,
+        "fx": {
+          "scoop": {
+            "t": 1,
+            "cd": 1050,
+            "bonus": 0,
+            "seed": 0.14
+          }
+        },
+        "blurb": "Skim nebula gas clouds in sectors ([K] or Tool Mode + LMB). 1.05 s cycle, 14% exotic seed chance."
+      },
+      "scoop2": {
+        "name": "Fuel Scoop Mk II",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 2,
+        "eng": 10,
+        "cost": {
+          "plate": 18,
+          "lens": 6,
+          "circuitry": 4
+        },
+        "xp": 60,
+        "fx": {
+          "scoop": {
+            "t": 2,
+            "cd": 920,
+            "bonus": 0.18,
+            "seed": 0.18
+          }
+        },
+        "blurb": "Skims 12% faster (0.92 s cycle), +18% bonus gas canister chance, 18% exotic seed pod chance."
+      },
+      "scoop3": {
+        "name": "Fuel Scoop Mk III",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 3,
+        "eng": 25,
+        "cost": {
+          "plate": 24,
+          "lens": 14,
+          "circuitry": 10,
+          "core": 1,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 180,
+        "fx": {
+          "scoop": {
+            "t": 3,
+            "cd": 800,
+            "bonus": 0.35,
+            "seed": 0.22
+          }
+        },
+        "blurb": "Pressurized manifold (0.80 s cycle), +35% bonus gas canister chance, 22% exotic seed pod chance."
+      },
+      "scoop4": {
+        "name": "Fuel Scoop Mk IV",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 4,
+        "eng": 40,
+        "cost": {
+          "plate": 36,
+          "lens": 26,
+          "core": 2,
+          "qubite": 8,
+          "lattice": 2,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 500,
+        "fx": {
+          "scoop": {
+            "t": 4,
+            "cd": 680,
+            "bonus": 0.55,
+            "seed": 0.26
+          }
+        },
+        "blurb": "Vortex intake array (0.68 s cycle), +55% bonus gas canister chance, 26% exotic seed pod chance."
+      },
+      "scoop5": {
+        "name": "Fuel Scoop Mk V",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 5,
+        "eng": 55,
+        "cost": {
+          "plate": 48,
+          "lens": 44,
+          "core": 4,
+          "qubite": 20,
+          "lattice": 5,
+          "prism": 2,
+          "hcore": 1,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1400,
+        "fx": {
+          "scoop": {
+            "t": 5,
+            "cd": 560,
+            "bonus": 0.8,
+            "seed": 0.32
+          }
+        },
+        "blurb": "Singularity collector (0.56 s cycle), +80% bonus gas canister chance, 32% exotic seed pod chance."
+      },
+      "lattice": {
+        "name": "Qubite lattice",
+        "slot": null,
+        "part": true,
+        "eng": 35,
+        "cost": {
+          "qubite": 5,
+          "lens": 2,
+          "circuitry": 2
+        },
+        "xp": 70,
+        "blurb": "A component for Tier IV and V modules."
+      },
+      "prismBait": {
+        "name": "Prism lure",
+        "cost": {
+          "lumen": 3,
+          "circuitry": 1
+        },
+        "eng": 1,
+        "xp": 5,
+        "part": true,
+        "category": "bait",
+        "yield": 10,
+        "blurb": "Makes 10 pieces. Favors rarer catches within your Fishing level."
+      },
+      "softBait": {
+        "name": "Soft-grip bait",
+        "cost": {
+          "ferrite": 3,
+          "scrap": 1
+        },
+        "eng": 1,
+        "xp": 5,
+        "part": true,
+        "category": "bait",
+        "yield": 10,
+        "blurb": "Makes 10 pieces. Widens the hook window by 0.4 s and cuts reeling strain by 30%."
+      },
+      "peachBait": {
+        "name": "Peachskip lure",
+        "cost": {
+          "pearlPigment": 1,
+          "lumen": 3
+        },
+        "eng": 1,
+        "xp": 5,
+        "part": true,
+        "category": "bait",
+        "yield": 10,
+        "blurb": "Makes 10 pieces. In Haven, one in four hooks attracts a Peachskip once you meet its Fishing level."
+      },
+      "flashBait": {
+        "name": "Flash bait",
+        "cost": {
+          "pyrene": 2,
+          "ferrite": 2
+        },
+        "eng": 1,
+        "xp": 5,
+        "part": true,
+        "category": "bait",
+        "yield": 10,
+        "blurb": "Makes 10 pieces. Cuts the wait for a bite by 60% while towing in gas."
+      },
+      "pearlCase3": {
+        "name": "Haven Pearl",
+        "part": true,
+        "category": "finishes",
+        "eng": 1,
+        "xp": 20,
+        "cost": {
+          "mineralPigment": 2,
+          "pearlPigment": 2,
+          "lens": 1
+        },
+        "blurb": "Blend mineral pigment and pearl concentrate into a tradable Rare hull and trim finish."
+      }
+    },
+    "NAMES2": {
+      "ferrite": "Ferrite",
+      "lumen": "Lumen",
+      "pyrene": "Pyrene",
+      "qubite": "Qubite",
+      "aetherium": "Aetherium",
+      "solarium": "Solarium",
+      "voidstone": "Voidstone",
+      "scrap": "Scrap",
+      "circuitry": "Circuitry",
+      "core": "Pirate core",
+      "fluxCore": "Flux Coil",
+      "plasmaCell": "Solar Capacitor",
+      "voidHeart": "Void Singularity Core",
+      "plate": "Ferrite plate",
+      "lens": "Focusing lens",
+      "charge": "Shaped charge",
+      "aetherIngot": "Aetherium Alloy",
+      "solarBar": "Solarium Matrix",
+      "voidPrism": "Voidstone Core",
+      "lattice": "Qubite lattice",
+      "prism": "Prismatic Qubite",
+      "hcore": "Hunter command core",
+      "seed_glowkelp": "Glowkelp Spores",
+      "seed_starpepper": "Starpepper Seeds",
+      "seed_cryomoss": "Cryomoss Spores",
+      "seed_solbloom": "Solbloom Bulbs",
+      "seed_nebula_orchid": "Nebula Orchid Pod",
+      "seed_voidspore": "Voidspore Nucleus",
+      "crop_glowkelp": "Glowkelp",
+      "crop_starpepper": "Starpepper",
+      "crop_cryomoss": "Cryomoss",
+      "crop_solbloom": "Solbloom",
+      "crop_nebula_orchid": "Nebula Orchid",
+      "crop_voidspore": "Voidspore",
+      "bio_compost": "Fish Bio-Compost",
+      "gas_ion": "Ion Vapor",
+      "gas_velvet": "Velvet Mist",
+      "gas_amber": "Amber Plasma",
+      "gas_slag": "Solar Gas",
+      "gas_aether": "Aether Fume",
+      "gas_void": "Void Condensate",
+      "food_solara_skewer": "Solara Fish Skewer",
+      "food_miners_feast": "Prospector's Chowder",
+      "food_pepper_seared": "Starpepper Seared Fillet",
+      "food_cryo_broth": "Cryomoss Bastion Broth",
+      "food_solar_elixir": "Solbloom Velocity Elixir",
+      "food_orchid_tea": "Nebula Orchid Infusion",
+      "food_void_banquet": "Apex Void Banquet",
+      "cons_hull_patch": "Nanite Hull Patch",
+      "cons_shield_cell": "Capacitor Shield Cell",
+      "cons_thermal_purge": "Thermal Purge Cell",
+      "cons_overdrive_cell": "Overdrive Surge Cell",
+      "haven_crumbpod": "Crumbpod",
+      "haven_pillowfin": "Pillowfin",
+      "haven_buttonwhorl": "Buttonwhorl",
+      "haven_peachskip": "Peachskip",
+      "haven_lintbell": "Lintbell",
+      "haven_teacrest": "Teacrest",
+      "haven_mittenray": "Mittenray",
+      "haven_nubbock": "Nubbock",
+      "haven_lanternloaf": "Lanternloaf",
+      "haven_apronwing": "Apronwing",
+      "haven_velvetknuckle": "Velvetknuckle",
+      "haven_porchback": "Porchback",
+      "drift_rivetgill": "Rivetgill",
+      "drift_crookmantle": "Crookmantle",
+      "drift_sootspindle": "Sootspindle",
+      "drift_latchling": "Latchling",
+      "drift_tarnishsail": "Tarnishsail",
+      "drift_shimgrazer": "Shimgrazer",
+      "drift_gasketcoil": "Gasketcoil",
+      "drift_offsetdrum": "Offsetdrum",
+      "drift_chimneyfrond": "Chimneyfrond",
+      "drift_mottlefork": "Mottlefork",
+      "drift_pleatstalker": "Pleatstalker",
+      "drift_keelwander": "Keelwander",
+      "rim_hushkite": "Hushkite",
+      "rim_rednotch": "Rednotch",
+      "rim_veilcomb": "Veilcomb",
+      "rim_siltprism": "Siltprism",
+      "rim_palesocket": "Palesocket",
+      "rim_foldmorrow": "Foldmorrow",
+      "rim_needlechoir": "Needlechoir",
+      "rim_umberscreen": "Umberscreen",
+      "rim_hollowbead": "Hollowbead",
+      "rim_stillcairn": "Stillcairn",
+      "rim_vesperglass": "Vesperglass",
+      "rim_farwake": "Farwake",
+      "junk_cargo_tab": "Cargo Tab",
+      "junk_bent_clip": "Bent Clip",
+      "junk_packing_block": "Packing Block",
+      "junk_blind_gauge": "Blind Gauge",
+      "junk_frayed_sleeve": "Frayed Sleeve",
+      "junk_loose_spacer": "Loose Spacer",
+      "junk_blank_marker": "Blank Marker",
+      "junk_split_shroud": "Split Shroud",
+      "junk_empty_mount": "Empty Mount",
+      "mineralPigment": "Mineral pigment",
+      "pearlPigment": "Pearl concentrate",
+      "hunterGlow": "Hunter Amber engine kit",
+      "wreckLead": "Drift wreck coordinates",
+      "mineralCase1": "Dock Primer",
+      "mineralCase2": "Copper Oxide",
+      "mineralCase3": "Pyrene Glass",
+      "mineralCase4": "Black Rim Opal",
+      "mineralCase5": "Solar Flare",
+      "pearlCase1": "Shell Chalk",
+      "pearlCase2": "Reed Enamel",
+      "pearlCase3": "Haven Pearl",
+      "pearlCase4": "Moon Abalone",
+      "pearlCase5": "Leviathan Pearl",
+      "salvageCase1": "Hull Undercoat",
+      "salvageCase2": "Salvager Olive",
+      "salvageCase3": "Cobalt Squadron",
+      "salvageCase4": "Hunter Dazzle",
+      "salvageCase5": "Crownfire",
+      "squadStencil": "Hunter chevron stencil",
+      "saltFog": "Salt Fog",
+      "claySlip": "Clay Slip",
+      "spruceDust": "Spruce Dust",
+      "fadedIris": "Faded Iris",
+      "tinBlue": "Tin Blue",
+      "pennyRed": "Penny Red",
+      "brassShaving": "Brass Shaving",
+      "seaGlass": "Sea Glass",
+      "saffronDust": "Saffron Dust",
+      "orchardPlum": "Orchard Plum",
+      "dryLichen": "Dry Lichen",
+      "stormSlate": "Storm Slate",
+      "riverNickel": "River Nickel",
+      "malachiteWire": "Malachite Wire",
+      "roseCopper": "Rose Copper",
+      "weldBlue": "Weld Blue",
+      "kilnVermilion": "Kiln Vermilion",
+      "tidalInk": "Tidal Ink",
+      "violetAsh": "Violet Ash",
+      "celadonShell": "Celadon Shell",
+      "blueTitanium": "Blue Titanium",
+      "sulfurGold": "Sulfur Gold",
+      "abaloneRose": "Abalone Rose",
+      "oxidizedTurquoise": "Oxidized Turquoise",
+      "basaltNight": "Basalt Night",
+      "anemonePink": "Anemone Pink",
+      "signalOchre": "Signal Ochre",
+      "glacierMilk": "Glacier Milk",
+      "amethystFoil": "Amethyst Foil",
+      "petrolSteel": "Petrol Steel",
+      "coralSilver": "Coral Silver",
+      "moltenTopaz": "Molten Topaz",
+      "eclipseCarbon": "Eclipse Carbon",
+      "ultramarinePorcelain": "Ultramarine Porcelain",
+      "redTide": "Red Tide",
+      "lunarKaolin": "Lunar Kaolin",
+      "coronaGold": "Corona Gold",
+      "deepwaterChrome": "Deepwater Chrome",
+      "heliotropeChrome": "Heliotrope Chrome",
+      "palladiumIce": "Palladium Ice",
+      "mineralCase": "Unidentified paint · Mineral",
+      "pearlCase": "Unidentified paint · Pearl",
+      "salvageCase": "Unidentified paint · Salvage"
+    },
+    "PROJECTS": {
+      "collector": {
+        "name": "Haven collector",
+        "where": "Haven → Hub",
+        "risk": "Safe space",
+        "text": "Craft and fit a tool, then bring 3 fish home to the Hub station.",
+        "needs": {
+          "crafted": 1,
+          "fitted": 1,
+          "fish": 3
+        }
+      },
+      "salvager": {
+        "name": "Drift expedition",
+        "where": "Drift → Hub",
+        "risk": "Pirates; items kept on death",
+        "text": "Extract loot from 2 hacks in the Drift and unload 8 salvage materials at the Hub.",
+        "needs": {
+          "hacks": 2,
+          "salvage": 8
+        }
+      },
+      "arena": {
+        "name": "Arena regular",
+        "where": "Arena practice or team queue",
+        "risk": "No item loss; practice is unranked",
+        "text": "Finish 2 team matches. Each needs 60 seconds of active flight and 200 damage or a capture. Trials and duels do not count.",
+        "needs": {
+          "arena": 2
+        }
+      }
+    },
+    "XP_AT": [
+      0,
+      0,
+      83,
+      174,
+      276,
+      388,
+      512,
+      650,
+      801,
+      969,
+      1154,
+      1358,
+      1584,
+      1833,
+      2107,
+      2411,
+      2746,
+      3115,
+      3523,
+      3973,
+      4470,
+      5018,
+      5624,
+      6291,
+      7028,
+      7842,
+      8740,
+      9730,
+      10824,
+      12031,
+      13363,
+      14833,
+      16456,
+      18247,
+      20224,
+      22406,
+      24815,
+      27473,
+      30408,
+      33648,
+      37224,
+      41171,
+      45529,
+      50339,
+      55649,
+      61512,
+      67983,
+      75127,
+      83014,
+      91721,
+      101333,
+      111945,
+      123660,
+      136594,
+      150872,
+      166636,
+      184040,
+      203254,
+      224466,
+      247886,
+      273742
+    ],
+    "SKILL_MAX": 60
+  },
+  "cases": [
+    {
+      "name": "hub-new",
+      "profile": {
+        "vault": {},
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Your first outing: 10 Ferrite",
+        "questText": "Press W to throttle up. Follow the green Haven route around the station; Shift boosts without limit in the Hub. Mine 10 Ferrite in Haven, then return to build your fishing rig.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "haven-mining",
+      "profile": {
+        "vault": {},
+        "cargo": {
+          "ferrite": 3
+        },
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 3,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": false,
+        "speed": 12.5,
+        "throttle": 0.125,
+        "altitude": 30,
+        "energy": 0.125,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Your first outing: 10 Ferrite",
+        "questText": "Mine a gray asteroid in tool mode. 3/10 Ferrite collected. Your first fishing rig needs just 10 ore.",
+        "speed": "13",
+        "throttle": "13%",
+        "boost": "13%",
+        "skill": "Mining 1 / 0%",
+        "cargo": [
+          "Ferrite 3"
+        ],
+        "hold": "3 / 20"
+      }
+    },
+    {
+      "name": "negative-half-speed-and-throttle",
+      "profile": {
+        "vault": {},
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": false,
+        "speed": -0.5,
+        "throttle": -0.125,
+        "altitude": 30,
+        "energy": 0.125,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Your first outing: 10 Ferrite",
+        "questText": "Mine a gray asteroid in tool mode. 0/10 Ferrite collected. Your first fishing rig needs just 10 ore.",
+        "speed": "0",
+        "throttle": "-12%",
+        "boost": "13%",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "hub-ore-home",
+      "profile": {
+        "vault": {},
+        "cargo": {
+          "ferrite": 10
+        },
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 10,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0.5,
+        "throttle": -0.005,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Bring your ore home",
+        "questText": "Approach anywhere above the Hub ring. Level your ship, lower the gear and slow below 12 m/s. Cargo unloads once secured.",
+        "speed": "1",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [
+          "Ferrite 10"
+        ],
+        "hold": "10 / 20"
+      }
+    },
+    {
+      "name": "haven-ore-home",
+      "profile": {
+        "vault": {
+          "plate": 1
+        },
+        "cargo": {
+          "ferrite": 9
+        },
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 9,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": false,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Bring your ore home",
+        "questText": "Take the gate to the Hub. Approach anywhere above the Hub ring. Level your ship, lower the gear and slow below 12 m/s. Cargo unloads once secured.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "60%",
+        "skill": "Mining 1 / 0%",
+        "cargo": [
+          "Ferrite 9"
+        ],
+        "hold": "9 / 20"
+      }
+    },
+    {
+      "name": "refine-two",
+      "profile": {
+        "vault": {
+          "ferrite": 10
+        },
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Refine your first plates",
+        "questText": "Once docked at the Hub, refine 10 Ferrite into 2 plates, then craft a Fishing Rig.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "refine-one",
+      "profile": {
+        "vault": {
+          "plate": 1,
+          "ferrite": 5
+        },
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Refine your first plates",
+        "questText": "Once docked at the Hub, refine 5 Ferrite into 1 plate, then craft a Fishing Rig.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "build",
+      "profile": {
+        "vault": {
+          "plate": 2
+        },
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Build your first fishing rig",
+        "questText": "Dock at the Hub and open Workshop → Craft. Use 2 Ferrite plates to make your Fishing Rig.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "own-rig",
+      "profile": {
+        "vault": {
+          "rig1": 1
+        },
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Fit your fishing rig",
+        "questText": "Dock at the Hub, open Workshop → Equip and select your Fishing Rig in the Tool slot.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "fitted-rig-hub",
+      "profile": {
+        "vault": {},
+        "cargo": {},
+        "fit": {
+          "tool": "rig1"
+        },
+        "skills": {
+          "mining": 0,
+          "fishing": 191
+        },
+        "flog": {},
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 6,
+        "throttle": 0.485,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Catch your first space fish",
+        "questText": "Follow the green Haven route around the station to the gate. In tool mode, cast and tow your hook through a gas cloud. A stationary hook gets no bites.",
+        "speed": "6",
+        "throttle": "49%",
+        "boost": "∞",
+        "skill": "Fishing 3 / 16%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "fitted-rig-haven",
+      "profile": {
+        "vault": {},
+        "cargo": {},
+        "fit": {
+          "tool": "rig2"
+        },
+        "skills": {
+          "mining": 388,
+          "fishing": 275
+        },
+        "flog": {},
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": false,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 1.25,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Catch your first space fish",
+        "questText": "Use F for tools. Cast into a gas cloud, release fire, then reverse or strafe until the line is taut. Keep towing for bites. Click on a bite; hold to reel, release before strain turns red.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "1.3s",
+        "skill": "Fishing 3 / 99%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "fish-license",
+      "profile": {
+        "vault": {},
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {
+          "haven_crumbpod": 1
+        },
+        "project": {
+          "selected": null,
+          "done": false
+        },
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Earn your first ship license",
+        "questText": "Press Esc and open Your first ship license. Pin a project, try a flight style, and earn your choice of Interceptor or Frigate.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "fish-next",
+      "profile": {
+        "vault": {},
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {
+          "haven_crumbpod": 1
+        },
+        "project": {
+          "done": true
+        },
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Choose your next outing",
+        "questText": "Mine in Haven or start in Solara Belt (Lv 1–10). The Drift has pirates. Black Rim has Hunters (Lv 50–60 PvE). You keep your cargo on death.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "project-multineed",
+      "profile": {
+        "vault": {},
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "project": {
+          "selected": "collector",
+          "done": false,
+          "count": {
+            "crafted": 1,
+            "fitted": 0,
+            "fish": 2
+          }
+        },
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Haven collector",
+        "questText": "Craft and fit a tool, then bring 3 fish home to the Hub station. 1/1 · 0/1 · 2/3",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "project-cap-count",
+      "profile": {
+        "vault": {},
+        "cargo": {},
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "project": {
+          "selected": "salvager",
+          "done": false,
+          "count": {
+            "hacks": 9,
+            "salvage": 1
+          }
+        },
+        "used": 0,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": true,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Drift expedition",
+        "questText": "Extract loot from 2 hacks in the Drift and unload 8 salvage materials at the Hub. 2/2 · 1/8",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "∞",
+        "skill": "Mining 1 / 0%",
+        "cargo": [],
+        "hold": "0 / 20"
+      }
+    },
+    {
+      "name": "cargo-order-three",
+      "profile": {
+        "vault": {},
+        "cargo": {
+          "ferrite": 2,
+          "lumen": 4,
+          "pyrene": 1,
+          "qubite": 2
+        },
+        "fit": {},
+        "skills": {
+          "mining": 274741,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 9,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": false,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.005,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Your first outing: 10 Ferrite",
+        "questText": "Mine a gray asteroid in tool mode. 2/10 Ferrite collected. Your first fishing rig needs just 10 ore.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "1%",
+        "skill": "Mining 60 / 100%",
+        "cargo": [
+          "Ferrite 2",
+          "Lumen 4",
+          "Pyrene 1"
+        ],
+        "hold": "9 / 20"
+      }
+    },
+    {
+      "name": "current-exotics-cargo",
+      "profile": {
+        "vault": {},
+        "cargo": {
+          "aetherium": 2,
+          "solarium": 3,
+          "voidstone": 4
+        },
+        "fit": {},
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 9,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": false,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Your first outing: 10 Ferrite",
+        "questText": "Mine a gray asteroid in tool mode. 0/10 Ferrite collected. Your first fishing rig needs just 10 ore.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "60%",
+        "skill": "Mining 1 / 0%",
+        "cargo": [
+          "Aetherium 2",
+          "Solarium 3",
+          "Voidstone 4"
+        ],
+        "hold": "9 / 20"
+      }
+    },
+    {
+      "name": "current-scoop-not-fishing",
+      "profile": {
+        "vault": {},
+        "cargo": {
+          "gas_ion": 2
+        },
+        "fit": {
+          "tool": "scoop1"
+        },
+        "skills": {
+          "mining": 0,
+          "fishing": 0
+        },
+        "flog": {},
+        "used": 2,
+        "cap": 20
+      },
+      "flight": {
+        "playing": true,
+        "hub": false,
+        "speed": 0,
+        "throttle": 0,
+        "altitude": 30,
+        "energy": 0.6,
+        "cooldown": 0,
+        "cap": 20,
+        "toolBinding": "F"
+      },
+      "expected": {
+        "questTitle": "Your first outing: 10 Ferrite",
+        "questText": "Mine a gray asteroid in tool mode. 0/10 Ferrite collected. Your first fishing rig needs just 10 ore.",
+        "speed": "0",
+        "throttle": "0%",
+        "boost": "60%",
+        "skill": "Mining 1 / 0%",
+        "cargo": [
+          "Ion Vapor 2"
+        ],
+        "hold": "2 / 20"
+      }
+    }
+  ]
+}

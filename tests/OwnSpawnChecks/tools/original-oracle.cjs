@@ -3,7 +3,6 @@
 const fs = require('node:fs'),
   vm = require('node:vm'),
   path = require('node:path'),
-  crypto = require('node:crypto'),
   assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../../..');
 const sourcePins = {
@@ -11,15 +10,8 @@ const sourcePins = {
   'shared.js': '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa',
   'node_modules/three/package.json': '87f2c99a8718e5fdd6f5e51427fde52c6075f2f698ddf8f7b4e162882df93940',
 };
-for (const [name, expected] of Object.entries(sourcePins))
-  assert.equal(
-    crypto
-      .createHash('sha256')
-      .update(fs.readFileSync(path.join(root, name)))
-      .digest('hex'),
-    expected,
-    'Review changed original source: ' + name,
-  );
+const { current, admit } = require('../../../native/tools/source-admission.cjs');
+for (const [name, expected] of Object.entries(sourcePins)) admit(root, name, expected);
 const original = fs.readFileSync(root + '/public/_partB.js', 'utf8');
 function exact(name) {
   const start = original.indexOf('function ' + name + '(');
@@ -247,5 +239,6 @@ console.log(
   log.join('\n') +
     '\nSUMMARY ' +
     log.length +
-    ' original-source tests passed; art/DOM noops, no browser, replay not exercised',
+    (current ? ' current-source frozen-contract tests passed; ' : ' original-source tests passed; ') +
+    'art/DOM noops, no browser, replay not exercised',
 );

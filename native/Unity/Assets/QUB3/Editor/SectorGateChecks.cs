@@ -18,7 +18,7 @@ namespace Qub3.UnityClient.Editor
 
         static JObject Json(string name)
         {
-            var asset = Resources.Load<TextAsset>("OriginalSectors/" + name);
+            var asset = Resources.Load<TextAsset>(CurrentSectorResources.Path(name));
             Require(asset, "missing " + name);
             return JObject.Parse(asset.text);
         }
@@ -35,12 +35,13 @@ namespace Qub3.UnityClient.Editor
         {
             Require(!Application.isPlaying, "run as an Edit-mode check");
             var catalog = Json("catalog");
+            CurrentSectorResources.ValidateCatalog(catalog);
             var references = Json("references");
             var parent = new GameObject("Gate check parent");
             int cases = 0;
             try
             {
-                foreach (string sector in new[] { "hub", "haven", "drift", "rim" })
+                foreach (string sector in CurrentSectorResources.Names)
                 {
                     var wire = WireGates(catalog["sectors"][sector]["gates"]);
                     var helper = SectorGateVisual.Build(parent.transform, wire, new V3());
@@ -60,9 +61,9 @@ namespace Qub3.UnityClient.Editor
                             Require(Vector3.Distance(gate.localPosition,
                                 new Vector3((float)p[0], (float)p[1], -(float)p[2])) < 1e-4f,
                                 sector + " authoritative position");
-                            Require(gate.localRotation == Quaternion.identity && gate.localScale == Vector3.one,
+                            Require(gate.localRotation == Quaternion.identity && gate.localScale == Vector3.one * ((string)wire[i]["to"] == "quarry" ? 2.2f : 1f),
                                 "standing XY source orientation/scale");
-                            string variant = (string)wire[i]["to"] == "rim" ? "red" : "normal";
+                            string variant = CurrentSectorResources.GateVariant(catalog, (string)wire[i]["to"]);
                             for (int part = 0; part < 2; part++)
                             {
                                 string name = part == 0 ? "body" : "glow";
@@ -118,8 +119,7 @@ namespace Qub3.UnityClient.Editor
                     }
                     finally { UnityEngine.Object.DestroyImmediate(helper.gameObject); }
                 }
-                // The legacy export omits newer Hub routes. Exercise the entire live
-                // destination set through the exact builder used during Hub admission.
+                // Exercise the complete accepted Hub destination set, all PvE/cyan.
                 var hubWire = new JArray();
                 foreach (string destination in new[] { "quarry", "haven", "abyss", "drift", "foundry", "reach", "rim", "gravlab" })
                     hubWire.Add(new JObject { ["to"] = destination, ["p"] = destination == "gravlab"
@@ -127,7 +127,7 @@ namespace Qub3.UnityClient.Editor
                 var expanded = SectorGateVisual.Build(parent.transform, hubWire, new V3());
                 try
                 {
-                    Require(expanded.GateCount == 8 && expanded.OwnedMeshCount == 4, "full Hub gate budget");
+                    Require(expanded.GateCount == 8 && expanded.OwnedMeshCount == 2, "full Hub gate budget");
                     var lab = expanded.transform.Find("Gate to gravlab");
                     Require(lab && lab.localPosition == new Vector3(0, -700, 2300), "gravity portal position");
                     Require(lab.GetChild(1).GetComponent<MeshRenderer>().HasPropertyBlock()
@@ -135,6 +135,16 @@ namespace Qub3.UnityClient.Editor
                         "gravity portal lights do not change ordinary gates");
                 }
                 finally { UnityEngine.Object.DestroyImmediate(expanded.gameObject); }
+                foreach (string destination in CurrentSectorResources.Names)
+                {
+                    var single = SectorGateVisual.Build(parent.transform,
+                        new JArray(new JObject { ["to"] = destination, ["p"] = new JArray(0, 0, 0) }), new V3());
+                    try {
+                        var glow = single.transform.GetChild(0).GetChild(1).GetComponent<MeshFilter>().sharedMesh.colors[0];
+                        bool pvp = (bool)catalog["sectors"][destination]["pvp"];
+                        Require(Math.Abs(glow.r - (pvp ? 1f : .35f)) < 1e-6f, destination + " actual destination PvP color");
+                    } finally { UnityEngine.Object.DestroyImmediate(single.gameObject); }
+                }
                 var far = new JArray(new JObject { ["to"] = "rim",
                     ["p"] = new JArray(1e9 + .125, -1e9 + .25, 1e9 + .375) });
                 var precise = SectorGateVisual.Build(parent.transform, far, new V3(1e9, -1e9, 1e9));
@@ -152,7 +162,7 @@ namespace Qub3.UnityClient.Editor
                 {
                     var repeated = SectorGateVisual.Build(parent.transform,
                         WireGates(catalog["sectors"]["hub"]["gates"]), new V3());
-                    Require(repeated.OwnedMeshCount == 4, "rebuild mesh bound");
+                    Require(repeated.OwnedMeshCount == 2, "rebuild mesh bound");
                     repeated.Clear();
                     UnityEngine.Object.DestroyImmediate(repeated.gameObject);
                 }

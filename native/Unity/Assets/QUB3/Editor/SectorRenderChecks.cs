@@ -42,15 +42,16 @@ namespace Qub3.UnityClient.Editor
         public static void Run()
         {
             Assert(!EditorApplication.isPlaying, "must run in Edit mode");
-            var catalogAsset = Resources.Load<TextAsset>("OriginalSectors/catalog");
-            var cloudsAsset = Resources.Load<TextAsset>("OriginalSectors/clouds");
-            var gatesAsset = Resources.Load<TextAsset>("OriginalSectors/gate");
+            var catalogAsset = Resources.Load<TextAsset>(CurrentSectorResources.Path("catalog"));
+            var cloudsAsset = Resources.Load<TextAsset>(CurrentSectorResources.Path("clouds"));
+            var gatesAsset = Resources.Load<TextAsset>(CurrentSectorResources.Path("gate"));
             Assert(catalogAsset && cloudsAsset && gatesAsset, "source catalog/gate/cloud imports missing");
             var catalog = JObject.Parse(catalogAsset.text);
+            CurrentSectorResources.ValidateCatalog(catalog);
             var clouds = JObject.Parse(cloudsAsset.text);
             var gates = JObject.Parse(gatesAsset.text);
             Assert(Shader.Find("QUB3/SectorCloud"), "cloud material shader missing");
-            Assert(gates["variants"]["red"] != null, "Rim red gate variant missing");
+            Assert(gates["variants"]["red"] != null, "PvP red gate variant missing");
             // Source _partA.js rockCell palette/noise are exercised through the actual helper meshes.
             var samples = SectorVoxelMeshBuilder.Build(new[] { 0,0,0,0, 3,7,5,3 }, 0);
             try
@@ -68,7 +69,7 @@ namespace Qub3.UnityClient.Editor
                 host = new GameObject("Sector render check host");
                 var view = host.AddComponent<WorldView>();
                 view.InitializeForEditorChecks();
-                foreach (string sector in new[] { "hub", "haven", "drift", "rim", "hub" })
+                foreach (string sector in CurrentSectorResources.Names)
                 {
                     var world = WorldFor(sector, catalog, clouds);
                     view.Build(world);

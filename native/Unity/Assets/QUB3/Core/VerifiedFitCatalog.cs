@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace Qub3.Native
 {
     // Labels ONLY, captured from the installed service-catalog.json CRAFT table.
-    // Both the local catalog and welcome fingerprint must match Hash; never infer an effect.
+    // Display names/slots only; service admission is capability-based, never hash-based.
+    // Hash records the historical snapshot, not an authentication or equipment grant.
     internal static class VerifiedFitCatalog
     {
         internal const string Hash =
@@ -57,6 +58,31 @@ namespace Qub3.Native
                 { "mdrv3", new FittedPresentation.CraftLabel("Mag Driver Mk III", "gun") },
                 { "mdrv4", new FittedPresentation.CraftLabel("Mag Driver Mk IV", "gun") },
                 { "mdrv5", new FittedPresentation.CraftLabel("Mag Driver Mk V", "gun") },
+                { "sflak1", new FittedPresentation.CraftLabel("Scatter Flak Mk I", "gun") },
+                { "sflak2", new FittedPresentation.CraftLabel("Scatter Flak Mk II", "gun") },
+                { "sflak3", new FittedPresentation.CraftLabel("Scatter Flak Mk III", "gun") },
+                { "sflak4", new FittedPresentation.CraftLabel("Scatter Flak Mk IV", "gun") },
+                { "sflak5", new FittedPresentation.CraftLabel("Scatter Flak Mk V", "gun") },
+                { "pmort1", new FittedPresentation.CraftLabel("Plasma Mortar Mk I", "gun") },
+                { "pmort2", new FittedPresentation.CraftLabel("Plasma Mortar Mk II", "gun") },
+                { "pmort3", new FittedPresentation.CraftLabel("Plasma Mortar Mk III", "gun") },
+                { "pmort4", new FittedPresentation.CraftLabel("Plasma Mortar Mk IV", "gun") },
+                { "pmort5", new FittedPresentation.CraftLabel("Plasma Mortar Mk V", "gun") },
+                { "aemit1", new FittedPresentation.CraftLabel("Arc Emitter Mk I", "gun") },
+                { "aemit2", new FittedPresentation.CraftLabel("Arc Emitter Mk II", "gun") },
+                { "aemit3", new FittedPresentation.CraftLabel("Arc Emitter Mk III", "gun") },
+                { "aemit4", new FittedPresentation.CraftLabel("Arc Emitter Mk IV", "gun") },
+                { "aemit5", new FittedPresentation.CraftLabel("Arc Emitter Mk V", "gun") },
+                { "rgat1", new FittedPresentation.CraftLabel("Rotary Gatling Mk I", "gun") },
+                { "rgat2", new FittedPresentation.CraftLabel("Rotary Gatling Mk II", "gun") },
+                { "rgat3", new FittedPresentation.CraftLabel("Rotary Gatling Mk III", "gun") },
+                { "rgat4", new FittedPresentation.CraftLabel("Rotary Gatling Mk IV", "gun") },
+                { "rgat5", new FittedPresentation.CraftLabel("Rotary Gatling Mk V", "gun") },
+                { "mbeam1", new FittedPresentation.CraftLabel("Nanite Repair Beam Mk I", "gun") },
+                { "mbeam2", new FittedPresentation.CraftLabel("Nanite Repair Beam Mk II", "gun") },
+                { "mbeam3", new FittedPresentation.CraftLabel("Nanite Repair Beam Mk III", "gun") },
+                { "mbeam4", new FittedPresentation.CraftLabel("Nanite Repair Beam Mk IV", "gun") },
+                { "mbeam5", new FittedPresentation.CraftLabel("Nanite Repair Beam Mk V", "gun") },
                 { "rig1", new FittedPresentation.CraftLabel("Fishing Rig Mk I", "tool") },
                 { "rig2", new FittedPresentation.CraftLabel("Fishing Rig Mk II", "tool") },
                 { "rig3", new FittedPresentation.CraftLabel("Fishing Rig Mk III", "tool") },

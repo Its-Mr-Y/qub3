@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
 using System.Text.Json;
 using Qub3.Native.AudioPreview;
 
@@ -11,13 +12,21 @@ var root = JsonDocument
         )
     )
     .RootElement;
-var names = new[] { "laser", "kinetic", "rocket", "mag", "oh" };
+// Browser keys are names, not stable enum ordinals: new weapon sounds precede Overheat.
+var sounds = new Dictionary<string, CombatSound>(StringComparer.Ordinal)
+{
+    ["laser"] = CombatSound.Laser,
+    ["kinetic"] = CombatSound.Kinetic,
+    ["rocket"] = CombatSound.Rocket,
+    ["mag"] = CombatSound.Mag,
+    ["oh"] = CombatSound.Overheat,
+};
 int checkedParts = 0,
     samples = 0;
-foreach (var (name, i) in names.Select((n, i) => (n, i)))
+foreach (var (name, kind) in sounds)
 {
     var original = root.GetProperty("sounds").GetProperty(name);
-    var native = CombatSfxDsp.Parts[i];
+    var native = CombatSfxDsp.Parts[(int)kind];
     if (original.GetArrayLength() != native.Length)
         throw new Exception(name + " part count");
     for (int j = 0; j < native.Length; j++)
@@ -57,10 +66,15 @@ foreach (var (name, i) in names.Select((n, i) => (n, i)))
         checkedParts++;
     }
 }
+// The old positional index (4) now selects Flak. Keep a negative control so
+// accidentally reinstating the stale key/index pairing cannot look like parity.
+if (root.GetProperty("sounds").GetProperty("oh").GetArrayLength()
+    == CombatSfxDsp.Parts[(int)CombatSound.Flak].Length)
+    throw new Exception("stale overheat/Flak index negative control is not discriminating");
 foreach (var row in root.GetProperty("pcm").EnumerateArray())
 {
     var name = row.GetProperty("key").GetString();
-    var index = Array.IndexOf(names, name);
+    var index = (int)sounds[name];
     var sine = CombatSfxDsp.Parts[index].First(p => p.Wave == SoundWave.Sine);
     int rate = row.GetProperty("rate").GetInt32();
     var pcm = CombatSfxDsp.RenderParts(new[] { sine }, rate);
@@ -76,9 +90,9 @@ foreach (var row in root.GetProperty("pcm").EnumerateArray())
     }
 }
 foreach (int rate in new[] { 22050, 44100, 48000, 96000 })
-foreach (var name in names)
+foreach (var (name, kind) in sounds)
 {
-    var pcm = CombatSfxDsp.RenderDry((CombatSound)Array.IndexOf(names, name), rate);
+    var pcm = CombatSfxDsp.RenderDry(kind, rate);
     if (pcm.Length == 0 || pcm.Any(x => float.IsNaN(x) || float.IsInfinity(x)))
         throw new Exception(name + " invalid PCM");
 }

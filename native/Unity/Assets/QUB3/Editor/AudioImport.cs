@@ -2,11 +2,14 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using Newtonsoft.Json.Linq;
+#if UNITY_EDITOR
 using UnityEditor;
 using UnityEngine;
+#endif
 
 namespace Qub3.UnityClient.Editor
 {
+#if UNITY_EDITOR
     // Scoped to the five explicitly reviewed files. Does not change any SFX or other AudioImporter.
     public sealed class AudioImport : AssetPostprocessor
     {
@@ -162,18 +165,9 @@ namespace Qub3.UnityClient.Editor
                     }
                 );
             }
-            foreach (string file in Directory.GetFiles(Folder))
-            {
-                string name = Path.GetFileName(file);
-                if (name == "catalog.json" || name.EndsWith(".meta", StringComparison.Ordinal))
-                    continue;
-                bool known = false;
-                foreach (string expected in Names)
-                    if (name == expected)
-                        known = true;
-                if (!known)
-                    throw new Exception("Unexpected OriginalAudio resource: " + name);
-            }
+            string currentMetadata = OriginalAudioResourceValidation.Validate(Folder, catalog, Names);
+            if (currentMetadata != null)
+                receipt["currentCatalogSha256"] = currentMetadata;
             receipt["tracks"] = verified;
             Directory.CreateDirectory("Builds");
             string outPath = Path.GetFullPath("Builds/OriginalAudio-import-receipt.json");
@@ -184,4 +178,51 @@ namespace Qub3.UnityClient.Editor
             Debug.Log("Validated five original streaming AudioClips; import receipt: " + outPath);
         }
     }
+#endif
+
+    // Pure C# packaging guard shared by the Editor build gate and offline tests.
+    // No Unity importer stand-ins: existing media/import checks above stay intact.
+    internal static class OriginalAudioResourceValidation
+    {
+        internal const string CurrentCatalogName = "catalog-current-v325.json";
+        internal const string CurrentCatalogSha256 =
+            "30f08888cde55379f145de4932b24c6d9b3b97c350015b552fdc2a5d81c14ec8";
+
+        internal static string Validate(string folder, JObject historical, string[] mediaNames)
+        {
+            if (historical == null || !File.Exists(Path.Combine(folder, "catalog.json")))
+                throw new Exception("OriginalAudio catalog missing");
+            string currentPath = Path.Combine(folder, CurrentCatalogName);
+            string currentHash = null;
+            if (File.Exists(currentPath))
+            {
+                using (var stream = File.OpenRead(currentPath))
+                using (var sha = SHA256.Create())
+                    currentHash = BitConverter.ToString(sha.ComputeHash(stream))
+                        .Replace("-", "").ToLowerInvariant();
+                if (currentHash != CurrentCatalogSha256)
+                    throw new Exception("OriginalAudio current metadata receipt changed");
+                var current = JObject.Parse(File.ReadAllText(currentPath));
+                if (!(current["tracks"] is JArray) || !(current["aliases"] is JObject)
+                    || !JToken.DeepEquals(current["tracks"], historical["tracks"])
+                    || !JToken.DeepEquals(current["aliases"], historical["aliases"]))
+                    throw new Exception("OriginalAudio current tracks/aliases differ from historical catalog");
+            }
+            bool Known(string name) => name == "catalog.json" || name == CurrentCatalogName
+                || Array.IndexOf(mediaNames, name) >= 0;
+            foreach (string entry in Directory.GetFileSystemEntries(folder))
+            {
+                string name = Path.GetFileName(entry);
+                // Only exact resource names and their own Unity sidecars; no JSON,
+                // metadata-extension or nested-resource wildcard is admitted.
+                if (File.Exists(entry) && (Known(name)
+                    || name.EndsWith(".meta", StringComparison.Ordinal)
+                        && Known(name.Substring(0, name.Length - ".meta".Length))))
+                    continue;
+                throw new Exception("Unexpected OriginalAudio resource: " + name);
+            }
+            return currentHash;
+        }
+    }
+
 }

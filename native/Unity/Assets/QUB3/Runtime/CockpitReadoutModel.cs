@@ -293,7 +293,7 @@ namespace Qub3.UnityClient
             if (Count(vault["plate"]) >= 2)
             {
                 r.QuestTitle = "Build your first fishing rig";
-                r.QuestText = "Use 2 Ferrite plates at Workshop → Craft. Your first catch is next.";
+                r.QuestText = "Dock at the Hub and open Workshop → Craft. Use 2 Ferrite plates to make your Fishing Rig.";
                 return r;
             }
             long needed = Math.Max(0, 2 - Count(vault["plate"]));

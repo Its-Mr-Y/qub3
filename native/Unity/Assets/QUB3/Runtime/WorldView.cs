@@ -615,15 +615,10 @@ namespace Qub3.UnityClient
                         throw new InvalidOperationException("Arena has no sector clouds or gates");
                     exportedClouds = new JArray();
                 }
-                else if (sectorName == "crucible" || sectorName == "strike" || sectorName == "gravlab")
-                {
-                    exportedClouds = new JArray();
-                }
                 else
                 {
-                    var cloudAsset = Resources.Load<TextAsset>("OriginalSectors/clouds");
-                    if (!cloudAsset) throw new InvalidOperationException("Missing source cloud layout");
-                    exportedClouds = JObject.Parse(cloudAsset.text)[sectorName] as JArray;
+                    var catalog = CurrentSectorResources.LoadCatalog();
+                    exportedClouds = CurrentSectorResources.LoadClouds(catalog, sectorName);
                     ValidateClouds(world.Clouds, exportedClouds, sectorName);
                 }
                 cloudView = new SectorClouds();
@@ -695,22 +690,8 @@ namespace Qub3.UnityClient
             }
         }
 
-        static void ValidateClouds(JArray actual, JArray source, string sector)
-        {
-            int count = sector == "hub" ? 0 : 16;
-            if (actual == null || source == null || actual.Count != count || source.Count != count)
-                throw new InvalidOperationException("Authoritative clouds differ from original source sector");
-            for (int i = 0; i < count; i++)
-            {
-                var wire = (JObject)actual[i];
-                var art = (JObject)source[i];
-                if ((int)wire["id"] != (int)art["id"]
-                    || (string)wire["kind"] != "gas"
-                    || (FlightState.Vector(wire["p"]) - FlightState.Vector(art["center"])).Length > .001
-                    || Math.Abs((double)wire["r"] - (double)art["radius"]) > .001)
-                    throw new InvalidOperationException("Server cloud layout/source mismatch");
-            }
-        }
+        static void ValidateClouds(JArray actual, JArray source, string sector) =>
+            CurrentSectorResources.ValidateClouds(CurrentSectorResources.LoadCatalog(), sector, actual, source);
 
         void OnVoxelChanged(int fieldId, int cellIndex, bool removed) =>
             sectorView?.VoxelChanged(fieldId);

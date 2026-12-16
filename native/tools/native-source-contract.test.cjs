@@ -238,39 +238,89 @@ test('world frames preserve body order, integer quadruples and exact chunk bound
   );
 });
 
-test('actual shared Hub geometry emits 32 boxes, halo, core and ring in collision order', () => {
-  const shared = fs.readFileSync(path.join(source, 'shared.js'), 'utf8');
-  const begin = shared.indexOf('  const HUB_PARTS = Array.from(');
-  const end = shared.indexOf('  const inHubDock = p =>', begin);
-  assert.ok(begin > 0 && end > begin);
-  class Vector3 {
-    constructor(x, y, z) {
-      this.xyz = [x, y, z];
-    }
-    multiplyScalar(scale) {
-      this.xyz = this.xyz.map(v => v * scale);
-      return this;
-    }
-    toArray() {
-      return this.xyz;
-    }
-  }
-  const rocks = new Function('T', shared.slice(begin, end) + 'return hubBodies();')({ Vector3 });
-  assert.equal(rocks.length, 35);
-  const frames = [
-    ...native.world({ AST_V: 1.5, RING: { R: 81, r: 13 } }, { id: 8, mode: 'hub', bound: 3300, gates: [], rocks }),
-  ];
+test('actual shared Hub geometry emits cube beams and six three-part docking discs in collision order', () => {
+  const S = require(path.join(source, 'shared.js'))(require('three'));
+  const rocks = S.hubBodies();
+  const frames = [...native.world(S, { id: 8, mode: 'hub', bound: 3300, gates: [], rocks })];
   const bodies = frames.filter(x => x.body).map(x => x.body);
+  assert.equal(rocks.length, 30, '12 cube beams + 6 decks/spires/pylons');
   assert.deepEqual(
     bodies.map(x => x.kind),
-    [...Array(32).fill('box'), 'halo', 'core', 'ring'],
+    Array(30).fill('box'),
   );
-  assert.deepEqual(bodies[0].p, [0, -38, 604]);
-  assert.deepEqual(bodies[0].half, [4, 14, 4]);
-  assert.deepEqual(bodies[32].p, [0, 550, 0]);
-  assert.equal(bodies[32].r, 336);
-  assert.deepEqual(bodies[33].p, [0, 250, 0]);
-  assert.deepEqual(bodies[34].p, [0, -12, 0]);
+  // Explicit physical dimensions from the current hollow-cube station design, not native output.
+  const beams = [
+    [
+      [0, 425, 425],
+      [520, 95, 95],
+    ],
+    [
+      [0, 425, -425],
+      [520, 95, 95],
+    ],
+    [
+      [0, -425, 425],
+      [520, 95, 95],
+    ],
+    [
+      [0, -425, -425],
+      [520, 95, 95],
+    ],
+    [
+      [425, 0, 425],
+      [95, 330, 95],
+    ],
+    [
+      [425, 0, -425],
+      [95, 330, 95],
+    ],
+    [
+      [-425, 0, 425],
+      [95, 330, 95],
+    ],
+    [
+      [-425, 0, -425],
+      [95, 330, 95],
+    ],
+    [
+      [425, 425, 0],
+      [95, 95, 330],
+    ],
+    [
+      [425, -425, 0],
+      [95, 95, 330],
+    ],
+    [
+      [-425, 425, 0],
+      [95, 95, 330],
+    ],
+    [
+      [-425, -425, 0],
+      [95, 95, 330],
+    ],
+  ];
+  for (const [i, [position, half]] of beams.entries()) {
+    assert.deepEqual(bodies[i].p, position, 'cube beam position ' + i);
+    assert.deepEqual(bodies[i].half, half, 'cube beam dimensions ' + i);
+  }
+  for (let i = 0; i < 6; i++) {
+    // Independently evaluate the initial six-disc orbit (t=0), preserving body order.
+    const angle = (i * Math.PI) / 3,
+      radius = 1080 + 140 * Math.sin(i * 1.0471975512);
+    const x = Math.sin(angle) * radius,
+      y = 140 * Math.sin(i * 2.0943951024),
+      z = Math.cos(angle) * radius;
+    for (const [part, dy, half] of [
+      [0, -13, [190, 13, 190]],
+      [1, 42, [18, 42, 18]],
+      [2, -58, [60, 33, 60]],
+    ]) {
+      const body = bodies[12 + i * 3 + part];
+      for (const [axis, value] of [x, y + dy, z].entries())
+        assert.ok(Math.abs(body.p[axis] - value) < 1e-9, 'disc position ' + i + '/' + part);
+      assert.deepEqual(body.half, half, 'disc dimensions ' + i + '/' + part);
+    }
+  }
   assert.ok(frames.every(x => !x.vox));
 });
 

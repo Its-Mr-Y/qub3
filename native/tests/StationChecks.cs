@@ -118,8 +118,13 @@ internal static class StationChecks
         SafetyRace();
         var s = new Station();
         var proto = JObject.Parse("{minor:2,features:['hub-docking','hub-services'],catalogHash:'same'}");
-        s.Negotiate(proto, "wrong"); Check(!s.Supported, "catalog mismatch disables services");
-        s.Negotiate(proto, "same"); Check(s.Supported, "minor2+feature+catalog enables services");
+        // The server negotiates services by minor/feature, not the shared.js fingerprint.
+        // Retained v32.4 clients must keep the service lane when the catalog grows.
+        s.Negotiate(proto, "wrong"); Check(s.Supported, "catalog mismatch preserves negotiated services");
+        proto.Remove("catalogHash");
+        s.Negotiate(proto, null); Check(s.Supported, "absent catalog hashes do not revoke services");
+        proto["catalogHash"] = "same";
+        s.Negotiate(proto, "same"); Check(s.Supported, "minor2+service feature enables services");
         var profile = Data();
         s.Accept(new JObject { ["t"] = "welcome", ["prof"] = profile });
         profile["vault"]["scrap"] = 999;

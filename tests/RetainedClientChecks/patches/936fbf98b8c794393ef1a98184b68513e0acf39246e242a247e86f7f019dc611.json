@@ -1,0 +1,17 @@
+[
+  {
+    "atLine": 12,
+    "before": "                case \"gravlab\": return \"In Gravity Test Range\";\n",
+    "after": "                case \"gravlab\": return \"Testing voxel gravity\";\n"
+  },
+  {
+    "atLine": 44,
+    "before": "        public static bool IsSafe(string sector) => sector == \"hub\" || sector == \"quarry\";\n",
+    "after": "        public static bool IsSafe(string sector) => sector == \"hub\" || sector == \"quarry\" || sector == \"gravlab\";\n"
+  },
+  {
+    "atLine": 51,
+    "before": "                case \"gravlab\": return \"GRAVITY TEST · PVE DRONES · NO XP\";\n",
+    "after": "                case \"gravlab\": return \"GRAVITY TEST · NO HOSTILES\";\n"
+  }
+]

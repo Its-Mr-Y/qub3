@@ -1,7 +1,6 @@
 'use strict';
 // Execute the original browser listener AND original setFlightThrottle, not a copied wheel formula.
 const fs = require('node:fs'),
-  crypto = require('node:crypto'),
   vm = require('node:vm');
 const root = require('node:path').resolve(__dirname, '../..') + '/';
 const sources = [
@@ -9,19 +8,22 @@ const sources = [
   ['public/_partB.js', 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31'],
   ['shared.js', '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa'],
 ];
-const [c, b, shared] = sources.map(([f, hash]) => {
-  const bytes = fs.readFileSync(root + f);
-  if (crypto.createHash('sha256').update(bytes).digest('hex') !== hash) throw Error('source drift ' + f);
-  return bytes.toString();
-});
+const { admit, unchanged } = require('./source-admission.cjs');
+const [c, b, shared] = sources.map(([f, hash]) => admit(root, f, hash).toString());
 function slice(src, start, end) {
   const a = src.indexOf(start),
     z = src.indexOf(end, a + start.length);
   if (a < 0 || z < 0) throw Error('missing source boundary ' + start);
   return src.slice(a, z);
 }
-const wheel = slice(c, "addEventListener(\n  'wheel',", "addEventListener('mousemove', e => {");
-const throttle = slice(b, 'const THROTTLE_STOP_HOLD_MS = 250;', 'function playerCtl(s, dt) {');
+const wheel = unchanged(
+  'wheel listener',
+  slice(c, "addEventListener(\n  'wheel',", "addEventListener('mousemove', e => {"),
+);
+const throttle = unchanged(
+  'throttle setter',
+  slice(b, 'const THROTTLE_STOP_HOLD_MS = 250;', 'function playerCtl(s, dt) {'),
+);
 const clamp = shared
   .slice(shared.indexOf('  const clamp ='), shared.indexOf('\n', shared.indexOf('  const clamp =')))
   .replace(/,\s*$/, ';');

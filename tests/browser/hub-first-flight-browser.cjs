@@ -44,7 +44,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       deviceScaleFactor: software ? 0.5 : 1,
     });
     await context.addInitScript(
-      graphics => localStorage.setItem('qub3_me', JSON.stringify({ set: graphics })),
+      graphics => {
+        // Exercise unlocked steering only; never capture the host pointer.
+        Element.prototype.requestPointerLock = () => Promise.reject(new Error('Pointer lock disabled in fixture'));
+        localStorage.setItem('qub3_me', JSON.stringify({ set: graphics }));
+      },
       fixtureGraphics({ quality: 'low', fpsCap: 60, music: 0, visuals: !software }),
     );
     const page = await context.newPage();
@@ -78,7 +82,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.ok(Math.hypot(...idle.p.map((v, i) => v - start[i])) < 0.1);
     assert.equal(idle.thr, 0);
     assert.ok(idle.v < 0.01);
-    assert.equal(idle.route.step, 1);
+    // sectorSpot('hub', 'menu') now starts beyond z=-900, so havenGuidance
+    // correctly skips the obsolete near-station legs and targets the gate.
+    assert.ok(initial.p[2] < -900, 'Fresh pilot spawns on the outer gate approach');
+    assert.equal(idle.route.step, 3);
+    assert.deepEqual(
+      await page.evaluate(() => __q3.havenGuidance().p.toArray()),
+      await page.evaluate(() => QUB3.SECTORS.hub.gates.find(g => g.to === 'haven').p),
+    );
     assert.match(await page.locator('#journeyhud').innerText(), /green Haven route/);
     assert.equal(await page.locator('#vbo').innerText(), '∞');
     checks.push('Fresh pilot remains stationary for five seconds on server and client with quest and route visible');
@@ -109,7 +120,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     });
     await page.keyboard.press('KeyV');
     await page.waitForTimeout(250);
-    assert.equal(await page.evaluate(() => __q3.cockpitReadouts().route.step), 1);
+    assert.equal(await page.evaluate(() => __q3.cockpitReadouts().route.step), 3);
     assert.equal(await page.evaluate(() => __q3.cockpitReadouts().hubBoost), true);
     await page.screenshot({ path: path.join(out, 'cockpit-route.png') });
     let mx = 800,
@@ -152,13 +163,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await page.keyboard.up('ShiftLeft');
     await page.keyboard.down('KeyX');
     await page.waitForFunction(() => __q3.G.sector === 'haven', null, { timeout: 3000 });
-    assert.deepEqual([...visited].sort(), [1, 2, 3]);
+    assert.deepEqual([...visited].sort(), [3]);
     assert.equal(await page.evaluate(() => __q3.havenGuidance()), null);
     assert.equal(await page.evaluate(() => __q3.cockpitReadouts().hubBoost), false);
     assert.ok(samples.filter(s => s.sector === 'hub').every(s => s.be === 1));
     assert.equal(await page.evaluate(() => __q3.P.hp), 700);
     checks.push(
-      'All three route legs flown with real controls; no damage; Hub boost never depleted; guide and unlimited indicator clear in Haven',
+      'Current fresh-spawn gate approach flown with real controls; no damage; Hub boost never depleted; guide and unlimited indicator clear in Haven',
     );
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(out, 'haven-arrival.png') });

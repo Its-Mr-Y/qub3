@@ -43,8 +43,8 @@ const server = spawn(process.execPath, ['server.js'], {
   env: {
     ...process.env,
     HOST: '127.0.0.1',
-    PORT: '8122',
-    ADMIN_PORT: '8123',
+    PORT: '8116',
+    ADMIN_PORT: '8117',
     QUB3_DATA: db,
     QUB3_LEDGER: path.join(out, 'landing-gear-ledger.jsonl'),
     QUB3_ACCOUNTS: 'off',
@@ -65,6 +65,8 @@ async function pilot(token) {
   page.on('pageerror', e => errors.push(e.stack));
   await page.addInitScript(
     ({ token: t, graphics }) => {
+      // Exercise unlocked controls only; never capture the host pointer.
+      Element.prototype.requestPointerLock = () => Promise.reject(new Error('Pointer lock disabled in fixture'));
       localStorage.setItem('qub3_tok', JSON.stringify(t));
       localStorage.setItem(
         'qub3_me',
@@ -105,7 +107,7 @@ async function pilot(token) {
     }
     await route.fulfill({ response, body: html });
   });
-  await page.goto('http://127.0.0.1:8122/play');
+  await page.goto('http://127.0.0.1:8116/play');
   try {
     await page.waitForFunction(() => window.__q3?.G.state === 'match', null, { timeout: 60000 });
   } catch (e) {

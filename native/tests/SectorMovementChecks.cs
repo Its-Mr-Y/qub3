@@ -31,9 +31,11 @@ internal static class SectorMovementChecks
     {
         try
         {
-            if (args.Length != 1) throw new Exception("Supply repository root path");
+            if (args.Length != 1 && !(args.Length == 2 && args[1] == "--current")) throw new Exception("Supply repository root path");
             string root = args[0];
-            var fixture = JObject.Parse(File.ReadAllText(Path.Combine(root, "native/fixtures/sector-movement.json")));
+            string suffix = args.Length == 2 ? "-v325" : "";
+            var fixture = JObject.Parse(File.ReadAllText(Path.Combine(root, "native/fixtures/sector-movement" + suffix + ".json")));
+            if (suffix != "") CurrentFixtureReceipt.Verify(fixture, Path.Combine(root,"native/fixtures/sector-movement-v325.json"));
             Require(Sha(File.ReadAllBytes(Path.Combine(root, "shared.js"))) == (string)fixture["sharedSha256"], "shared source hash drift");
             string browser = File.ReadAllText(Path.Combine(root, "public/_partB.js"));
             int begin = browser.IndexOf("function applyCmd(s, c, replay) {", StringComparison.Ordinal);
@@ -52,7 +54,7 @@ internal static class SectorMovementChecks
             ((JObject)missing["nativeFlight"])["hub"] = true;
             new FlightState().Authoritative(missing); // 1.2 Hub stays backward compatible.
             int count = 0, steps = 0;
-            var sphereFixture = JObject.Parse(File.ReadAllText(Path.Combine(root, "native/fixtures/sector-sphere.json")));
+            var sphereFixture = JObject.Parse(File.ReadAllText(Path.Combine(root, "native/fixtures/sector-sphere" + suffix + ".json")));
             Require((string)sphereFixture["sharedSha256"] == (string)fixture["sharedSha256"]
                 && (string)sphereFixture["browserApplySha256"] == (string)fixture["browserApplySha256"], "arena source drift");
             // This separately labeled sphere fixture is a pure Body.Collide regression,
@@ -103,10 +105,13 @@ internal static class SectorMovementChecks
                     var commands = (JArray)test["commands"];
                     var expected = (JArray)test["expected"];
                     Require(expected.Count == commands.Count, label + " fixture frame count");
+                    int corrections = 0;
                     for (int i = 0; i < commands.Count; i++)
                     {
                         Flight.Advance(state, Command.From((JArray)commands[i]));
+                        var uncollided = state.Copy();
                         world.Collide(state);
+                        if ((uncollided.Position-state.Position).Length>1e-8 || (uncollided.Velocity-state.Velocity).Length>1e-8) corrections++;
                         var e = expected[i];
                         string frame = label + " step " + (i + 1);
                         if (i == 0 && (label.Contains("cell-normal") || label.Contains("source-sphere-normal")))
@@ -129,6 +134,7 @@ internal static class SectorMovementChecks
                         Require(state.EngineOff == (bool)e["eo"] && state.GearDown == (bool)e["gd"] && state.Parked == ((int)e["park"] > 0), frame + " gear/engine/park");
                         steps++;
                     }
+                    if (suffix != "" && mode != "arena-sphere") Require(corrections == (int)test["collisionCorrections"], label + " executed collision coverage");
                     if (test["mined"] is JArray restore)
                         foreach (JArray row in restore)
                         {

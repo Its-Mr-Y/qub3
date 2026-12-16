@@ -57,6 +57,20 @@ if (process.argv.includes('--write')) {
   fs.writeFileSync(file, JSON.stringify(pins, null, 2) + '\n');
   console.log('WROTE explicit pins');
 } else {
+  if (process.argv.includes('--diagnose')) {
+    const frozen = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const changed = [...new Set([...Object.keys(frozen), ...Object.keys(pins)])].filter(
+      name => frozen[name] !== pins[name],
+    );
+    console.log(
+      JSON.stringify({ guard: 'unchanged historical combat pins; no current-source waiver', changed }, null, 2),
+    );
+    assert.equal(
+      changed.length,
+      0,
+      'historical combat source guard remains blocked: ' + changed.length + ' changed inputs',
+    );
+  }
   assert.deepStrictEqual(
     pins,
     JSON.parse(fs.readFileSync(file, 'utf8')),

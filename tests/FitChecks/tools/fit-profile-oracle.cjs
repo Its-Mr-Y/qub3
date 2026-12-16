@@ -2,7 +2,8 @@
 const fs = require('fs'),
   path = require('path'),
   vm = require('vm'),
-  assert = require('assert/strict');
+  assert = require('assert/strict'),
+  crypto = require('node:crypto');
 const C = process.env.C || path.resolve(__dirname, '../../..');
 const src = fs.readFileSync(path.join(C, 'server.js'), 'utf8');
 const S = require(path.join(C, 'shared.js'))(require(path.join(C, 'node_modules/three')));
@@ -20,22 +21,14 @@ const labels = Object.fromEntries(
 );
 assert.deepEqual(labels, actual, 'installed CRAFT labels must match genuine shared CRAFT');
 assert.deepEqual(S.FIT_SLOTS, catalog.FIT_SLOTS);
-const fixed = fs.readFileSync(path.join(C, 'native/Unity/Assets/QUB3/Core/VerifiedFitCatalog.cs'), 'utf8');
-assert(fixed.includes(catalog.hash) && Object.keys(labels).length === 50);
-for (const [k, [name, slot]] of Object.entries(labels))
-  assert(
-    fixed
-      .replace(/\s+/g, '')
-      .includes(
-        (
-          JSON.stringify(k) +
-          ',newFittedPresentation.CraftLabel(' +
-          JSON.stringify(name) +
-          ',' +
-          JSON.stringify(slot)
-        ).replace(/\s+/g, ''),
-      ),
-  );
+assert.equal(
+  catalog.hash,
+  crypto
+    .createHash('sha256')
+    .update(fs.readFileSync(path.join(C, 'shared.js')))
+    .digest('hex'),
+  'exported catalog identifies the current source, without becoming a service admission gate',
+);
 const normalized = fit => {
   const p = { fit, vault: {} };
   // Run the exact server migrate fit normalization statement, not a rewritten expectation.
@@ -72,22 +65,51 @@ assert.deepEqual(JSON.parse(JSON.stringify(profile.fit)), JSON.parse(JSON.string
 assert.equal(S.fitLo(profile.lo, fitted).wep, S.CRAFT[fitted.gun1].wep);
 // Genuine server pubProf shape, with its original default slot values.
 const defaults = pubProf({ ...profile, fit: defaultFit });
-const output = {
-  hash: catalog.hash,
-  slots: S.FIT_SLOTS,
-  profile,
-  defaults,
-  names: labels,
-  effective: S.fitLo(profile.lo, fitted),
-};
-const fixture = path.join(C, 'native/fixtures/fit-profile.json');
-if (process.argv.includes('--write')) fs.writeFileSync(fixture, JSON.stringify(output, null, 2) + '\n');
-else
-  assert.deepEqual(
-    JSON.parse(fs.readFileSync(fixture, 'utf8')),
-    JSON.parse(JSON.stringify(output)),
-    'Immutable fitted-profile source oracle changed; review, do not auto-refresh',
-  );
-console.log(
-  'PASS original shared CRAFT/FIT_SLOTS, server migrate fit normalization and pubProf execution, five slots, mounted gun distinction',
+// The historical synthetic profile remains an input, not a pin of the entire
+// modern pubProf/catalog. Replay its consumed fit contract without rewriting it.
+const fixture = JSON.parse(fs.readFileSync(path.join(C, 'native/fixtures/fit-profile.json'), 'utf8'));
+assert.deepEqual(fixture.slots, S.FIT_SLOTS);
+assert.deepEqual(JSON.parse(JSON.stringify(normalized(fixture.profile.fit))), fixture.profile.fit);
+assert.deepEqual(JSON.parse(JSON.stringify(pubProf(fixture.profile).fit)), fixture.profile.fit);
+assert.deepEqual(JSON.parse(JSON.stringify(pubProf(fixture.defaults).fit)), JSON.parse(JSON.stringify(defaultFit)));
+assert.deepEqual(S.fitLo(fixture.profile.lo, fixture.profile.fit), fixture.effective);
+for (const [id, label] of Object.entries(fixture.names))
+  assert.deepEqual(labels[id], label, 'historical fitted item retains its current label and slot: ' + id);
+// Preserve the full historical profile assertions, with only source-justified
+// extensions: pubProf now explicitly publishes toolRarities (default {}), and
+// CRAFT has additive recipes. No historical fixture/hash is rewritten.
+const expected = JSON.parse(JSON.stringify(fixture));
+expected.hash = catalog.hash;
+expected.names = labels;
+expected.profile.toolRarities = {};
+expected.defaults.toolRarities = {};
+assert.deepEqual(
+  JSON.parse(
+    JSON.stringify({
+      hash: catalog.hash,
+      slots: S.FIT_SLOTS,
+      profile,
+      defaults,
+      names: labels,
+      effective: S.fitLo(profile.lo, fitted),
+    }),
+  ),
+  expected,
+  'complete pubProf oracle, with reviewed additive toolRarities/catalog fields',
 );
+console.log(
+  'PASS live shared/exported catalog, server migrate/pubProf fit execution, historical fit input and mounted-gun distinction',
+);
+
+// Hash changes to unrelated shared data cannot revoke service/fit labels. Verify
+// the actual compiled label table against every current CRAFT name/slot instead.
+const fixed = fs.readFileSync(path.join(C, 'native/Unity/Assets/QUB3/Core/VerifiedFitCatalog.cs'), 'utf8');
+const compiled = Object.fromEntries(
+  [
+    ...fixed.matchAll(
+      /\{\s*"([^"\n]+)"\s*,\s*new FittedPresentation\.CraftLabel\(\s*"([^"\n]+)"\s*,\s*"([^"\n]+)"\s*\)\s*\}/g,
+    ),
+  ].map(([, id, name, slot]) => [id, [name, slot]]),
+);
+assert.deepEqual(compiled, labels, 'compiled fitted labels must cover the current source-derived catalog exactly');
+console.log('PASS ' + Object.keys(labels).length + ' current compiled CRAFT labels and slots');

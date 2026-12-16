@@ -76,7 +76,12 @@ test('a cookie that will not URI-decode is ignored, on every cookie-reading rout
     const me = await fetch(BASE + '/api/account/me', { headers: { cookie } });
     assert.equal(me.status, 200, cookie);
     assert.deepEqual(await me.json(), { account: null, tester: null });
-    assert.equal((await fetch(BASE + '/play/', { headers: { cookie }, redirect: 'manual' })).status, 302, cookie); // signed out: sent to /login
+    const play = await fetch(BASE + '/play/', { headers: { cookie }, redirect: 'manual' });
+    assert.equal(play.status, 200, cookie); // retired browser route: public native download page
+    const html = await play.text();
+    assert.ok(html.includes('href="/download/QUB3-Launcher.exe"'));
+    assert.ok(html.includes('href="/download/QUB3-Launcher-macOS.zip"'));
+    assert.ok(!html.includes("const BUILD='"), 'malformed cookies never expose browser gameplay');
     await alive();
   }
 });

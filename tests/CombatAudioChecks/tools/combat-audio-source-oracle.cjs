@@ -4,7 +4,9 @@ const vm = require('node:vm');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const sourcePath = path.join(process.env.QUB3_SOURCE || path.resolve(__dirname, '../../..'), 'public/_partB.js');
-const src = fs.readFileSync(sourcePath, 'utf8');
+const { current, admit } = require('../../../native/tools/source-admission.cjs');
+const historicalSource = 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31';
+const src = admit(path.dirname(path.dirname(sourcePath)), 'public/_partB.js', historicalSource).toString();
 const start = src.indexOf('const SFX = {'),
   end = src.indexOf('const nearbyEngines =', start);
 if (start < 0 || end < 0) throw Error('original synthesis section missing');
@@ -75,7 +77,15 @@ if (process.argv.includes('--write')) {
   console.log('Wrote source oracle fixture');
 } else {
   const expected = JSON.parse(fs.readFileSync(file));
-  if (JSON.stringify(expected) !== JSON.stringify(result))
+  // The frozen receipt still identifies historical bytes, not the admitted current file.
+  if (expected.sourceSha256 !== historicalSource) throw Error('historical audio receipt changed');
+  if (current) {
+    const { sourceSha256, ...frozenOutputs } = expected;
+    const { sourceSha256: currentSha256, ...currentOutputs } = result;
+    if (JSON.stringify(frozenOutputs) !== JSON.stringify(currentOutputs))
+      throw Error('current audio differs from frozen outputs');
+  } else if (JSON.stringify(expected) !== JSON.stringify(result)) {
     throw Error('source oracle drift; inspect source and regenerate deliberately');
+  }
   console.log('Source-executed sound calls, debounce, 12 dry sine-rate oracles verified');
 }

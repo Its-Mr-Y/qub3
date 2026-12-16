@@ -171,6 +171,13 @@ function negotiate(request, enabled) {
     },
   };
 }
+// Retained v32.4 menus accept an absent buff, but index JSON null as an object.
+// Adapt only native wire snapshots: active ration data and browser frames stay exact.
+function bioPublication(protocol, frame) {
+  if (!protocol || frame.t !== 'bio_state' || frame.buff !== null) return frame;
+  const { buff, ...snapshot } = frame;
+  return snapshot;
+}
 function racePublication(protocol, match, ship, frame) {
   if (
     !protocol ||
@@ -406,6 +413,7 @@ module.exports = {
   salvageAction,
   salvageReceipt,
   racePublication,
+  bioPublication,
   fishingFlags,
   miningFlags,
   fishingAction,

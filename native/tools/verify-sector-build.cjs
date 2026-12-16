@@ -41,6 +41,7 @@ const HELP = `Usage: node native/tools/verify-sector-build.cjs
   [--runtime-rsp FILE]  Explicit real Linux player Assembly-CSharp.rsp
   [--editor-rsp FILE]   Explicit real Editor-context Assembly-CSharp.rsp
   [--editor-tools-rsp FILE] Real Assembly-CSharp-Editor.rsp
+  [--editor-module-reference FILE] Explicit ImageConversion/ScreenCapture Editor module, repeatable
   [--require-source FILE] Additional repo-relative required source, repeatable
 
 All available Assets/**/*.cs compile, including new/untracked helpers. Missing
@@ -82,7 +83,7 @@ function walk(dir) {
     });
 }
 function parseArgs(args) {
-  const options = { repo: path.resolve(__dirname, '../..'), requireSource: [] };
+  const options = { repo: path.resolve(__dirname, '../..'), requireSource: [], editorModuleReference: [] };
   const names = {
     '--output': 'output',
     '--repo': 'repo',
@@ -100,14 +101,188 @@ function parseArgs(args) {
       options.help = true;
       continue;
     }
-    if (key !== '--require-source' && !names[key]) fail(`Unknown option: ${key}`);
+    if (!['--require-source', '--editor-module-reference'].includes(key) && !names[key]) fail(`Unknown option: ${key}`);
     const value = args[++i];
     if (!value || value.startsWith('--')) fail(`Missing value for ${key}`);
     if (key === '--require-source') options.requireSource.push(value);
+    else if (key === '--editor-module-reference') options.editorModuleReference.push(value);
     else if (Object.hasOwn(options, names[key]) && key !== '--repo') fail(`Repeated option: ${key}`);
     else options[names[key]] = value;
   }
   return options;
+}
+// Read PE/CLI structure only; never load or execute a plugin. A corrupt managed
+// directory must not be mistaken for an unmanaged plugin and silently omitted.
+function classifyPe(data, label = 'PE input') {
+  const bad = message => fail(`${label}: malformed/unsupported PE: ${message}`);
+  const need = (offset, size) => {
+    if (
+      !Number.isSafeInteger(offset) ||
+      !Number.isSafeInteger(size) ||
+      offset < 0 ||
+      size < 0 ||
+      offset + size > data.length
+    )
+      bad('truncated structure');
+  };
+  need(0, 64);
+  if (data.toString('ascii', 0, 2) !== 'MZ') bad('DOS signature');
+  const pe = data.readUInt32LE(60);
+  if (pe < 64) bad('PE offset');
+  need(pe, 24);
+  if (data.readUInt32LE(pe) !== 0x4550) bad('PE signature');
+  const machine = data.readUInt16LE(pe + 4),
+    sections = data.readUInt16LE(pe + 6);
+  const optionalSize = data.readUInt16LE(pe + 20),
+    characteristics = data.readUInt16LE(pe + 22);
+  const optional = pe + 24;
+  need(optional, optionalSize);
+  if (!sections || sections > 96 || optionalSize < 2) bad('COFF header');
+  const magic = data.readUInt16LE(optional);
+  const directoryOffset = magic === 0x20b ? 112 : magic === 0x10b ? 96 : 0;
+  if (
+    !directoryOffset ||
+    optionalSize < directoryOffset ||
+    ![0x14c, 0x8664, 0xaa64].includes(machine) ||
+    (machine === 0x14c ? magic !== 0x10b : magic !== 0x20b)
+  )
+    bad('machine/optional header');
+  const count = data.readUInt32LE(optional + directoryOffset - 4);
+  if (count < 15 || count > 16 || optionalSize < directoryOffset + count * 8) bad('data directories');
+  const headers = data.readUInt32LE(optional + 60),
+    sectionTable = optional + optionalSize;
+  need(sectionTable, sections * 40);
+  if (headers < sectionTable + sections * 40 || headers > data.length) bad('header extent');
+  const ranges = [];
+  for (let i = 0; i < sections; i++) {
+    const at = sectionTable + i * 40,
+      rva = data.readUInt32LE(at + 12);
+    const size = data.readUInt32LE(at + 16),
+      raw = data.readUInt32LE(at + 20);
+    if (size) {
+      need(raw, size);
+      if (raw < headers) bad('section overlaps headers');
+    }
+    ranges.push({ rva, size, raw });
+  }
+  const locate = (rva, size) => {
+    if (!rva || !size || rva + size > 0x100000000) bad('empty/overflowing RVA');
+    const matches = ranges.filter(r => rva >= r.rva && rva + size <= r.rva + r.size);
+    if (matches.length !== 1) bad('unmapped/ambiguous RVA');
+    return matches[0].raw + rva - matches[0].rva;
+  };
+  const cli = optional + directoryOffset + 14 * 8;
+  const cliRva = data.readUInt32LE(cli),
+    cliSize = data.readUInt32LE(cli + 4);
+  const result = { machine, format: magic === 0x20b ? 'PE32+' : 'PE32', characteristics, cliRva, cliSize };
+  if (!cliRva && !cliSize) return { ...result, kind: 'native' };
+  if (!cliRva || cliSize < 72) bad('CLI directory');
+  const cor = locate(cliRva, cliSize);
+  if (data.readUInt32LE(cor) < 72 || data.readUInt32LE(cor) > cliSize) bad('CLI header size');
+  const metadataRva = data.readUInt32LE(cor + 8),
+    metadataSize = data.readUInt32LE(cor + 12);
+  if (metadataSize < 20) bad('CLI metadata size');
+  const root = locate(metadataRva, metadataSize),
+    end = root + metadataSize;
+  if (data.readUInt32LE(root) !== 0x424a5342) bad('CLI metadata signature');
+  const versionSize = data.readUInt32LE(root + 12);
+  let cursor = root + 16 + versionSize;
+  if (!versionSize || versionSize % 4 || cursor + 4 > end || data[cursor - 1] !== 0) bad('CLI metadata version');
+  const streams = data.readUInt16LE(cursor + 2);
+  cursor += 4;
+  const names = new Set();
+  for (let i = 0; i < streams; i++) {
+    if (cursor + 8 > end) bad('CLI stream header');
+    const offset = data.readUInt32LE(cursor),
+      size = data.readUInt32LE(cursor + 4);
+    const start = cursor + 8;
+    const zero = data.indexOf(0, start);
+    if (zero < start || zero >= Math.min(start + 32, end)) bad('CLI stream name');
+    const name = data.toString('ascii', start, zero);
+    if (!name || names.has(name) || offset + size > metadataSize) bad('CLI stream extent/name');
+    names.add(name);
+    cursor = start + Math.ceil((zero - start + 1) / 4) * 4;
+  }
+  if (!streams || (!names.has('#~') && !names.has('#-'))) bad('CLI metadata tables absent');
+  return { ...result, kind: 'managed', metadataRva, metadataSize };
+}
+function requireManaged(file) {
+  const classification = classifyPe(fs.readFileSync(file), file);
+  if (classification.kind !== 'managed') fail(`Native binary cannot be a managed compiler reference/analyzer: ${file}`);
+  return classification;
+}
+function nativePlugin(file) {
+  const classification = classifyPe(fs.readFileSync(file), file);
+  if (classification.kind !== 'native') fail(`Managed asset plugin requires explicit Unity assembly handling: ${file}`);
+  if (!(classification.characteristics & 0x2000)) fail(`Native plugin is not a DLL: ${file}`);
+  const meta = `${file}.meta`,
+    text = fs.readFileSync(meta, 'utf8');
+  if (!/^PluginImporter:\s*$/m.test(text) || !/^  platformData:\s*$/m.test(text) || /^MonoImporter:/m.test(text))
+    fail(`Native plugin needs explicit PluginImporter metadata: ${meta}`);
+  return { path: file, ...classification, metadata: meta, metadataSha256: sha(text) };
+}
+function sourceLayout(entries, repo) {
+  const plugins = entries.filter(e => e.path.endsWith('.dll')).map(e => nativePlugin(path.join(repo, e.path)));
+  const unsupported = entries.filter(e => /\.(asmdef|asmref|rsp)$/.test(e.path));
+  if (unsupported.length)
+    fail(
+      `Source layout requires explicit Unity assembly/plugin handling (not guessed): ${unsupported.map(e => e.path).join(', ')}`,
+    );
+  return plugins;
+}
+function additionalEditorModules(requested, unityData, editor, tools) {
+  if (
+    requested.length &&
+    (path.dirname(editor.path) !== path.dirname(tools.path) ||
+      path.basename(editor.path) !== 'Assembly-CSharp.rsp' ||
+      path.basename(tools.path) !== 'Assembly-CSharp-Editor.rsp')
+  )
+    fail(
+      'Additional Editor modules require matched imported Editor/Editor-tools responses from the same artifact directory',
+    );
+  const allowed = new Set(['UnityEngine.ImageConversionModule.dll', 'UnityEngine.ScreenCaptureModule.dll']);
+  const seen = new Set();
+  return requested.map(file => {
+    const p = real(file),
+      name = path.basename(p);
+    if (!allowed.has(name) || p !== path.join(unityData, 'Managed/UnityEngine', name))
+      fail(`Additional reference must be an explicitly supported installed Editor module: ${p}`);
+    if (seen.has(p) || editor.references.includes(p)) fail(`Repeated/already present Editor module: ${p}`);
+    if (!tools.references.includes(p)) fail(`Editor module absent from matched real Editor-tools response: ${p}`);
+    requireManaged(p);
+    seen.add(p);
+    return {
+      path: p,
+      sha256: sha(fs.readFileSync(p)),
+      fromResponse: tools.path,
+      responseSha256: sha(fs.readFileSync(tools.path)),
+      addedTo: 'editor-context-runtime',
+    };
+  });
+}
+function validateProfiles(unityData, player, editor, tools) {
+  for (const rsp of [player, editor, tools])
+    if (!rsp.defines.includes('UNITY_6000_0_62')) fail(`Compiler response is not pinned Unity ${PIN}: ${rsp.path}`);
+  for (const rsp of [player, editor]) {
+    if (
+      !rsp.references.includes(path.join(unityData, 'NetStandard/ref/2.1.0/netstandard.dll')) ||
+      !rsp.defines.includes('NET_STANDARD_2_1')
+    )
+      fail(`Not the actual Unity .NET Standard 2.1 profile: ${rsp.path}`);
+  }
+  if (player.references.some(p => /UnityEditor|unity-4\.8-api/.test(p)))
+    fail('Runtime response includes Editor/.NET4.8 references; refusing false runtime-profile evidence.');
+  if (
+    !player.references.some(
+      p => p.includes('PlaybackEngines/LinuxStandaloneSupport/') && p.endsWith('UnityEngine.CoreModule.dll'),
+    )
+  )
+    fail('Runtime response must use installed Linux player managed modules.');
+  if (
+    !tools.defines.includes('NET_UNITY_4_8') ||
+    !tools.references.includes(path.join(unityData, 'UnityReferenceAssemblies/unity-4.8-api/mscorlib.dll'))
+  )
+    fail('Editor-tools response must use the installed Unity .NET 4.8 reference profile.');
 }
 function inventory(repo) {
   const project = path.join(repo, 'native/Unity');
@@ -185,7 +360,11 @@ function selectRsp(files, library, explicit, kind) {
           p => path.basename(p) === (kind === 'editor-tools' ? 'Assembly-CSharp-Editor.rsp' : 'Assembly-CSharp.rsp'),
         )
   )
-    .map(p => readRsp(p, library))
+    .map(p => {
+      if (!inside(path.join(library, 'Bee/artifacts'), p))
+        fail(`Response must come from the imported Library/Bee/artifacts: ${p}`);
+      return readRsp(p, library);
+    })
     .filter(r => {
       const editor = r.defines.includes('UNITY_EDITOR');
       return kind === 'player' ? !editor && r.defines.includes('UNITY_STANDALONE_LINUX') : editor;
@@ -363,11 +542,7 @@ function main(args) {
     report.sourceFingerprintBefore = fingerprint(before);
     report.combinedSourceFingerprintBefore = fingerprint({ checkout: before, overlay: overlayBefore });
     save(options.output, 'sources.before.json', before);
-    const unsupported = before.filter(e => /\.(asmdef|asmref|rsp|dll)$/.test(e.path));
-    if (unsupported.length)
-      fail(
-        `Source layout requires explicit Unity assembly/plugin handling (not guessed): ${unsupported.map(e => e.path).join(', ')}`,
-      );
+    report.nativePlugins = sourceLayout(before, options.repo);
     const sources = before.filter(e => e.path.endsWith('.cs')).map(e => e.path);
     if (!sources.length) fail('No actual Unity C# sources found.');
     const required = [...new Set([...SECTOR_SOURCES, ...options.requireSource])];
@@ -396,21 +571,9 @@ function main(args) {
     const player = selectRsp(allRsp, options.library, options.runtimeRsp, 'player');
     const editor = selectRsp(allRsp, options.library, options.editorRsp, 'editor');
     const tools = selectRsp(allRsp, options.library, options.editorToolsRsp, 'editor-tools');
-    for (const rsp of [player, editor]) {
-      if (
-        !rsp.references.includes(path.join(unityData, 'NetStandard/ref/2.1.0/netstandard.dll')) ||
-        !rsp.defines.includes('NET_STANDARD_2_1')
-      )
-        fail(`Not the actual Unity .NET Standard 2.1 profile: ${rsp.path}`);
-    }
-    if (player.references.some(p => /UnityEditor|unity-4\.8-api/.test(p)))
-      fail('Runtime response includes Editor/.NET4.8 references; refusing false runtime-profile evidence.');
-    if (
-      !player.references.some(
-        p => p.includes('PlaybackEngines/LinuxStandaloneSupport/') && p.endsWith('UnityEngine.CoreModule.dll'),
-      )
-    )
-      fail('Runtime response must use installed Linux player managed modules.');
+    validateProfiles(unityData, player, editor, tools);
+    report.additionalEditorModules = additionalEditorModules(options.editorModuleReference, unityData, editor, tools);
+    editor.references = [...editor.references, ...report.additionalEditorModules.map(e => e.path)].sort();
     const inputFiles = new Set([
       options.unityEditor,
       options.compiler,
@@ -435,6 +598,7 @@ function main(args) {
       for (const p of [...rsp.references, ...rsp.analyzers]) {
         if (!inside(unityData, p) && !inside(options.library, p))
           fail(`Unexpected reference outside pinned Unity/Library: ${p}`);
+        requireManaged(p);
         // Never compile against a previous game's Assembly-CSharp; replace below.
         if (!/^Assembly-CSharp(?:-Editor)?(?:\.ref)?\.dll$/.test(path.basename(p))) inputFiles.add(p);
       }
@@ -593,4 +757,10 @@ module.exports = {
   overlayInventory,
   canonicalDestination,
   SECTOR_SOURCES,
+  classifyPe,
+  requireManaged,
+  sourceLayout,
+  nativePlugin,
+  additionalEditorModules,
+  validateProfiles,
 };

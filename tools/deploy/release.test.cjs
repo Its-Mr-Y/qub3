@@ -179,6 +179,11 @@ test('shipping requires exact archive members, matching manifests and a successf
   };
   write(archive + '.ci.json', receipt);
   assert.equal(validateArchive(archive, true).ciCommit, m.ciCommit);
+  for (const field of ['commit', 'ciCommit', 'verificationHash', 'archiveSha256', 'conclusion', 'smokePassed']) {
+    const wrong = typeof receipt[field] === 'boolean' ? false : '0'.repeat(String(receipt[field]).length);
+    write(archive + '.ci.json', { ...receipt, [field]: wrong });
+    assert.throws(() => validateArchive(archive, true), /receipt/, 'substituted ' + field);
+  }
   for (const field of ['ciCommit', 'verificationHash']) {
     write(archive + '.ci.json', { ...receipt, [field]: undefined });
     assert.throws(() => validateArchive(archive, true), /receipt/);

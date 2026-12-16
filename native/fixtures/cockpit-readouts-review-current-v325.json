@@ -1,0 +1,1713 @@
+{
+  "format": "QUB3-cockpit-review-current-v325",
+  "historicalFixtureSha256": "d6cbb339019d3edbdbe6601c6ec3ad39248e978d6a03db56b986e82e6193ff08",
+  "sourceHashes": {
+    "public/_partB.js": "5e3a8016efef0ffc92f69a08c73450951aed0c07f0aadf42f8b3b2337d965d2c",
+    "public/_cockpit.js": "86ad2d7574895371d79aba7656c9045b4bf4cc7dcc9bf9c447c5e2b62ee63aec",
+    "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18"
+  },
+  "catalogDiff": [
+    {
+      "path": "/VAULT_KEYS",
+      "before": [
+        "ferrite",
+        "lumen",
+        "pyrene",
+        "qubite",
+        "scrap",
+        "circuitry",
+        "core",
+        "prism",
+        "hcore",
+        "plate",
+        "lens",
+        "charge",
+        "mlaser2",
+        "cargo1",
+        "armor1",
+        "wtune1",
+        "sboost1",
+        "mlaser3",
+        "mlaser4",
+        "mlaser5",
+        "mlaser6",
+        "cargo2",
+        "cargo3",
+        "cargo4",
+        "cargo5",
+        "armor2",
+        "armor3",
+        "armor4",
+        "armor5",
+        "wtune2",
+        "wtune3",
+        "wtune4",
+        "wtune5",
+        "sboost2",
+        "sboost3",
+        "sboost4",
+        "sboost5",
+        "plaser1",
+        "plaser2",
+        "plaser3",
+        "plaser4",
+        "plaser5",
+        "acan1",
+        "acan2",
+        "acan3",
+        "acan4",
+        "acan5",
+        "rpod1",
+        "rpod2",
+        "rpod3",
+        "rpod4",
+        "rpod5",
+        "mdrv1",
+        "mdrv2",
+        "mdrv3",
+        "mdrv4",
+        "mdrv5",
+        "rig1",
+        "rig2",
+        "rig3",
+        "rig4",
+        "rig5",
+        "lattice",
+        "prismBait",
+        "softBait",
+        "peachBait",
+        "flashBait",
+        "pearlCase3",
+        "haven_crumbpod",
+        "haven_pillowfin",
+        "haven_buttonwhorl",
+        "haven_peachskip",
+        "haven_lintbell",
+        "haven_teacrest",
+        "haven_mittenray",
+        "haven_nubbock",
+        "haven_lanternloaf",
+        "haven_apronwing",
+        "haven_velvetknuckle",
+        "haven_porchback",
+        "drift_rivetgill",
+        "drift_crookmantle",
+        "drift_sootspindle",
+        "drift_latchling",
+        "drift_tarnishsail",
+        "drift_shimgrazer",
+        "drift_gasketcoil",
+        "drift_offsetdrum",
+        "drift_chimneyfrond",
+        "drift_mottlefork",
+        "drift_pleatstalker",
+        "drift_keelwander",
+        "rim_hushkite",
+        "rim_rednotch",
+        "rim_veilcomb",
+        "rim_siltprism",
+        "rim_palesocket",
+        "rim_foldmorrow",
+        "rim_needlechoir",
+        "rim_umberscreen",
+        "rim_hollowbead",
+        "rim_stillcairn",
+        "rim_vesperglass",
+        "rim_farwake",
+        "mineralCase",
+        "pearlCase",
+        "salvageCase",
+        "mineralCase1",
+        "mineralCase2",
+        "mineralCase3",
+        "mineralCase4",
+        "mineralCase5",
+        "pearlCase1",
+        "pearlCase2",
+        "pearlCase4",
+        "pearlCase5",
+        "salvageCase1",
+        "salvageCase2",
+        "salvageCase3",
+        "salvageCase4",
+        "salvageCase5",
+        "squadStencil",
+        "saltFog",
+        "claySlip",
+        "spruceDust",
+        "fadedIris",
+        "tinBlue",
+        "pennyRed",
+        "brassShaving",
+        "seaGlass",
+        "saffronDust",
+        "orchardPlum",
+        "dryLichen",
+        "stormSlate",
+        "riverNickel",
+        "malachiteWire",
+        "roseCopper",
+        "weldBlue",
+        "kilnVermilion",
+        "tidalInk",
+        "violetAsh",
+        "celadonShell",
+        "blueTitanium",
+        "sulfurGold",
+        "abaloneRose",
+        "oxidizedTurquoise",
+        "basaltNight",
+        "anemonePink",
+        "signalOchre",
+        "glacierMilk",
+        "amethystFoil",
+        "petrolSteel",
+        "coralSilver",
+        "moltenTopaz",
+        "eclipseCarbon",
+        "ultramarinePorcelain",
+        "redTide",
+        "lunarKaolin",
+        "coronaGold",
+        "deepwaterChrome",
+        "heliotropeChrome",
+        "palladiumIce",
+        "mineralPigment",
+        "pearlPigment",
+        "hunterGlow",
+        "wreckLead"
+      ],
+      "after": [
+        "ferrite",
+        "lumen",
+        "pyrene",
+        "qubite",
+        "aetherium",
+        "solarium",
+        "voidstone",
+        "scrap",
+        "circuitry",
+        "core",
+        "fluxCore",
+        "plasmaCell",
+        "voidHeart",
+        "prism",
+        "hcore",
+        "plate",
+        "lens",
+        "charge",
+        "aetherIngot",
+        "solarBar",
+        "voidPrism",
+        "mlaser2",
+        "cargo1",
+        "armor1",
+        "wtune1",
+        "sboost1",
+        "mlaser3",
+        "mlaser4",
+        "mlaser5",
+        "mlaser6",
+        "cargo2",
+        "cargo3",
+        "cargo4",
+        "cargo5",
+        "armor2",
+        "armor3",
+        "armor4",
+        "armor5",
+        "wtune2",
+        "wtune3",
+        "wtune4",
+        "wtune5",
+        "sboost2",
+        "sboost3",
+        "sboost4",
+        "sboost5",
+        "plaser1",
+        "plaser2",
+        "plaser3",
+        "plaser4",
+        "plaser5",
+        "acan1",
+        "acan2",
+        "acan3",
+        "acan4",
+        "acan5",
+        "rpod1",
+        "rpod2",
+        "rpod3",
+        "rpod4",
+        "rpod5",
+        "mdrv1",
+        "mdrv2",
+        "mdrv3",
+        "mdrv4",
+        "mdrv5",
+        "sflak1",
+        "sflak2",
+        "sflak3",
+        "sflak4",
+        "sflak5",
+        "pmort1",
+        "pmort2",
+        "pmort3",
+        "pmort4",
+        "pmort5",
+        "aemit1",
+        "aemit2",
+        "aemit3",
+        "aemit4",
+        "aemit5",
+        "rgat1",
+        "rgat2",
+        "rgat3",
+        "rgat4",
+        "rgat5",
+        "mbeam1",
+        "mbeam2",
+        "mbeam3",
+        "mbeam4",
+        "mbeam5",
+        "rig1",
+        "rig2",
+        "rig3",
+        "rig4",
+        "rig5",
+        "scoop1",
+        "scoop2",
+        "scoop3",
+        "scoop4",
+        "scoop5",
+        "lattice",
+        "prismBait",
+        "softBait",
+        "peachBait",
+        "flashBait",
+        "pearlCase3",
+        "haven_crumbpod",
+        "haven_pillowfin",
+        "haven_buttonwhorl",
+        "haven_peachskip",
+        "haven_lintbell",
+        "haven_teacrest",
+        "haven_mittenray",
+        "haven_nubbock",
+        "haven_lanternloaf",
+        "haven_apronwing",
+        "haven_velvetknuckle",
+        "haven_porchback",
+        "drift_rivetgill",
+        "drift_crookmantle",
+        "drift_sootspindle",
+        "drift_latchling",
+        "drift_tarnishsail",
+        "drift_shimgrazer",
+        "drift_gasketcoil",
+        "drift_offsetdrum",
+        "drift_chimneyfrond",
+        "drift_mottlefork",
+        "drift_pleatstalker",
+        "drift_keelwander",
+        "rim_hushkite",
+        "rim_rednotch",
+        "rim_veilcomb",
+        "rim_siltprism",
+        "rim_palesocket",
+        "rim_foldmorrow",
+        "rim_needlechoir",
+        "rim_umberscreen",
+        "rim_hollowbead",
+        "rim_stillcairn",
+        "rim_vesperglass",
+        "rim_farwake",
+        "mineralCase",
+        "pearlCase",
+        "salvageCase",
+        "mineralCase1",
+        "mineralCase2",
+        "mineralCase3",
+        "mineralCase4",
+        "mineralCase5",
+        "pearlCase1",
+        "pearlCase2",
+        "pearlCase4",
+        "pearlCase5",
+        "salvageCase1",
+        "salvageCase2",
+        "salvageCase3",
+        "salvageCase4",
+        "salvageCase5",
+        "squadStencil",
+        "saltFog",
+        "claySlip",
+        "spruceDust",
+        "fadedIris",
+        "tinBlue",
+        "pennyRed",
+        "brassShaving",
+        "seaGlass",
+        "saffronDust",
+        "orchardPlum",
+        "dryLichen",
+        "stormSlate",
+        "riverNickel",
+        "malachiteWire",
+        "roseCopper",
+        "weldBlue",
+        "kilnVermilion",
+        "tidalInk",
+        "violetAsh",
+        "celadonShell",
+        "blueTitanium",
+        "sulfurGold",
+        "abaloneRose",
+        "oxidizedTurquoise",
+        "basaltNight",
+        "anemonePink",
+        "signalOchre",
+        "glacierMilk",
+        "amethystFoil",
+        "petrolSteel",
+        "coralSilver",
+        "moltenTopaz",
+        "eclipseCarbon",
+        "ultramarinePorcelain",
+        "redTide",
+        "lunarKaolin",
+        "coronaGold",
+        "deepwaterChrome",
+        "heliotropeChrome",
+        "palladiumIce",
+        "mineralPigment",
+        "pearlPigment",
+        "hunterGlow",
+        "wreckLead",
+        "seed_glowkelp",
+        "seed_starpepper",
+        "seed_cryomoss",
+        "seed_solbloom",
+        "seed_nebula_orchid",
+        "seed_voidspore",
+        "crop_glowkelp",
+        "crop_starpepper",
+        "crop_cryomoss",
+        "crop_solbloom",
+        "crop_nebula_orchid",
+        "crop_voidspore",
+        "bio_compost",
+        "gas_ion",
+        "gas_velvet",
+        "gas_amber",
+        "gas_slag",
+        "gas_aether",
+        "gas_void",
+        "food_solara_skewer",
+        "food_miners_feast",
+        "food_pepper_seared",
+        "food_cryo_broth",
+        "food_solar_elixir",
+        "food_orchid_tea",
+        "food_void_banquet",
+        "cons_hull_patch",
+        "cons_shield_cell",
+        "cons_thermal_purge",
+        "cons_overdrive_cell"
+      ]
+    },
+    {
+      "path": "/CRAFT/mlaser4/cost/plate",
+      "before": 48,
+      "after": 24
+    },
+    {
+      "path": "/CRAFT/mlaser4/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/mlaser4/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/mlaser5/cost/plate",
+      "before": 84,
+      "after": 36
+    },
+    {
+      "path": "/CRAFT/mlaser5/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/mlaser5/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/mlaser6/cost/plate",
+      "before": 144,
+      "after": 48
+    },
+    {
+      "path": "/CRAFT/mlaser6/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/mlaser6/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/cargo3/cost/plate",
+      "before": 60,
+      "after": 24
+    },
+    {
+      "path": "/CRAFT/cargo3/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/cargo3/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/cargo4/cost/plate",
+      "before": 105,
+      "after": 36
+    },
+    {
+      "path": "/CRAFT/cargo4/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/cargo4/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/cargo5/cost/plate",
+      "before": 180,
+      "after": 48
+    },
+    {
+      "path": "/CRAFT/cargo5/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/cargo5/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/armor3/cost/plate",
+      "before": 80,
+      "after": 24
+    },
+    {
+      "path": "/CRAFT/armor3/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/armor3/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/armor4/cost/plate",
+      "before": 140,
+      "after": 36
+    },
+    {
+      "path": "/CRAFT/armor4/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/armor4/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/armor5/cost/plate",
+      "before": 240,
+      "after": 48
+    },
+    {
+      "path": "/CRAFT/armor5/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/armor5/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/wtune3/cost/plate",
+      "before": 32,
+      "after": 24
+    },
+    {
+      "path": "/CRAFT/wtune3/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/wtune3/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/wtune4/cost/plate",
+      "before": 56,
+      "after": 36
+    },
+    {
+      "path": "/CRAFT/wtune4/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/wtune4/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/wtune5/cost/plate",
+      "before": 96,
+      "after": 48
+    },
+    {
+      "path": "/CRAFT/wtune5/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/wtune5/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/sboost3/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/sboost3/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/sboost4/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/sboost4/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/sboost5/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/sboost5/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/plaser3/cost/plate",
+      "before": 64,
+      "after": 24
+    },
+    {
+      "path": "/CRAFT/plaser3/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/plaser3/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/plaser4/cost/plate",
+      "before": 112,
+      "after": 36
+    },
+    {
+      "path": "/CRAFT/plaser4/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/plaser4/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/plaser5/cost/plate",
+      "before": 192,
+      "after": 48
+    },
+    {
+      "path": "/CRAFT/plaser5/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/plaser5/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/acan3/cost/plate",
+      "before": 240,
+      "after": 24
+    },
+    {
+      "path": "/CRAFT/acan3/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/acan3/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/acan4/cost/plate",
+      "before": 420,
+      "after": 36
+    },
+    {
+      "path": "/CRAFT/acan4/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/acan4/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/acan5/cost/plate",
+      "before": 720,
+      "after": 48
+    },
+    {
+      "path": "/CRAFT/acan5/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/acan5/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/rpod3/cost/plate",
+      "before": 96,
+      "after": 24
+    },
+    {
+      "path": "/CRAFT/rpod3/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/rpod3/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/rpod4/cost/plate",
+      "before": 168,
+      "after": 36
+    },
+    {
+      "path": "/CRAFT/rpod4/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/rpod4/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/rpod5/cost/plate",
+      "before": 288,
+      "after": 48
+    },
+    {
+      "path": "/CRAFT/rpod5/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/rpod5/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/mdrv3/cost/plate",
+      "before": 240,
+      "after": 24
+    },
+    {
+      "path": "/CRAFT/mdrv3/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/mdrv3/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/mdrv4/cost/plate",
+      "before": 420,
+      "after": 36
+    },
+    {
+      "path": "/CRAFT/mdrv4/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/mdrv4/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/mdrv5/cost/plate",
+      "before": 720,
+      "after": 48
+    },
+    {
+      "path": "/CRAFT/mdrv5/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/mdrv5/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/rig3/cost/plate",
+      "before": 40,
+      "after": 24
+    },
+    {
+      "path": "/CRAFT/rig3/cost/aetherIngot",
+      "after": 3
+    },
+    {
+      "path": "/CRAFT/rig3/cost/fluxCore",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/rig4/cost/plate",
+      "before": 80,
+      "after": 36
+    },
+    {
+      "path": "/CRAFT/rig4/cost/solarBar",
+      "after": 4
+    },
+    {
+      "path": "/CRAFT/rig4/cost/plasmaCell",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/rig5/cost/plate",
+      "before": 140,
+      "after": 48
+    },
+    {
+      "path": "/CRAFT/rig5/cost/voidPrism",
+      "after": 5
+    },
+    {
+      "path": "/CRAFT/rig5/cost/voidHeart",
+      "after": 2
+    },
+    {
+      "path": "/CRAFT/sflak1",
+      "after": {
+        "name": "Scatter Flak Mk I",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 50,
+          "scrap": 45,
+          "circuitry": 16
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors."
+      }
+    },
+    {
+      "path": "/CRAFT/sflak2",
+      "after": {
+        "name": "Scatter Flak Mk II",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 100,
+          "scrap": 90,
+          "circuitry": 32
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors, +8% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/sflak3",
+      "after": {
+        "name": "Scatter Flak Mk III",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "scrap": 180,
+          "circuitry": 64,
+          "core": 3,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors, +16% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/sflak4",
+      "after": {
+        "name": "Scatter Flak Mk IV",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "scrap": 315,
+          "circuitry": 112,
+          "core": 6,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors, +25% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/sflak5",
+      "after": {
+        "name": "Scatter Flak Mk V",
+        "slot": "gun",
+        "wep": "flak",
+        "fam": "sflak",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "scrap": 540,
+          "circuitry": 192,
+          "core": 12,
+          "qubite": 24,
+          "lattice": 8,
+          "prism": 2,
+          "hcore": 4,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Scatter Flak in sectors, +35% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/pmort1",
+      "after": {
+        "name": "Plasma Mortar Mk I",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 28,
+          "lens": 10,
+          "charge": 12,
+          "circuitry": 14
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors."
+      }
+    },
+    {
+      "path": "/CRAFT/pmort2",
+      "after": {
+        "name": "Plasma Mortar Mk II",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 56,
+          "lens": 20,
+          "charge": 24,
+          "circuitry": 28
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors, +8% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/pmort3",
+      "after": {
+        "name": "Plasma Mortar Mk III",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "lens": 40,
+          "charge": 48,
+          "circuitry": 56,
+          "core": 3,
+          "qubite": 8,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors, +16% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/pmort4",
+      "after": {
+        "name": "Plasma Mortar Mk IV",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "lens": 70,
+          "charge": 84,
+          "circuitry": 98,
+          "core": 6,
+          "qubite": 16,
+          "lattice": 4,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors, +25% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/pmort5",
+      "after": {
+        "name": "Plasma Mortar Mk V",
+        "slot": "gun",
+        "wep": "plasma",
+        "fam": "pmort",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "lens": 120,
+          "charge": 144,
+          "circuitry": 168,
+          "core": 12,
+          "qubite": 32,
+          "lattice": 10,
+          "prism": 3,
+          "hcore": 4,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Plasma Mortar in sectors, +35% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/aemit1",
+      "after": {
+        "name": "Arc Emitter Mk I",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 24,
+          "lens": 12,
+          "circuitry": 16
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors."
+      }
+    },
+    {
+      "path": "/CRAFT/aemit2",
+      "after": {
+        "name": "Arc Emitter Mk II",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 48,
+          "lens": 24,
+          "circuitry": 32
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors, +8% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/aemit3",
+      "after": {
+        "name": "Arc Emitter Mk III",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "lens": 48,
+          "circuitry": 64,
+          "core": 3,
+          "qubite": 8,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors, +16% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/aemit4",
+      "after": {
+        "name": "Arc Emitter Mk IV",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "lens": 84,
+          "circuitry": 112,
+          "core": 6,
+          "qubite": 16,
+          "lattice": 4,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors, +25% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/aemit5",
+      "after": {
+        "name": "Arc Emitter Mk V",
+        "slot": "gun",
+        "wep": "arc",
+        "fam": "aemit",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "lens": 144,
+          "circuitry": 192,
+          "core": 12,
+          "qubite": 32,
+          "lattice": 10,
+          "prism": 4,
+          "hcore": 3,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes an Arc Emitter in sectors, +35% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/rgat1",
+      "after": {
+        "name": "Rotary Gatling Mk I",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 56,
+          "scrap": 48,
+          "circuitry": 18
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors."
+      }
+    },
+    {
+      "path": "/CRAFT/rgat2",
+      "after": {
+        "name": "Rotary Gatling Mk II",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 112,
+          "scrap": 96,
+          "circuitry": 36
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors, +8% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/rgat3",
+      "after": {
+        "name": "Rotary Gatling Mk III",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "scrap": 192,
+          "circuitry": 72,
+          "core": 3,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors, +16% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/rgat4",
+      "after": {
+        "name": "Rotary Gatling Mk IV",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "scrap": 336,
+          "circuitry": 126,
+          "core": 6,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors, +25% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/rgat5",
+      "after": {
+        "name": "Rotary Gatling Mk V",
+        "slot": "gun",
+        "wep": "gatling",
+        "fam": "rgat",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "scrap": 576,
+          "circuitry": 216,
+          "core": 12,
+          "qubite": 24,
+          "lattice": 8,
+          "prism": 2,
+          "hcore": 4,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Rotary Gatling in sectors, +35% damage."
+      }
+    },
+    {
+      "path": "/CRAFT/mbeam1",
+      "after": {
+        "name": "Nanite Repair Beam Mk I",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 1,
+        "eng": 5,
+        "cost": {
+          "plate": 30,
+          "lens": 18,
+          "circuitry": 16
+        },
+        "xp": 80,
+        "fx": {
+          "wdmg": 1
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors."
+      }
+    },
+    {
+      "path": "/CRAFT/mbeam2",
+      "after": {
+        "name": "Nanite Repair Beam Mk II",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 2,
+        "eng": 15,
+        "cost": {
+          "plate": 60,
+          "lens": 36,
+          "circuitry": 32
+        },
+        "xp": 100,
+        "fx": {
+          "wdmg": 1.08
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors, +8% repair & damage."
+      }
+    },
+    {
+      "path": "/CRAFT/mbeam3",
+      "after": {
+        "name": "Nanite Repair Beam Mk III",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 3,
+        "eng": 30,
+        "cost": {
+          "plate": 24,
+          "lens": 72,
+          "circuitry": 64,
+          "core": 3,
+          "qubite": 6,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 250,
+        "fx": {
+          "wdmg": 1.16
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors, +16% repair & damage."
+      }
+    },
+    {
+      "path": "/CRAFT/mbeam4",
+      "after": {
+        "name": "Nanite Repair Beam Mk IV",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 4,
+        "eng": 45,
+        "cost": {
+          "plate": 36,
+          "lens": 126,
+          "circuitry": 112,
+          "core": 6,
+          "qubite": 12,
+          "lattice": 3,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 600,
+        "fx": {
+          "wdmg": 1.25
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors, +25% repair & damage."
+      }
+    },
+    {
+      "path": "/CRAFT/mbeam5",
+      "after": {
+        "name": "Nanite Repair Beam Mk V",
+        "slot": "gun",
+        "wep": "medbeam",
+        "fam": "mbeam",
+        "tier": 5,
+        "eng": 60,
+        "cost": {
+          "plate": 48,
+          "lens": 216,
+          "circuitry": 192,
+          "core": 12,
+          "qubite": 24,
+          "lattice": 8,
+          "prism": 4,
+          "hcore": 3,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1500,
+        "fx": {
+          "wdmg": 1.35
+        },
+        "blurb": "Your primary or secondary gun becomes a Nanite Repair Beam in sectors, +35% repair & damage."
+      }
+    },
+    {
+      "path": "/CRAFT/scoop1",
+      "after": {
+        "name": "Fuel Scoop Mk I",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 1,
+        "eng": 1,
+        "cost": {
+          "plate": 2,
+          "lens": 1
+        },
+        "xp": 6,
+        "fx": {
+          "scoop": {
+            "t": 1,
+            "cd": 1050,
+            "bonus": 0,
+            "seed": 0.14
+          }
+        },
+        "blurb": "Skim nebula gas clouds in sectors ([K] or Tool Mode + LMB). 1.05 s cycle, 14% exotic seed chance."
+      }
+    },
+    {
+      "path": "/CRAFT/scoop2",
+      "after": {
+        "name": "Fuel Scoop Mk II",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 2,
+        "eng": 10,
+        "cost": {
+          "plate": 18,
+          "lens": 6,
+          "circuitry": 4
+        },
+        "xp": 60,
+        "fx": {
+          "scoop": {
+            "t": 2,
+            "cd": 920,
+            "bonus": 0.18,
+            "seed": 0.18
+          }
+        },
+        "blurb": "Skims 12% faster (0.92 s cycle), +18% bonus gas canister chance, 18% exotic seed pod chance."
+      }
+    },
+    {
+      "path": "/CRAFT/scoop3",
+      "after": {
+        "name": "Fuel Scoop Mk III",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 3,
+        "eng": 25,
+        "cost": {
+          "plate": 24,
+          "lens": 14,
+          "circuitry": 10,
+          "core": 1,
+          "aetherIngot": 3,
+          "fluxCore": 2
+        },
+        "xp": 180,
+        "fx": {
+          "scoop": {
+            "t": 3,
+            "cd": 800,
+            "bonus": 0.35,
+            "seed": 0.22
+          }
+        },
+        "blurb": "Pressurized manifold (0.80 s cycle), +35% bonus gas canister chance, 22% exotic seed pod chance."
+      }
+    },
+    {
+      "path": "/CRAFT/scoop4",
+      "after": {
+        "name": "Fuel Scoop Mk IV",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 4,
+        "eng": 40,
+        "cost": {
+          "plate": 36,
+          "lens": 26,
+          "core": 2,
+          "qubite": 8,
+          "lattice": 2,
+          "solarBar": 4,
+          "plasmaCell": 2
+        },
+        "xp": 500,
+        "fx": {
+          "scoop": {
+            "t": 4,
+            "cd": 680,
+            "bonus": 0.55,
+            "seed": 0.26
+          }
+        },
+        "blurb": "Vortex intake array (0.68 s cycle), +55% bonus gas canister chance, 26% exotic seed pod chance."
+      }
+    },
+    {
+      "path": "/CRAFT/scoop5",
+      "after": {
+        "name": "Fuel Scoop Mk V",
+        "slot": "tool",
+        "fam": "scoop",
+        "tier": 5,
+        "eng": 55,
+        "cost": {
+          "plate": 48,
+          "lens": 44,
+          "core": 4,
+          "qubite": 20,
+          "lattice": 5,
+          "prism": 2,
+          "hcore": 1,
+          "voidPrism": 5,
+          "voidHeart": 2
+        },
+        "xp": 1400,
+        "fx": {
+          "scoop": {
+            "t": 5,
+            "cd": 560,
+            "bonus": 0.8,
+            "seed": 0.32
+          }
+        },
+        "blurb": "Singularity collector (0.56 s cycle), +80% bonus gas canister chance, 32% exotic seed pod chance."
+      }
+    },
+    {
+      "path": "/NAMES2/aetherium",
+      "after": "Aetherium"
+    },
+    {
+      "path": "/NAMES2/solarium",
+      "after": "Solarium"
+    },
+    {
+      "path": "/NAMES2/voidstone",
+      "after": "Voidstone"
+    },
+    {
+      "path": "/NAMES2/fluxCore",
+      "after": "Flux Coil"
+    },
+    {
+      "path": "/NAMES2/plasmaCell",
+      "after": "Solar Capacitor"
+    },
+    {
+      "path": "/NAMES2/voidHeart",
+      "after": "Void Singularity Core"
+    },
+    {
+      "path": "/NAMES2/aetherIngot",
+      "after": "Aetherium Alloy"
+    },
+    {
+      "path": "/NAMES2/solarBar",
+      "after": "Solarium Matrix"
+    },
+    {
+      "path": "/NAMES2/voidPrism",
+      "after": "Voidstone Core"
+    },
+    {
+      "path": "/NAMES2/seed_glowkelp",
+      "after": "Glowkelp Spores"
+    },
+    {
+      "path": "/NAMES2/seed_starpepper",
+      "after": "Starpepper Seeds"
+    },
+    {
+      "path": "/NAMES2/seed_cryomoss",
+      "after": "Cryomoss Spores"
+    },
+    {
+      "path": "/NAMES2/seed_solbloom",
+      "after": "Solbloom Bulbs"
+    },
+    {
+      "path": "/NAMES2/seed_nebula_orchid",
+      "after": "Nebula Orchid Pod"
+    },
+    {
+      "path": "/NAMES2/seed_voidspore",
+      "after": "Voidspore Nucleus"
+    },
+    {
+      "path": "/NAMES2/crop_glowkelp",
+      "after": "Glowkelp"
+    },
+    {
+      "path": "/NAMES2/crop_starpepper",
+      "after": "Starpepper"
+    },
+    {
+      "path": "/NAMES2/crop_cryomoss",
+      "after": "Cryomoss"
+    },
+    {
+      "path": "/NAMES2/crop_solbloom",
+      "after": "Solbloom"
+    },
+    {
+      "path": "/NAMES2/crop_nebula_orchid",
+      "after": "Nebula Orchid"
+    },
+    {
+      "path": "/NAMES2/crop_voidspore",
+      "after": "Voidspore"
+    },
+    {
+      "path": "/NAMES2/bio_compost",
+      "after": "Fish Bio-Compost"
+    },
+    {
+      "path": "/NAMES2/gas_ion",
+      "after": "Ion Vapor"
+    },
+    {
+      "path": "/NAMES2/gas_velvet",
+      "after": "Velvet Mist"
+    },
+    {
+      "path": "/NAMES2/gas_amber",
+      "after": "Amber Plasma"
+    },
+    {
+      "path": "/NAMES2/gas_slag",
+      "after": "Solar Gas"
+    },
+    {
+      "path": "/NAMES2/gas_aether",
+      "after": "Aether Fume"
+    },
+    {
+      "path": "/NAMES2/gas_void",
+      "after": "Void Condensate"
+    },
+    {
+      "path": "/NAMES2/food_solara_skewer",
+      "after": "Solara Fish Skewer"
+    },
+    {
+      "path": "/NAMES2/food_miners_feast",
+      "after": "Prospector's Chowder"
+    },
+    {
+      "path": "/NAMES2/food_pepper_seared",
+      "after": "Starpepper Seared Fillet"
+    },
+    {
+      "path": "/NAMES2/food_cryo_broth",
+      "after": "Cryomoss Bastion Broth"
+    },
+    {
+      "path": "/NAMES2/food_solar_elixir",
+      "after": "Solbloom Velocity Elixir"
+    },
+    {
+      "path": "/NAMES2/food_orchid_tea",
+      "after": "Nebula Orchid Infusion"
+    },
+    {
+      "path": "/NAMES2/food_void_banquet",
+      "after": "Apex Void Banquet"
+    },
+    {
+      "path": "/NAMES2/cons_hull_patch",
+      "after": "Nanite Hull Patch"
+    },
+    {
+      "path": "/NAMES2/cons_shield_cell",
+      "after": "Capacitor Shield Cell"
+    },
+    {
+      "path": "/NAMES2/cons_thermal_purge",
+      "after": "Thermal Purge Cell"
+    },
+    {
+      "path": "/NAMES2/cons_overdrive_cell",
+      "after": "Overdrive Surge Cell"
+    }
+  ],
+  "guidanceDiff": [
+    {
+      "case": "build",
+      "before": "Use 2 Ferrite plates at Workshop → Craft. Your first catch is next.",
+      "after": "Dock at the Hub and open Workshop → Craft. Use 2 Ferrite plates to make your Fishing Rig."
+    },
+    {
+      "case": "fish-next",
+      "before": "Haven is safe. The Drift has pirates but keeps your items on death. Black Rim has open PvP. Your cargo drops on death and you keep your fitted modules.",
+      "after": "Mine in Haven or start in Solara Belt (Lv 1–10). The Drift has pirates. Black Rim has Hunters (Lv 50–60 PvE). You keep your cargo on death."
+    }
+  ],
+  "addedCases": [
+    "current-exotics-cargo",
+    "current-scoop-not-fishing"
+  ]
+}

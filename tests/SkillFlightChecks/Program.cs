@@ -115,14 +115,22 @@ class Checks
             skipped = 0,
             negative = 0,
             rewinds = 0;
-        foreach (
-            var row in JArray.Parse(
-                File.ReadAllText(args.Length > 0 ? args[0] : "native/fixtures/skill-flight.json")
-            )
-        )
+        var data = JToken.Parse(File.ReadAllText(args.Length > 0 ? args[0] : "native/fixtures/skill-flight.json"));
+        bool current = data is JObject;
+        if (current) CurrentFixtureReceipt.Verify((JObject)data,args[0]);
+        var rows = current ? (JArray)data["cases"] : (JArray)data;
+        if (current && (string)data["schema"] != "current-skill-flight-v325") throw new Exception("current schema");
+        var world = new World();
+        if (current) foreach (JObject message in (JArray)data["world"]) world.Read(message);
+        int impacts = 0, docks = 0;
+        foreach (var row in rows)
         {
+            if (current) CockpitDockGuidance.HubClockSeconds = (double)row["clocks"][0];
             var id = (string)row["id"];
             var s = Init(row["initial"]);
+            var noGear = s.Copy();
+            int stepIndex=0, corrections=0, parked=0;
+            bool gearDiverged=false;
             if (
                 id == "interceptor-activation"
                 || id == "lancer-activation"
@@ -209,7 +217,23 @@ class Checks
             }
             foreach (var step in row["commands"])
             {
-                Flight.Advance(s, Cmd(step["in"])); // no world intersections: Collide is identity
+                if (current)
+                {
+                    CockpitDockGuidance.HubClockSeconds = (double)row["clocks"][stepIndex];
+                    world.SyncHubDiscs(CockpitDockGuidance.HubClockSeconds);
+                }
+                Flight.Advance(s, Cmd(step["in"]));
+                if (current && (bool)row["useWorld"])
+                {
+                    var free = s.Copy();
+                    world.Collide(s);
+                    if ((free.Position-s.Position).Length>1e-8 || (free.Velocity-s.Velocity).Length>1e-8) corrections++;
+                    var cmd = Cmd(step["in"]); cmd.GearDown=false;
+                    Flight.Advance(noGear, cmd); world.Collide(noGear); noGear.Skill.Tick(Flight.Step);
+                    gearDiverged |= noGear.Parked != s.Parked;
+                }
+                if (s.Parked) parked++;
+                stepIndex++;
                 s.Skill.Tick(Flight.Step); // source collision then skillTick
                 if (id == "harpoon-missing-owner")
                 {
@@ -221,7 +245,16 @@ class Checks
                 Compare(s, step["out"], id + "/" + frames);
                 frames++;
             }
+            if (current)
+            {
+                if (corrections != (int)row["collisionCorrections"] || parked != (int)row["dockedSteps"])
+                    throw new Exception(id + " source collision/dock coverage mismatch: " + corrections + "/" + parked);
+                if (id.EndsWith("current-cube-collision")) { if (corrections==0) throw new Exception(id+" missing physical collision"); impacts++; }
+                if (id.EndsWith("current-disc-dock")) { if (parked==0 || !gearDiverged) throw new Exception(id+" no-gear negative control"); docks++; }
+            }
         }
+        if (current && (impacts != 16 || docks != 16)) throw new Exception("all hulls require current terrain/dock coverage");
+        if (current) Console.WriteLine("PASS current skill-world: " + impacts + " hull collision cases / " + docks + " hull dock cases and no-gear controls");
         var old = new FlightSkillState { Hull = "breacher" };
         old.Accept(new JArray(1, 2, 3, 4, 5, 6, 7, 8));
         if (old.OwnerKnown || old.TetherOwnerId != 0)

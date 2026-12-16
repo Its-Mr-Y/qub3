@@ -3179,33 +3179,10 @@ class Match {
         return;
       }
     }
-    const h = S.beamShips(o, d, L, this.ships, s.team, s, at ? x => posAt(x, at, _tA) : null);
-    let tgt = h.s;
-    L = h.t;
-    if (tgt && tgt.capital) {
-      const capPos = (at ? posAt(tgt, at, _tA) : null) || tgt.pos;
-      const ct = capitalRayHit(tgt, capPos, o, d, L, 2);
-      if (ct < Infinity) {
-        L = ct;
-      } else {
-        // Ray passed through the broadphase sphere without touching any capital hull box; re-check non-capital ships.
-        const fullL = S.beamWorld(o, d, range, this.rocks, this.mined);
-        const h2 = S.beamShips(
-          o,
-          d,
-          fullL,
-          this.ships.filter(x => !x.capital),
-          s.team,
-          s,
-          at ? x => posAt(x, at, _tA) : null,
-        );
-        tgt = h2.s;
-        L = h2.t;
-      }
-    }
     // Resolve the nearest surface before applying any damage. A full-length ray
     // must not inherit the projectile helpers' first-array-entry ordering.
-    let obstacle = null;
+    let obstacle = null,
+      tgt = null;
     const damageObjects = !this.sector || this.cfg.pve;
     for (const item of this.objs || []) {
       if (item.team === s.team || item.hp <= 0) continue;
@@ -3231,6 +3208,22 @@ class Match {
           tgt = null;
         }
       }
+    // Keep the world/object/turret limit while refining each ship. A capital's
+    // sphere entry is only broadphase, not a bound on its compound hull entry.
+    // Compare actual surfaces for every ship so gaps and overlapping spheres
+    // cannot hide a nearer ordinary ship or a second capital.
+    for (const ship of this.ships) {
+      if (ship === s || !ship.alive || ship.team === s.team) continue;
+      const pos = at ? posAt(ship, at, _tA) : ship.pos;
+      if (!pos) continue;
+      let t = S.beamSphere(o, d, pos, ship.r, L);
+      if (ship.capital && t < L) t = capitalRayHit(ship, pos, o, d, L, 2);
+      if (t < L) {
+        L = t;
+        tgt = ship;
+        obstacle = null;
+      }
+    }
     const packet = S.packet(s.lo, this.dmulOf(s, slot), slot);
     if (obstacle) {
       _be.copy(o).addScaledVector(d, L);
@@ -6654,7 +6647,10 @@ function send(c, o) {
     (o.t === 'hk' || o.t === 'hkr') && NATIVE.salvage(c.native) && c.match && c.ship
       ? NATIVE.salvageReceipt(c.native, c.match, c.ship, o)
       : o;
-  wsSend(c.ws, JSON.stringify(NATIVE.racePublication(c.native, c.match, c.ship, scoped)));
+  wsSend(
+    c.ws,
+    JSON.stringify(NATIVE.bioPublication(c.native, NATIVE.racePublication(c.native, c.match, c.ship, scoped))),
+  );
 }
 const num = x => typeof x === 'number' && isFinite(x);
 const vec = (a, n) => Array.isArray(a) && a.length === n && a.every(num);

@@ -4,12 +4,22 @@ const fs = require('fs');
 const vm = require('vm');
 const crypto = require('crypto');
 const path = require('node:path');
-const source = fs.readFileSync(process.argv[2] || path.join(__dirname, '../../public/_partB.js'));
+const { current, admit, unchanged, files } = require('./source-admission.cjs');
+const source =
+  process.argv[2] && process.argv[2] !== '--current'
+    ? fs.readFileSync(process.argv[2])
+    : admit(
+        path.resolve(__dirname, '../..'),
+        'public/_partB.js',
+        'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31',
+      );
 const hash = crypto.createHash('sha256').update(source).digest('hex');
-if (hash !== 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31') throw Error('source changed: ' + hash);
+if (hash !== (current ? files['public/_partB.js'] : 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31'))
+  throw Error('source changed: ' + hash);
 const text = source.toString();
 const fn = text.match(/function engineUpd\(\) \{[\s\S]*?\n\}/);
 if (!fn) throw Error('engineUpd source missing');
+unchanged('engine targets', fn[0]);
 const rows = [];
 for (const [speed, alive, off, match, boost] of [
   [0, true, false, true, false],

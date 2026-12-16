@@ -14,6 +14,16 @@ async function parkBrowser(page, angle = 0) {
   }, ringPoint(angle));
   await page.waitForFunction(() => __q3.G.confirmedDock && !__q3.P.engineOff);
 }
+// A teleport does not clear the authoritative berth: parked physics would snap
+// it straight back to the disc. Release gear and await acknowledgement first.
+async function departBrowser(page) {
+  await page.evaluate(() => {
+    __q3.G.gearDown = false;
+    __q3.G.engineOff = false;
+    __q3.P.thr = 0;
+  });
+  await page.waitForFunction(() => !__q3.G.confirmedDock && !__q3.P.park && !__q3.P.gearDown && !__q3.P.engineOff);
+}
 async function parkProtocol(request, angle = Math.PI / 16) {
   const p = ringPoint(angle);
   const state = await request(
@@ -25,4 +35,4 @@ async function parkProtocol(request, angle = Math.PI / 16) {
     m => m.t === 'm' && !!m.park && !m.eo,
   );
 }
-module.exports = { ringPoint, parkBrowser, parkProtocol };
+module.exports = { ringPoint, parkBrowser, departBrowser, parkProtocol };

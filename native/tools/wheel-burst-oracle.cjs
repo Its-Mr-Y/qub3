@@ -1,7 +1,6 @@
 'use strict';
 // Run pinned original listener and setter as source, never reimplement either oracle.
 const fs = require('node:fs'),
-  crypto = require('node:crypto'),
   vm = require('node:vm'),
   path = require('node:path');
 // Resolve from explicit caller checkout when OneDrive layout differs.
@@ -11,20 +10,22 @@ const pins = [
   ['public/_partB.js', 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31'],
   ['shared.js', '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa'],
 ];
-const [c, b, shared] = pins.map(([f, pin]) => {
-  const bytes = fs.readFileSync(path.join(repo, f));
-  const digest = crypto.createHash('sha256').update(bytes).digest('hex');
-  if (digest !== pin) throw Error('source drift ' + f + ' ' + digest);
-  return bytes.toString();
-});
+const { admit, unchanged } = require('./source-admission.cjs');
+const [c, b, shared] = pins.map(([f, pin]) => admit(repo, f, pin).toString());
 const slice = (s, a, z) => {
   let i = s.indexOf(a),
     j = s.indexOf(z, i + a.length);
   if (i < 0 || j < 0) throw Error('boundary ' + a);
   return s.slice(i, j);
 };
-const wheel = slice(c, "addEventListener(\n  'wheel',", "addEventListener('mousemove', e => {");
-const setter = slice(b, 'const THROTTLE_STOP_HOLD_MS = 250;', 'function playerCtl(s, dt) {');
+const wheel = unchanged(
+  'wheel listener',
+  slice(c, "addEventListener(\n  'wheel',", "addEventListener('mousemove', e => {"),
+);
+const setter = unchanged(
+  'throttle setter',
+  slice(b, 'const THROTTLE_STOP_HOLD_MS = 250;', 'function playerCtl(s, dt) {'),
+);
 const clamp = shared
   .slice(shared.indexOf('  const clamp ='), shared.indexOf('\n', shared.indexOf('  const clamp =')))
   .replace(/,\s*$/, ';');

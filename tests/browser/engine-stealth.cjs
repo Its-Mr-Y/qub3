@@ -85,6 +85,8 @@ async function until(fn, label, timeout = 7500) {
       }),
     );
     await page.addInitScript(token => {
+      // Exercise targeting and engine state without capturing the host pointer.
+      Element.prototype.requestPointerLock = () => {};
       if (!localStorage.getItem('qub3_tok')) {
         localStorage.setItem('qub3_tok', JSON.stringify(token));
         localStorage.setItem(
@@ -122,11 +124,14 @@ async function until(fn, label, timeout = 7500) {
     checks.push(
       'Graphics default on, legacy comparison URL and F8 do not toggle; Video preferences persist without forcing FPS display',
     );
+    // Player locking belongs in the auto-balanced PvP sector; Black Rim is PvE.
+    await page.evaluate(() => __q3.send({ t: 'wvw', op: 'enter' }));
+    await page.waitForFunction(() => __q3.G.sector === 'crucible' && __q3.P.alive);
     peer = new WS('ws://127.0.0.1:8368/ws');
     peer.on('open', () => peer.send(JSON.stringify({ t: 'hello', token: tokens[1] })));
     peer.on('message', d => {
       const m = JSON.parse(d);
-      if (m.t === 'welcome') peer.send(JSON.stringify({ t: 'sector' }));
+      if (m.t === 'welcome') peer.send(JSON.stringify({ t: 'wvw', op: 'enter' }));
       if (m.t === 'match') info = { id: m.you, sp: m.ships.find(s => s.id === m.you).sp };
       if (m.t === 'm') peerState = m;
     });
@@ -136,7 +141,11 @@ async function until(fn, label, timeout = 7500) {
       () => send({ t: 'in', sp: info.sp, tg: peerTarget, c: [[++seq, 0, 0, 0, 0, 0, 0, false, 64 | (off ? 128 : 0)]] }),
       1000 / 60,
     );
-    await page.waitForFunction(id => __q3.G.sector === 'rim' && __q3.G.byId.get(id)?.alive, info.id);
+    await page.waitForFunction(id => __q3.G.sector === 'crucible' && __q3.G.byId.get(id)?.alive, info.id);
+    assert.ok(
+      await page.evaluate(id => __q3.P.team !== __q3.G.byId.get(id).team, info.id),
+      'normal warfront entry assigns opposing teams',
+    );
     const brakeSeq = await page.evaluate(() => {
       const q = __q3;
       q.show(null);
@@ -186,7 +195,7 @@ async function until(fn, label, timeout = 7500) {
     }
     assert.ok(states.length > at + 10 && states.slice(at).every(s => s.my === 0));
     checks.push(
-      'Black Rim: client selection and existing locks drop; server rejects forged target requests while engines are off',
+      'Crucible: client selection and existing locks drop; server rejects forged target requests while engines are off',
     );
     off = false;
     await page.waitForFunction(id => !__q3.G.byId.get(id)?.engineOff, info.id);
@@ -199,7 +208,7 @@ async function until(fn, label, timeout = 7500) {
     await until(() => peerState?.my === 0, 'peer lock cleared');
     await sleep(1200);
     assert.equal(peerState.my, 0);
-    await page.screenshot({ path: path.join(out, 'rim-quiet.png') });
+    await page.screenshot({ path: path.join(out, 'crucible-quiet.png') });
     checks.push('Engine toggle clears another player’s authoritative lock despite continued target requests');
     clearInterval(timer);
     timer = null;

@@ -24,6 +24,7 @@ namespace Qub3.UnityClient
         public static SectorGateVisual Build(Transform parent, JArray entries, V3 origin)
         {
             SectorGateGeometry.ValidatePosition(origin);
+            var catalog = CurrentSectorResources.LoadCatalog();
             var destinations = new List<string>();
             var sourcePositions = new List<V3>();
             if (entries != null)
@@ -35,9 +36,7 @@ namespace Qub3.UnityClient
                     if (!(entry is JObject item) || !(item["p"] is JArray p) || p.Count != 3)
                         throw new InvalidDataException("Invalid authoritative gate position");
                     string to = item["to"]?.Type == JTokenType.String ? (string)item["to"] : null;
-                    if (to != "hub" && to != "haven" && to != "quarry" && to != "abyss" && to != "drift"
-                        && to != "foundry" && to != "reach" && to != "rim" && to != "gravlab")
-                        throw new InvalidDataException("Unknown authoritative gate destination");
+                    CurrentSectorResources.Sector(catalog, to); // fail closed for missing/unknown current destinations
                     var pos = new V3(SectorGateGeometry.Number(p[0]),
                         SectorGateGeometry.Number(p[1]), SectorGateGeometry.Number(p[2]));
                     SectorGateGeometry.ValidatePosition(pos);
@@ -51,20 +50,10 @@ namespace Qub3.UnityClient
             var buffers = new Dictionary<string, SectorGateGeometry.Buffers[]>();
             if (destinations.Count != 0)
             {
-                var catalogAsset = Resources.Load<TextAsset>("OriginalSectors/catalog");
-                if (!catalogAsset)
-                    throw new InvalidDataException("Missing original sector catalog");
-                var catalog = JObject.Parse(catalogAsset.text);
-                if ((string)catalog["format"] != "QUB3-original-sectors-1"
-                    || (string)catalog["gateGeometry"] != "gate")
-                    throw new InvalidDataException("Unknown original gate catalog");
-                var asset = Resources.Load<TextAsset>("OriginalSectors/" + (string)catalog["gateGeometry"]);
-                if (!asset)
-                    throw new InvalidDataException("Missing original gate cells");
-                geometry = JObject.Parse(asset.text);
+                geometry = CurrentSectorResources.LoadJson((string)catalog["gateGeometry"]);
                 foreach (string to in destinations)
                 {
-                    string variant = to == "rim" ? "red" : "normal";
+                    string variant = CurrentSectorResources.GateVariant(catalog, to);
                     if (!buffers.ContainsKey(variant))
                         buffers.Add(variant, SectorGateGeometry.Create(geometry, variant));
                 }
@@ -114,7 +103,7 @@ namespace Qub3.UnityClient
                         gate.localScale = Vector3.one * 2.2f;
                     result.gates.Add(gate);
                     result.positions.Add(sourcePositions[i]);
-                    var parts = variantMeshes[to == "rim" ? "red" : "normal"];
+                    var parts = variantMeshes[CurrentSectorResources.GateVariant(catalog, to)];
                     for (int part = 0; part < 2; part++)
                     {
                         var obj = new GameObject(part == 0 ? "Body and pods" : "Inner edge and pod lights");

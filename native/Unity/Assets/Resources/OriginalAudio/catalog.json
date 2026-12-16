@@ -48,8 +48,8 @@
   "sourceSha256": {
     "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18",
     "public/_partA.js": "33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030",
-    "public/_partB.js": "dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31",
-    "public/_partC.js": "7788879635121674a217fc6fcf5298be6b06864a286bff7e09efbd22b041da9a",
-    "serverMusicRoute": "49df7dab96c8d008534437e9fcdeb43cf50a45c71ffcf6efa1c04fd974257aea"
+    "public/_partB.js": "25b1f94a0534529bb46ac2b29f4b95db37f978df6f3ce693dec71e9bbbee7f70",
+    "public/_partC.js": "016028f5c336df107190d570556d13de9114601614fbc67d83abfdbf1ff5e40b",
+    "serverMusicRoute": "0a5cfe9181f52fb3496e47fb35e95f600e7373243f77d88276a4de89bb2f98bc"
   }
 }

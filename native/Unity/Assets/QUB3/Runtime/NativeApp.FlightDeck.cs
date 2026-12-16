@@ -269,7 +269,7 @@ namespace Qub3.UnityClient
             int readyPlots = NativeMmoPanel.CountReadyBioPlots(game);
             int statPts = game.PilotProgression?["unspentStatPoints"] != null ? (int)game.PilotProgression["unspentStatPoints"] : 0;
             int claimableQuests = game.Quests != null ? game.Quests.ClaimableQuestCount : 0;
-            string activeBuffName = (string)game.BioState?["buff"]?["name"];
+            string activeBuffName = (string)(game.BioState?["buff"] as JObject)?["name"];
 
             string telemetry = "<b>" + (game.Callsign ?? "PILOT") + "</b>"
                 + "  ·  <color=" + NativeUiTheme.Hex(tierColor) + "><b>" + tierName.ToUpperInvariant() + "</b> (" + topRating + ")</color>"

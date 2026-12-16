@@ -25,7 +25,7 @@ static class Checks
             ["name"] = "qub3-native",
             ["major"] = 1,
             ["minor"] = 2,
-            ["features"] = new JArray("hub-docking", "hub-services"),
+            ["features"] = new JArray("hub-docking", "hub-services", "account-cookie", "account-naming"),
             ["catalogHash"] = hash,
         };
 
@@ -38,9 +38,17 @@ static class Checks
         {
             ["t"] = "welcome",
             ["pid"] = id,
-            ["prof"] = p,
+            ["prof"] = Named(p),
+            ["acct"] = new JObject { ["user"] = "fit-fixture", ["named"] = true },
             ["protocol"] = Protocol(hash),
         };
+
+    static JObject Named(JObject p)
+    {
+        var copy = Copy(p);
+        copy["named"] = true;
+        return copy;
+    }
 
     static void Fit(Game g, string slot, string id, string name, bool verified)
     {
@@ -68,14 +76,41 @@ static class Checks
         }
     }
 
+    static void CurrentDisplayLabels(JObject oracle)
+    {
+        // Current source-derived catalog names only. A received fit ID/slot may
+        // name a module; it never changes local stats or grants station authority.
+        var catalog = JObject.Parse(File.ReadAllText("native/Unity/Assets/Resources/service-catalog.json"));
+        using var session = new Session("http://localhost:1/");
+        var game = new Game(session);
+        game.Accept(Welcome(Copy(oracle["defaults"])), 0);
+        foreach (string family in new[] { "sflak", "pmort", "aemit", "rgat", "mbeam" })
+            for (int tier = 1; tier <= 5; tier++)
+            {
+                string id = family + tier;
+                var entry = (JObject)catalog["CRAFT"][id];
+                string slot = (string)entry["slot"];
+                string profileSlot = slot == "gun" ? "gun1" : slot;
+                var profile = Copy(oracle["defaults"]);
+                profile["fit"] = new JObject { [profileSlot] = id };
+                game.Accept(Frame("prof", profile), tier);
+                Fit(game, profileSlot, id, (string)entry["name"], true);
+                string wrongSlot = slot == "tool" ? "mod" : "tool";
+                profile["fit"] = new JObject { [wrongSlot] = id };
+                game.Accept(Frame("prof", profile), tier + .1);
+                Fit(game, wrongSlot, id, id, false);
+            }
+    }
+
     static void Main(string[] args)
     {
         var oracle = JObject.Parse(
             File.ReadAllText(args.Length > 0 ? args[0] : "native/fixtures/fit-profile.json")
         );
         var hash = (string)oracle["hash"];
-        using var s = new Session("http://localhost:1/");
-        var g = new Game(s, hash);
+        using var s = new Session("http://localhost:1/") { Connected = true };
+        var g = new Game(s, hash, "fit-fixture");
+        g.Pump(0); // initialize the real Session generation, without opening a socket
         Yes(!g.Fitted.HasAcceptedProfile && g.Fitted.Get("gun1") == null, "prewelcome UNKNOWN");
         // No permissions or metadata from ship loadout, vault possession, or snapshot flags.
         var baseProfile = Copy(oracle["profile"]);
@@ -147,11 +182,27 @@ static class Checks
             5
         );
         Fit(g, "mod", null, "Empty", true);
+        foreach (var acct in new JToken[] { JValue.CreateNull(),
+            new JObject { ["user"] = "different-account", ["named"] = true } })
+        {
+            var reply = new JObject { ["t"] = "pname", ["ok"] = true,
+                ["prof"] = named };
+            if (acct.Type != JTokenType.Null) reply["acct"] = acct;
+            g.Accept(reply, 5.5);
+            Fit(g, "mod", null, "Empty", true);
+        }
+        s.Incoming.Enqueue(new InboundFrame(s.Generation - 1,
+            new JObject { ["t"] = "pname", ["ok"] = true,
+                ["acct"] = new JObject { ["user"] = "fit-fixture", ["named"] = true },
+                ["prof"] = named }));
+        g.Pump(5.6);
+        Fit(g, "mod", null, "Empty", true); // stale generation cannot alter fitted state
         g.Accept(
             new JObject
             {
                 ["t"] = "pname",
                 ["ok"] = true,
+                ["acct"] = new JObject { ["user"] = "fit-fixture", ["named"] = true },
                 ["prof"] = named,
             },
             6
@@ -166,6 +217,8 @@ static class Checks
             },
             7
         );
+        Fit(g, "mod", "wtune1", "Weapon Tuning Kit I", true); // unsolicited tutorial receipt is not authority
+        g.Accept(Frame("prof", defaults), 7.5);
         Fit(g, "mod", null, "Empty", true);
         g.Accept(new JObject { ["t"] = "left", ["prof"] = named }, 8);
         Fit(g, "mod", "wtune1", "Weapon Tuning Kit I", true);
@@ -180,8 +233,10 @@ static class Checks
         g.Accept(Welcome(defaults), 9);
         Fit(g, "mod", null, "Empty", true);
         // Actual disconnect reset boundary; reconnect to same pilot accepts new server metadata.
+        s.Connected = false;
         g.Pump(10);
         Yes(!g.Fitted.HasAcceptedProfile, "disconnected identity cleared");
+        s.Connected = true;
         g.Accept(Welcome(named), 11);
         Fit(g, "mod", "wtune1", "Weapon Tuning Kit I", true);
         g.Accept(Welcome(defaults, hash, "pilot-b"), 12);
@@ -189,11 +244,22 @@ static class Checks
         using var s2 = new Session("http://localhost:1/");
         var other = new Game(s2, "not-the-installed-catalog");
         other.Accept(Welcome(Copy(oracle["profile"])), 0);
-        Fit(other, "gun1", "rpod1", "rpod1", false);
+        Fit(other, "gun1", "rpod1", (string)oracle["names"]["rpod1"][0], true);
+        Yes(other.Station.Supported && !other.Fatal, "local catalog mismatch preserves services");
         using var s3 = new Session("http://localhost:1/");
         var differentServer = new Game(s3, hash);
         differentServer.Accept(Welcome(Copy(oracle["profile"]), "not-the-server-catalog"), 0);
+        Fit(differentServer, "gun1", "rpod1", (string)oracle["names"]["rpod1"][0], true);
+        Yes(differentServer.Station.Supported && !differentServer.Fatal, "server catalog growth preserves services");
+        var noHash = Welcome(Copy(oracle["profile"]));
+        ((JObject)noHash["protocol"]).Remove("catalogHash");
+        differentServer.Accept(noHash, 1);
+        Fit(differentServer, "gun1", "rpod1", (string)oracle["names"]["rpod1"][0], true);
+        var noServices = Welcome(Copy(oracle["profile"]));
+        noServices["protocol"]["features"] = new JArray("hub-docking");
+        differentServer.Accept(noServices, 2);
         Fit(differentServer, "gun1", "rpod1", "rpod1", false);
+        Yes(!differentServer.Station.Supported, "missing service feature cannot verify fitted labels");
         var bad = Copy(oracle["profile"]);
         bad["fit"]["gun1"] = true;
         Yes(Rejected(Frame("prof", bad), oracle), "malformed bool fit rejected");
@@ -235,6 +301,7 @@ static class Checks
             typeof(IFittedFitView).GetMethod("AcceptProfileFit") == null,
             "consumer surface cannot author fit"
         );
+        CurrentDisplayLabels(oracle);
         Console.WriteLine(
             "PASS " + n + " actual Core/netstandard source-derived fit ingress checks"
         );

@@ -1,0 +1,107 @@
+{
+  "version": "current-v32.5-1",
+  "scope": "Identity receipts only. Passing an oracle additionally requires unchanged frozen outputs. Not a whole-game or combat equivalence claim.",
+  "sourceCandidate": "23cc9c99d67b97b6e0d216d9f1af4c1460a6827d",
+  "historicalBlobs": {
+    "public/_partA.js": "df4cdeb54338f454711ecdc8f731ab4cebfcadc8",
+    "public/_partB.js": "a1479ba10116abf16e74c120d59276d544aad757",
+    "public/_partC.js": "e40a9e91e1e6c62d1680936ad10781757b882928",
+    "shared.js": "89e4d76328118c200a6d809a65b5699fb60839b4"
+  },
+  "files": {
+    "public/_partA.js": "33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030",
+    "public/_partB.js": "25b1f94a0534529bb46ac2b29f4b95db37f978df6f3ce693dec71e9bbbee7f70",
+    "public/_partC.js": "016028f5c336df107190d570556d13de9114601614fbc67d83abfdbf1ff5e40b",
+    "public/_client.js": "3c06562074e9ff4a7c3f9f4b1e2fcb92cf3bfd0d44ee6c5265452aebf0b49a27",
+    "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18",
+    "node_modules/three/package.json": "87f2c99a8718e5fdd6f5e51427fde52c6075f2f698ddf8f7b4e162882df93940",
+    "server.js": "8a9921cdd3058f1d0b397739ed999fd93d7c674053ee85f95e4399a81b276bdf",
+    "native-protocol.cjs": "e625367629d54acc059e8843c05f0ca58bfc43f915f3bef665aa2fa733bd64b4"
+  },
+  "unchanged": {
+    "wheel listener": {
+      "file": "public/_partC.js",
+      "start": "addEventListener(\n  'wheel',",
+      "end": "addEventListener('mousemove', e => {",
+      "sha256": "1b06de6be29eb189633a090555868efe468b8d9fa000da33f80cdfe640c9b522",
+      "historicalBlob": "e40a9e91e1e6c62d1680936ad10781757b882928"
+    },
+    "throttle setter": {
+      "file": "public/_partB.js",
+      "start": "const THROTTLE_STOP_HOLD_MS = 250;",
+      "end": "function playerCtl(s, dt) {",
+      "sha256": "42dd8d851474947d901b85fd5c7ca28c0c055461cc40d455ab677312068c7986",
+      "historicalBlob": "a1479ba10116abf16e74c120d59276d544aad757"
+    },
+    "actor prefix": {
+      "file": "public/_partB.js",
+      "start": "function addShip(info) {",
+      "end": "  s.hub =",
+      "sha256": "111c657b7eed741f6b905e1bf89f042c18ba2c5077b58bde176b2bb93510a9c0",
+      "historicalBlob": "a1479ba10116abf16e74c120d59276d544aad757"
+    },
+    "remote interpolation": {
+      "file": "public/_partB.js",
+      "start": "function interp(s, rt) {",
+      "end": "function update(dt) {",
+      "sha256": "4ec0886f98ea2bed8a53979e9c23db6b94d429efe660d5c89f014bb642d61871",
+      "historicalBlob": "a1479ba10116abf16e74c120d59276d544aad757"
+    },
+    "engine targets": {
+      "file": "public/_partB.js",
+      "sha256": "626e488edb4ff4e8f523b9e265b06e98bd10d5a367154480ba7b6308c1f4607c",
+      "historicalBlob": "a1479ba10116abf16e74c120d59276d544aad757"
+    }
+  },
+  "reviewedDifferences": [
+    "playerCtl no longer clears requested boost when brake is held. Separate current contract changes only OR-buttons output boost (0 to 1); the historical fixture/default oracle remain unchanged. Reversing exactly that source delta must recover the historical fragment hash, and the old policy mutant must fail the current contract.",
+    "applyCmd passes gravity-world context and includes gravity sectors in gun suppression; RemoteMotion validates only its frozen interpolation/tether scenarios.",
+    "killLocal replaces removed whale swallowing with engine-overload death, now always explodes; historical death-browser mode remains strict.",
+    "SFX removes unused whale sounds; CombatAudio verifies all frozen selected weapon calls, distance/debounce and dry-sine outputs unchanged.",
+    "shared.js adds weapons, economy, gravity, rotating Hub docks and overload: no broad equivalence claim. SkillFlight must compare unchanged goldens, never refresh.",
+    "native protocol minor grows 11 to 13 (tutorial and ship-trial). Current combat-input mode keeps every historical 0..11 assertion and adds explicit 12/13 tests; default historical hash/MINOR guards remain unchanged."
+  ],
+  "playerCtlReview": {
+    "file": "public/_partB.js",
+    "historicalBlob": "a1479ba10116abf16e74c120d59276d544aad757",
+    "historicalSha256": "4e96580f47b281e626d3a485803ac18804b80fc95127b5a2242e582fd8d7db17",
+    "currentSha256": "15b3e21f6bdadbb049120097436d0651fc31f734e73c8668986c9aa9cb23e4b3",
+    "historicalBrake": "  if (c.brake) {\n    s.thr = 0;\n    c.boost = false;\n  }",
+    "currentBrake": "  if (c.brake) s.thr = 0;",
+    "explanation": "Only brake cancellation of requested boost was removed, enabling server-authoritative boost+brake engine overload. Current flight-input expected delta: OR-buttons output boost is 1, brake remains 1, throttle remains 0. All other 644 rows/cells remain frozen."
+  },
+  "integrated": {
+    "version": "current-v32.5-2",
+    "sourceCommit": "bb4235e24bb086ed8951c3c91763f29709f70c83",
+    "review": "Exactly one firstOuting prose correction and its generated _client copy, not combat. Other receipt files unchanged. Independently verified exact whole-file replacement against current-v32.5-1.",
+    "replacement": {
+      "from": "Haven is safe. The Drift has pirates but keeps your items on death. Black Rim has open PvP. Your cargo drops on death and you keep your fitted modules.",
+      "to": "Mine in Haven or start in Solara Belt (Lv 1–10). The Drift has pirates. Black Rim has Hunters (Lv 50–60 PvE). You keep your cargo on death."
+    },
+    "files": {
+      "public/_partA.js": "33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030",
+      "public/_partB.js": "5e3a8016efef0ffc92f69a08c73450951aed0c07f0aadf42f8b3b2337d965d2c",
+      "public/_partC.js": "016028f5c336df107190d570556d13de9114601614fbc67d83abfdbf1ff5e40b",
+      "public/_client.js": "c6e0a26864a57d82d25190d45a81730475e4f6055d2a712768fe5230e61baa9a",
+      "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18",
+      "node_modules/three/package.json": "87f2c99a8718e5fdd6f5e51427fde52c6075f2f698ddf8f7b4e162882df93940",
+      "server.js": "8a9921cdd3058f1d0b397739ed999fd93d7c674053ee85f95e4399a81b276bdf",
+      "native-protocol.cjs": "e625367629d54acc059e8843c05f0ca58bfc43f915f3bef665aa2fa733bd64b4"
+    }
+  },
+  "integratedCombat": {
+    "version": "current-v32.5-3",
+    "sourceCommit": "c7865ae0",
+    "review": "Exact integrated capital compound-ray correction (72fce17c / c7865ae0). Only server identity differs from current-v32.5-2; unchanged aim/range/damage verified by pulse-beam and >=99% hit agreement controls. Prior receipts remain unchanged.",
+    "files": {
+      "public/_partA.js": "33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030",
+      "public/_partB.js": "5e3a8016efef0ffc92f69a08c73450951aed0c07f0aadf42f8b3b2337d965d2c",
+      "public/_partC.js": "016028f5c336df107190d570556d13de9114601614fbc67d83abfdbf1ff5e40b",
+      "public/_client.js": "c6e0a26864a57d82d25190d45a81730475e4f6055d2a712768fe5230e61baa9a",
+      "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18",
+      "node_modules/three/package.json": "87f2c99a8718e5fdd6f5e51427fde52c6075f2f698ddf8f7b4e162882df93940",
+      "server.js": "594b388437178254b353f5f42ecbcfb785d6b9fdf98dba3c3522363da6cd0f72",
+      "native-protocol.cjs": "e625367629d54acc059e8843c05f0ca58bfc43f915f3bef665aa2fa733bd64b4"
+    }
+  }
+}

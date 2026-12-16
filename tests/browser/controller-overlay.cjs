@@ -42,6 +42,8 @@ server.stderr.on('data', d => (log += d));
     page.on('websocket', ws => ws.on('framesent', ({ payload }) => sent.push(JSON.parse(payload))));
     await page.addInitScript(
       graphics => {
+        // Test input polling and bindings without capturing the host pointer.
+        Element.prototype.requestPointerLock = () => {};
         if (!localStorage.getItem('qub3_me')) localStorage.setItem('qub3_me', JSON.stringify({ set: graphics }));
         window.padReads = 0;
         window.testPad = {

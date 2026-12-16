@@ -1,0 +1,17 @@
+[
+  {
+    "atLine": 19,
+    "before": "            Gravity,\n            CarrierApproach;\n",
+    "after": "            Gravity;\n"
+  },
+  {
+    "atLine": 84,
+    "before": "        // At the same distance where the projected marker clears, retain a small\n        // instrument label instead. Never put text over the through-hangar.\n        public static string CarrierApproachLabel(World world, string sector, V3 position)\n        {\n            if (sector != \"gravlab\" || world == null || !world.Ready) return null;\n            foreach (var body in world.Bodies)\n            {\n                if (body.SourceKind != \"hulk\") continue;\n                double distance = (body.Position - position).Length;\n                return !double.IsNaN(distance) && !double.IsInfinity(distance)\n                    && distance <= body.Radius + 95\n                    ? \"MERIDIAN · \" + TargetHudGeometry.DistanceLabel(distance) + \" m\" : null;\n            }\n            return null;\n        }\n\n",
+    "after": ""
+  },
+  {
+    "atLine": 130,
+    "before": "                CarrierApproach = CarrierApproachLabel(game.World, game.Sector, s.Position),\n",
+    "after": ""
+  }
+]

@@ -1,0 +1,55 @@
+{
+  "tracks": [
+    {
+      "title": "Enigma",
+      "resourceName": "enigma",
+      "route": "/music/enigma.wav",
+      "docked": false,
+      "bytes": 36530390,
+      "sha256": "7656270e0d6fd63fea3cf07f87561501c804add97d7675236045e03e4b2f67d0"
+    },
+    {
+      "title": "Stalled",
+      "resourceName": "stalled",
+      "route": "/music/stalled.wav",
+      "docked": false,
+      "bytes": 29587406,
+      "sha256": "18a178ef437e6e1c46891e4268fb6774bdbef54cfe9bcb9172a2923c6ceebe02"
+    },
+    {
+      "title": "Fling",
+      "resourceName": "fling",
+      "route": "/music/fling.mp3",
+      "docked": false,
+      "bytes": 2732243,
+      "sha256": "37d0c8778069d0ae284ac8093376b619aa76a6b477875067fdf85552d050c911"
+    },
+    {
+      "title": "Adrift",
+      "resourceName": "adrift",
+      "route": "/music/adrift.mp3",
+      "docked": false,
+      "bytes": 2554819,
+      "sha256": "7121164b7acc0ed30733bfaf96dbb7a61b20804376060777f91fb02349287a42"
+    },
+    {
+      "title": "Docked",
+      "resourceName": "docked",
+      "route": "/music/docked.mp3",
+      "docked": true,
+      "bytes": 2664533,
+      "sha256": "1abfca2db07135b77d13e7cd163f39262bc29ba154af100e01c924fcbf0a27f4"
+    }
+  ],
+  "aliases": {
+    "/qub3menumusic.wav": "/music/enigma.wav",
+    "/qub3spacemusic.wav": "/music/stalled.wav"
+  },
+  "sourceSha256": {
+    "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18",
+    "public/_partA.js": "33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030",
+    "public/_partB.js": "5e3a8016efef0ffc92f69a08c73450951aed0c07f0aadf42f8b3b2337d965d2c",
+    "public/_partC.js": "016028f5c336df107190d570556d13de9114601614fbc67d83abfdbf1ff5e40b",
+    "serverMusicRoute": "0a5cfe9181f52fb3496e47fb35e95f600e7373243f77d88276a4de89bb2f98bc"
+  }
+}

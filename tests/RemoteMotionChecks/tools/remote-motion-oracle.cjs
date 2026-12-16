@@ -2,7 +2,6 @@
 // Execute the immutable browser interpolator; never translate its arithmetic into JS test code.
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const root = process.env.QUB3_SOURCE || path.resolve(__dirname, '../../..');
@@ -11,21 +10,14 @@ const pinned = {
   'public/_client.js': 'be66a7f0329675db58060c17a810684ff9f2b1ea7f36320dee4f9257648e11e5',
   'node_modules/three/package.json': '87f2c99a8718e5fdd6f5e51427fde52c6075f2f698ddf8f7b4e162882df93940',
 };
-for (const [name, hash] of Object.entries(pinned)) {
-  assert.equal(
-    crypto
-      .createHash('sha256')
-      .update(fs.readFileSync(path.join(root, name)))
-      .digest('hex'),
-    hash,
-    `Original ${name} changed: review source before recording a new fixture`,
-  );
-}
+const { current, admit, unchanged } = require('../../../native/tools/source-admission.cjs');
+for (const [name, hash] of Object.entries(pinned)) admit(root, name, hash);
 const T = require(path.join(root, 'node_modules/three'));
 const browser = fs.readFileSync(path.join(root, 'public/_client.js'), 'utf8');
 const start = browser.indexOf('function interp(s, rt) {');
 const end = browser.indexOf('function update(dt) {', start);
 assert(start >= 0 && end > start, 'Original interp source boundaries changed');
+unchanged('remote interpolation', browser.slice(start, end));
 const interp = vm.runInNewContext('(' + browser.slice(start, end).trim() + ')', {
   clamp: (n, lo, hi) => Math.max(lo, Math.min(hi, n)),
   lerp: (a, b, t) => a + (b - a) * t,
@@ -140,10 +132,24 @@ const result = {
   tether,
 };
 const fixture = path.resolve(__dirname, '../../../native/fixtures/remote-motion-parity.json');
-if (process.argv.length !== 2) throw Error('No write/update switch: review a new oracle stdout explicitly');
-assert.deepEqual(
-  JSON.parse(fs.readFileSync(fixture, 'utf8')),
-  JSON.parse(JSON.stringify(result)),
-  'Recorded fixture differs from executed original source',
+if (process.argv.some((arg, i) => i > 1 && arg !== '--current'))
+  throw Error('No write/update switch: review a new oracle stdout explicitly');
+const expected = JSON.parse(fs.readFileSync(fixture, 'utf8'));
+if (current) {
+  // Historical attribution is immutable metadata, not a claim that current bytes are old.
+  assert.deepEqual(expected.source, pinned);
+  assert.deepEqual(
+    { cases: expected.cases, tether: expected.tether },
+    JSON.parse(JSON.stringify({ cases, tether })),
+    'Current execution differs from frozen historical motion outputs',
+  );
+} else {
+  assert.deepEqual(
+    expected,
+    JSON.parse(JSON.stringify(result)),
+    'Recorded fixture differs from executed original source',
+  );
+}
+console.log(
+  `PASS ${current ? 'current source vs frozen' : 'original source'} oracle: ${cases.length} cases; recorded fixture unchanged`,
 );
-console.log(`PASS original source oracle: ${cases.length} cases; recorded fixture unchanged`);
