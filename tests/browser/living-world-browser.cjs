@@ -3,6 +3,7 @@ const fs = require('fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
 const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
+const { clearBerthAngle, parkBrowser } = require('./dock-pilot.cjs');
 const software = process.env.QUB3_SOFTWARE_WEBGL === '1';
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'living-world.json'),
@@ -154,8 +155,9 @@ async function tp(page, p) {
     await a.evaluate(p => __q3.G.ships.find(s => s.capital).pos.distanceTo(new THREE.Vector3(...p)) > 5, before),
   );
   console.log('PASS shared moving guardian; small Hub ships reserved for real pilots');
-  await require('./dock-pilot.cjs').parkBrowser(a);
-  await require('./dock-pilot.cjs').parkBrowser(b, 1);
+  const angle = clearBerthAngle();
+  await parkBrowser(a, angle);
+  await parkBrowser(b, angle + Math.PI / 6);
   await b.evaluate(() => __q3.send({ t: 'lo', lo: { ...__q3.me.lo, skin: 'frog' } }));
   await sleep(300);
   assert.equal(await b.evaluate(() => __q3.me.lo.skin), '');
@@ -184,7 +186,8 @@ async function tp(page, p) {
     const landing = await a.waitForFunction(
       step => {
         const { P, N } = __q3,
-          height = QUB3.hubDiscPos(0).y + QUB3.landingHeight(P.lo) - QUB3.hubDiscVel(0).y / 4;
+          t = (Date.now() % 86400000) / 1000,
+          height = QUB3.hubDiscPos(0, t).y + QUB3.landingHeight(P.lo) - QUB3.hubDiscVel(0, t).y / 4;
         if (Math.abs(P.pos.y - height) < 0.5 || N.seq >= step + 150)
           return { y: P.pos.y, height, parked: P.park, steps: N.seq - step };
       },

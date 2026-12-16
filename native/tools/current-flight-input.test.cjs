@@ -92,7 +92,7 @@ for (const [name, column, value, error] of [
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
-test('current Node oracle refuses an extra versioned fixture delta without changing historical data', () => {
+test('current Node oracle rejects other rounding changes and extra versioned fixture deltas', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-flight-oracle-'));
   try {
     for (const file of [
@@ -109,6 +109,23 @@ test('current Node oracle refuses an extra versioned fixture delta without chang
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.copyFileSync(path.join(root, file), dest);
     }
+    // Inject wrong results only in this disposable copy. A generic 1-ULP
+    // tolerance would accept the first two on an exact-output platform.
+    const tool = path.join(dir, 'native/tools/flight-input-oracle.cjs');
+    const source = fs.readFileSync(tool, 'utf8');
+    const hook = 'const o = Array.from(ctx.go(t));';
+    assert.ok(source.includes(hook));
+    for (const mutation of [
+      "if (name === 'mouse-right') o[8] += 2 ** -46;",
+      "if (name === 'random-509') o[8] = -198.46326590966115;",
+      "if (name === 'random-509') o[8] += 2 ** -44;",
+    ]) {
+      fs.writeFileSync(tool, source.replace(hook, hook + '\n  ' + mutation));
+      const drift = exec(process.execPath, [tool, '--current-fixture'], dir);
+      assert.notEqual(drift.status, 0);
+      assert.match(drift.stderr, /frozen flight-input fixture drift/);
+    }
+    fs.writeFileSync(tool, source);
     const file = path.join(dir, 'native/fixtures/flight-input-v325.tsv');
     fs.writeFileSync(file, versioned.toString().replace('mouse-right', 'unreviewed-row'));
     const r = exec(process.execPath, ['native/tools/flight-input-oracle.cjs', '--current-fixture'], dir);

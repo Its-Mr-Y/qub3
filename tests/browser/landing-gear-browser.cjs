@@ -3,7 +3,7 @@ const fs = require('fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
 const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
-const { ringPoint } = require('./dock-pilot.cjs');
+const { ringPoint, clearBerthAngle } = require('./dock-pilot.cjs');
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'landing-gear.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -173,7 +173,7 @@ async function tp(page, p) {
   assert.equal(await a.evaluate(() => __q3.P.engineOff), true);
   console.log('PASS N and Y independently toggle synchronized gear and engines, including outside the Hub');
   await b.close();
-  await tp(a, ringPoint(0));
+  await tp(a, ringPoint(clearBerthAngle()));
   await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff && !__q3.P.gearDown);
   await a.waitForFunction(() => /lower gear/i.test(document.querySelector('#landinghint').textContent));
@@ -188,7 +188,8 @@ async function tp(page, p) {
   const landing = await a.waitForFunction(
     step => {
       const { P, N } = __q3,
-        height = QUB3.hubDiscPos(0).y + QUB3.landingHeight(P.lo) - QUB3.hubDiscVel(0).y / 4;
+        t = (Date.now() % 86400000) / 1000,
+        height = QUB3.hubDiscPos(0, t).y + QUB3.landingHeight(P.lo) - QUB3.hubDiscVel(0, t).y / 4;
       if (Math.abs(P.pos.y - height) < 0.5 || N.seq >= step + 150)
         return { y: P.pos.y, height, parked: P.park, steps: N.seq - step };
     },
