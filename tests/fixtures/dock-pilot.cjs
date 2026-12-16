@@ -1,6 +1,8 @@
-// Position disposable pilots at unnumbered points on the ring, then dock through normal flight input.
+// Place synthetic pilots clear of a moving disc's central spire, then dock through real inputs.
+const S = require('./shared.js')(require('three'));
 function ringPoint(angle) {
-  return [540 * Math.sin(angle), 21, 540 * Math.cos(angle)];
+  const d = S.hubDiscPos(0);
+  return [d.x + 100 * Math.sin(angle), d.y + 21, d.z + 100 * Math.cos(angle)];
 }
 async function parkBrowser(page, angle = 0) {
   await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'hub');
@@ -23,4 +25,4 @@ async function parkProtocol(request, angle = Math.PI / 16) {
     m => m.t === 'm' && !!m.park && !m.eo,
   );
 }
-module.exports = { parkBrowser, parkProtocol };
+module.exports = { ringPoint, parkBrowser, parkProtocol };

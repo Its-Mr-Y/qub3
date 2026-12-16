@@ -19,7 +19,7 @@ const DEFAULT_RESOURCES = path.join(ROOT, 'native/Unity/Assets/Resources/Origina
 // Reviewed source receipt for accepted base 9ac3bf9. Do not derive these pins from
 // catalog.json: changing both source and an export must not silently bless drift.
 const SOURCE_PINS = Object.freeze({
-  'shared.js': '95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394',
+  'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
   'public/_partA.js': 'cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece',
 });
 const SKY_PINS = Object.freeze({

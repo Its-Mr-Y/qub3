@@ -35,7 +35,7 @@ const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 // Independent receipts transcribed from the reviewed worker12 fixture, not loaded
 // from it at runtime: changing source AND fixture metadata cannot bless drift.
 const pins = {
-  'shared.js': '95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394',
+  'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
   'public/_partA.js': 'cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece',
   'public/_partB.js': 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31',
   'public/_world.js': '9dc4cd1e2d66a9564fa11d70556ee79421682156106d57433f912d878f9e9af5',

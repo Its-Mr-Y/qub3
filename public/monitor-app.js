@@ -1,7 +1,10 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const esc = s =>
-  String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
 const dur = sec => {
   sec = Math.max(0, Math.floor(sec || 0));
   const h = Math.floor(sec / 3600),
@@ -30,6 +33,7 @@ const filtered = () => {
     p = $('#presence').value,
     week = Date.now() - 7 * 864e5;
   return (data?.testers || [])
+    .filter(t => t.registered && !/^tester-\d+$/i.test(t.label))
     .filter(t => {
       if (p === 'online' && !t.online) return false;
       if (p === 'active' && (!t.lastSeen || Date.parse(t.lastSeen) < week)) return false;
@@ -139,8 +143,7 @@ function renderWorld() {
   const obsPct = 100 - solPct;
   const objHtml = (wvw.objectives || [])
     .map(
-      o =>
-        `<span class="keep ${esc(o.owner || 'neutral')}">${esc(o.name)}: <b>${esc(o.owner || 'neutral')}</b></span>`,
+      o => `<span class="keep ${esc(o.owner || 'neutral')}">${esc(o.name)}: <b>${esc(o.owner || 'neutral')}</b></span>`,
     )
     .join('');
 
@@ -148,10 +151,7 @@ function renderWorld() {
   const guilds = w.guilds || [];
   const guildRows = guilds.length
     ? guilds
-        .map(
-          g =>
-            `<tr><td><b>[${esc(g.tag || '---')}]</b> ${esc(g.name || 'Unnamed')}</td><td>${g.members}</td></tr>`,
-        )
+        .map(g => `<tr><td><b>[${esc(g.tag || '---')}]</b> ${esc(g.name || 'Unnamed')}</td><td>${g.members}</td></tr>`)
         .join('')
     : '<tr><td colspan="2" class="muted">No guilds created yet.</td></tr>';
 

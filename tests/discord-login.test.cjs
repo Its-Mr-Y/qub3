@@ -9,7 +9,8 @@ const { basename } = require('node:path');
 const root = basename(__dirname) === 'tests' ? '../' : './';
 const bridge = require(root + 'discord-login.cjs');
 
-const first = '100000000000000001', second = '100000000000000002';
+const first = '100000000000000001',
+  second = '100000000000000002';
 
 test('Dockbot proofs expire at three minutes, replace prior codes and can be used only once', () => {
   let time = 0;
@@ -32,9 +33,11 @@ test('Dockbot proofs expire at three minutes, replace prior codes and can be use
 });
 
 // Exercise the real HTTP handler, scrypt and session store without a listener or real accounts.
-async function fixture(t) {
+async function fixture(t, request) {
   let time = Date.now();
   const codes = bridge.createCodes(() => time);
+  const oauth = bridge.createOAuth(() => time, request);
+  t.mock.method(bridge, 'createOAuth', () => oauth);
   t.mock.method(bridge, 'createCodes', () => codes);
   t.mock.method(bridge, 'listen', () => null);
   const path = require.resolve(root + 'accounts.js');
@@ -57,8 +60,11 @@ async function fixture(t) {
   const before = structuredClone(DB);
   let saved;
   accounts.init({
-    DB, tester: { active: id => id === 'open' || id === 'approved' },
-    save() { saved = structuredClone(DB); },
+    DB,
+    tester: { active: id => id === 'open' || id === 'approved' },
+    save() {
+      saved = structuredClone(DB);
+    },
     log() {},
   });
   function post(body, op = 'discord', origin = 'https://game.invalid') {
@@ -69,7 +75,10 @@ async function fixture(t) {
     return new Promise((resolve, reject) => {
       let status, cookie;
       const res = {
-        writeHead(code, headers) { status = code; cookie = headers['set-cookie']; },
+        writeHead(code, headers) {
+          status = code;
+          cookie = headers['set-cookie'];
+        },
         end(text) {
           if (status >= 400 && cookie) return reject(Error('Unexpected session on refusal'));
           resolve({ status, cookie, body: JSON.parse(text) });
@@ -80,11 +89,31 @@ async function fixture(t) {
   }
   const current = result => accounts.account({ headers: { cookie: result.cookie.split(';')[0] } });
   const link = (overrides = {}) => ({
-    action: 'link', user: pilot.user, pass, handle: '@Orb.It', code: overrides.code ?? codes.issue(first, 'orb.it'), ...overrides,
+    action: 'link',
+    user: pilot.user,
+    pass,
+    handle: '@Orb.It',
+    code: overrides.code ?? codes.issue(first, 'orb.it'),
+    ...overrides,
   });
   const login = code => post({ action: 'login', code });
-  return { accounts, DB, saved: () => saved, before, pilot, other, pass, codes, link, post, login, current,
-    expire: () => { time += 180000; } };
+  return {
+    accounts,
+    DB,
+    saved: () => saved,
+    before,
+    pilot,
+    other,
+    pass,
+    codes,
+    link,
+    post,
+    login,
+    current,
+    expire: () => {
+      time += 180000;
+    },
+  };
 }
 
 test('link and sign in by stable Discord ID without changing pilot, Steam or password data', async t => {
@@ -175,5 +204,125 @@ test('disabled or expired accounts cannot use Discord and an administrative rese
   assert.equal((await f.accounts.admin.reset('aster')).ok, true);
   assert.equal(f.saved().accounts.a.discordKey, undefined);
   assert.equal((await f.login(f.codes.issue(first, 'orb.it'))).status, 428);
+  assert.deepEqual(f.DB.sessions, {});
+});
+
+function mockDiscord() {
+  const calls = [];
+  let fail = false;
+  return {
+    calls,
+    offline() {
+      fail = true;
+    },
+    async request(url, init) {
+      if (fail) throw Error('Provider details must stay private');
+      calls.push({ url, init });
+      if (url.endsWith('/oauth2/token')) {
+        if (init.body.get('code') !== 'authorized') return Response.json({}, { status: 400 });
+        return Response.json({ token_type: 'Bearer', access_token: 'OnlyOnServer', scope: 'identify' });
+      }
+      if (url.endsWith('/users/@me') && init.headers.Authorization === 'Bearer OnlyOnServer')
+        return Response.json({ id: first, username: 'orb.it' });
+      return Response.json({}, { status: 401 });
+    },
+  };
+}
+
+async function begin(f) {
+  const start = await f.post({}, 'discord/start');
+  assert.equal(start.status, 200);
+  assert.deepEqual(Object.keys(start.body).sort(), ['challenge', 'state', 'ticket']);
+  for (const key of Object.keys(start.body)) assert.match(start.body[key], /^[\w-]{43}$/);
+  return start.body;
+}
+
+async function approve(f) {
+  const { ticket, state } = await begin(f);
+  const result = await f.post({ ticket, state, code: 'authorized' }, 'discord/finish');
+  assert.equal(result.status, 200);
+  return result.body;
+}
+
+test('PKCE Discord approval links an existing pilot once, reuses the stable ID and never exposes tokens', async t => {
+  const mock = mockDiscord();
+  const f = await fixture(t, mock.request);
+  const { ticket, state, challenge } = await begin(f);
+  const callback = { ticket, state, code: 'authorized', id: second, handle: 'injected' };
+  const result = await f.post(callback, 'discord/finish');
+  assert.equal(result.status, 200);
+  assert.equal(result.cookie, undefined);
+  assert.equal(result.body.linked, false);
+  assert.equal(result.body.handle, 'orb.it');
+  assert.deepEqual(Object.keys(result.body).sort(), ['handle', 'linked', 'proof']);
+  const { proof } = result.body;
+  assert.match(proof, /^[\w-]{43}$/);
+  assert.equal(f.pilot.discordKey, undefined);
+  assert.equal((await f.post(callback, 'discord/finish')).status, 410);
+  assert.equal(mock.calls.length, 2);
+  const [{ url, init }, profile] = mock.calls;
+  assert.equal(url, 'https://discord.com/api/v10/oauth2/token');
+  assert.equal(init.redirect, 'error');
+  assert.equal(init.method, 'POST');
+  assert.equal(init.body.get('grant_type'), 'authorization_code');
+  assert.equal(init.body.get('client_id'), '1582573579428434043');
+  assert.equal(init.body.get('redirect_uri'), 'http://127.0.0.1:43821/discord/callback');
+  assert.equal(init.body.has('client_secret'), false);
+  const verifier = init.body.get('code_verifier');
+  assert.equal(require('node:crypto').createHash('sha256').update(verifier).digest('base64url'), challenge);
+  assert.equal(profile.url, 'https://discord.com/api/v10/users/@me');
+  assert.equal(profile.init.redirect, 'error');
+  const link = { action: 'link', user: 'aster', pass: f.pass, proof };
+  const signed = await f.post(link);
+  assert.equal(f.current(signed), f.pilot);
+  assert.equal((await f.post(link)).status, 410);
+  assert.equal((await f.login(f.codes.issue(first, 'changed'))).status, 200);
+  const again = await approve(f);
+  assert.ok(again.linked);
+  const next = await f.post({ action: 'login', proof: again.proof });
+  assert.equal(f.current(next), f.pilot);
+  for (const secret of ['OnlyOnServer', verifier, ticket, proof, first, state])
+    assert.ok(!JSON.stringify([f.DB, signed, next]).includes(secret));
+  const other = await approve(f);
+  assert.equal((await f.post({ action: 'unlink', user: 'aster', pass: f.pass })).status, 200);
+  assert.equal((await f.post({ action: 'login', proof: other.proof })).status, 428);
+  assert.equal(f.current(next), null);
+});
+
+test('OAuth rejects bad state, expired or replayed tickets, cross-site requests and provider failures', async t => {
+  const mock = mockDiscord();
+  const f = await fixture(t, mock.request);
+  const flow = await begin(f);
+  const callback = { ticket: flow.ticket, state: flow.state, code: 'authorized' };
+  assert.equal((await f.post({}, 'discord/start', 'https://other.invalid')).status, 403);
+  assert.equal((await f.post({ ...callback, state: 'wrong' }, 'discord/finish')).status, 410);
+  assert.equal((await f.post(callback, 'discord/finish')).status, 410);
+  const old = await begin(f);
+  f.expire();
+  assert.equal((await f.post({ ...old, code: 'authorized' }, 'discord/finish')).status, 410);
+  assert.deepEqual(mock.calls, []);
+  assert.equal((await f.post({ ...(await begin(f)), code: 'refused' }, 'discord/finish')).status, 410);
+  mock.offline();
+  const denied = await f.post({ ...(await begin(f)), code: 'authorized' }, 'discord/finish');
+  assert.equal(denied.status, 503);
+  assert.ok(!JSON.stringify(denied).includes('Provider details'));
+  assert.deepEqual(f.DB.sessions, {});
+});
+
+test('Discord OAuth requires matching intent and fresh QUB3 credentials for initial linking', async t => {
+  const f = await fixture(t, mockDiscord().request);
+  const link = { action: 'link', user: 'aster', pass: f.pass };
+  const wrong = await approve(f);
+  assert.equal((await f.post({ ...link, proof: wrong.proof, pass: 'wrong' })).status, 401);
+  assert.equal((await f.post({ ...link, proof: wrong.proof })).status, 410);
+  assert.equal((await f.post({ action: 'login', proof: (await approve(f)).proof })).status, 410);
+  assert.equal(
+    (await f.post({ ...link, code: f.codes.issue(second, 'other'), proof: (await approve(f)).proof })).status,
+    410,
+  );
+  const expired = await approve(f);
+  f.expire();
+  assert.equal((await f.post({ ...link, proof: expired.proof })).status, 410);
+  assert.equal(f.pilot.discordKey, undefined);
   assert.deepEqual(f.DB.sessions, {});
 });

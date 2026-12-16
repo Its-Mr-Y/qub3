@@ -130,6 +130,8 @@ namespace Qub3.UnityClient
         readonly string[] gateLabels = new string[SectorNavigation.MaxGates];
         readonly string[] gateNames = new string[SectorNavigation.MaxGates];
         readonly int[] gateMeters = new int[SectorNavigation.MaxGates];
+        int carrierMeters = -1;
+        string carrierLabel;
         readonly GUIContent measureContent = new GUIContent();
         GUIStyle gateText, gateDanger, capitalText, allyText, partyText;
         GUIStyle edgeBlue, edgeDanger, edgeEnemy, edgeAlly;
@@ -1349,6 +1351,25 @@ namespace Qub3.UnityClient
                     gateCol, danger ? gateDanger : grand ? routeText : gateText,
                     cam, scale, w, h);
             }
+            // Follow the actual streamed carrier. Clear the reticle when close
+            // enough to aim for the glowing hangar without a waypoint.
+            if (game.Sector == "gravlab")
+                foreach (var body in game.World.Bodies)
+                {
+                    if (body.SourceKind != "hulk") continue;
+                    double distance = (body.Position - game.Predictor.State.Position).Length;
+                    if (distance > body.Radius + 95)
+                    {
+                        int meters = TargetHudGeometry.DistanceLabel(distance);
+                        if (carrierMeters != meters)
+                        {
+                            carrierMeters = meters;
+                            carrierLabel = "Meridian · Derelict carrier · " + meters + " m";
+                        }
+                        Mark(app.View.Relative(body.Position), carrierLabel, GateBlue, gateText, cam, scale, w, h);
+                    }
+                    break;
+                }
             DrawGasCloudMark(game, cam, scale, w, h);
             DrawPeachFieldMarks(game, cam, scale, w, h);
             DrawTutorialMark(game, cam, scale, w, h);
@@ -2262,11 +2283,16 @@ namespace Qub3.UnityClient
                         Label(new Rect(x + panel - keyWidth - 12, gravityArea.y, keyWidth, 24), control, unit);
                     }
                     else Label(gravityArea, r.Gravity, hintText);
+                    if (r.CarrierApproach != null)
+                    {
+                        var approachArea = new Rect(x, y - 54, panel, 24);
+                        Box(approachArea);
+                        Label(new Rect(x + 12, approachArea.y, panel - 24, 24), r.CarrierApproach, hintText);
+                    }
                 }
                 // .abil: right/bottom 20, weapon row under the skill row, 8px gaps.
                 float right = w - 20, skillBottom = h - 20;
-                // The range has no hostiles, but pilots can still test curved shots there.
-                if (!safe || game.Sector == "gravlab")
+                if (!safe)
                 {
                     game.Ships.TryGetValue(game.You, out var localShip);
                     string primary = WeaponReadout.CatalogName(

@@ -9,7 +9,8 @@ const S = require('./shared')(require('three')),
   out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'leaderboards.json');
 fs.mkdirSync(out, { recursive: true });
-const keys = ['mining', 'salvage', 'engineering', 'hauling', 'hacking', 'piloting', 'fishing'],
+const legacyKeys = ['mining', 'salvage', 'engineering', 'hauling', 'hacking', 'piloting', 'fishing'],
+  keys = [...legacyKeys, 'botany', 'skimming', 'cooking'],
   tokens = ['a', 'b', 'c', 'd'].map(x => x.repeat(48)),
   pid = t => crypto.createHash('sha256').update(t).digest('hex').slice(0, 12);
 const base = name => ({
@@ -133,7 +134,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.locator('.mnav [data-go="board"]').click();
   await page.waitForSelector('#ladder tr.me');
   assert.equal(await page.locator('[data-board]').count(), 9);
-  for (const kind of ['team', 'solo', ...keys]) {
+  for (const kind of ['team', 'solo', ...legacyKeys]) {
     await page.locator('[data-board="' + kind + '"]').click();
     assert.equal(await page.locator('[data-board="' + kind + '"]').getAttribute('aria-pressed'), 'true');
     const expected = kind === 'team' ? data.players : kind === 'solo' ? data.solo : data.skills[kind];

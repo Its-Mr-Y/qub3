@@ -52,7 +52,7 @@ namespace Qub3.UnityClient
     // fills it from accepted client state; the model never invents any of it.
     public sealed class CockpitExtras
     {
-        public string GravityReadout;
+        public string GravityReadout, CarrierApproach;
         public string SectorId; // hub / haven / drift / rim, null = unknown
         public CockpitDockGuidance Dock; // dockingGuidance(), null when the browser returns null
         public int RouteStep, RouteDistance; // havenGuidance(), 0 = none
@@ -367,6 +367,12 @@ namespace Qub3.UnityClient
             {
                 r.NavDockLine = "HUB RING / " + x.Dock.Distance + " m";
                 r.NavHint = x.Dock.Hint;
+            }
+            else if (!string.IsNullOrEmpty(x.CarrierApproach) && x.SectorId == "gravlab")
+            {
+                r.NavRouteActive = true;
+                r.NavRouteLine = x.CarrierApproach;
+                r.NavHint = "Lit hangar · through passage";
             }
             else if (x.RouteStep > 0)
             {

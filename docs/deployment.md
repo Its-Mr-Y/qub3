@@ -4,7 +4,7 @@ Every deployment uses `pnpm release` followed by `pnpm deploy stage` and `pnpm d
 
 ## What is protected
 
-The archive and installer reject `site.js`, `testers.js`, `soon.html` (including `public/soon.html`), `steam.env`, downloads, and the entire `public/monitor-app.js`. Preserving the whole monitor script preserves its required expression:
+The archive and installer reject `site.js`, `testers.js`, `soon.html` (including `public/soon.html`), `steam.env` and downloads. The dashboard script is versioned code, not tester data. Every staged `public/monitor-app.js` must contain its required expression; the hash-guarded legacy migration is documented below:
 
 ```js
 .filter(t => t.registered && !/^tester-\d+$/i.test(t.label))
@@ -16,7 +16,7 @@ The allowlist applies to packaging, staged manifests, destination paths, and rol
 
 ## Prepare
 
-Use a clean checkout at current `origin/main`, after both CI versions have passed. Node 24, pnpm 11.25.0, Git, tar and Chromium are required locally. Supply `GITHUB_TOKEN` privately with repository/Actions read access.
+Use a clean checkout at current source main, after both CI versions have passed. The default source remote is `origin`; select `homelab` explicitly for an isolated private checkout whose origin is only a local mirror. Node 24, pnpm 11.25.0, Git, tar and Chromium are required locally. Public GitHub verification uses read-only GET requests without credentials. An already-provided `GITHUB_TOKEN` is optional for rate limits; never put it in command arguments, receipts or Git.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -24,7 +24,23 @@ pnpm exec playwright install chromium
 pnpm release
 ```
 
-Preparation fetches main, checks the clean exact commit and successful push CI, runs formatting/build checks, hook/deployment tests and the full default suite, then archives committed allowlisted bytes. It writes `release/qub3-COMMIT.tar.gz`, `.tar.gz.json` (SHA-256 archive digest and per-file manifest), and `.tar.gz.ci.json`. It extracts and boots the actual archive with disposable data and real authentication. Only this disposable fixture receives committed copies of the excluded `site.js` and `testers.js`; they never enter the installation archive. The host checks its own preserved copies through post-install probes. Delivery CI repeats the bundle boot on Node 20.
+Preparation fetches source main, checks the clean exact commit and successful public-main push CI, runs formatting/build checks, hook/deployment tests and the full default suite, then archives committed allowlisted bytes. It writes `release/qub3-COMMIT.tar.gz`, `.tar.gz.json` (SHA-256 archive digest and per-file manifest), and `.tar.gz.ci.json`. It extracts and boots the actual archive with disposable data and real authentication. Only this disposable fixture receives committed copies of the excluded site/auth modules and landing page; they never enter the installation archive. The host checks its own preserved copies through post-install probes. Delivery CI repeats the bundle boot on Node 20.
+
+### Private source and sanitized public histories
+
+Private main and the public export do not need the same commit hash. They **must** contain identical game runtime, website assets, native source, tests, CI workflows and build/release tooling (raw Git blob hashes **and file modes**). The verifier compares both complete trees, rejects missing/extra/changed verification inputs, links the public commit to its latest successful main-push CI, and repeats the comparison after local regression. Truncated API responses, changed heads and pending/failed CI fail closed. It does not fetch or publish private history to GitHub.
+
+Operational documentation, the retired `desktop-launcher/` tree and the separately deployed/sanitized Dockbot are outside this game-release comparison. This scope is **not** a public export allowlist: review the export independently for private information. Historical native source pins are preserved, not rewritten merely to make a comparison pass.
+
+For the isolated private checkout, pass the source remote explicitly. When the verified homelab alias is available only through Windows Git, use that executable for the fetch; all local object/archive operations still use the local Git installation:
+
+```sh
+pnpm release --source-remote=homelab --fetch-git='/path/to/Windows/git.exe'
+```
+
+`release.json` and the readiness receipt record both `commit` (private source/deployed identity) and `ciCommit` (public CI identity), plus `verificationHash` for the compared source tree. Stage/apply recheck clean source main, exact public provenance and green CI. Private target JSON may select `sourceRemote` and `fetchGit`; no remote URL, token or SSH configuration contents are copied into the release. Old archives without this provenance cannot be shipped through the new gate and must be rebuilt.
+
+The runtime allowlist includes `approvals.js` and the explicit MMO runtime modules. It does not include MMO tests, databases, journals, bot configuration or downloads. Protected site/auth assets are provided only to the disposable bundle smoke; the installer continues preserving them on the host. The dashboard script is now versioned runtime code, with its registered-tester filter mandatory in every staged artifact. The installer accepts a missing existing filter only for the exact SHA-256 of the measured legacy dashboard (`7af59bdaa78410737a44ffe0407ffffbfe622dc510978d354256eaea15c2e226`); any other missing-filter dashboard fails preflight. Its update and code-only rollback use the normal atomic runtime path; no tester registry is changed.
 
 These checks establish integrity, not artifact signing. The original PR #5 archive layout is superseded by this single format. Both the operator command and GitHub workflow use the same packager. `--full` is accepted for compatibility; full default regression is always mandatory. Archives are published only after successful boot, and shipping requires a matching readiness receipt and embedded/external manifests.
 

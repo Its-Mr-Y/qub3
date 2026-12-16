@@ -94,7 +94,7 @@ test('sector flight tracks boost and coast and rejects docking, corrections and 
   const src = fs.readFileSync(require.resolve('./server.js'), 'utf8');
   const tick = src.slice(
     src.indexOf('const flying = this.sector'),
-    src.indexOf('S.gunCool(s, STEP);', src.indexOf('const flying = this.sector')),
+    src.indexOf('S.gunCool(', src.indexOf('const flying = this.sector')),
   );
   const run = vm.runInNewContext('(function(s, c) {' + tick + '})', {
     S: {
@@ -115,9 +115,18 @@ test('sector flight tracks boost and coast and rejects docking, corrections and 
     },
   });
   const p = {},
-    ship = { alive: true, pos: new T.Vector3(), human: { prof: p }, correction: 0, advance: 7, park: false };
+    ship = {
+      alive: true,
+      pos: new T.Vector3(),
+      human: { prof: p },
+      correction: 0,
+      advance: 7,
+      park: false,
+      st: { spd: 100 },
+      boostE: 1,
+    };
   const input = [],
-    match = { sector: 'haven' };
+    match = { sector: 'haven', cfg: {} };
   run.call(match, ship, input);
   ship.pos.x += 10000;
   run.call(match, ship, input);
@@ -157,6 +166,16 @@ test('settled server cuts and hacks follow a pilot to a single Hub unload or are
   const Match = vm.runInNewContext(
     src.slice(src.search(/class Match\s*\{/), src.indexOf('\nfunction applySolo')) + '; Match',
     {
+      _be: new T.Vector3(),
+      v3: v => v.toArray(),
+      pidOf: tok => tok,
+      questEngine: { activeModifiers: () => ({}) },
+      worldEventDirector: { getSectorModifiers: () => ({}) },
+      computeGearModifiers: () => ({}),
+      getPilotGuildBuffs: () => ({}),
+      BIO: { buffMultiplier: () => 1 },
+      mmoRecordActivity: noop,
+      awardPilotXp: noop,
       S: { ...S, rayVoxel: () => target, hackEval: () => nodes, hackNodeOf: () => 0 },
       T,
       MILESTONES: M,
@@ -186,6 +205,7 @@ test('settled server cuts and hacks follow a pilot to a single Hub unload or are
     wrecks: [],
     mined: new Map(),
     gates: [],
+    fleetAuraFor: () => ({}),
     cargo: noop,
     note: noop,
     fishStep: noop,
@@ -193,7 +213,8 @@ test('settled server cuts and hacks follow a pilot to a single Hub unload or are
     flushMined: noop,
   });
   m.mine(s, direction);
-  target = { ore: 3, vi: 0, a: { id: 1, r: 100, vox: [0, 0, 0, 3] } };
+  target = { ore: 3, vi: 0, t: 30, a: { id: 3, n: 1, r: 100, vox: [0, 0, 0, 3] } };
+  assert.equal(S.voxelMaterial('rim', target.a.id, target.vi, target.ore), 'qubite');
   p.cargo.scrap = 10000;
   m.mine(s, direction);
   assert.equal(p.cosmeticProgress, undefined);

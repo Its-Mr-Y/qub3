@@ -41,23 +41,42 @@ for (const hull of Object.keys(S.HULLS))
       assert.equal(s.thr, 0);
     }
 console.log('PASS all hulls preserve zero, slow, diagonal and boosted momentum across frame rates');
+// Pin only this test process's clock; moving dock positions and velocities are deterministic.
+const realNow = Date.now;
+let clock = 0;
+Date.now = () => clock * 1000;
 for (const hull of Object.keys(S.HULLS))
   for (const skin of ['', ...S.SKINS])
     for (let i = 0; i < 16; i++) {
-      const a = ((i + 0.5) * Math.PI) / 8;
-      const radius = [465, 540, 615][i % 3];
-      const s = ship();
+      clock = [0, 120, 350, 1200][i % 4];
+      const a = ((i + 0.5) * Math.PI) / 8,
+        index = i % 6;
+      const radius = [65, 100, 170][i % 3];
+      const d = S.hubDiscPos(index),
+        dv = S.hubDiscVel(index);
+      const s = ship(),
+        bodies = S.hubBodies();
       S.setLoadout(s, { ...S.DEFLO, hull, skin });
-      s.pos.set(radius * Math.sin(a), 25, radius * Math.cos(a));
+      s.pos.set(d.x + radius * Math.sin(a), d.y + 25, d.z + radius * Math.cos(a));
       s.q.setFromAxisAngle(new T.Vector3(0, 1, 0), a);
-      s.vel.set(1, 0, 1);
+      s.vel.set(dv.x + 1, dv.y, dv.z + 1);
       for (let j = 0; j < 180; j++) {
+        clock += S.STEP;
+        S.syncHubDiscs(bodies);
+        const deckNow = S.hubDiscPos(index);
+        const expectedY = s.pos.y + (deckNow.y + S.landingHeight(s.lo) - s.pos.y) * (1 - Math.exp(-S.STEP * 4));
         S.fly(s, S.STEP, { ...ctl, engineOff: !!(i % 2) });
-        S.collide(s, S.hubBodies(), () => assert.fail('Landing damaged ship'), S.SECTORS.hub.size);
+        assert.ok(Math.abs(s.pos.y - expectedY) < 1e-9, 'moving deck uses the docking spring, not a world-space snap');
+        S.collide(s, bodies, () => assert.fail('Landing damaged ship'), S.SECTORS.hub.size);
       }
+      // With the fixture clock held still, retain the original precise settling check.
+      for (let j = 0; j < 180; j++) S.fly(s, S.STEP, { ...ctl, engineOff: !!(i % 2) });
+      const deck = S.hubDiscPos(index),
+        velocity = S.hubDiscVel(index);
       assert.equal(s.park, 1);
-      assert.ok(Math.abs(s.pos.y - S.landingHeight(s.lo)) < 0.01);
-      assert.equal(s.vel.length(), 0);
+      assert.equal(s.dockDiscIdx, index);
+      assert.ok(Math.abs(s.pos.y - deck.y - S.landingHeight(s.lo)) < 0.01);
+      assert.ok(s.vel.distanceTo(new T.Vector3(velocity.x, velocity.y, velocity.z)) < 1e-8);
       assert.ok(S.inHubDock(s.pos));
       S.fly(s, S.STEP, {
         ...ctl,
@@ -72,36 +91,39 @@ for (const hull of Object.keys(S.HULLS))
         gearDown: false,
       });
       assert.equal(s.park, 0);
-      assert.ok(s.pos.y > S.landingHeight(s.lo) + 7);
+      assert.ok(s.pos.y > deck.y + S.landingHeight(s.lo) + 7);
     }
 console.log(
-  'PASS every hull and cosmetic settles across the ring with either engine state and lifts clear on gear retraction',
+  'PASS every hull and cosmetic follows moving docks with either engine state and lifts clear on gear retraction',
 );
+clock = 120;
 for (const off of [false, true]) {
   const control = { ...ctl, engineOff: off, yaw: 0, pitch: 0, roll: 0, strafe: 0, lift: 0, boost: false };
   for (const [radius, height, speed, tilt, gear, hub, expected] of [
-    [540, 20, 11.9, 14, true, true, 1],
-    [540, 20, 12, 0, true, true, 0],
-    [540, 20, 0, 16, true, true, 0],
-    [540, 20, 0, 180, true, true, 0],
-    [540, 20, 0, 0, false, true, 0],
-    [540, 20, 0, 0, true, false, 0],
-    [459, 20, 0, 0, true, true, 0],
-    [621, 20, 0, 0, true, true, 0],
-    [540, -2, 0, 0, true, true, 0],
-    [540, 38, 0, 0, true, true, 0],
-    [460, 20, 0, 0, true, true, 1],
-    [620, 20, 0, 0, true, true, 1],
+    [100, 20, 44.9, 44, true, true, 1],
+    [100, 20, 45, 0, true, true, 0],
+    [100, 20, 0, 46, true, true, 0],
+    [100, 20, 0, 180, true, true, 0],
+    [100, 20, 0, 0, false, true, 0],
+    [100, 20, 0, 0, true, false, 0],
+    [190.01, 20, 0, 0, true, true, 0],
+    [100, -4.01, 0, 0, true, true, 0],
+    [100, 48, 0, 0, true, true, 0],
+    [0, 20, 0, 0, true, true, 1],
+    [190, 20, 0, 0, true, true, 1],
+    [100, -4, 0, 0, true, true, 1],
   ]) {
-    const s = ship();
+    const s = ship(),
+      d = S.hubDiscPos(0),
+      v = S.hubDiscVel(0);
     s.hub = hub;
-    s.pos.set(radius, height, 0);
-    s.vel.set(speed, 0, 0);
+    s.pos.set(d.x + radius, d.y + height, d.z);
+    s.vel.set(v.x + speed, v.y, v.z);
     s.q.setFromAxisAngle(new T.Vector3(0, 0, 1), (tilt * Math.PI) / 180);
     s.hp = 1;
     s.sh = 0;
     S.fly(s, S.STEP, { ...control, gearDown: gear });
-    assert.equal(s.hp, expected ? s.st.hp : 1);
+    assert.equal(s.hp, expected ? s.st.hp : 1, 'repair only on valid docking');
     assert.equal(s.sh, 0);
     if (expected) {
       s.hp = 2;
@@ -113,17 +135,19 @@ for (const off of [false, true]) {
 }
 const bodies = S.hubBodies(),
   spawn = ship();
+S.syncHubDiscs(bodies);
 assert.equal(S.hitsWorldPt(spawn.pos, bodies), false);
-assert.equal(S.hitsWorld(new T.Vector3(0, 50, -200), bodies, null, new T.Vector3(0, 50, 200)), true);
-assert.equal(S.hitsWorld(new T.Vector3(0, 80, 400), bodies, null, new T.Vector3(0, 80, 650)), false);
+assert.equal(S.hitsWorld(new T.Vector3(600, 425, 425), bodies, null, new T.Vector3(200, 425, 425)), true);
+assert.equal(S.hitsWorld(new T.Vector3(0, 0, -600), bodies, null, new T.Vector3(0, 0, 600)), false);
 const wall = ship();
-wall.pos.set(170, 50, 0);
+wall.pos.set(425, 0, 425);
 wall.vel.set(-2, 0, 0);
 S.collide(wall, bodies, () => {}, S.SECTORS.hub.size);
-assert.ok(S.hubShapeD(wall.pos, 'core') >= wall.r - 0.001);
+assert.equal(S.hitsWorldPt(wall.pos, bodies), false, 'collision pushes the hull out of a cube beam');
 for (const g of S.SECTORS.hub.gates) {
   assert.ok(Math.hypot(...g.p) > 1600);
   assert.equal(S.hitsWorldPt(new T.Vector3(...S.sectorSpot('hub', g.to).p), bodies), false);
 }
 assert.ok(S.genHulks(S.SECTORS.hub.seed, S.SECTORS.hub, []).every(h => h.c.length() > 950 + h.r0));
-console.log('PASS ring approach limits, station collision, clear spawns, separated gates and hulks');
+Date.now = realNow;
+console.log('PASS moving-disc approach limits, station collision, clear spawns, separated gates and hulks');

@@ -33,7 +33,7 @@ const expected = [
   ['Docked', '/music/docked.mp3', 2664533, '1abfca2db07135b77d13e7cd163f39262bc29ba154af100e01c924fcbf0a27f4', true],
 ];
 const pinnedSource = {
-  'shared.js': '95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394',
+  'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
   'public/_partA.js': 'cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece',
   'public/_partB.js': 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31',
   'public/_partC.js': '7788879635121674a217fc6fcf5298be6b06864a286bff7e09efbd22b041da9a',

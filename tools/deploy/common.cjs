@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const TOP = new Set([
   'accounts.js',
+  'approvals.js',
   'discord-login.cjs',
   'admin.js',
   'build.cjs',
@@ -13,6 +14,7 @@ const TOP = new Set([
   'milestones.js',
   'native-protocol.cjs',
   'monitor.js',
+  'public/monitor-app.js',
   'progression.js',
   'trading.js',
   'racing.js',
@@ -22,6 +24,22 @@ const TOP = new Set([
   'store.js',
   'package.json',
   'pnpm-lock.yaml',
+  'mmo/bio.js',
+  'mmo/contracts.js',
+  'mmo/db.js',
+  'mmo/galaxy.js',
+  'mmo/guilds.js',
+  'mmo/healing-tree.js',
+  'mmo/instances.js',
+  'mmo/loot.js',
+  'mmo/meta-events.js',
+  'mmo/mmo-economy.js',
+  'mmo/progression.js',
+  'mmo/quests.js',
+  'mmo/roles.js',
+  'mmo/social-hub.js',
+  'mmo/world-events.js',
+  'mmo/wvw.js',
 ]);
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -29,7 +47,10 @@ const write = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null
 const run = (exe, args, options = {}) =>
   (execFileSync(exe, args, { encoding: 'utf8', timeout: 120000, ...options }) || '').trim();
 const MONITOR_FILTER = '.filter(t => t.registered && !/^tester-\\d+$/i.test(t.label))';
-const PROTECTED = ['site.js', 'testers.js', 'soon.html', 'steam.env', 'public/soon.html', 'public/monitor-app.js'];
+// Exact committed legacy dashboard measured before this repair; no arbitrary missing-filter host is accepted.
+const LEGACY_MONITOR_HASH = '7af59bdaa78410737a44ffe0407ffffbfe622dc510978d354256eaea15c2e226';
+const monitorUpgradeAllowed = (hash, hasFilter) => hasFilter || hash === LEGACY_MONITOR_HASH;
+const PROTECTED = ['site.js', 'testers.js', 'soon.html', 'steam.env', 'public/soon.html'];
 function allowed(file) {
   return (
     typeof file === 'string' &&
@@ -64,6 +85,11 @@ function fileHash(file) {
 }
 function validateManifest(m) {
   if (!/^[a-f0-9]{40}$/.test(m.commit) || !/^[a-f0-9]{10}$/.test(m.build)) throw Error('Invalid release identity');
+  if (
+    (m.ciCommit !== undefined || m.verificationHash !== undefined) &&
+    (!/^[a-f0-9]{40}$/.test(m.ciCommit) || !/^[a-f0-9]{64}$/.test(m.verificationHash))
+  )
+    throw Error('Invalid release provenance');
   for (const f of TOP) if (!m.files?.[f]) throw Error('Missing runtime file: ' + f);
   for (const f of ['public/index.html', 'public/_client.js']) if (!m.files?.[f]) throw Error('Missing client: ' + f);
   for (const [f, hash] of Object.entries(m.files)) {
@@ -76,6 +102,8 @@ function manifest(stage) {
   for (const [f, hash] of Object.entries(m.files)) {
     if (fileHash(safe(stage, f)) !== hash) throw Error('Invalid staged file: ' + f);
   }
+  if (!fs.readFileSync(safe(stage, 'public/monitor-app.js'), 'utf8').includes(MONITOR_FILTER))
+    throw Error('Staged tester filter is missing');
   const html = fs.readFileSync(safe(stage, 'public/index.html'), 'utf8');
   if (
     !html.includes(`const BUILD='${m.build}'`) ||
@@ -106,6 +134,8 @@ module.exports = {
   TOP,
   PROTECTED,
   MONITOR_FILTER,
+  LEGACY_MONITOR_HASH,
+  monitorUpgradeAllowed,
   sha,
   read,
   write,

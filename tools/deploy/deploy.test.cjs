@@ -8,6 +8,8 @@ const {
   TOP,
   PROTECTED,
   MONITOR_FILTER,
+  LEGACY_MONITOR_HASH,
+  monitorUpgradeAllowed,
   sha,
   write,
   read,
@@ -73,7 +75,12 @@ function fixture() {
   write(path.join(c.data, 'testers.json'), { tester: 'preserved' });
   const m = { commit: 'a'.repeat(40), build: 'b'.repeat(10), files: {} };
   for (const f of [...TOP, 'public/index.html', 'public/_client.js', 'public/new.png']) {
-    const bytes = f === 'public/index.html' ? `const BUILD='${m.build}'; const ALLOW_WEBGPU = false;` : 'new ' + f;
+    const bytes =
+      f === 'public/index.html'
+        ? `const BUILD='${m.build}'; const ALLOW_WEBGPU = false;`
+        : f === 'public/monitor-app.js'
+          ? MONITOR_FILTER + '; // new dashboard'
+          : 'new ' + f;
     const dest = path.join(c.stage, f);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, bytes);
@@ -81,7 +88,7 @@ function fixture() {
     if (f !== 'public/new.png') {
       const old = path.join(c.root, f);
       fs.mkdirSync(path.dirname(old), { recursive: true });
-      fs.writeFileSync(old, 'old ' + f);
+      fs.writeFileSync(old, f === 'public/monitor-app.js' ? MONITOR_FILTER + '; // old dashboard' : 'old ' + f);
     }
   }
   write(path.join(c.stage, 'release.json'), m);
@@ -543,6 +550,24 @@ test('a process replacement during verification triggers code recovery', async (
     };
     await assert.rejects(apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a), /process changed/);
     assert.equal(fs.readFileSync(path.join(f.c.root, 'server.js'), 'utf8'), 'old server.js');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('only the measured legacy dashboard is eligible for the filter repair', () => {
+  assert.equal(monitorUpgradeAllowed(LEGACY_MONITOR_HASH, false), true);
+  assert.equal(monitorUpgradeAllowed('a'.repeat(64), false), false);
+  assert.equal(monitorUpgradeAllowed('a'.repeat(64), true), true);
+});
+test('every new staged dashboard must retain the registered-tester filter', () => {
+  const f = fixture();
+  try {
+    const file = path.join(f.c.stage, 'public/monitor-app.js');
+    fs.writeFileSync(file, 'filter removed');
+    f.m.files['public/monitor-app.js'] = sha('filter removed');
+    write(path.join(f.c.stage, 'release.json'), f.m);
+    assert.throws(() => manifest(f.c.stage), /Staged tester filter/);
   } finally {
     f.cleanup();
   }

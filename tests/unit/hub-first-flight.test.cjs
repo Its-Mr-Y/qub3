@@ -38,32 +38,43 @@ test('Hub boost stays full on every hull; leaving the Hub restores consumption',
     assert.ok(s.boostE >= 0);
   }
 });
-test('Haven approach legs clear static Hub geometry and derelicts', () => {
+test('first-outing guidance from the current menu spawn clears Hub geometry and derelicts', () => {
+  const fs = require('node:fs'),
+    vm = require('node:vm');
+  const src = fs.readFileSync('public/_partB.js', 'utf8');
+  const begin = src.indexOf('function havenGuidance()');
+  const end = src.indexOf('// radar:', begin);
+  assert.ok(begin > 0 && end > begin);
   const cfg = S.SECTORS.hub,
-    field = S.genField(cfg.seed, cfg),
-    rocks = [...field, ...S.genHulks(cfg.seed, cfg, field), ...S.hubBodies()];
-  for (const side of [-1, 1])
-    for (const dx of [-32, 0, 32]) {
-      const route = [
-        [dx, 120, 940],
-        [side * 850, 180, 650],
-        [side * 850, 180, -900],
-        [0, 160, -2450],
-      ];
-      for (let i = 1; i < route.length; i++) {
-        const a = new T.Vector3(...route[i - 1]),
-          b = new T.Vector3(...route[i]);
-        for (let n = 0; n <= 300; n++) {
-          const p = a.clone().lerp(b, n / 300);
-          for (const off of [
-            [0, 0, 0],
-            [14, 0, 0],
-            [-14, 0, 0],
-            [0, 14, 0],
-            [0, -14, 0],
-          ])
-            assert.equal(!!S.hitsWorld(p.clone().add(new T.Vector3(...off)), rocks), false, 'route clearance');
-        }
+    field = S.genField(cfg.seed, cfg);
+  const rocks = [...field, ...S.genHulks(cfg.seed, cfg, field), ...S.hubBodies()];
+  const spawn = S.sectorSpot('hub', 'menu');
+  for (const time of [0, 120, 350, 1200]) {
+    S.syncHubDiscs(rocks, time);
+    for (const dx of [-spawn.spread, 0, spawn.spread]) {
+      const P = { alive: true, pos: new T.Vector3(...spawn.p).add(new T.Vector3(dx, 0, 0)) };
+      const G = { sector: 'hub', havenRouteSide: null, havenRouteStep: 0 };
+      const guidance = vm.runInNewContext(src.slice(begin, end) + ';havenGuidance', {
+        S,
+        T,
+        P,
+        G,
+        firstOuting: () => ({ destination: 'haven' }),
+      });
+      const hint = guidance();
+      assert.equal(hint.step, 3, 'current spawn is already beyond the station');
+      assert.deepEqual(hint.p.toArray(), cfg.gates.find(g => g.to === 'haven').p);
+      for (let n = 0; n <= 300; n++) {
+        const p = P.pos.clone().lerp(hint.p, n / 300);
+        for (const off of [
+          [0, 0, 0],
+          [14, 0, 0],
+          [-14, 0, 0],
+          [0, 14, 0],
+          [0, -14, 0],
+        ])
+          assert.equal(!!S.hitsWorld(p.clone().add(new T.Vector3(...off)), rocks), false, 'route clearance');
       }
     }
+  }
 });

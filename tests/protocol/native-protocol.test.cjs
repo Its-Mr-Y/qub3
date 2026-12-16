@@ -7,7 +7,8 @@ const fs = require('node:fs'),
 const { spawn } = require('node:child_process'),
   WebSocket = require('ws'),
   N = require('./native-protocol.cjs'),
-  T = require('three');
+  T = require('three'),
+  S = require('./shared.js')(T);
 const sleep = ms => new Promise(r => setTimeout(r, ms)),
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qub3-native-protocol-'));
 let server,
@@ -139,7 +140,12 @@ async function stop() {
     assert.ok(match.nativeFlight.speed > 0);
     await until(() => a.m.some(m => m.t === 'nw' && m.end));
     const chunks = a.m.filter(m => m.t === 'nw');
-    assert.ok(chunks.some(m => m.body?.kind === 'core'));
+    const boxes = chunks.filter(m => m.body?.kind === 'box').map(m => m.body);
+    assert.equal(boxes.length, S.HUB_PARTS.length, 'all current cube and docking structures are streamed');
+    assert.ok(
+      boxes.every(b => b.half?.length === 3 && b.half.every(n => n > 0)),
+      'solid collision extents',
+    );
     assert.ok(chunks.some(m => m.vox?.length));
     assert.ok(chunks.every(m => Buffer.byteLength(JSON.stringify(m)) < 262144));
     let self = await until(() => a.m.find(m => m.t === 'm'));
@@ -180,18 +186,28 @@ async function stop() {
     let dockSeq = 0,
       docked;
     const flightStart = Date.now(),
-      target = new T.Vector3(0, 20, 540);
-    while (Date.now() - flightStart < 25000) {
+      start = new T.Vector3(...[...b.m].reverse().find(m => m.t === 'm').p),
+      discIndex = S.HUB_DISCS.map((_, i) => ({ i, d: S.hubDiscPos(i) })).sort(
+        (a, b) =>
+          new T.Vector3(a.d.x, a.d.y, a.d.z).distanceToSquared(start) -
+          new T.Vector3(b.d.x, b.d.y, b.d.z).distanceToSquared(start),
+      )[0].i;
+    while (Date.now() - flightStart < 60000) {
       const state = [...b.m].reverse().find(m => m.t === 'm');
       if (state.park > 0) {
         docked = state;
         break;
       }
+      const deck = S.hubDiscPos(discIndex),
+        deckVelocity = S.hubDiscVel(discIndex);
+      const outward = new T.Vector3(deck.x, 0, deck.z).normalize().multiplyScalar(100);
+      const target = new T.Vector3(deck.x, deck.y + 24, deck.z).add(outward);
       const velocity = target
         .clone()
         .sub(new T.Vector3(...state.p))
         .multiplyScalar(0.5)
-        .clampLength(0, 45)
+        .clampLength(0, 65)
+        .add(new T.Vector3(deckVelocity.x, deckVelocity.y, deckVelocity.z))
         .applyQuaternion(new T.Quaternion(...state.q).invert());
       const speed = state.nativeFlight.speed,
         clamp = (v, lo = -1) => Math.max(lo, Math.min(1, v));
@@ -219,13 +235,23 @@ async function stop() {
     assert.ok(docked, 'native normal-input approach must dock');
     assert.equal(docked.gd, true);
     assert.ok(docked.nativeFlight.landingHeight > 0);
-    assert.equal(Math.hypot(...docked.v), 0, 'server secures ship');
-    for (let i = 0; i < 60; i++) {
+    const securedVelocity = S.hubDiscVel(discIndex);
+    assert.ok(
+      new T.Vector3(...docked.v).distanceTo(new T.Vector3(securedVelocity.x, securedVelocity.y, securedVelocity.z)) <
+        0.5,
+      'server secures ship relative to moving deck',
+    );
+    for (let i = 0; i < 120; i++) {
       b.send({ t: 'in', sp: docked.sp, c: [[++dockSeq, 0, 0, 0, 0, 0, 0, false, 256]] });
       await sleep(17);
     }
     const settled = [...b.m].reverse().find(m => m.t === 'm');
-    assert.ok(Math.abs(settled.p[1] - settled.nativeFlight.landingHeight) < 0.5, 'source landing height');
+    const settledDeck = S.hubDiscPos(discIndex),
+      settledVelocity = S.hubDiscVel(discIndex);
+    assert.ok(
+      Math.abs(settled.p[1] + settledVelocity.y / 4 - settledDeck.y - settled.nativeFlight.landingHeight) < 0.5,
+      'source landing height with moving-deck spring lag',
+    );
     for (let i = 0; i < 60; i++) {
       b.send({ t: 'in', sp: settled.sp, c: [[++dockSeq, 0, 0, 0, 0, 0, 0, false, 0]] });
       await sleep(17);
@@ -233,7 +259,10 @@ async function stop() {
     const lifted = await until(() => [...b.m].reverse().find(m => m.t === 'm' && m.ack >= dockSeq - 2));
     assert.equal(lifted.park, 0);
     assert.equal(lifted.gd, false);
-    assert.ok(lifted.p[1] > settled.p[1] + 7, 'server-owned takeoff impulse');
+    assert.ok(
+      lifted.p[1] > S.hubDiscPos(discIndex).y + settled.nativeFlight.landingHeight + 7,
+      'server-owned takeoff impulse',
+    );
     b.ws.terminate();
     await sleep(150);
     const afterDock = await socket(again.cookie, dockingHello);

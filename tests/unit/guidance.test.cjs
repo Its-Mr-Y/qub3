@@ -21,30 +21,38 @@ test('first-catch hook grace ends after a real creature catch and preserves vete
     assert.equal(S.fishHookWindow(rig, { junk_cargo_tab: 2 }), S.fishHookWindow(rig, {}));
   }
 });
-test('ring guidance matches the shared capture requirements at every heading', () => {
-  const s = state();
-  assert.equal(docking(S, s).phase, 'gear');
+test('moving-disc guidance matches relative capture requirements at every heading', () => {
+  const clock = 300,
+    fixed = { ...S, hubDiscPos: i => S.hubDiscPos(i, clock), hubDiscVel: i => S.hubDiscVel(i, clock) };
+  const d = fixed.hubDiscPos(0),
+    v = fixed.hubDiscVel(0);
+  const s = state(d.x, d.y + 20, d.z + 100);
+  s.velocity = { ...v };
+  assert.equal(docking(fixed, s).phase, 'gear');
   s.gear = true;
   for (const off of [false, true]) {
     s.engineOff = off;
-    s.velocity.z = S.HUB_DOCK.speed;
-    assert.equal(docking(S, s).phase, 'brake');
-    s.velocity.z = 0;
-    s.orientation.setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 6);
-    assert.equal(docking(S, s).phase, 'align');
+    s.velocity.z = v.z + S.HUB_DOCK.speed;
+    assert.equal(docking(fixed, s).phase, 'brake');
+    s.velocity.z = v.z;
+    s.orientation.setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 3);
+    assert.equal(docking(fixed, s).phase, 'align');
     s.orientation.identity();
-    assert.equal(docking(S, s).phase, 'settling');
+    assert.equal(docking(fixed, s).phase, 'settling');
+    assert.equal(docking(fixed, s).speed, 0);
   }
-  assert.equal(docking(S, { ...s, park: 1 }).unloadZone, true);
-  assert.equal(docking(S, { ...s, pos: { x: 0, y: 80, z: 540 } }).phase, 'descend');
-  assert.equal(docking(S, { ...s, pos: { x: 0, y: -50, z: 540 } }).phase, 'climb');
-  assert.equal(docking(S, { ...state(0, 600, 2100), cargo: false }), null);
+  assert.equal(docking(fixed, { ...s, park: 1 }).unloadZone, true);
+  assert.equal(docking(fixed, { ...s, pos: { x: d.x, y: d.y + 80, z: d.z + 100 } }).phase, 'descend');
+  assert.equal(docking(fixed, { ...s, pos: { x: d.x, y: d.y - 50, z: d.z + 100 } }).phase, 'climb');
+  assert.equal(docking(fixed, { ...state(0, 600, 2100), cargo: false }), null);
+  const rocks = S.hubBodies();
+  S.syncHubDiscs(rocks, clock);
   for (let i = 0; i < 32; i++) {
-    const a = ((i + 0.5) * Math.PI) / 16;
-    const far = state(Math.sin(a) * 900, 100, Math.cos(a) * 900);
-    const approach = docking(S, far);
+    const a = ((i + 0.5) * Math.PI) / 16,
+      far = state(d.x + Math.sin(a) * 400, d.y + 100, d.z + Math.cos(a) * 400);
+    const approach = docking(fixed, far);
     assert.equal(approach.phase, 'approach');
-    assert.ok(Math.abs(Math.hypot(approach.p[0], approach.p[2]) - 540) < 0.001);
-    assert.equal(!!S.hitsWorldPt(new T.Vector3(...approach.p), S.hubBodies()), false);
+    assert.ok(Math.abs(Math.hypot(approach.p[0] - d.x, approach.p[2] - d.z) - 100) < 0.001);
+    assert.equal(!!S.hitsWorldPt(new T.Vector3(...approach.p), rocks), false);
   }
 });

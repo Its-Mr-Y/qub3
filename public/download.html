@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QUB3 · Download Launcher (Windows & macOS)</title>
+<title>QUB3 · Download Launcher (Windows &amp; macOS)</title>
 <meta name="description" content="Download the QUB3 Launcher for Windows and macOS. Native Unity 6000 space MMO with automatic updates.">
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +16,9 @@ main{max-width:740px;margin:0 auto;padding:56px 24px 64px;display:flex;flex-dire
 .brand img{width:56px;height:56px;display:block}
 .brand h1{font:800 38px/1 Oxanium,sans-serif;letter-spacing:.10em;margin:0}
 .brand h1 span{color:var(--accent2)}
-nav{display:flex;gap:18px}
+nav{display:flex;gap:18px;flex-wrap:wrap}
+.card a:not(.btn){color:var(--accent2);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:4px}
 nav a{color:var(--dim);text-decoration:none;font-weight:600}
 nav a:hover{color:var(--ink)}
 .card{background:rgba(20,12,38,.9);border:1px solid var(--line);border-top:3px solid var(--accent);padding:30px 28px}
@@ -30,34 +32,41 @@ p strong{color:var(--ink)}
 .btn.mac{background:rgba(60,240,255,.14);color:var(--accent2);border-color:var(--accent2);box-shadow:0 0 20px rgba(60,240,255,.2)}
 .meta{font-size:13px;color:var(--dim)}
 .steps{display:grid;gap:10px;margin:18px 0 0;padding:18px 20px;background:var(--card);border:1px solid var(--line)}
-.steps h3{font:700 13px Oxanium,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin:0 0 4px}
+.steps h3{font:600 13px Oxanium,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin:0 0 4px}
 .steps ol{margin:0;padding-left:20px;color:var(--dim);display:grid;gap:6px}
 .steps li strong{color:var(--ink)}
 .note{font-size:14px;color:var(--dim);border-left:2px solid var(--accent2);padding-left:12px;margin:18px 0 0}
+@media(max-width:520px){main{padding:28px 16px}.card{padding:22px 18px}.cta-row .btn{flex:1 0 100%;padding:14px 10px;justify-content:center}.steps{padding:16px;overflow-wrap:anywhere}}
 </style></head><body>
 <main>
  <div class="top">
   <a class="brand" href="/"><img src="/icon.png" alt="QUB3 cube icon"><h1>QUB<span>3</span></h1></a>
-  <nav><a href="/">Home</a><a href="/hulls">Hulls</a><a href="/login">Account</a></nav>
+  <nav><a href="/">Home</a><a href="/#guide">Guide</a><a href="/hulls">Hulls</a><a href="/login">Account</a></nav>
  </div>
  <section class="card">
-  <p class="eyebrow">Native Desktop Client · Windows & macOS</p>
+  <p class="eyebrow">Unity desktop client</p>
   <h2>Download the QUB3 Launcher</h2>
-  <p>QUB3 runs as a native desktop Space MMO for Windows x64 and Universal macOS with Ultra+ graphics, first-person cockpit screens, controller support, customizable UI themes, and automatic updates through the <strong>QUB3 Launcher</strong>.</p>
+  <p>The launcher installs QUB3 and checks for game updates when you open it. Choose your platform to get started.</p>
   <div class="cta-row">
-   <a class="btn" href="/download/QUB3-Launcher-Windows.zip">Download Launcher (Windows)</a>
-   <a class="btn mac" href="/download/QUB3-Launcher-macOS.zip">Download Launcher (macOS)</a>
+   <a class="btn" href="/download/QUB3-Launcher.exe" download>Windows <small>.exe</small></a>
+   <a class="btn mac" href="/download/QUB3-Launcher-macOS.zip" download>macOS <small>.zip</small></a>
   </div>
-  <p class="meta">Windows 10/11 64-bit &amp; Universal macOS (Apple Silicon + Intel) · Auto-updates from qub3.dev</p>
+  <p class="meta">Windows 10 or 11 (64-bit) · macOS (Apple Silicon and Intel)</p>
   <div class="steps">
-   <h3>Quick start</h3>
+   <h3>Windows</h3>
    <ol>
-    <li><strong>Windows:</strong> Unzip <strong>QUB3-Launcher-Windows.zip</strong>, run <strong>QUB3-Launcher.exe</strong>, and click <strong>PLAY</strong>.</li>
-    <li><strong>macOS:</strong> Unzip <strong>QUB3-Launcher-macOS.zip</strong>, drag <strong>QUB3 Launcher.app</strong> to Applications, and run <code>xattr -cr "/Applications/QUB3 Launcher.app"</code> once if Gatekeeper prompts.</li>
-    <li>Sign in with your account (or register on the home page for instant access).</li>
+    <li>Save <strong>QUB3-Launcher.exe</strong> in a folder of its own. The launcher keeps the game files there.</li>
+    <li>Open the launcher and choose <strong>Download &amp; Play</strong>.</li>
    </ol>
   </div>
-  <p class="note"><strong>Your progress is safe:</strong> All existing accounts, pilots, ships, credits, skills, and vault items carry straight over from the browser build — no fresh account needed.</p>
+  <div class="steps">
+   <h3>macOS</h3>
+   <ol>
+    <li>Unzip <strong>QUB3-Launcher-macOS.zip</strong> and open the disk image <strong>QUB3-Launcher-macOS.dmg</strong>.</li>
+    <li>Drag <strong>QUB3 Launcher</strong> to Applications, then open it from there. The launcher is unsigned. The ZIP includes <strong>README-MAC-INSTALL.txt</strong> with installation details.</li>
+   </ol>
+  </div>
+  <p class="note">Sign in to the game with your existing QUB3 account. New pilot? <a href="/login#signup">Create an account</a> or <a href="https://discord.gg/4vnbqaAFzq">get help on Discord</a>.</p>
  </section>
 </main>
 </body></html>

@@ -1694,7 +1694,7 @@ function startMatch(m) {
             : 'Leave match'
     : SC.pvp
       ? 'Log off in Black Rim (your ship stays in space for 60 s)'
-      : SC.pve
+      : SC.pve && !SC.gravityLab
         ? 'Leave the Drift'
         : `Leave ${SC.name} (your cargo is kept)`;
   if (G.mode === 'dom') buildBeacons();

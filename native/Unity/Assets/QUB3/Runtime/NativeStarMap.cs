@@ -73,14 +73,14 @@ namespace Qub3.UnityClient
                 Id = "gravlab",
                 Name = "Gravity Test Range",
                 LevelRange = "ALL LEVELS",
-                Subtitle = "Experimental Flight",
-                Description = "Fly through the violet gate below Haven’s Grand Gate in the Hub. Coast past a rock to bend your path, then mine it to change its pull.",
+                Subtitle = "Flight training",
+                Description = "Take the violet gate below Haven. Dodge drones, fly through Meridian’s lit bay or mine a moon to shift its pull. No loot or XP.",
                 MapUv = new Vector2(0.08f, 0.34f),
                 Security = 1f,
                 SecurityBand = "high",
-                Safe = true,
-                Threat = "none",
-                Resources = new[] { "Orbital flight", "Test mining", "Drifting wrecks" },
+                Safe = false,
+                Threat = "low",
+                Resources = new[] { "Asteroid belt", "Derelict carrier", "Drifting wrecks" },
                 Gates = new[] { "hub" },
             },
             new SectorNode
@@ -746,7 +746,8 @@ namespace Qub3.UnityClient
             y += 24f;
 
             // Security & Live Players pills
-            string secLabel = sel.SecurityBand == "endgame"
+            string secLabel = sel.Id == "gravlab" ? "PVE TRAINING · NO PVP"
+                : sel.SecurityBand == "endgame"
                 ? "PVE ENDGAME (LV 50-60)"
                 : sel.Safe
                     ? "PVE SAFE · SEC " + sel.Security.ToString("0.0", CultureInfo.InvariantCulture)

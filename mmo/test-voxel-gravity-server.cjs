@@ -39,11 +39,6 @@ test(
           fs.copyFileSync(path.join(root, entry.name), path.join(stage, entry.name));
       fs.cpSync(path.join(root, 'public'), path.join(stage, 'public'), { recursive: true });
       fs.cpSync(path.join(root, 'mmo'), path.join(stage, 'mmo'), { recursive: true });
-      fs.symlinkSync(
-        path.join(root, 'node_modules'),
-        path.join(stage, 'node_modules'),
-        process.platform === 'win32' ? 'junction' : 'dir',
-      );
       const p = await port(),
         admin = await port(),
         pass = 'gravity-isolated-only';
@@ -51,6 +46,7 @@ test(
         cwd: stage,
         env: {
           ...isolatedEnvironment(process.env, dir),
+          NODE_PATH: [path.join(root, 'node_modules'), process.env.NODE_PATH].filter(Boolean).join(path.delimiter),
           PORT: String(p),
           ADMIN_PORT: String(admin),
           QUB3_DATA: path.join(dir, 'qub3.json'),
@@ -120,6 +116,7 @@ test(
       const match = await wait(m => m.t === 'match' && m.mode === 'gravlab', 'Gravity Test Range');
       assert.equal(match.gravity, true);
       assert.equal(match.gravityScale, 1);
+      assert.equal(match.ships.filter(s => !s.human && s.alive).length, 2, 'practice targets arrived with the match');
       assert(match.wrecks.length >= 2, 'salvage test targets');
       const field = S.genField(S.SECTORS.gravlab.seed, S.SECTORS.gravlab),
         a = field[2];
@@ -154,11 +151,11 @@ test(
       S.gravityEdit(a, vx[2], true, 'gravlab');
       S.astRadius(a, removed);
       assert(S.gravityMass(a, removed, 'gravlab').mass < before, 'real server mining decreases exact voxel mass');
-      // Guns are enabled for trajectory tests without enabling NPCs or PvP.
+      // Practice drones share the range. Only the test pilot's own shots count.
       input(128 | 1);
       await wait(
         m => m.t === 'e' && m.e.some(e => ['f', 'b', 'bz'].includes(e[0]) && e[1] === match.you),
-        'weapon fired in peaceful lab',
+        'pilot fired in gravity range',
       );
       const wreck = await wait(m => m.t === 'e' && m.e.some(e => e[0] === 'wk'), 'moving salvage update');
       const updates = wreck.e.filter(e => e[0] === 'wk');

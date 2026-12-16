@@ -14,6 +14,7 @@ namespace Qub3.UnityClient
     {
         void CaptureSignedOutInput(bool settingsAtFrameStart, Keyboard k, Gamepad pad)
         {
+                ExpireDiscordLink();
                 humanBoards.Close();
                 freecam.Stop();
                 socialPanel?.Retire();
@@ -46,7 +47,9 @@ namespace Qub3.UnityClient
                         || focusedControl.StartsWith("accountTab", StringComparison.Ordinal);
                     if (serverChosen && !nonFieldFocus)
                     {
-                        if (accounts.Current == NativeAccountUI.Form.SignIn || (accounts.Current == NativeAccountUI.Form.Discord && accounts.DiscordAction == "login")) SignIn();
+                        // Linking and unlinking require the explicit confirmation button.
+                        if (accounts.Current == NativeAccountUI.Form.SignIn ||
+                            (accounts.Current == NativeAccountUI.Form.Discord && accounts.Discord == NativeAccountUI.DiscordStep.Start)) SignIn();
                         else if (accounts.Current == NativeAccountUI.Form.Signup) SignUp();
                     }
                 }
@@ -276,6 +279,7 @@ namespace Qub3.UnityClient
                 new GUIStyle(GUI.skin.label)
                 {
                     fontSize = 13,
+                    richText = false,
                     wordWrap = true,
                     margin = new RectOffset(0, 0, 6, 2),
                     padding = new RectOffset(0, 0, 1, 1),

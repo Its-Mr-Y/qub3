@@ -33,6 +33,7 @@ let DB,
 //         pilotsOf(id)->[pid] (pilots that tester password has flown, from tester-sessions.jsonl; [] for the shared password)}
 const discordBridge = require('./discord-login.cjs');
 const discordCodes = discordBridge.createCodes();
+const discordOAuth = discordBridge.createOAuth();
 let discordSocket;
 function init(o) {
   DB = o.DB;
@@ -412,14 +413,31 @@ const API = {
       { 'set-cookie': cookieHdr(req, sid, SESSION_DAYS * 86400) },
     );
   },
+  async 'discord/start'(req, res) {
+    if (!hit('discord-start:' + ipOf(req), 25, 5 * 60e3)) return json(res, 429, { error: 'Try again later.' });
+    const flow = discordOAuth.start();
+    return flow ? json(res, 200, flow) : json(res, 503, { error: 'Try again later.' });
+  },
+  async 'discord/finish'(req, res, b) {
+    if (!hit('discord-finish:' + ipOf(req), 25, 5 * 60e3)) return json(res, 429, { error: 'Try again later.' });
+    try {
+      const proof = await discordOAuth.finish(b, key => Object.values(DB.accounts).some(a => a.discordKey === key));
+      return proof ? json(res, 200, proof) : json(res, 410, { error: 'Restart Discord sign-in.' });
+    } catch {
+      return json(res, 503, { error: 'Discord sign-in is unavailable. Try again later.' });
+    }
+  },
   // Linking requires independent proof of the existing QUB3 account and Discord identity.
   async discord(req, res, b) {
     const ip = ipOf(req);
     if (!hit('discord:' + ip, 25, 5 * 60e3)) return json(res, 429, { error: 'Try again later.' });
-    const link = b.action === 'link', unlink = b.action === 'unlink';
+    const link = b.action === 'link',
+      unlink = b.action === 'unlink';
     if (!link && !unlink && b.action !== 'login') return json(res, 400, { error: 'Choose an action.' });
-    const proof = unlink ? null : discordCodes.consume(b.code);
-    if (!unlink && !proof) return json(res, 410, { error: 'Request a new private code with /login.' });
+    const direct = Object.hasOwn(b, 'proof');
+    const proof = unlink ? null : direct ? discordOAuth.consume(b.proof) : discordCodes.consume(b.code);
+    if (!unlink && (!proof || (direct && (proof.action !== b.action || Object.hasOwn(b, 'code')))))
+      return json(res, 410, { error: 'Restart Discord sign-in.' });
     const owner = () => Object.values(DB.accounts).find(a => a.discordKey === proof.key);
     let a;
     if (link || unlink) {
@@ -436,8 +454,11 @@ const API = {
         hit('user:' + user, ...LIM.userFail);
         return json(res, 401, { error: 'Wrong username or password.' });
       }
-      if (link && (Date.now() >= proof.until || typeof b.handle !== 'string' ||
-          b.handle.trim().toLowerCase().replace(/^@/, '') !== proof.name))
+      if (
+        link &&
+        (Date.now() >= proof.until ||
+          (!direct && (typeof b.handle !== 'string' || b.handle.trim().toLowerCase().replace(/^@/, '') !== proof.name)))
+      )
         return json(res, 422, { error: 'Check your Discord username and get a fresh code.' });
     } else {
       a = owner();

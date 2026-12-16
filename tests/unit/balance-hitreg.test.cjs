@@ -246,3 +246,25 @@ test('off-target aim still misses with lag compensation', () => {
         if (!measure) assert.equal(r.registered, false);
       }
 });
+
+test('beam rays remain client-identical regardless of selected or locked target range', () => {
+  for (const slot of [0, 1])
+    for (const distance of [30, 250, 800])
+      for (const key of ['lk', 'tgt']) {
+        const a = ship('fighter'),
+          b = ship('interceptor', 2),
+          m = match([a, b]);
+        b.pos.set(40, 0, -distance);
+        a[key] = b;
+        const dir = new T.Vector3(0.02, 0.01, -1).normalize();
+        let traced = false;
+        m.beamTick = (s, ray, sl) => {
+          assert.equal(s, a);
+          assert.equal(sl, slot);
+          assert.ok(ray.distanceTo(dir) < 1e-12, 'a server-only convergence must not bend a predicted beam');
+          traced = true;
+        };
+        m.fire(a, dir, slot, () => 0.5, 0, 1);
+        assert.equal(traced, true);
+      }
+});

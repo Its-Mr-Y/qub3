@@ -58,8 +58,11 @@ static class Checks
             "range admitted with gravity");
         Check(massWorld.RaceCourse == null && massWorld.Gates.Count == 1
             && (string)massWorld.Gates[0]["to"] == "hub", "non-race range has a return gate");
-        Check(SectorNotices.IsSafe(massWorld.Sector) && !SectorNotices.IsPvp(massWorld.Sector),
-            "range has no hostile pilots or NPCs");
+        Check(!SectorNotices.IsSafe(massWorld.Sector) && !SectorNotices.IsPvp(massWorld.Sector),
+            "range permits practice drones and keeps PvP disabled");
+        Check(massWorld.Bodies.Count(b => b.SourceKind == "asteroid") == 40
+            && massWorld.Bodies.Single(b => b.SourceKind == "hulk").SourceId == 1000,
+            "strict world includes the belt and Meridian");
         Check(ProposedFishingWorldRockBridge.TryCapture(massWorld, massWorld.DeclaredBodyCount,
             () => massWorld.Ready && massWorld.Edits.WorldEpoch == 1, out var captured, out var reason),
             "strict range rock publication " + reason);
@@ -161,6 +164,6 @@ static class Checks
         disabled[0]["gravity"] = false; disabled[0]["gravityScale"] = 0;
         var off = ReadWorld(disabled, 4);
         Check(VoxelGravity.At(new V3(0, 0, 750), off).Length == 0, "gravity is a sector flag, not a hardcoded name");
-        Console.WriteLine("PASS: " + frames + " JS/browser vs current Core gravity frames, replay, strict streamed planetoid, densities and reversible edits; " + assertions + " assertions, plus 120 actual projectile presentation frames.");
+        Console.WriteLine("PASS: " + frames + " JS/browser vs current Core gravity frames, replay, streamed planet and carrier, densities and reversible edits; " + assertions + " assertions, plus 120 actual projectile presentation frames.");
     }
 }

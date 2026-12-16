@@ -37,7 +37,7 @@ const drive = vm.runInNewContext(`(function(s) { ${loop} })`, {
 function pilot() {
   const notes = [],
     deaths = [];
-  const ship = { alive: true, inQ: [], ack: 0, inBud: 1, thr: 0 };
+  const ship = { alive: true, inQ: [], ack: 0, inBud: 1, thr: 0, st: { spd: 100 }, boostE: 1 };
   const match = {
     cd: 0,
     sector: null,

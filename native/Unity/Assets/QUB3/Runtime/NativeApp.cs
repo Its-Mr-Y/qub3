@@ -876,8 +876,7 @@ namespace Qub3.UnityClient
                 serverDraft = endpoint;
                 serverChosen = true;
             }
-            if (serverChosen && endpoint == ServerEndpoint.OfficialServer && Array.IndexOf(args, "--discord-login") >= 0)
-                accounts.Switch(NativeAccountUI.Form.Discord);
+            accounts.DiscardDiscord = DiscardDiscord;
             var launch = ResolveLaunchFeatures(args);
             nativeTutorialRequested = launch.Tutorial;
             nativeRaceRequested = launch.Race;
@@ -1069,6 +1068,11 @@ namespace Qub3.UnityClient
                 SignIn();
             }
 #endif
+            if (serverChosen && endpoint == ServerEndpoint.OfficialServer && Array.IndexOf(args, "--discord-login") >= 0)
+            {
+                accounts.Switch(NativeAccountUI.Form.Discord);
+                SignIn();
+            }
         }
 
         // Also used by the release player's F11 key (NativeFullscreenKey): not development-only.
@@ -4350,12 +4354,14 @@ namespace Qub3.UnityClient
 
         void OnApplicationQuit()
         {
+            accounts.ClearSecrets();
             try { ReleasePointerCapture(); } catch (Exception) { }
             try { session?.Dispose(); } catch (Exception) { }
         }
 
         void OnDestroy()
         {
+            accounts.ClearSecrets();
             ReleasePointerCapture();
             if (game!=null) game.OwnSkillActivationFeedback-=OnOwnSkillActivation;
             view?.RetireOwnSkillFeedback(); outsideMatchMenu=false;

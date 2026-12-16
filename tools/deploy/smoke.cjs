@@ -19,14 +19,25 @@ async function smoke(base, m, root) {
   for (const [url, expected] of [
     ['/api/health', 200],
     ['/login', 200],
+    ['/', 200],
     ['/play', 200],
   ]) {
     const res = await get(url);
     if (res.status !== expected) throw Error(`${url}: HTTP ${res.status}`);
     const body = await res.text();
+    if (
+      url === '/' &&
+      (!body.includes('href="/#guide"') || !body.includes('id="skills"') || !body.includes('id="gear"'))
+    )
+      throw Error('Pilot guide is missing skills or gear.');
     if (url === '/api/health' && body !== 'ok') throw Error('Health response changed');
-    if (url === '/play' && (!body.includes('QUB3-Launcher-Windows.zip') || body.includes("const BUILD='")))
-      throw Error('Retired /play must serve launcher download page, not browser game');
+    if (
+      url === '/play' &&
+      (!body.includes('href="/download/QUB3-Launcher.exe"') ||
+        !body.includes('href="/download/QUB3-Launcher-macOS.zip"') ||
+        body.includes("const BUILD='"))
+    )
+      throw Error('Retired /play must serve the Windows and macOS launcher links.');
   }
   for (const [file, hash] of Object.entries(m.files)) {
     if (file !== 'shared.js' && !/^public\/(media|assets)\//.test(file)) continue;

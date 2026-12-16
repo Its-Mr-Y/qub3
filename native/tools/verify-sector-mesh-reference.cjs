@@ -13,7 +13,7 @@ if (args.length > 1 || (args.length === 1 && !['--verify', '--export'].includes(
 const exporting = args[0] === '--export';
 const pins = {
   'public/_partA.js': 'cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece',
-  'shared.js': '95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394',
+  'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
 };
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 for (const [file, hash] of Object.entries(pins))

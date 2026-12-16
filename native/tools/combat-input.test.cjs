@@ -11,7 +11,7 @@ const root = process.env.QUB3_REVIEW_SOURCE || path.resolve(__dirname, '../..');
 const hashes = {
   'native-protocol.cjs': '24032982bd74c0d980ff8c47d1be3d748ba000e91c641e4c60be09b27b20a6d6',
   'server.js': 'f4da7f758ce4af42272b9644932416d7b64b0fc402294e66b71e84a470efc62e',
-  'shared.js': '95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394',
+  'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
 };
 for (const [name, expected] of Object.entries(hashes)) {
   const actual = crypto

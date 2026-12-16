@@ -348,11 +348,11 @@ function* world(S, M, protocol) {
 }
 // Optional presentation-only tail on native 1.3 snapshot rows. Never mutate the
 // shared snapshot: legacy browser/native <=1.2 must retain byte-identical JSON.
-// Browser addShip reconstructs stats/worldStats, then overlays info.st only when
-// mounted. Its pirate damage denominator differs from final server HP maxima.
+// Browser addShip reconstructs stats/worldStats, then overlays info.st for
+// mounted ships and range drones. Ordinary pirate HP keeps its original scale.
 // Use pure existing shared rules, never newShip (which would consume game RNG).
 function actorDamageMaximum(S, s) {
-  if (s.mount) return s.st.hp;
+  if (s.mount || s.rangeHome) return s.st.hp;
   const lo = S.cleanLo(s.lo);
   const actor = {
     npcKind: s.npcKind,
@@ -373,7 +373,18 @@ function actorSnapshot(snapshot, ships, protocol, S) {
     }),
   };
 }
+// Bounded, reviewed Windows/Mac overlap, not a minimum-version bypass.
+// The retained build uses the same 1.13 wire/physics contract. Client platform
+// is not an authority signal; a compatible v32.4 Windows client is safe too.
+function clientVersionAllowed(clientVersion, requiredVersion, retainedMacVersion = '') {
+  if (!requiredVersion) return true; // Disposable/local servers without a feed.
+  return (
+    clientVersion === requiredVersion ||
+    (requiredVersion === 'v32.5' && retainedMacVersion === 'v32.4' && clientVersion === 'v32.4')
+  );
+}
 module.exports = {
+  clientVersionAllowed,
   actorSnapshot,
   NAME,
   MAJOR,

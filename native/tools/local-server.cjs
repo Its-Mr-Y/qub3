@@ -29,7 +29,8 @@ for (const e of fs.readdirSync(root, { withFileTypes: true }))
   if (e.isFile() && /\.(?:js|cjs)$/.test(e.name)) fs.copyFileSync(path.join(root, e.name), path.join(stage, e.name));
 fs.copyFileSync(path.join(root, 'package.json'), path.join(stage, 'package.json'));
 fs.cpSync(path.join(root, 'public'), path.join(stage, 'public'), { recursive: true });
-if (fs.existsSync(path.join(root, 'mmo'))) fs.cpSync(path.join(root, 'mmo'), path.join(stage, 'mmo'), { recursive: true });
+if (fs.existsSync(path.join(root, 'mmo')))
+  fs.cpSync(path.join(root, 'mmo'), path.join(stage, 'mmo'), { recursive: true });
 fs.symlinkSync(
   path.join(root, 'node_modules'),
   path.join(stage, 'node_modules'),

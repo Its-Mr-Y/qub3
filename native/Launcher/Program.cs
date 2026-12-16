@@ -22,7 +22,7 @@ namespace Qub3.Launcher
     static class Program
     {
         public const string DefaultServer = "https://qub3.dev/";
-        public const string LauncherVersion = "2.3.0";
+        public const string LauncherVersion = "2.4.0";
 
         [STAThread]
         static int Main(string[] args)
@@ -1054,7 +1054,7 @@ namespace Qub3.Launcher
 
             if (DiscordAvailable)
             {
-                const string hint = "Use Dockbot's private /login code in QUB3 to link your account or sign in.";
+                const string hint = "Approve QUB3 in your browser. The first time, confirm which QUB3 account to link in the game.";
                 discordBtn = new Button
                 {
                     Text = "Sign in with Discord",
@@ -1076,7 +1076,7 @@ namespace Qub3.Launcher
                 bar.Controls.Add(discordBtn);
                 var hintLabel = new Label
                 {
-                    Text = "Dockbot’s private /login code",
+                    Text = "Opens Discord in your browser",
                     Location = new Point(600, 53),
                     Size = new Size(198, 20),
                     TextAlign = ContentAlignment.MiddleCenter,

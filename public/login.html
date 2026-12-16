@@ -3,37 +3,40 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>QUB3 · Sign in</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Oxanium:wght@600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#070a12;--ink:#e9eff1;--dim:#93a1ad;--line:#2b3540;--panel:rgba(10,14,22,.86);--ally:#3ee8d2;--enemy:#ff5a4c}
 *{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:radial-gradient(1200px 700px at 70% 20%,#0f1a2a 0,var(--bg) 60%);color:var(--ink);font:16px/1.5 "Chakra Petch",system-ui,sans-serif;display:grid;place-items:center;padding:24px}
-h1{font:800 34px/1 Oxanium,sans-serif;letter-spacing:.14em;margin:0 0 4px}
+html,body{min-height:100%}
+body{margin:0;background:radial-gradient(1200px 700px at 70% 20%,#0f1a2a 0,var(--bg) 60%);color:var(--ink);font:16px/1.5 "Chakra Petch",system-ui,sans-serif;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);min-height:100vh;padding:24px}
+a{color:var(--ally);text-underline-offset:3px}
+@media(max-width:440px){body{padding:14px}main.panel{padding:22px 18px}}
+h1{display:flex;align-items:center;font:800 34px/1 Oxanium,sans-serif;letter-spacing:.14em;margin:0 0 4px}
+h1 img{width:1.5em;height:auto;margin:0 .25em 0 -.2em}
 h1 span{color:var(--ally)}
 .sub{color:var(--dim);font-size:14px;margin:0 0 20px}
-.panel{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);padding:28px}
+.panel{width:min(400px,100%);min-width:0;background:var(--panel);border:1px solid var(--line);padding:28px}
 .tabs{display:flex;gap:0;margin-bottom:20px;border-bottom:1px solid var(--line)}
 .tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);padding:8px 0;font:600 15px Oxanium,sans-serif;letter-spacing:.06em;cursor:pointer}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ally)}
 form{display:none;flex-direction:column;gap:14px}form.on{display:flex}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
-input{font:inherit;color:var(--ink);background:#0b1019;border:1px solid var(--line);padding:9px 11px;font-size:16px}
+input{min-width:0;font:inherit;color:var(--ink);background:#0b1019;border:1px solid var(--line);padding:9px 11px;font-size:16px}
 input:focus{outline:2px solid var(--ally);outline-offset:0;border-color:transparent}
 input[aria-invalid=true]{border-color:var(--enemy)}
 .hint{font-size:12px;color:var(--dim)}
-button.go{margin-top:4px;background:var(--ally);color:#04110f;border:0;padding:11px;font:700 16px Oxanium,sans-serif;letter-spacing:.08em;cursor:pointer}
+button.go{margin-top:4px;background:var(--ally);color:#04110f;border:0;padding:11px;font:600 16px Oxanium,sans-serif;letter-spacing:.08em;cursor:pointer}
 button.go:disabled{opacity:.6;cursor:wait}
 .err{min-height:1.4em;color:var(--enemy);font-size:14px;margin:0}
 .note{font-size:13px;color:var(--dim);border-left:2px solid var(--ally);padding-left:10px;margin:0}
 :focus-visible{outline:2px solid var(--ally);outline-offset:2px}
 </style></head><body>
 <main class="panel">
- <h1>QUB<span>3</span></h1>
- <p class="sub">Sign in or create your QUB3 pilot account, then launch the native client. Your pilot, credits, skills and vault carry straight over.</p>
- <p class="note" style="margin-bottom:16px">Browser play is retired — <a href="/download/QUB3-Launcher-Windows.zip" style="color:var(--ally);font-weight:600">Download QUB3 Launcher (Windows)</a>.</p>
+ <h1><img src="/icon.png" width="256" height="256" alt="">QUB<span>3</span></h1>
+ <p class="sub">Sign in or create your pilot account. Use the same details when you launch the game.</p>
+ <p class="note" style="margin-bottom:16px"><a href="/">Home</a> · <a href="/#guide">Guide</a> · <a href="/download">Downloads</a></p>
  <div class="tabs" role="tablist">
   <button role="tab" id="t-in" aria-selected="true" aria-controls="f-in">Sign in</button>
   <button role="tab" id="t-up" aria-selected="false" aria-controls="f-up">Create account</button>
@@ -59,10 +62,13 @@ button.go:disabled{opacity:.6;cursor:wait}
 const $=s=>document.querySelector(s),get=k=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}};
 const oldTok=get('qub3_tok'),oldMe=get('qub3_me')||{};
 function tab(up){$('#t-in').setAttribute('aria-selected',!up);$('#t-up').setAttribute('aria-selected',up);$('#f-in').classList.toggle('on',!up);$('#f-up').classList.toggle('on',up);(up?$('#f-up'):$('#f-in')).querySelector('input:not([type=hidden]):not([disabled])').focus()}
-$('#t-in').onclick=()=>tab(false);$('#t-up').onclick=()=>tab(true);
+function selectTab(up){history.replaceState(null,'',location.pathname+location.search+(up?'#signup':'#signin'));tab(up)}
+$('#t-in').onclick=()=>selectTab(false);$('#t-up').onclick=()=>selectTab(true);
 if(oldTok){$('#carry').hidden=false;if(oldMe.callsign)$('#f-up [name=name]').value=oldMe.callsign}
-fetch('/api/account/me',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.account)return location.replace('/download');
- if(oldTok)tab(true)}).catch(()=>{});
+function syncTab(){tab(location.hash==='#signup'||(!!oldTok&&location.hash!=='#signin'))}
+if(oldTok||location.hash)syncTab();
+addEventListener('hashchange',syncTab);
+fetch('/api/account/me',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.account)location.replace('/download')}).catch(()=>{});
 async function post(op,body){const r=await fetch('/api/account/'+op,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function wire(form,op,build){form.onsubmit=async e=>{e.preventDefault();const err=form.querySelector('.err'),btn=form.querySelector('.go');err.textContent='';
   for(const i of form.querySelectorAll('input'))i.removeAttribute('aria-invalid');

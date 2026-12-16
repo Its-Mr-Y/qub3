@@ -129,14 +129,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.goto(base + '/monitor');
   await page.waitForSelector('[data-tester]');
   assert.equal(await page.locator('[data-tester]').count(), 3);
-  assert.doesNotMatch(await page.locator('#rows').innerText(), /tester-99|Former tester/);
+  assert.doesNotMatch(await page.locator('#roster').innerText(), /tester-99|Former tester/);
   const initial = await (await context.request.get(base + '/api/monitor')).json();
   assert.equal(initial.summary.testers, 4, 'the registered count still includes the unassigned code');
   assert.equal(initial.testers.find(t => t.label === 'Former tester').registered, false);
   assert.equal(initial.testers.find(t => t.label === 'tester-99').registered, true);
   assert.equal(
-    await page.locator('#metrics .metric').filter({ hasText: 'Registered testers' }).locator('strong').innerText(),
-    '4',
+    await page.locator('#metrics .metric').filter({ hasText: 'Pending Signups' }).locator('small').innerText(),
+    '4 approved testers',
   );
   assert.equal(await page.locator('#status').isVisible(), false);
   await page.screenshot({ path: path.join(out, 'dashboard-desktop.png'), fullPage: true });
@@ -146,7 +146,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.locator('#search').fill('');
   const download = page.waitForEvent('download');
   await page.locator('#export').click();
-  assert.match((await download).suggestedFilename(), /^qub3-testers-/);
+  assert.match((await download).suggestedFilename(), /^qub3-unity-testers-/);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: path.join(out, 'dashboard-mobile.png'), fullPage: true });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

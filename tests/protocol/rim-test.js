@@ -1,8 +1,7 @@
-// Black Rim test: two headless pilots.
-//  A confirms the gate warning and loses a fight to B. The whole hold drops in a public wreck and the fit returns to the Hub.
-//  B disconnects, rejoins the same ship, and flies home through the gate.
-// usage: node rim-test.js --seed /tmp/rim.json   (writes a data file with the two pilots)
-//        QUB3_TEST=1 RIM_HUNTERS=0 QUB3_DATA=/tmp/rim.json PORT=8099 node server.js   then   node rim-test.js
+// Current Black Rim PvE regression with two disposable pilots.
+// Verify unrestricted gate travel, friendly-fire protection with real weapon inputs,
+// environmental-death cargo/fit retention, same-ship reconnect and persisted state.
+// Run only through test-support/run.cjs --suite=rim-cargo.
 const WebSocket = require('ws'),
   T = require('three'),
   S = require('./shared.js')(T),
@@ -104,6 +103,7 @@ function pilot(name, tok) {
       });
       ws.on('message', d => {
         const m = JSON.parse(d);
+        if (m.t === 'welcome') P.welcome = m;
         if (m.loss) P.loss = m.loss;
         if (m.t === 'match') {
           P.mode = m.mode;
@@ -239,31 +239,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   const AG = new T.Vector3(...S.SECTORS.hub.gates.find(x => x.to === 'rim').p);
   A.cmd = { to: AG, hold: true };
   await A.connect();
-  await until(() => A.mode, 3000);
-  ok(A.mode === 'hub', 'A resumes in the Hub at the Black Rim gate');
-  ok(await until(() => A.warn, 3000), 'A gets the gate warning');
-  ok(
-    A.warn &&
-      A.warn.cargo.ferrite === 20 &&
-      A.warn.cargo.pyrene === 5 &&
-      A.warn.cargo.armor1 === 1 &&
-      A.warn.v === Math.round(S.carryValue({ ferrite: 20, pyrene: 5, rim_hushkite: 1, armor1: 1, prismBait: 2 })),
-    `warning values only the cargo, including the spare module (${JSON.stringify(A.warn)})`,
-  );
-  await sleep(4000);
-  ok(A.mode === 'hub', 'no jump without confirming (4 s)');
-  A.ws.send(JSON.stringify({ t: 'rimok' }));
-  const tj = Date.now();
-  ok(await until(() => A.mode === 'rim', 8000), 'A jumps after confirming');
-  await sleep(300);
+  ok(await until(() => A.mode === 'rim', 8000), 'A travels from the Hub into current PvE Black Rim');
+  ok(!A.warn, 'PvE travel does not show a retired full-loot PvP warning');
   A.cmd = { to: A.pos.clone(), hold: true };
-  const spool = (Date.now() - tj) / 1000;
-  ok(spool < 1.5, `the Hub gate jumps as soon as you confirm (${spool.toFixed(1)} s)`);
   await B.connect();
-  await until(() => B.mode === 'rim', 3000);
-  ok(B.mode === 'rim', 'B resumes in Black Rim');
-  await until(() => B.others.has(A.id) && A.others.has(B.id), 3000);
-  ok(A.team !== B.team && A.team >= 100 && B.team >= 100, `free-for-all teams (A ${A.team}, B ${B.team})`);
+  ok(await until(() => B.mode === 'rim', 3000), 'B resumes in Black Rim');
+  ok(await until(() => B.others.has(A.id) && A.others.has(B.id), 3000), 'pilots receive each other');
+  ok(A.team === B.team, 'PvE pilots share a friendly team');
   // B hunts A; A sits still
   B.cmd = {
     get to() {
@@ -279,63 +261,45 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
     const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, -1), a.pos.clone().sub(B.pos).normalize());
     B.ws.send(JSON.stringify({ t: 'tp', q: [q.x, q.y, q.z, q.w] }));
   }, 250); // test servers only: keep B's nose on A
-  const dbg = setInterval(() => {
-    const a = B.others.get(A.id);
-    if (!a || !B.pos) return;
-    const d = a.pos.clone().sub(B.pos);
-    const loc = d.clone().normalize().applyQuaternion(B.q.clone().invert());
-    log(
-      'B->A',
-      d.length().toFixed(0),
-      'm, fwd',
-      (-loc.z).toFixed(2),
-      'shots',
-      B.events.filter(e => (e[0] === 'f' || e[0] === 'bz') && e[1] === B.id).length,
-      'dmg',
-      B.events.filter(e => e[0] === 'dm' && e[1] === B.id).reduce((x, e) => x + e[3], 0),
-      'A prot',
-      a.prot,
-    );
-  }, 3000);
-  const died = await until(() => A.events.some(e => e[0] === 'k' && e[2] === A.id), +(process.env.KILLWAIT || 40000));
-  clearInterval(dbg);
+  ok(
+    await until(
+      () => B.others.has(A.id) && !B.others.get(A.id).prot && B.others.get(A.id).pos.distanceTo(B.pos) < 180,
+      15000,
+    ),
+    'target is in weapon range after arrival protection ends',
+  );
+  const beforeShots = B.events.filter(e => (e[0] === 'f' || e[0] === 'bz') && e[1] === B.id).length;
+  await sleep(3500);
   clearInterval(aimT);
-  ok(died, 'B shoots A down (arrival protection ran first)');
-  const kt = Date.now();
-  await sleep(500);
+  B.cmd = { to: B.pos.clone(), hold: true };
   ok(
-    A.cg && Object.values(A.cg.cargo).every(n => !n) && A.cg.fit.util === 'armor1',
-    `A lost the whole hold and kept the fitted module (${A.cg && JSON.stringify(A.cg.cargo)} fit ${A.cg && JSON.stringify(A.cg.fit)})`,
-  );
-  const wk = [...B.wrecks.entries()].pop();
-  ok(!!wk && B.wN[wk[0]] === 29, `a wreck is left in space holding all 29 items (${wk && B.wN[wk[0]]})`);
-  ok(
-    await until(() => A.mode === 'hub', 9000),
-    `A is sent home to the Hub after the respawn timer (${((Date.now() - kt) / 1000).toFixed(1)} s)`,
+    B.events.filter(e => (e[0] === 'f' || e[0] === 'bz') && e[1] === B.id).length > beforeShots,
+    'real weapon inputs produced authoritative shots',
   );
   ok(
-    A.notes.some(n => /lost in Black Rim/.test(n)),
-    'A is told the ship was lost',
+    !B.events.some(e => e[0] === 'dm' && e[1] === B.id && e[2] === A.id) &&
+      !A.events.some(e => e[0] === 'k' && e[2] === A.id),
+    'friendly shots cannot damage or kill a PvE pilot',
   );
+  const carried = { ferrite: 20, pyrene: 5, rim_hushkite: 1, armor1: 1, prismBait: 2 };
+  const retained = () => Object.entries(carried).every(([k, n]) => A.cg?.cargo[k] === n);
+  ok(retained(), 'friendly fire leaves the entire hold intact');
+  const beforeWrecks = new Set(B.wrecks.keys());
+  A.ws.send(JSON.stringify({ t: 'tp', hurt: 100000 })); // Local testhook: positive control for real server death.
   ok(
-    A.loss?.dropped.armor1 === 1 &&
-      A.loss.kept.armor1 === 1 &&
-      A.loss.dropped.prismBait === 2 &&
-      A.loss.kept.prismBait === 3 &&
-      A.loss.kept.rig1 === 1 &&
-      !B.loss,
-    'private respawn receipt separates spare and fitted armor and loose and loaded bait',
+    await until(() => A.events.some(e => e[0] === 'k' && e[2] === A.id), 3000),
+    'environmental damage kills the pilot',
   );
-  ok(A.cg.fit.util === 'armor1', 'the armor is still fitted after respawn at the Hub');
+  ok(await until(() => A.mode === 'hub', 9000), 'PvE death returns the pilot to the Hub');
+  ok(retained(), 'all cargo survives a Black Rim PvE death');
+  ok(![...B.wrecks.keys()].some(id => !beforeWrecks.has(id)), 'PvE pilot death creates no loot wreck');
+  ok(!A.loss && !B.loss, 'no retired full-loot loss receipt is sent');
   ok(
-    A.cg.fit.tool === 'rig1' && A.cg.bait?.item === 'prismBait' && A.cg.bait.n === 3,
-    'the fitted rig returns with its three loaded baits',
+    A.cg.fit.util === 'armor1' && A.cg.fit.tool === 'rig1' && A.cg.bait?.item === 'prismBait' && A.cg.bait.n === 3,
+    'fitted modules and loaded bait survive',
   );
-  ok(
-    A.cg.fit.tool === 'rig1' && A.cg.vault.haven_crumbpod === 2 && A.cg.flog.haven_crumbpod === 7,
-    'the fishing rig, vault and catch log survive',
-  );
-  // B logs off: ship stays; B comes back to the same ship
+  ok(A.cg.vault.haven_crumbpod === 2 && A.cg.flog.haven_crumbpod === 7, 'vault and catch log survive');
+  // PvE reconnect restores the same pilot, not the retired PvP logout ship
   const bid = B.id;
   B.cmd = null;
   B.ws.close();
@@ -344,7 +308,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   setInterval(() => B2.tick(), 1000 / 60);
   await B2.connect();
   await until(() => B2.mode, 3000);
-  ok(B2.mode === 'rim' && B2.id === bid, `B logs back in to the same ship (${B2.mode}, ship ${B2.id} vs ${bid})`);
+  ok(
+    B2.mode === 'rim' && B2.welcome?.pid && B2.welcome.pid === B.welcome?.pid,
+    'B reconnects to the same pilot in Black Rim',
+  );
+  ok(
+    B2.welcome.prof.credits === B.welcome.prof.credits && !B2.others.has(bid),
+    'reconnect preserves credits without leaving a duplicate pilot ship',
+  );
   // B heads for the gate and spools back to the Hub.
   B2.cmd = { to: new T.Vector3(...S.SECTORS.rim.gates[0].p), hold: true };
   const sp0 = await until(
@@ -359,20 +330,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms)),
   );
   const stored = JSON.parse(fs.readFileSync(process.env.QUB3_DATA, 'utf8')).players[TA];
   ok(
-    stored.fit.util === 'armor1' && stored.fit.tool === 'rig1' && Object.values(stored.cargo).every(n => !n),
-    'saved pilot retains both fittings and an empty hold',
+    stored.fit.util === 'armor1' &&
+      stored.fit.tool === 'rig1' &&
+      Object.entries(carried).every(([k, n]) => stored.cargo[k] === n),
+    'saved pilot retains both fittings and the entire hold',
   );
-  ok(JSON.stringify(stored.lastRimLoss) === JSON.stringify(A.loss), 'loss receipt survives saving for reconnect');
+  ok(!stored.lastRimLoss, 'PvE death does not persist a full-loot receipt');
   const drops = fs
     .readFileSync(process.env.QUB3_LEDGER, 'utf8')
     .trim()
     .split('\n')
+    .filter(Boolean)
     .map(line => JSON.parse(line))
     .filter(e => e.k === 'drop' && e.name === 'RimA');
-  ok(
-    drops.length === 1 && !drops[0].fit && drops[0].cargo.armor1 === -1 && drops[0].cargo.rim_hushkite === -1,
-    'one ledger entry debits the loose armor and catch',
-  );
+  ok(drops.length === 0, 'PvE death records no cargo debit in the ledger');
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
 })();

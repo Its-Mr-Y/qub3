@@ -46,9 +46,9 @@ INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.0</string>
+    <string>1.2.0</string>
     <key>CFBundleVersion</key>
-    <string>1.1.0</string>
+    <string>1.2.0</string>
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
     <key>NSHighResolutionCapable</key>
@@ -135,7 +135,7 @@ fi
 
 launch_qub3() {
   local choice
-  choice="$(/usr/bin/osascript -e 'button returned of (display dialog "Choose how to sign in. To link your pilot, choose Discord and request a private /login code from Dockbot." buttons {"Cancel", "Sign in with Discord", "Play"} default button "Play" cancel button "Cancel" with title "QUB3 Launcher")' 2>/dev/null)" || return 0
+  choice="$(/usr/bin/osascript -e 'button returned of (display dialog "Sign in with Discord opens your browser. Approve QUB3, then return to the game. The first time, confirm which QUB3 account to link." buttons {"Cancel", "Sign in with Discord", "Play"} default button "Play" cancel button "Cancel" with title "QUB3 Launcher")' 2>/dev/null)" || return 0
   if [ "$choice" = "Sign in with Discord" ]; then
     /usr/bin/open "$GAME_APP" --args --native-server "$SERVER_URL/" --discord-login
   elif [ "$choice" = "Play" ]; then

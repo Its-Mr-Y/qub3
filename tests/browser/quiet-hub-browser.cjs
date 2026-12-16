@@ -3,6 +3,12 @@ const fs = require('fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
 const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
+const { ringPoint } = require('./dock-pilot.cjs');
+const S = require('./shared.js')(require('three'));
+const relativeDeck = state => {
+  const d = S.hubDiscPos(0, (state.receivedAt % 86400000) / 1000);
+  return state.p.map((v, i) => v - [d.x, d.y, d.z][i]);
+};
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'quiet-hub.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -74,7 +80,7 @@ async function pilot(token) {
   page.on('websocket', ws =>
     ws.on('framereceived', ({ payload }) => {
       const m = JSON.parse(payload);
-      if (m.t === 'm') authoritative.set(page, m);
+      if (m.t === 'm') authoritative.set(page, { ...m, receivedAt: Date.now() });
     }),
   );
   await page.addInitScript(
@@ -195,32 +201,48 @@ async function tp(page, p) {
   );
   assert.ok(Math.hypot(...later.p.map((v, i) => v - coast.p[i])) > 60);
   console.log('PASS real client/server engine-off flight preserves velocity while covering distance');
-  await tp(a, [0, 24, 540]);
-  await tp(b, [0, 24, 600]);
+  await tp(a, ringPoint(0));
+  await tp(b, ringPoint(Math.PI / 6));
+  // The observer must ride the same moving deck, rather than drifting out of audio range.
+  await b.keyboard.press('n');
+  await b.waitForFunction(() => !!__q3.P.park);
   const aid = await a.evaluate(() => __q3.P.id);
   await b.waitForFunction(id => __q3.nearbyEngines.has(id), aid);
   await a.keyboard.press('n');
   await a.keyboard.press('y');
-  await a.waitForFunction(() => __q3.P.engineOff && __q3.P.park > 0 && __q3.P.vel.length() < 0.1);
+  await a.waitForFunction(
+    () =>
+      __q3.P.engineOff &&
+      __q3.P.park > 0 &&
+      __q3.P.vel.distanceTo(new THREE.Vector3(...Object.values(QUB3.hubDiscVel(0)))) < 0.5,
+  );
   await b.waitForFunction(id => __q3.G.byId.get(id)?.engineOff && !__q3.nearbyEngines.has(id), aid);
   await a.waitForFunction(() => __q3.me.vault.ferrite === 10 && __q3.me.cargo.ferrite === 0);
   await a.waitForFunction(() => __q3.ENG.g.gain.value < 0.001);
   assert.equal(await a.evaluate(() => __q3.P.mesh.userData.eng.visible), false);
   assert.equal(await b.evaluate(id => __q3.G.byId.get(id).mesh.userData.eng.visible, aid), false);
-  await a.waitForFunction(() => Math.abs(__q3.P.pos.y - QUB3.landingHeight(__q3.P.lo)) < 0.1);
-  const p = await a.evaluate(() => __q3.P.pos.toArray());
+  await a.waitForFunction(
+    () =>
+      Math.abs(__q3.P.pos.y - QUB3.hubDiscPos(0).y - QUB3.landingHeight(__q3.P.lo) + QUB3.hubDiscVel(0).y / 4) < 0.5,
+  );
+  const parkedBefore = await untilState(a, m => m.eo && m.park > 0);
   await a.keyboard.down('w');
   await a.keyboard.down('Shift');
-  const landedStep = await a.evaluate(() => __q3.N.seq);
-  await a.waitForFunction(step => __q3.N.seq >= step + 36, landedStep);
+  const parkedAfter = await untilState(a, m => m.eo && m.park > 0 && m.ack >= parkedBefore.ack + 36);
   await a.keyboard.up('w');
   await a.keyboard.up('Shift');
-  assert.ok(await a.evaluate(p => __q3.P.pos.distanceTo(new THREE.Vector3(...p)) < 0.5, p));
+  const beforeOffset = relativeDeck(parkedBefore),
+    afterOffset = relativeDeck(parkedAfter);
+  assert.ok(
+    Math.hypot(...afterOffset.map((v, i) => v - beforeOffset[i])) < 0.5,
+    'acknowledged parked offset stays fixed despite throttle/boost: ' + JSON.stringify({ beforeOffset, afterOffset }),
+  );
   console.log(
     'PASS authoritative shutdown, silent local/remote engines, dark exhaust, stable landing and cargo unload',
   );
   await a.evaluate(() => {
-    __q3.view = { p: [55, 23, 620], at: [0, 5, 540] };
+    const p = __q3.P.pos;
+    __q3.view = { p: [p.x + 55, p.y + 23, p.z + 80], at: p.toArray() };
   });
   await sleep(300);
   await a.screenshot({ path: path.join(out, 'grand-hub-landed.png') });
@@ -230,7 +252,9 @@ async function tp(page, p) {
   await a.keyboard.press('y');
   await a.waitForFunction(() => !__q3.P.engineOff && !!__q3.P.park);
   await a.keyboard.press('n');
-  await a.waitForFunction(() => !__q3.P.engineOff && !__q3.P.park && __q3.P.pos.y > QUB3.landingHeight(__q3.P.lo) + 8);
+  await a.waitForFunction(
+    () => !__q3.P.engineOff && !__q3.P.park && __q3.P.pos.y > QUB3.hubDiscPos(0).y + QUB3.landingHeight(__q3.P.lo) + 8,
+  );
   await b.waitForFunction(id => __q3.nearbyEngines.has(id), aid);
   await a.keyboard.down('w');
   // The client samples held keys once per simulated step (60 Hz).

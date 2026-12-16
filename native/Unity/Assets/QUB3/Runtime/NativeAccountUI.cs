@@ -20,7 +20,10 @@ namespace Qub3.UnityClient
 
         public Form Current;
         public bool DiscordAvailable;
-        public string DiscordCode = "", DiscordHandle = "", DiscordAction = "login";
+        public enum DiscordStep { Start, Waiting, Link, Unlink }
+        public DiscordStep Discord;
+        public string DiscordHandle = "";
+        internal Action DiscardDiscord;
         public string User = "",
             Password = "",
             PilotName = "",
@@ -59,7 +62,19 @@ namespace Qub3.UnityClient
             Password = "";
             Invite = "";
             OldPassword = "";
-            DiscordCode = "";
+            if (Current == Form.Discord)
+            {
+                DiscardDiscord?.Invoke();
+                DiscordHandle = "";
+                if (Discord == DiscordStep.Link) User = "";
+                if (Discord != DiscordStep.Unlink) Discord = DiscordStep.Start;
+            }
+        }
+
+        public void CancelDiscord()
+        {
+            Switch(Form.Discord);
+            Message = "Discord sign-in cancelled. Retry and choose your Discord account in the browser, or use Sign in with your QUB3 password.";
         }
 
         public void ArmRestore() => restoreArmed = true;
@@ -67,10 +82,15 @@ namespace Qub3.UnityClient
         public void Switch(Form next)
         {
             ClearSecrets();
+            if (Current == Form.Discord || next == Form.Discord)
+            {
+                User = "";
+                Discord = DiscordStep.Start;
+            }
             Message = "";
             Field = "";
             Current = next;
-            if (next == Form.Discord) { restoreArmed = false; Pending = PendingAction.None; DiscordAction = "login"; }
+            if (next == Form.Discord) { restoreArmed = false; Pending = PendingAction.None; }
         }
 
         // The host calls this only for an explicit, accepted auth refusal, never a timeout,
@@ -271,7 +291,7 @@ namespace Qub3.UnityClient
                     Switch(Form.SignIn);
                 if (Tab("Create account", Current == Form.Signup))
                     Switch(Form.Signup);
-                if (DiscordAvailable && Tab("Discord", Current == Form.Discord))
+                if (DiscordAvailable && Tab("Discord", Current == Form.Discord) && Current != Form.Discord)
                     Switch(Form.Discord);
                 if (Tab("Help", Current == Form.Recovery))
                     Switch(Form.Recovery);
@@ -297,38 +317,41 @@ namespace Qub3.UnityClient
             {
                 GUILayout.Space(6);
                 GUILayout.BeginHorizontal();
-                if (Tab("Sign in", DiscordAction == "login") && DiscordAction != "login")
-                { ClearSecrets(); Message = ""; DiscordAction = "login"; }
-                if (Tab("Link account", DiscordAction == "link") && DiscordAction != "link")
-                { ClearSecrets(); Message = ""; DiscordAction = "link"; }
-                if (Tab("Unlink", DiscordAction == "unlink") && DiscordAction != "unlink")
-                { ClearSecrets(); Message = ""; DiscordAction = "unlink"; }
-                GUILayout.EndHorizontal();
-                if (DiscordAction != "unlink")
+                if (Tab("Sign in", Discord != DiscordStep.Unlink) && Discord == DiscordStep.Unlink)
+                    Switch(Form.Discord);
+                if (Tab("Unlink", Discord == DiscordStep.Unlink) && Discord != DiscordStep.Unlink)
                 {
-                    GUILayout.Label("Use /login in the QUB3 Discord. Paste only your own private code within 3 minutes.", activeHintStyle);
-#if UNITY_5_3_OR_NEWER
-                    if (GUILayout.Button("OPEN QUB3 DISCORD", activeSecondaryButtonStyle))
-                        Application.OpenURL("https://discord.gg/4vnbqaAFzq");
-#endif
-                    GUILayout.Label("Single-use code", activeLabelStyle);
-                    SetControlName("discordCode");
-                    DiscordCode = PasswordField(DiscordCode, '*', activeFieldStyle);
-                    if (DiscordAction == "login")
-                        GUILayout.Label("First time? Choose Link account above.", activeHintStyle);
-                    else
-                    {
-                        GUILayout.Label("Your Discord username", activeLabelStyle);
-                        DiscordHandle = GUILayout.TextField(DiscordHandle, activeFieldStyle);
-                    }
+                    Switch(Form.Discord);
+                    Discord = DiscordStep.Unlink;
                 }
-                else GUILayout.Label("Disconnect Discord and end other QUB3 sessions. You can still play with your password.", activeHintStyle);
-                if (DiscordAction != "login")
+                GUILayout.EndHorizontal();
+                if (Discord == DiscordStep.Waiting)
                 {
+                    GUILayout.Label("Waiting for Discord", activeLabelStyle);
+                    GUILayout.Label("Approve QUB3 in your browser, then return here. If the browser didn't open, cancel and try again.", activeHintStyle);
+                    if (GUILayout.Button("CANCEL", activeSecondaryButtonStyle))
+                        CancelDiscord();
+                    GUI.enabled = priorEnabled;
+                    return;
+                }
+                if (Discord == DiscordStep.Start)
+                    GUILayout.Label(busy ? "Signing in to QUB3…" : "Approve QUB3 in your browser to sign in. The first time, you'll confirm which QUB3 account to link.", activeHintStyle);
+                else
+                {
+                    if (Discord == DiscordStep.Link)
+                    {
+                        GUILayout.Label("Verified Discord account", activeLabelStyle);
+                        string handle = "@" + DiscordHandle;
+                        GUILayout.Label(handle, NativeFonts.ForText(activeLabelStyle, handle));
+                        GUILayout.Label("Check the Discord account above. Enter the QUB3 username and password for the pilot you want to link, then confirm within 3 minutes.", activeHintStyle);
+                    }
+                    else GUILayout.Label("Disconnect Discord and end other QUB3 sessions. You can still play with your password.", activeHintStyle);
                     GUILayout.Label("QUB3 username", activeLabelStyle);
                     User = GUILayout.TextField(User, activeFieldStyle);
                     GUILayout.Label("QUB3 password", activeLabelStyle);
                     Password = PasswordField(Password, '*', activeFieldStyle);
+                    if (string.IsNullOrWhiteSpace(User) || string.IsNullOrEmpty(Password))
+                        GUI.enabled = false;
                 }
             }
             else if (Current == Form.Password)
@@ -397,14 +420,20 @@ namespace Qub3.UnityClient
             DrawMessage();
             GUILayout.Space(6);
             string submitCaption = busy ? "PLEASE WAIT…"
-                : Current == Form.Discord ? (DiscordAction == "link" ? "LINK ACCOUNT & SIGN IN"
-                    : DiscordAction == "unlink" ? "UNLINK & SIGN IN" : "SIGN IN WITH DISCORD")
+                : Current == Form.Discord ? (Discord == DiscordStep.Link ? "LINK ACCOUNT & SIGN IN"
+                    : Discord == DiscordStep.Unlink ? "UNLINK & SIGN IN" : "SIGN IN WITH DISCORD")
                 : Current == Form.Signup ? "CREATE ACCOUNT"
                 : Current == Form.Password ? "CHANGE PASSWORD"
                 : Current == Form.Naming ? "CHOOSE PILOT NAME"
                 : "SIGN IN";
             if (GUILayout.Button(submitCaption, NativeFonts.ForText(SubmitStyle ?? buttonStyle, submitCaption)) || enterSubmit)
                 submit(Current);
+            if (Current == Form.Discord && Discord == DiscordStep.Link)
+            {
+                GUI.enabled = !busy;
+                if (GUILayout.Button("CANCEL", activeSecondaryButtonStyle))
+                    CancelDiscord();
+            }
             if (Current == Form.Password && GUILayout.Button("CANCEL", NativeFonts.ForText(activeSecondaryButtonStyle, "CANCEL")))
                 Switch(Form.SignIn);
             GUI.enabled = priorEnabled;

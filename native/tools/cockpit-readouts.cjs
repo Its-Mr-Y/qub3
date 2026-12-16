@@ -9,7 +9,7 @@ if (!root) throw Error('usage: node generate-oracle.cjs CHECKOUT');
 const hashes = {
   'public/_partB.js': 'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31',
   'public/_cockpit.js': '86ad2d7574895371d79aba7656c9045b4bf4cc7dcc9bf9c447c5e2b62ee63aec',
-  'shared.js': '95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394',
+  'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
 };
 const source = Object.fromEntries(
   Object.entries(hashes).map(([f, h]) => {

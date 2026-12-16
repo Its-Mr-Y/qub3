@@ -143,10 +143,33 @@ test('mining reduces pull, moves CoM, and incremental additions restore exact ma
   assert(S.gravityMass(a, null, 'gravlab').mass > original.mass);
 });
 
-test('large real voxel planetoid, binary and cluster respect native budgets and scale by mass', () => {
-  const f = field();
-  assert.equal(f.length, 6);
-  assert(f[4].n > 450000 && f[4].n < 500000);
+test('gravity range keeps its original wells, adds a varied belt and leaves the Hub approach clear', () => {
+  const cfg = S.SECTORS.gravlab,
+    rocks = field(),
+    hulks = S.genHulks(cfg.seed, cfg, rocks),
+    f = rocks.concat(hulks);
+  assert.equal(rocks.length, cfg.n);
+  assert.equal(rocks.length, 40);
+  assert.equal(hulks.length, cfg.hulks);
+  assert.deepEqual(
+    rocks.slice(0, 6).map(a => a.c.toArray()),
+    [
+      [-400, 0, -150],
+      [-180, 0, -150],
+      [250, 40, -500],
+      [500, -40, -100],
+      [0, 0, 600],
+      [420, 80, 220],
+    ],
+  );
+  assert.equal(f[4].n, 462781);
+  assert.equal(S.gravityMass(f[4], null, 'gravlab').mass, 5321978);
+  assert(new Set(rocks.map(a => Math.round(a.r))).size >= 15);
+  assert(rocks.some(a => a.r < 6) && rocks.some(a => a.r > 40 && a.r < 60));
+  const gate = V(...cfg.gates.find(g => g.to === 'hub').p);
+  vec(gate, V(0, 80, -1800));
+  assert(f.every(a => a.c.z - a.r > -780 && a.c.distanceTo(gate) > a.r + 800));
+  assert(S.gravityAt(gate, world(f)).length() < 12, 'return gate remains easy to approach');
   assert(f.every(a => a.r > 0 && a.n * 4 <= 2000000));
   assert(f.reduce((n, a) => n + a.n * 4, 0) < 8000000);
   for (let i = 0; i < f.length; i++)
@@ -163,10 +186,45 @@ test('large real voxel planetoid, binary and cluster respect native budgets and 
   );
   const ratio = ((masses[4] / masses[0]) * (distances[0] ** 2 + 12 ** 2)) / (distances[4] ** 2 + (f[4].r * 0.5) ** 2);
   near(pulls[4] / pulls[0], ratio, 1e-9);
-  const cfg = S.SECTORS.gravlab;
-  assert(cfg.gravity && !cfg.pve && !cfg.pvp);
+  assert(cfg.gravity && cfg.gravityLab && cfg.pve && !cfg.pvp);
   assert(S.SECTORS.hub.gates.some(g => g.to === 'gravlab'));
   assert(cfg.gates.some(g => g.to === 'hub'));
+});
+
+test('Meridian and the bored moon have real gravity and traversable voxel passages', () => {
+  const cfg = S.SECTORS.gravlab,
+    rocks = field(),
+    [h] = S.genHulks(cfg.seed, cfg, rocks);
+  const moon = rocks.find(a => a.shape === 'tunnel');
+  assert(h.hulk && h.id === 1000 && h.n > 40000 && h.r > 170);
+  assert.deepEqual(h.spots, [], 'carrier must not spawn cargo');
+  const palette = new Set();
+  for (let i = 3; i < h.vox.length; i += 4) palette.add(h.vox[i]);
+  assert.deepEqual(palette, new Set([0, 1, 2, 3, 4]));
+  const mass = S.gravityMass(h, null, 'gravlab'),
+    expected = brute(h, null, 'gravlab');
+  assert.equal(mass.mass, expected.mass);
+  vec(mass.center, expected.center);
+  assert(mass.center.distanceTo(h.c) > 10, 'asymmetric engine banks shift the center of mass');
+  const w = world([...rocks, h]);
+  for (const a of [h, moon]) {
+    const entry = a.c.clone().add(V(0, 0, -75)),
+      exit = a.c.clone().add(V(0, 0, 75));
+    assert(S.gravityAt(entry, world([a])).z > 10, 'well pulls toward the passage');
+    assert(!S.hitsWorld(exit, w.rocks, w.mined, entry), 'opening is clear along its full depth');
+    assert(
+      S.hitsWorld(exit.clone().add(V(0, 20, 0)), w.rocks, w.mined, entry.clone().add(V(0, 20, 0))),
+      'wall stops a shot',
+    );
+    const s = ship(entry, V(0, 0, 140));
+    for (let i = 0; i < 90 && s.pos.z < exit.z; i++) {
+      S.fly(s, dt, command(), w);
+      const before = s.pos.clone();
+      S.collide(s, w.rocks, () => assert.fail('interior crash'), cfg.size, w.mined);
+      vec(s.pos, before, 0);
+    }
+    assert(s.pos.z >= exit.z, 'coasting fighter must emerge on the far side');
+  }
 });
 
 test('zero gravity in every ordinary sector; explicit scale and total acceleration clamp', () => {
@@ -308,7 +366,10 @@ const state = s => ({
 });
 function makeParityFixture() {
   // Real strict world parser receives native-protocol.cjs's exact chunk stream.
-  const f = S.genField(S.SECTORS.gravlab.seed, S.SECTORS.gravlab),
+  const cfg = S.SECTORS.gravlab,
+    rocks = S.genField(cfg.seed, cfg),
+    [carrier] = S.genHulks(cfg.seed, cfg, rocks),
+    f = [...rocks, carrier],
     w = world(f);
   const stream = [
     ...N.world(
@@ -330,6 +391,7 @@ function makeParityFixture() {
     { name: 'brake-gravity', p: f[0].c.clone().add(V(0, 60, 100)), v: V(20, 2, -10), flag: 64 },
     { name: 'neutral-stop-gravity', p: f[2].c.clone().add(V(40, 20, 40)), v: V(1, 2, -3), flag: 512 },
     { name: 'grazing-planetoid-collision', p: f[4].c.clone().add(V(0, 0, -90)), v: V(0, 0, 100), flag: 128 },
+    { name: 'meridian-hangar-flythrough', p: carrier.c.clone().add(V(0, 0, -75)), v: V(0, 0, 140), flag: 128 },
   ];
   const cases = specs.map(spec => {
     w.mined = new Map();
@@ -385,9 +447,12 @@ test('real browser prediction carries gravity through engine-off, thrust, brake,
   const fixture = makeParityFixture();
   assert.equal(fixture.stream[0].gravity, true);
   assert.equal(fixture.stream[0].gravityScale, 1);
+  assert.equal(fixture.stream[0].bodyCount, 41);
+  assert(fixture.stream.some(m => m.body?.sourceKind === 'hulk' && m.body.sourceId === 1000));
+  assert(fixture.stream.filter(m => m.vox).length < 8192 && fixture.stream.every(m => !m.vox || m.vox.length <= 4096));
   assert.equal(
     fixture.cases.reduce((n, c) => n + c.frames.length, 0),
-    1800,
+    2160,
   );
   for (const c of fixture.cases)
     for (const frame of c.frames) {

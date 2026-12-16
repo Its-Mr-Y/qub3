@@ -9,7 +9,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
 const output = path.join(root, 'native/Unity/Assets/Resources/OriginalSectors');
 const pins = Object.freeze({
-  'shared.js': '95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394',
+  'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
   'public/_partA.js': 'e94fe8a350be3ab041044852af38ee84f3281b5a852ca736148e5600891e7290',
   'public/media/qub3-skybox-1-starless-d0aab598.jpg':
     '642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4',

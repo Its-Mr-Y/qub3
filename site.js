@@ -1,4 +1,4 @@
-// qub3.dev site extras: tester passwords on /play (one per tester, with playtime logging), "register interest" signups, and the trailer media.
+// qub3.dev site extras: tester passwords on /play (one per tester, with playtime logging), "register interest" signups, and public media.
 // Settings come from the environment (/etc/qub3/site.env on the server):
 //   QUB3_PLAY_PASS   shared tester password for /play and the game connection (the "env" tester in testers.json)
 // Testers: <data dir>/testers.json (managed with node /opt/qub3/testers.js). Each tester has their own password;
@@ -478,7 +478,7 @@ function signups() {
   }
 }
 
-// ---------- trailer media, with byte ranges (Safari won't play video without them)
+// ---------- public media, with byte ranges
 const MEDIA = path.join(__dirname, 'public', 'media'),
   MTYPE = { mp4: 'video/mp4', webm: 'video/webm', jpg: 'image/jpeg', png: 'image/png' };
 function media(req, res, name, ext) {
@@ -521,6 +521,12 @@ function route(req, res, u) {
     return true;
   }
   if (APPROVALS.route(req, res, u)) return true;
+  // Old embeds may still point to the retired browser footage or its poster.
+  if (/^\/media\/(?:combat\.mp4|combat-poster\.jpg)$/i.test(u.pathname)) {
+    res.writeHead(410, { 'cache-control': 'no-cache' });
+    res.end();
+    return true;
+  }
   const m = /^\/media\/([\w\-]+\.(mp4|webm|jpg|png))$/.exec(u.pathname);
   if (m) {
     media(req, res, m[1], m[2]);

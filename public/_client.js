@@ -881,39 +881,48 @@
   else root.QUB3_GUIDANCE = api;
 })(globalThis, function () {
   function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff }) {
-    const { inner, outer, ceiling, speed: limit } = S.HUB_DOCK;
-    const radius = Math.hypot(pos.x, pos.z);
-    const gap = Math.max(inner - radius, 0, radius - outer);
-    if (!cargo && !requested && !park && (gap >= 110 || pos.y <= -5 || pos.y >= 130)) return null;
-    const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
-    const targetRadius = gap ? (inner + outer) / 2 : radius;
+    const { outer, ceiling, speed: limit } = S.HUB_DOCK;
+    // Advise relative to the same moving decks used by authoritative flight.
+    const decks = S.HUB_DISCS.map((_, index) => ({ index, ...S.hubDiscPos(index) }));
+    const deck = decks.reduce((a, b) =>
+      Math.hypot(pos.x - a.x, pos.y - a.y, pos.z - a.z) < Math.hypot(pos.x - b.x, pos.y - b.y, pos.z - b.z) ? a : b,
+    );
+    const dx = pos.x - deck.x,
+      dz = pos.z - deck.z,
+      altitude = pos.y - deck.y;
+    const radius = Math.hypot(dx, dz);
+    const gap = Math.max(60 - radius, 0, radius - outer); // Keep the approach clear of the central spire.
+    if (!cargo && !requested && !park && (gap >= 110 || altitude <= -5 || altitude >= 130)) return null;
+    const drift = S.hubDiscVel(deck.index);
+    const speed = Math.hypot(velocity.x - drift.x, velocity.y - drift.y, velocity.z - drift.z);
+    const targetRadius = gap ? 100 : radius;
     const p = [
-      radius ? (pos.x / radius) * targetRadius : 0,
-      20,
-      radius ? (pos.z / radius) * targetRadius : targetRadius,
+      deck.x + (radius ? (dx / radius) * targetRadius : 0),
+      deck.y + 20,
+      deck.z + (radius ? (dz / radius) * targetRadius : targetRadius),
     ];
     let phase = 'settling',
-      action = 'Settling on the ring';
+      action = 'Settling on the disc';
     if (park) {
       p[1] = pos.y;
       phase = 'parked';
       action = 'Docked · raise gear to release';
     } else if (gap) {
       phase = 'approach';
-      action = 'Approach any part of the ring';
-      p[1] = 55;
-    } else if (pos.y < 0) {
+      action = 'Approach the docking disc';
+      p[1] = deck.y + 55;
+    } else if (altitude < 0) {
       phase = 'climb';
-      action = 'Approach from above the ring';
+      action = 'Approach from above the disc';
     } else if (speed >= limit) {
       phase = 'brake';
       action = engineOff ? 'Start engines to brake' : 'Brake below ' + limit + ' m/s';
     } else if (!gear) {
       phase = 'gear';
       action = 'Lower landing gear';
-    } else if (pos.y >= ceiling) {
+    } else if (altitude >= ceiling) {
       phase = 'descend';
-      action = 'Descend toward the ring';
+      action = 'Descend toward the disc';
     } else if (!S.dockAligned(orientation)) {
       phase = 'align';
       action = engineOff ? 'Start engines to level the ship' : 'Level the ship with the deck';
@@ -923,7 +932,7 @@
       p,
       action,
       speed: Math.round(speed),
-      altitude: Math.round(pos.y),
+      altitude: Math.round(altitude),
       distance: Math.round(Math.hypot(pos.x - p[0], pos.y - p[1], pos.z - p[2])),
       cargo,
       unloadZone: !!park,
@@ -3602,6 +3611,10 @@ function buildDockMechanic(hub, mats, put) {
     const docked = dockedAtHub();
     if (docked && (!bot.visible || returning)) {
       const candidates = ports.filter(p => Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > P.r + 3);
+      if (!candidates.length) {
+        bot.visible = false;
+        return; // Current moving docks have no legacy mechanic hatches.
+      }
       const next = candidates.reduce((a, b) => (a.distanceToSquared(P.pos) < b.distanceToSquared(P.pos) ? a : b));
       if (port !== next || !bot.visible) {
         if (lastOpen) slideHatch(hatchIndex, 0);
@@ -3732,12 +3745,15 @@ function buildLivingHub() {
   }
   const shape = new T.Shape();
   shape.absarc(0, 0, S.HUB_DOCK.outer, 0, Math.PI * 2, false);
-  const hole = new T.Path();
-  hole.absarc(0, 0, S.HUB_DOCK.inner, 0, Math.PI * 2, true);
-  shape.holes.push(hole);
+  // A solid landing disc has no inner contour; Earcut rejects a zero-radius hole.
+  if (S.HUB_DOCK.inner > 0) {
+    const hole = new T.Path();
+    hole.absarc(0, 0, S.HUB_DOCK.inner, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+  }
   const deck = mesh(new T.ExtrudeGeometry(shape, { depth: 24, bevelEnabled: false, curveSegments: 128 }), mats.deck);
   deck.rotation.x = Math.PI / 2;
-  for (const r of [S.HUB_DOCK.inner, S.HUB_DOCK.outer]) {
+  for (const r of [S.HUB_DOCK.inner, S.HUB_DOCK.outer].filter(r => r > 0)) {
     torus(r, 3, 1, mats.gold);
     torus(r, 0.8, 5, mats.light);
   }
@@ -3768,7 +3784,8 @@ function buildLivingHub() {
     put(Math.sin(a) * 540, -16, Math.cos(a) * 540, 3, 12, 154, 'dark', a, hub);
   }
   dockMechanic = buildDockMechanic(hub, mats, put);
-  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, part.style, 0, hub);
+  const partMaterials = { cube: 'hull', disc: 'deck', spire: 'gold', pylon: 'dark' };
+  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, partMaterials[part.style] || part.style, 0, hub);
   for (const { mat, parent, items } of Object.values(buckets)) {
     const im = new T.InstancedMesh(box, mat, items.length),
       obj = new T.Object3D();
@@ -6640,7 +6657,7 @@ function startMatch(m) {
             : 'Leave match'
     : SC.pvp
       ? 'Log off in Black Rim (your ship stays in space for 60 s)'
-      : SC.pve
+      : SC.pve && !SC.gravityLab
         ? 'Leave the Drift'
         : `Leave ${SC.name} (your cargo is kept)`;
   if (G.mode === 'dom') buildBeacons();

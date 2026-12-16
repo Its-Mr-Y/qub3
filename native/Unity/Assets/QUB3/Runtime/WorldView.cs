@@ -559,11 +559,12 @@ namespace Qub3.UnityClient
                     if (body.Kind != "voxels" || body.SourceKind == "asteroid")
                         continue;
                     var cells = new List<OriginalArt.Cell>();
+                    bool meridian = sectorName == "gravlab" && body.SourceKind == "hulk";
                     var pal = new[]
                     {
-                        new Color(.42f, .45f, .5f),
-                        new Color(.2f, .22f, .26f),
-                        new Color(1, .82f, .45f),
+                        meridian ? new Color(.65f, .72f, .78f) : new Color(.42f, .45f, .5f),
+                        meridian ? new Color(.10f, .15f, .23f) : new Color(.2f, .22f, .26f),
+                        meridian ? new Color(.30f, .95f, 1f) : new Color(1, .82f, .45f),
                         new Color(.17f, .14f, .12f),
                         new Color(.9f, .32f, .14f),
                     };
@@ -587,7 +588,7 @@ namespace Qub3.UnityClient
                         );
                     }
                     var hulk = OriginalArt.Voxels(
-                        "Original derelict " + body.Id,
+                        meridian ? "Meridian · derelict carrier" : "Original derelict " + body.Id,
                         cells,
                         (float)world.VoxelSize,
                         Vector3.zero,

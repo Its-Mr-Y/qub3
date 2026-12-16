@@ -66,7 +66,8 @@ const assets = {
     await new Promise(r => setTimeout(r, 100));
   }
   assert.match(log, /QUB3 server on/);
-  assert.equal((await fetch(base + '/play/', { redirect: 'manual' })).status, 302);
+  // The localhost renderer fixture is public; real account auth still gates its WebSocket.
+  assert.equal((await fetch(base + '/play/', { redirect: 'manual' })).status, 200);
   for (const [name, hash] of Object.entries(assets)) {
     const response = await fetch(base + '/media/' + name);
     assert.equal(response.status, 200);

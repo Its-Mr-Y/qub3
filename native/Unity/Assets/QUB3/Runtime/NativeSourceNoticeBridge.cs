@@ -181,14 +181,14 @@ namespace Qub3.UnityClient
                 });
         }
 
-        // Raw shared.js SECTOR_TEXT arrival strings, not SectorNavigation's already
-        // stripped hint. Read again at delivery; plan does not capture metadata.
+        // Native arrival text, including the range's protection/respawn guidance.
+        // Read again at delivery; plan does not capture metadata.
         static string? ArrivalText(string sector)
         {
             switch (sector)
             {
                 case "hub": return "The Hub. Unload, refit, pick a gate.";
-                case "gravlab": return "Gravity Test Range. Cut engines to coast. Practice mining and salvage grant no loot or XP.";
+                case "gravlab": return "Practice Alpha / Beta (Lv 1). Gate: 320 m drone protection. Respawn after 12 s, delayed while pilots are nearby. No PvP, loot or XP.";
                 case "quarry": return "Haven. Rich T1–T3 veins, zero hostiles.";
                 case "haven": return "Solara Belt. Easy patrols, warm light.";
                 case "abyss": return "Velvet Abyss. Lush clouds, soft signals.";

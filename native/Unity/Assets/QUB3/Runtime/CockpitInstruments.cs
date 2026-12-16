@@ -632,6 +632,7 @@ namespace Qub3.UnityClient
             {
                 SectorId = game.Sector,
                 GravityReadout = game.World.GravityEnabled ? HudReadout.GravityLabel(s) : null,
+                CarrierApproach = HudReadout.CarrierApproachLabel(game.World, game.Sector, s.Position),
                 PingMs = game.Session != null ? game.Session.PingMs : 0,
                 KeyEngine = app.CockpitKey("engine"),
                 KeyGear = app.CockpitKey("gear"),

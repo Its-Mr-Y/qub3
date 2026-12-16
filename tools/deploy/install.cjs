@@ -5,7 +5,19 @@ const path = require('node:path');
 const dns = require('node:dns');
 const { isIPv4 } = require('node:net');
 const { createRequire } = require('node:module');
-const { read, write, run, safe, fileHash, manifest, tree, same, PROTECTED, MONITOR_FILTER } = require('./common.cjs');
+const {
+  read,
+  write,
+  run,
+  safe,
+  fileHash,
+  manifest,
+  tree,
+  same,
+  PROTECTED,
+  MONITOR_FILTER,
+  monitorUpgradeAllowed,
+} = require('./common.cjs');
 const { smoke } = require('./smoke.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // The installer is a separate process. In a split-DNS deployment it may reach
@@ -43,9 +55,13 @@ function configCheck(c) {
 }
 function protectedHashes(c) {
   const files = Object.fromEntries(PROTECTED.map(f => [f, fileHash(path.join(c.root, f))]));
-  for (const f of ['site.js', 'testers.js', 'public/monitor-app.js'])
-    if (!files[f]) throw Error('Missing protected runtime file: ' + f);
-  if (!fs.readFileSync(path.join(c.root, 'public/monitor-app.js'), 'utf8').includes(MONITOR_FILTER))
+  for (const f of ['site.js', 'testers.js']) if (!files[f]) throw Error('Missing protected runtime file: ' + f);
+  const dashboard = path.join(c.root, 'public/monitor-app.js');
+  const dashboardHash = fileHash(dashboard);
+  if (
+    !dashboardHash ||
+    !monitorUpgradeAllowed(dashboardHash, fs.readFileSync(dashboard, 'utf8').includes(MONITOR_FILTER))
+  )
     throw Error('Protected tester filter is missing');
   const downloads = path.join(c.root, 'downloads');
   return {

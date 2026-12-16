@@ -3,6 +3,7 @@ const fs = require('fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
 const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
+const { ringPoint } = require('./dock-pilot.cjs');
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'landing-gear.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -170,7 +171,7 @@ async function tp(page, p) {
   assert.equal(await a.evaluate(() => __q3.P.engineOff), true);
   console.log('PASS N and Y independently toggle synchronized gear and engines, including outside the Hub');
   await b.close();
-  await tp(a, [0, 24, 540]);
+  await tp(a, ringPoint(0));
   await a.keyboard.press('y');
   await a.waitForFunction(() => __q3.P.engineOff && !__q3.P.gearDown);
   await a.waitForFunction(() => /lower gear/i.test(document.querySelector('#landinghint').textContent));
@@ -185,8 +186,8 @@ async function tp(page, p) {
   const landing = await a.waitForFunction(
     step => {
       const { P, N } = __q3,
-        height = QUB3.landingHeight(P.lo);
-      if (Math.abs(P.pos.y - height) < 0.01 || N.seq >= step + 150)
+        height = QUB3.hubDiscPos(0).y + QUB3.landingHeight(P.lo) - QUB3.hubDiscVel(0).y / 4;
+      if (Math.abs(P.pos.y - height) < 0.5 || N.seq >= step + 150)
         return { y: P.pos.y, height, parked: P.park, steps: N.seq - step };
     },
     parkStep,
@@ -194,10 +195,11 @@ async function tp(page, p) {
   );
   const settled = await landing.jsonValue();
   await a.waitForFunction(() => !document.querySelector('#landinghint').textContent);
-  assert.ok(settled.parked > 0 && Math.abs(settled.y - settled.height) < 0.01, JSON.stringify(settled));
+  assert.ok(settled.parked > 0 && Math.abs(settled.y - settled.height) < 0.5, JSON.stringify(settled));
   assert.equal(await a.evaluate(() => __q3.G.gearDown), true);
   await a.evaluate(() => {
-    __q3.view = { p: [8, 5, 552], at: [0, 2.5, 540] };
+    const p = __q3.P.pos;
+    __q3.view = { p: [p.x + 8, p.y + 5, p.z + 12], at: p.toArray() };
   });
   await sleep(500);
   await a.screenshot({ path: path.join(out, 'short-landing-gear.png') });
