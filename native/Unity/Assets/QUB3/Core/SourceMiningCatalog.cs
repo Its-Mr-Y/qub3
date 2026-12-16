@@ -5,6 +5,7 @@ namespace Qub3.Native.Proposed.MiningAdapter {
  public static class SourceMiningCatalog {
   public const string SharedSha256 = "5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa";
   public static bool IsFishingRig(string id) => id != null && ( id == "rig1" || id == "rig2" || id == "rig3" || id == "rig4" || id == "rig5" );
+  public static bool IsFuelScoop(string id) => id != null && ( id == "scoop1" || id == "scoop2" || id == "scoop3" || id == "scoop4" || id == "scoop5" );
   // Source CRAFT fit.tool family: known empty uses standard laser; only crafted mlaser2..6 upgrade it.
   public static bool IsMiningTool(string id) => id == null || id == "mlaser2" || id == "mlaser3"
    || id == "mlaser4" || id == "mlaser5" || id == "mlaser6";

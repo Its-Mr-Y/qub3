@@ -102,6 +102,7 @@ namespace Qub3.UnityClient
                 catch (ArgumentOutOfRangeException) { continue; }
                 var q = game.Predictor.State.Rotation;
                 V3 muzzle = visualPosition + q.Rotate(b.LocalMuzzle);
+                V3 centerOrigin = visualPosition + q.Rotate(new V3(0, b.LocalMuzzle.Y, b.LocalMuzzle.Z));
                 V3 direction = q.Rotate(b.LocalAim);
                 double remain = b.Deadline - now;
                 if (!SourceProjectileVisualPolicy.Finite(muzzle) || !SourceProjectileVisualPolicy.Finite(direction)
@@ -109,27 +110,20 @@ namespace Qub3.UnityClient
                 // Only the parser-owned current world may shorten the illustrative
                 // local beam. An unknown/incomplete world hides it; no guessed hit,
                 // damage, echo correlation, wire or received effect is produced.
-                var clip = OwnBeamWorldClip.Evaluate(game.World, muzzle, direction,
+                var clip = OwnBeamWorldClip.Evaluate(game.World, centerOrigin, direction,
                     SourceProjectileVisualPolicy.LaserRange);
                 if (!clip.MayDraw) continue;
-                double length = combat.Contacts.Beam(muzzle, direction, clip.Length, game.You, team, out bool hit);
-                V3 end = muzzle + direction * length;
+                double length = combat.Contacts.Beam(centerOrigin, direction, clip.Length, game.You, team, out bool hit);
+                V3 end = centerOrigin + direction * length;
                 if (!SourceProjectileVisualPolicy.Finite(end)) continue;
                 if (b.Fresh)
                 {
                     shots.ShownBeam(slot);
                     combat.BeamImpact(end, length, hit, b.Color);
                 }
-                int sides = b.SideOffset > 0 ? 2 : 1;
-                for (int side = 0; side < sides; side++)
-                {
-                    V3 start = muzzle + (sides == 2
-                        ? q.Rotate(new V3((side == 0 ? -1 : 1) * b.SideOffset, 0, 0))
-                        : new V3());
-                    combat.DrawOwnBeam(view.Relative(start), view.Relative(end),
-                        (float)Math.Min(1, remain / (SourceProjectileVisualPolicy.BeamTtl * .4)),
-                        (float)(.85 + .15 * Math.Sin(now * 55 + game.You * 2 + b.Slot)));
-                }
+                combat.DrawOwnBeam(view.Relative(muzzle), view.Relative(end),
+                    (float)Math.Min(1, remain / (SourceProjectileVisualPolicy.BeamTtl * .4)),
+                    (float)(.85 + .15 * Math.Sin(now * 55 + game.You * 2 + b.Slot)));
             }
         }
         public void Clear()

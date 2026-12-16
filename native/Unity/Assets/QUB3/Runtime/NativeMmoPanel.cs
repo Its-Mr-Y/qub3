@@ -12,23 +12,23 @@ namespace Qub3.UnityClient
     // Nova Token Shop & Timed Boons/Consumables, Guilds, Contracts/Bounties,
     // Tier-2 Ship Roles & Support Modules, and Hub Social (Chat, Inspect, Direct Trade).
     // Toggled via [G] in NativeApp; closes cleanly on [Esc] or [G] (when not typing).
-    public sealed class NativeMmoPanel : MonoBehaviour
+    public sealed partial class NativeMmoPanel : MonoBehaviour
     {
         public NativeApp App;
         public bool Open { get; private set; }
         public bool TextFocused { get; private set; }
 
-        enum MmoPillar { Pilot, Activities, Endgame, Community }
-        enum MainTab { Gear, Healing, Quests, Shop, Guild, Contracts, Roles, Social, RankedPvp, Warfront, Strikes, Market, Ladder }
+        enum MmoPillar { Pilot, BioLab, Pvp, Activities, Community }
+        enum MainTab { Gear, Healing, Botany, Cooking, Skimming, Quests, Shop, Guild, Contracts, Roles, Social, RankedPvp, Warfront, Strikes, Market, Ladder }
         enum GuildSubTab { Roster, Chat, Vault }
         enum ContractsSubTab { Faction, Hauling, Bounties }
 
         MmoPillar activePillar = MmoPillar.Pilot;
         MainTab activeTab = MainTab.Gear;
         MainTab lastPilotTab = MainTab.Gear;
+        MainTab lastBioTab = MainTab.Botany;
+        MainTab lastPvpTab = MainTab.RankedPvp;
         MainTab lastActivitiesTab = MainTab.Quests;
-        MainTab lastEndgameTab = MainTab.RankedPvp;
-        bool rankedFormat5v5 = true;
         string rankedMode = "any"; // "any" | "tdm" | "dom"
         MainTab lastCommunityTab = MainTab.Guild;
         GuildSubTab guildSubTab = GuildSubTab.Roster;
@@ -57,8 +57,8 @@ namespace Qub3.UnityClient
 
         static readonly string[] ExchangeSlotFilters = { "", "weapon", "shield", "thruster", "utility" };
         static readonly string[] ExchangeSlotLabels = { "ALL SLOTS", "WEAPON", "SHIELD", "THRUSTER", "UTILITY" };
-        static readonly string[] ExchangeRarityFilters = { "", "uncommon", "rare", "exotic", "ascended", "unique" };
-        static readonly string[] ExchangeRarityLabels = { "ALL RARITIES", "UNCOMMON", "RARE", "EXOTIC", "ASCENDED", "UNIQUE" };
+        static readonly string[] ExchangeRarityFilters = { "", "uncommon", "rare", "exotic", "legendary", "unique" };
+        static readonly string[] ExchangeRarityLabels = { "ALL RARITIES", "UNCOMMON", "RARE", "EXOTIC", "LEGENDARY", "UNIQUE" };
         int exSlotFilterIdx = 0;
         int exRarityFilterIdx = 0;
         string exPriceDraft = "2500";
@@ -97,10 +97,6 @@ namespace Qub3.UnityClient
         string tradeTargetDraft = "";
         string tradeCreditsDraft = "0";
 
-        // Cached optional NativeUiTheme.UiScale reflection
-        static bool uiScaleChecked;
-        static PropertyInfo uiScaleProp;
-
         string statusBanner = "";
         double statusBannerUntil;
 
@@ -116,11 +112,6 @@ namespace Qub3.UnityClient
 
         Texture2D whiteTex;
         Texture2D gradientTex;
-        Texture2D btnNormalTex;
-        Texture2D btnHoverTex;
-        Texture2D btnAccentTex;
-        Texture2D btnAccentHoverTex;
-        Texture2D inputBgTex;
         Texture2D sectionBarTex;
         int themeRev = -1;
 
@@ -142,10 +133,29 @@ namespace Qub3.UnityClient
         GUIStyle tokenPillStyle;
 
         public bool IsRankedPvpOpen => Open && activeTab == MainTab.RankedPvp;
+        public bool IsBioLabOpen => Open && activePillar == MmoPillar.BioLab;
 
         public void OpenRankedPvp(Game game = null)
         {
             SelectTab(game, MainTab.RankedPvp);
+            SetOpen(true, game);
+        }
+
+        public void OpenBioLab(Game game = null, bool cookingTab = false)
+        {
+            SelectTab(game, cookingTab ? MainTab.Cooking : MainTab.Botany);
+            SetOpen(true, game);
+        }
+
+        public void OpenPilotGear(Game game = null)
+        {
+            SelectTab(game, MainTab.Gear);
+            SetOpen(true, game);
+        }
+
+        public void OpenGuildTab(Game game = null)
+        {
+            SelectTab(game, MainTab.Guild);
             SetOpen(true, game);
         }
 
@@ -160,16 +170,17 @@ namespace Qub3.UnityClient
             {
                 game.SendGear("snapshot");
                 game.SendHealing("snapshot");
+                game.SendBio("snapshot");
                 game.SendProgressionRequest();
-                game.SendQuest("get");
-                game.SendGuild("get");
+                game.SendQuest("snapshot");
+                game.SendGuild("snapshot");
                 game.SendGuildHall("snapshot");
                 game.SendContract("snapshot");
                 game.SendRolesRequest();
                 game.SendDirectTrade("snapshot");
                 game.SendMetaEventRequest();
                 game.SendWvw("snapshot");
-                game.SendInstances("snapshot");
+                game.SendInstances("list");
                 game.SendGearExchange("browse");
                 game.SendMmoLeaderboardRequest();
                 if (game.Guild.HasGuild)
@@ -199,11 +210,6 @@ namespace Qub3.UnityClient
 
             themeRev = NativeUiTheme.Revision;
             DestroyTex(ref gradientTex);
-            DestroyTex(ref btnNormalTex);
-            DestroyTex(ref btnHoverTex);
-            DestroyTex(ref btnAccentTex);
-            DestroyTex(ref btnAccentHoverTex);
-            DestroyTex(ref inputBgTex);
             DestroyTex(ref sectionBarTex);
 
             gradientTex = new Texture2D(64, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
@@ -211,12 +217,6 @@ namespace Qub3.UnityClient
             for (int x = 0; x < 64; x++)
                 gradientTex.SetPixel(x, 0, Color.Lerp(NativeUiTheme.Secondary, NativeUiTheme.Accent, x / 63f));
             gradientTex.Apply(false, true);
-
-            btnNormalTex = MakeSolid(NativeUiTheme.SurfaceHi);
-            btnHoverTex = MakeSolid(NativeUiTheme.SurfaceHover);
-            btnAccentTex = MakeSolid(NativeUiTheme.Accent);
-            btnAccentHoverTex = MakeSolid(NativeUiTheme.AccentHover);
-            inputBgTex = MakeSolid(NativeUiTheme.InputBg);
 
             sectionBarTex = new Texture2D(6, 4, TextureFormat.RGBA32, false)
             {
@@ -367,15 +367,15 @@ namespace Qub3.UnityClient
             tokenPillStyle.hover.textColor = NativeUiTheme.Gold;
         }
 
+        void Awake()
+        {
+            if (App == null) App = GetComponent<NativeApp>();
+        }
+
         void OnDestroy()
         {
             DestroyTex(ref whiteTex);
             DestroyTex(ref gradientTex);
-            DestroyTex(ref btnNormalTex);
-            DestroyTex(ref btnHoverTex);
-            DestroyTex(ref btnAccentTex);
-            DestroyTex(ref btnAccentHoverTex);
-            DestroyTex(ref inputBgTex);
             DestroyTex(ref sectionBarTex);
         }
 
@@ -437,33 +437,48 @@ namespace Qub3.UnityClient
             float y = panel.y + 14f;
             float innerW = panel.width - pad * 2f;
 
-            // Header bar with glowing left accent bar
-            NativeMenuSkin.Fill(new Rect(panel.x + pad, y + 3f, 3.5f, 20f), NativeUiTheme.Accent);
-            GUI.Label(new Rect(panel.x + pad + 11f, y, 420f, 26f), "GALACTIC COMMAND", headerStyle);
+            // Header bar with glowing left accent bar + Live Pilot Telemetry Strip
+            NativeMenuSkin.Fill(new Rect(panel.x + pad, y + 3f, 3.5f, 22f), NativeUiTheme.Accent);
+            GUI.Label(new Rect(panel.x + pad + 11f, y, 250f, 26f), "GALACTIC COMMAND", headerStyle);
 
+            // Live Pilot Telemetry (Rank Tier · Credits · Nova Tokens · Active Ration)
+            var guideProf = game.Station?.GuideProfile ?? game.Station?.Profile;
+            int liveRating = (int?)guideProf?["rating"] ?? 1000;
+            long liveCredits = (long?)guideProf?["credits"] ?? 0;
+            ResolveRankTier(liveRating, out string rTier, out Color rCol, out _, out _);
             int novaTokens = game.Quests != null ? game.Quests.NovaTokens : 0;
+
+            string telem = (game.Callsign ?? "Pilot") + "  ·  " + rTier + " " + liveRating
+                + "  ·  " + liveCredits.ToString("N0", CultureInfo.InvariantCulture) + " cr"
+                + (game.Docked ? "  ·  DOCKED" : "  ·  " + (game.Sector ?? "hub").ToUpperInvariant());
+            GUI.Label(new Rect(panel.x + pad + 265f, y + 4f, innerW - 535f, 20f),
+                telem, NativeFonts.ForText(dimStyle, telem));
+
             Rect tokenPill = new Rect(panel.xMax - pad - 252f, y + 1f, 158f, 25f);
             GUI.Box(tokenPill, "NOVA TOKENS: " + novaTokens.ToString("N0", CultureInfo.InvariantCulture), tokenPillStyle);
 
-            if (GUI.Button(new Rect(panel.xMax - pad - 86f, y + 1f, 86f, 25f), "CLOSE [G]", actionBtnStyle))
+            if (GUI.Button(new Rect(panel.xMax - pad - 86f, y + 1f, 86f, 25f), "CLOSE [Esc]", actionBtnStyle))
             {
                 Close();
                 return;
             }
 
-            y += 36f;
+            y += 34f;
 
-            // ── 4-Pillar Navigation Bar ──
+            // ── 5-Pillar Command Navigation Bar (Clear Space-MMO Hierarchy) ──
             int claimable = game.Quests != null ? game.Quests.ClaimableQuestCount : 0;
             int invites = game.Guild.Invites.Count;
-            string pilotPillarLabel = "PILOT";
+            int readyPlots = CountReadyBioPlots(game);
+            int unspentPts = NumInt(game.PilotProgression, "unspentStatPoints", 0);
+            string pilotPillarLabel = unspentPts > 0 ? "PILOT & GEAR (" + unspentPts + ")" : "PILOT & GEAR";
+            string bioPillarLabel = readyPlots > 0 ? "BIO-LAB (" + readyPlots + " READY)" : "BIO-LAB";
+            string pvpPillarLabel = (game.Matches != null && game.Matches.Queued) ? "PVP HUB (QUEUED)" : "PVP HUB";
             string activitiesPillarLabel = claimable > 0 ? "ACTIVITIES (" + claimable + ")" : "ACTIVITIES";
-            string endgamePillarLabel = "ENDGAME";
-            string communityPillarLabel = invites > 0 ? "COMMUNITY (" + invites + ")" : "COMMUNITY";
+            string communityPillarLabel = invites > 0 ? "SOCIAL & GUILD (" + invites + ")" : "SOCIAL & GUILD";
 
-            float pillarGap = 8f;
+            float pillarGap = 7f;
             float pillarH = 32f;
-            float pillarW = (innerW - pillarGap * 3f) / 4f;
+            float pillarW = (innerW - pillarGap * 4f) / 5f;
             float px = panel.x + pad;
 
             if (GUI.Button(new Rect(px, y, pillarW, pillarH), pilotPillarLabel,
@@ -471,14 +486,19 @@ namespace Qub3.UnityClient
                 SelectPillar(game, MmoPillar.Pilot);
             px += pillarW + pillarGap;
 
+            if (GUI.Button(new Rect(px, y, pillarW, pillarH), bioPillarLabel,
+                activePillar == MmoPillar.BioLab ? pillarActiveStyle : pillarBtnStyle))
+                SelectPillar(game, MmoPillar.BioLab);
+            px += pillarW + pillarGap;
+
+            if (GUI.Button(new Rect(px, y, pillarW, pillarH), pvpPillarLabel,
+                activePillar == MmoPillar.Pvp ? pillarActiveStyle : pillarBtnStyle))
+                SelectPillar(game, MmoPillar.Pvp);
+            px += pillarW + pillarGap;
+
             if (GUI.Button(new Rect(px, y, pillarW, pillarH), activitiesPillarLabel,
                 activePillar == MmoPillar.Activities ? pillarActiveStyle : pillarBtnStyle))
                 SelectPillar(game, MmoPillar.Activities);
-            px += pillarW + pillarGap;
-
-            if (GUI.Button(new Rect(px, y, pillarW, pillarH), endgamePillarLabel,
-                activePillar == MmoPillar.Endgame ? pillarActiveStyle : pillarBtnStyle))
-                SelectPillar(game, MmoPillar.Endgame);
             px += pillarW + pillarGap;
 
             if (GUI.Button(new Rect(px, y, pillarW, pillarH), communityPillarLabel,
@@ -499,23 +519,30 @@ namespace Qub3.UnityClient
 
             if (activePillar == MmoPillar.Pilot)
             {
-                DrawSubPill(game, ref sx, pillY, 140f, pillH, pillGap, "GEAR & LEVEL", MainTab.Gear);
+                DrawSubPill(game, ref sx, pillY, 150f, pillH, pillGap, "GEAR & STATS", MainTab.Gear);
                 DrawSubPill(game, ref sx, pillY, 145f, pillH, pillGap, "HEALING TREE", MainTab.Healing);
                 DrawSubPill(game, ref sx, pillY, 130f, pillH, pillGap, "ROLES & T2", MainTab.Roles);
+            }
+            else if (activePillar == MmoPillar.BioLab)
+            {
+                string botLbl = readyPlots > 0 ? "HYDROPONICS (" + readyPlots + ")" : "HYDROPONICS";
+                DrawSubPill(game, ref sx, pillY, 165f, pillH, pillGap, botLbl, MainTab.Botany);
+                DrawSubPill(game, ref sx, pillY, 175f, pillH, pillGap, "GALLEY & COOKING", MainTab.Cooking);
+                DrawSubPill(game, ref sx, pillY, 165f, pillH, pillGap, "NEBULA SKIMMING", MainTab.Skimming);
+            }
+            else if (activePillar == MmoPillar.Pvp)
+            {
+                DrawSubPill(game, ref sx, pillY, 165f, pillH, pillGap, "PVP DIRECTOR", MainTab.RankedPvp);
+                DrawSubPill(game, ref sx, pillY, 140f, pillH, pillGap, "WARFRONT", MainTab.Warfront);
+                DrawSubPill(game, ref sx, pillY, 130f, pillH, pillGap, "LADDER", MainTab.Ladder);
             }
             else if (activePillar == MmoPillar.Activities)
             {
                 string questsLabel = claimable > 0 ? "QUESTS (" + claimable + ")" : "QUESTS";
-                DrawSubPill(game, ref sx, pillY, 140f, pillH, pillGap, questsLabel, MainTab.Quests);
-                DrawSubPill(game, ref sx, pillY, 140f, pillH, pillGap, "NOVA SHOP", MainTab.Shop);
-                DrawSubPill(game, ref sx, pillY, 140f, pillH, pillGap, "CONTRACTS", MainTab.Contracts);
-            }
-            else if (activePillar == MmoPillar.Endgame)
-            {
-                DrawSubPill(game, ref sx, pillY, 140f, pillH, pillGap, "RANKED PVP", MainTab.RankedPvp);
-                DrawSubPill(game, ref sx, pillY, 130f, pillH, pillGap, "WARFRONT", MainTab.Warfront);
-                DrawSubPill(game, ref sx, pillY, 155f, pillH, pillGap, "STRIKES & RAID", MainTab.Strikes);
-                DrawSubPill(game, ref sx, pillY, 115f, pillH, pillGap, "LADDER", MainTab.Ladder);
+                DrawSubPill(game, ref sx, pillY, 135f, pillH, pillGap, questsLabel, MainTab.Quests);
+                DrawSubPill(game, ref sx, pillY, 150f, pillH, pillGap, "STRIKES & RAID", MainTab.Strikes);
+                DrawSubPill(game, ref sx, pillY, 130f, pillH, pillGap, "CONTRACTS", MainTab.Contracts);
+                DrawSubPill(game, ref sx, pillY, 130f, pillH, pillGap, "NOVA SHOP", MainTab.Shop);
             }
             else
             {
@@ -523,6 +550,20 @@ namespace Qub3.UnityClient
                 DrawSubPill(game, ref sx, pillY, 160f, pillH, pillGap, guildLabel, MainTab.Guild);
                 DrawSubPill(game, ref sx, pillY, 150f, pillH, pillGap, "GEAR MARKET", MainTab.Market);
                 DrawSubPill(game, ref sx, pillY, 140f, pillH, pillGap, "HUB SOCIAL", MainTab.Social);
+            }
+
+            // Cross-Link Dock Shortcuts on right side of Sub-Bar (eliminates Menu Islands!)
+            if (game.Docked && App != null)
+            {
+                float rx = subBarRect.xMax - 8f;
+                if (GUI.Button(new Rect(rx - 86f, pillY, 86f, pillH), "EXCHANGE", tabBtnStyle))
+                { Close(); App.OpenDockedStationPage(4); return; }
+                rx -= 92f;
+                if (GUI.Button(new Rect(rx - 90f, pillY, 90f, pillH), "WORKSHOP", tabBtnStyle))
+                { Close(); App.OpenDockedStationPage(2); return; }
+                rx -= 96f;
+                if (GUI.Button(new Rect(rx - 78f, pillY, 78f, pillH), "HANGAR", tabBtnStyle))
+                { Close(); App.OpenDockedStationPage(1); return; }
             }
 
             y += subBarH + 10f;
@@ -555,6 +596,15 @@ namespace Qub3.UnityClient
                 case MainTab.Healing:
                     DrawHealingTreeTab(game, content);
                     break;
+                case MainTab.Botany:
+                    DrawBotanyTab(game, content);
+                    break;
+                case MainTab.Cooking:
+                    DrawCookingTab(game, content);
+                    break;
+                case MainTab.Skimming:
+                    DrawSkimmingTab(game, content);
+                    break;
                 case MainTab.Quests:
                     DrawQuestsTab(game, content, nowMs);
                     break;
@@ -571,7 +621,7 @@ namespace Qub3.UnityClient
                     DrawRolesTab(game, content);
                     break;
                 case MainTab.RankedPvp:
-                    DrawRankedPvpTab(game, content);
+                    DrawPvpDirectorTab(game, content);
                     break;
                 case MainTab.Warfront:
                     DrawWarfrontTab(game, content);
@@ -597,116 +647,7 @@ namespace Qub3.UnityClient
             }
         }
 
-        void DrawRankedPvpTab(Game game, Rect area)
-        {
-            var m = game.Matches;
-            var prof = game.Station?.GuideProfile;
-            int rating = (int?)prof?["rating"] ?? 1000;
-            int wins = (int?)prof?["w"] ?? 0;
-            int losses = (int?)prof?["l"] ?? 0;
-            bool inQueue = m != null && m.Queued;
-            bool inArena = CompetitiveMatchState.Arena(game.Sector);
-            bool inLobby = !inArena && game.Sector != "tut";
-            bool follower = game.Social != null && game.Social.Code != null && !game.Social.Leader;
-
-            float y = area.y;
-            float w = area.width;
-
-            // Header / Competitive Summary Card
-            Rect headCard = new Rect(area.x, y, w, 92f);
-            GUI.Box(headCard, GUIContent.none, NativeMenuSkin.RoundedCard);
-            NativeMenuSkin.Fill(new Rect(headCard.x, headCard.y, 4f, headCard.height), NativeUiTheme.Accent);
-            GUI.Label(new Rect(headCard.x + 14f, headCard.y + 8f, w - 28f, 24f),
-                "RANKED PVP ARENA  ·  NORMALIZED COMPETITIVE LADDER",
-                NativeFonts.ForText(sectionStyle, "RANKED PVP ARENA"));
-            string statLine = "Rating: " + rating + "   ·   Record: " + wins + "W - " + losses + "L"
-                + (inQueue ? "   ·   SEARCHING (" + (m.QueueMode ?? "ranked").ToUpperInvariant() + ")" : "");
-            GUI.Label(new Rect(headCard.x + 14f, headCard.y + 34f, w - 28f, 22f),
-                statLine, NativeFonts.ForText(bodyStyle, statLine));
-            GUI.Label(new Rect(headCard.x + 14f, headCard.y + 58f, w - 28f, 22f),
-                "All 9 weapon families unlocked · Equalized ship stats (no gear tier advantage) · Pure pilot skill.",
-                NativeFonts.ForText(dimStyle, "All 9 weapon families"));
-            y += 104f;
-
-            // Format Card: 1v1 Duel vs 5v5 Squad
-            Rect fmtCard = new Rect(area.x, y, w, 96f);
-            GUI.Box(fmtCard, GUIContent.none, NativeMenuSkin.RoundedCard);
-            GUI.Label(new Rect(fmtCard.x + 14f, fmtCard.y + 10f, w - 28f, 22f),
-                "1. SELECT FORMAT", NativeFonts.ForText(sectionStyle, "1. SELECT FORMAT"));
-            float halfW = (w - 40f) * 0.5f;
-            if (GUI.Button(new Rect(fmtCard.x + 14f, fmtCard.y + 40f, halfW, 42f),
-                "1v1 DUEL  (Solo Ranked)", !rankedFormat5v5 ? accentBtnStyle : actionBtnStyle))
-                rankedFormat5v5 = false;
-            if (GUI.Button(new Rect(fmtCard.x + 26f + halfW, fmtCard.y + 40f, halfW, 42f),
-                "5v5 SQUAD  (Team Arena)", rankedFormat5v5 ? accentBtnStyle : actionBtnStyle))
-                rankedFormat5v5 = true;
-            y += 108f;
-
-            // Mode Card: Any Mode, TDM, Domination
-            Rect modeCard = new Rect(area.x, y, w, 96f);
-            GUI.Box(modeCard, GUIContent.none, NativeMenuSkin.RoundedCard);
-            GUI.Label(new Rect(modeCard.x + 14f, modeCard.y + 10f, w - 28f, 22f),
-                "2. SELECT GAME MODE", NativeFonts.ForText(sectionStyle, "2. SELECT GAME MODE"));
-            float thirdW = (w - 48f) / 3f;
-            if (GUI.Button(new Rect(modeCard.x + 14f, modeCard.y + 40f, thirdW, 42f),
-                "ANY MODE", rankedMode == "any" ? accentBtnStyle : actionBtnStyle))
-                rankedMode = "any";
-            if (GUI.Button(new Rect(modeCard.x + 24f + thirdW, modeCard.y + 40f, thirdW, 42f),
-                "TEAM DEATHMATCH (TDM)", rankedMode == "tdm" ? accentBtnStyle : actionBtnStyle))
-                rankedMode = "tdm";
-            if (GUI.Button(new Rect(modeCard.x + 34f + thirdW * 2f, modeCard.y + 40f, thirdW, 42f),
-                "DOMINATION", rankedMode == "dom" ? accentBtnStyle : actionBtnStyle))
-                rankedMode = "dom";
-            y += 108f;
-
-            // Queue / Action Card
-            Rect actCard = new Rect(area.x, y, w, 124f);
-            GUI.Box(actCard, GUIContent.none, NativeMenuSkin.RoundedCard);
-            string summary = rankedFormat5v5
-                ? "Selected: 5v5 Squad · " + (rankedMode == "any" ? "Any Mode (TDM / Domination)" : rankedMode == "tdm" ? "Team Deathmatch" : "Domination")
-                : "Selected: 1v1 Solo Duel · " + (rankedMode == "any" ? "Any Mode" : rankedMode == "tdm" ? "Deathmatch Duel" : "Domination Duel");
-            GUI.Label(new Rect(actCard.x + 14f, actCard.y + 12f, w - 28f, 22f),
-                summary, NativeFonts.ForText(bodyStyle, summary));
-
-            if (inQueue)
-            {
-                string qMsg = MatchLoadoutPreview.LobbyMessage(m.QueueMode, m.QueueCount, m.QueueSeconds);
-                GUI.Label(new Rect(actCard.x + 14f, actCard.y + 38f, w - 28f, 22f),
-                    qMsg, NativeFonts.ForText(dimStyle, qMsg));
-                if (GUI.Button(new Rect(actCard.x + 14f, actCard.y + 68f, 240f, 40f),
-                    "CANCEL QUEUE", dangerBtnStyle))
-                {
-                    game.MatchControl("cancel");
-                    ShowStatus("Left Ranked PvP queue.");
-                }
-            }
-            else
-            {
-                GUI.enabled = inLobby && !follower;
-                string qLabel = rankedFormat5v5 ? "QUEUE 5v5 RANKED" : "QUEUE 1v1 RANKED";
-                if (GUI.Button(new Rect(actCard.x + 14f, actCard.y + 48f, 250f, 44f), qLabel, accentBtnStyle))
-                {
-                    string wireMode = rankedFormat5v5 ? rankedMode : "solo";
-                    game.MatchControl("queue", wireMode);
-                    ShowStatus("Queued for " + (rankedFormat5v5 ? "5v5 " + rankedMode.ToUpperInvariant() : "1v1 Ranked Duel") + "!");
-                }
-                GUI.enabled = game.Sector == "hub" && !follower;
-                if (GUI.Button(new Rect(actCard.x + 278f, actCard.y + 48f, 250f, 44f),
-                    "PRACTICE VS BOTS", actionBtnStyle))
-                {
-                    game.MatchControl("practice", rankedMode == "dom" ? "dom" : "tdm");
-                    ShowStatus("Launching practice arena...");
-                }
-                GUI.enabled = true;
-                string hint = follower
-                    ? "Only your party leader can queue for Ranked PvP."
-                    : game.Sector != "hub"
-                        ? "You can queue from any open sector; return to The Hub for Practice vs Bots."
-                        : "Ready to queue — bots fill empty 5v5 seats if needed so lobbies never stall.";
-                GUI.Label(new Rect(actCard.x + 14f, actCard.y + 96f, w - 28f, 20f),
-                    hint, NativeFonts.ForText(dimStyle, hint));
-            }
-        }
+        // PvP Director moved to NativeMmoPanel.PvpHub.cs (DrawPvpDirectorTab)
 
         // ────────────────────────────────────────────────────────────────────────
         // TAB 0: GEAR & PILOT LEVEL (MMO Phase 1 Progression & Tiered Gear)
@@ -1201,9 +1142,10 @@ namespace Qub3.UnityClient
                 }
             }
 
-            int unspentPoints = NumInt(h, "unspentPoints",
-                NumInt(h, "talentPoints",
-                    NumInt(h, "points", Math.Max(0, NumInt(h, "earnedPoints", 0) - unlockedSet.Count))));
+            int unspentPoints = NumInt(h, "availablePoints",
+                NumInt(h, "unspentPoints",
+                    NumInt(h, "talentPoints",
+                        NumInt(h, "points", Math.Max(0, NumInt(h, "earnedPoints", 0) - unlockedSet.Count)))));
 
             Color emeraldCol = ParseHexOrDefault("#4cffb0", NativeUiTheme.Secondary);
             Color cyanCol = SolarisCyan;
@@ -1562,7 +1504,7 @@ namespace Qub3.UnityClient
 
             if (GUI.Button(new Rect(strip.xMax - 92f, strip.y + 6f, 82f, 24f), "REFRESH", actionBtnStyle))
             {
-                game.SendQuest("get");
+                game.SendQuest("snapshot");
                 ShowStatus("Requested latest quest progress.");
             }
 
@@ -1718,7 +1660,7 @@ namespace Qub3.UnityClient
 
             if (GUI.Button(new Rect(strip.xMax - 92f, strip.y + 6f, 82f, 24f), "REFRESH", actionBtnStyle))
             {
-                game.SendQuest("get");
+                game.SendQuest("snapshot");
                 ShowStatus("Refreshed Nova Shop catalog.");
             }
 
@@ -1888,7 +1830,7 @@ namespace Qub3.UnityClient
             GUI.enabled = ownedCount > 0;
             if (GUI.Button(useBtn, "USE", ownedCount > 0 ? accentBtnStyle : actionBtnStyle))
             {
-                game.SendQuest("useConsumable", item.Id);
+                game.SendQuest("useItem", item.Id);
                 ShowStatus("Used " + item.Name + "!");
             }
             GUI.enabled = true;
@@ -1932,7 +1874,7 @@ namespace Qub3.UnityClient
 
             if (GUI.Button(new Rect(banner.xMax - 196f, banner.y + 18f, 84f, 26f), "REFRESH", actionBtnStyle))
             {
-                game.SendGuild("get");
+                game.SendGuild("snapshot");
                 ShowStatus("Refreshed guild state.");
             }
 
@@ -1977,7 +1919,7 @@ namespace Qub3.UnityClient
                 motdDraft = GUI.TextField(new Rect(motdRect.x + 60f, motdRect.y + 4f, motdRect.width - 166f, 24f), motdDraft, 240, inputStyle);
                 if (GUI.Button(new Rect(motdRect.xMax - 98f, motdRect.y + 4f, 90f, 24f), "SAVE MOTD", actionBtnStyle))
                 {
-                    game.SendGuild("setMotd", new JObject { ["motd"] = motdDraft });
+                    game.SendGuild("motd", new JObject { ["motd"] = motdDraft });
                     ShowStatus("Updated guild MOTD.");
                 }
             }
@@ -2190,7 +2132,7 @@ namespace Qub3.UnityClient
                 "PENDING INVITES (" + guild.Invites.Count + ")", sectionStyle);
             if (GUI.Button(new Rect(right.xMax - pad - 78f, ry - 2f, 78f, 24f), "REFRESH", actionBtnStyle))
             {
-                game.SendGuild("get");
+                game.SendGuild("snapshot");
             }
             ry += 30f;
 
@@ -3521,7 +3463,7 @@ namespace Qub3.UnityClient
             float solRatio = (solScore == 0 && obsScore == 0) ? 0.5f : Mathf.Clamp01((float)solScore / totalScore);
 
             string myTeam = Str(pilot, "faction", Str(pilot, "team", "")).ToLowerInvariant();
-            int myXp = NumInt(pilot, "trackXp", NumInt(pilot, "xp", NumInt(pilot, "score", 0)));
+            int myXp = NumInt(pilot, "warfrontXp", NumInt(pilot, "trackXp", NumInt(pilot, "xp", NumInt(pilot, "score", 0))));
             bool inCrucible = string.Equals(game.Sector, "crucible", StringComparison.OrdinalIgnoreCase);
 
             // Top Warfront Scoreboard & Deploy Header
@@ -3600,7 +3542,7 @@ namespace Qub3.UnityClient
                 JObject liveObj = FindById(objectives, fb.Id);
                 string oName = Str(liveObj, "name", fb.Name);
                 string oType = Str(liveObj, "typeLabel", fb.TypeLabel);
-                string owner = Str(liveObj, "owner", Str(liveObj, "faction", "neutral")).ToLowerInvariant();
+                string owner = Str(liveObj, "ownerFaction", Str(liveObj, "owner", Str(liveObj, "faction", "neutral"))).ToLowerInvariant();
                 int pts = NumInt(liveObj, "ptsPerTick", fb.Pts);
                 double progVal = NumDouble(liveObj, "captureProgress", NumDouble(liveObj, "progress", 0.0));
                 float capRatio = Mathf.Clamp01((float)(progVal > 1.0 ? progVal / 100.0 : progVal));
@@ -3717,10 +3659,10 @@ namespace Qub3.UnityClient
         {
             JObject data = game.InstancesState;
             string weekKey = Str(data, "weekKey", "Weekly");
-            JObject catalog = data?["catalog"] as JObject;
+            JToken catalogTok = data?["catalog"];
             JArray listings = data?["listings"] as JArray;
             JObject activeInst = data?["activeInstance"] as JObject;
-            JObject lockouts = data?["lockouts"] as JObject;
+            JToken lockoutsTok = data?["lockouts"];
 
             // Top Role Selector & Refresh Bar
             Rect topBar = new Rect(area.x, area.y, area.width, 36f);
@@ -3744,7 +3686,7 @@ namespace Qub3.UnityClient
 
             if (GUI.Button(new Rect(topBar.xMax - 92f, topBar.y + 5f, 84f, 26f), "REFRESH", actionBtnStyle))
             {
-                game.SendInstances("snapshot");
+                game.SendInstances("list");
                 ShowStatus("Synced Strikes & Raid Group Finder.");
             }
 
@@ -3759,9 +3701,9 @@ namespace Qub3.UnityClient
                 DrawRect(new Rect(bossCard.x, bossCard.y, bossCard.width, 3f), NativeUiTheme.Gold);
 
                 string instId = Str(activeInst, "id", Str(activeInst, "instanceId"));
-                string instName = Str(activeInst, "name", "Active Encounter");
-                JObject enc = activeInst["currentEncounter"] as JObject ?? activeInst["boss"] as JObject ?? activeInst;
-                string bossName = Str(enc, "name", instName);
+                string instName = Str(activeInst, "catalogName", Str(activeInst, "title", Str(activeInst, "name", "Active Encounter")));
+                JObject enc = activeInst["encounter"] as JObject ?? activeInst["currentEncounter"] as JObject ?? activeInst["boss"] as JObject ?? activeInst;
+                string bossName = Str(enc, "bossName", Str(enc, "name", instName));
                 double hp = Math.Max(0.0, NumDouble(enc, "hp", 0.0));
                 double maxHp = Math.Max(1.0, NumDouble(enc, "maxHp", NumDouble(enc, "baseHp", 10000.0)));
                 int phase = Math.Max(1, NumInt(enc, "phase", 1));
@@ -3773,7 +3715,7 @@ namespace Qub3.UnityClient
 
                 if (GUI.Button(new Rect(bossCard.xMax - 232f, bossCard.y + 8f, 134f, 26f), "ENGAGE / STRIKE", accentBtnStyle))
                 {
-                    game.SendInstances("strike", new JObject
+                    game.SendInstances("attack", new JObject
                     {
                         ["instanceId"] = instId,
                         ["role"] = InstanceRoles[selectedInstanceRoleIdx],
@@ -3831,7 +3773,8 @@ namespace Qub3.UnityClient
             for (int i = 0; i < FallbackInstances.Length; i++)
             {
                 var fb = FallbackInstances[i];
-                JObject catObj = catalog?[fb.Id] as JObject;
+                JObject catObj = catalogTok is JObject co ? co[fb.Id] as JObject
+                    : catalogTok is JArray ca ? FindById(ca, fb.Id) : null;
                 string name = Str(catObj, "name", fb.Name);
                 string desc = Str(catObj, "description", fb.Desc);
                 int minLv = NumInt(catObj, "minLevel", fb.MinLv);
@@ -3856,11 +3799,22 @@ namespace Qub3.UnityClient
                 // Weekly Raid wing lockout badges
                 if (isRaid)
                 {
-                    var raidLock = lockouts?[fb.Id] as JObject ?? lockouts;
+                    var raidLock = lockoutsTok is JObject lo ? (lo[fb.Id] as JObject ?? lo) : null;
+                    var lockArr = lockoutsTok as JArray;
                     float wx = c.x + 12f;
                     for (int w = 1; w <= 3; w++)
                     {
                         bool cleared = IsWingLocked(raidLock, w);
+                        if (!cleared && lockArr != null)
+                        {
+                            for (int li = 0; li < lockArr.Count; li++)
+                            {
+                                string s = lockArr[li]?.ToString() ?? "";
+                                if (s.IndexOf("wing" + w, StringComparison.OrdinalIgnoreCase) >= 0
+                                    || (lockArr[li] is JObject lObj && NumInt(lObj, "wing", 0) == w))
+                                { cleared = true; break; }
+                            }
+                        }
                         Rect wBadge = new Rect(wx, c.y + 50f, 108f, 20f);
                         Color wCol = cleared ? NativeUiTheme.Danger : NativeUiTheme.Secondary;
                         DrawRect(wBadge, NativeUiTheme.WithAlpha(wCol, 0.16f));
@@ -3880,7 +3834,7 @@ namespace Qub3.UnityClient
                 {
                     game.SendInstances("create", new JObject
                     {
-                        ["instanceId"] = fb.Id,
+                        ["catalogId"] = fb.Id,
                         ["role"] = InstanceRoles[selectedInstanceRoleIdx],
                     });
                     ShowStatus("Created LFG listing for " + name + " (" + InstanceRoleLabels[selectedInstanceRoleIdx] + ").");
@@ -3945,7 +3899,7 @@ namespace Qub3.UnityClient
                         bx -= 74f;
                         if (GUI.Button(new Rect(bx, row.y + 19f, 74f, 30f), "LEAVE", dangerBtnStyle))
                         {
-                            game.SendInstances("leave", new JObject { ["listingId"] = listingId });
+                            game.SendInstances("leave", new JObject { ["instanceId"] = listingId });
                             ShowStatus("Left LFG group.");
                         }
                         if (isLeader)
@@ -3953,14 +3907,14 @@ namespace Qub3.UnityClient
                             bx -= 82f;
                             if (GUI.Button(new Rect(bx, row.y + 19f, 76f, 30f), "START", accentBtnStyle))
                             {
-                                game.SendInstances("start", new JObject { ["listingId"] = listingId });
+                                game.SendInstances("start", new JObject { ["instanceId"] = listingId });
                                 ShowStatus("Launching " + instName + "!");
                             }
                         }
                         bx -= 88f;
                         if (GUI.Button(new Rect(bx, row.y + 19f, 82f, 30f), isReady ? "UNREADY" : "READY", actionBtnStyle))
                         {
-                            game.SendInstances("ready", new JObject { ["listingId"] = listingId, ["ready"] = !isReady });
+                            game.SendInstances("ready", new JObject { ["instanceId"] = listingId, ["ready"] = !isReady });
                             ShowStatus(isReady ? "Marked not ready." : "Marked READY!");
                         }
                     }
@@ -3971,7 +3925,7 @@ namespace Qub3.UnityClient
                         {
                             game.SendInstances("join", new JObject
                             {
-                                ["listingId"] = listingId,
+                                ["instanceId"] = listingId,
                                 ["role"] = InstanceRoles[selectedInstanceRoleIdx],
                             });
                             ShowStatus("Joining " + instName + " as " + InstanceRoleLabels[selectedInstanceRoleIdx] + "...");
@@ -4307,9 +4261,9 @@ namespace Qub3.UnityClient
                 {
                     if (!(entries[i] is JObject rowObj)) continue;
                     int rank = NumInt(rowObj, "rank", i + 1);
-                    string name = Str(rowObj, "name", Str(rowObj, "callsign", Str(rowObj, "guildName", Str(rowObj, "id", "Pilot"))));
+                    string name = Str(rowObj, "displayName", Str(rowObj, "name", Str(rowObj, "callsign", Str(rowObj, "guildName", Str(rowObj, "entryId", Str(rowObj, "id", "Pilot"))))));
                     int score = NumInt(rowObj, "score", NumInt(rowObj, "value", 0));
-                    string rTitle = Str(rowObj, "title", rank == 1 ? tRank1 : rank <= 3 ? tTop3 : rank <= 10 ? tTop10 : "");
+                    string rTitle = Str(rowObj, "rewardTitle", Str(rowObj, "title", rank == 1 ? tRank1 : rank <= 3 ? tTop3 : rank <= 10 ? tTop10 : ""));
 
                     Color rankCol = rank == 1 ? NativeUiTheme.Gold : rank <= 3 ? NativeUiTheme.Accent : rank <= 10 ? NativeUiTheme.Secondary : NativeUiTheme.InkDim;
                     Rect row = new Rect(0f, cy, viewW, 36f);
@@ -4357,22 +4311,8 @@ namespace Qub3.UnityClient
 
         static float GetUiScale()
         {
-            if (!uiScaleChecked)
-            {
-                uiScaleChecked = true;
-                uiScaleProp = typeof(NativeUiTheme).GetProperty("UiScale", BindingFlags.Public | BindingFlags.Static);
-            }
-            if (uiScaleProp != null)
-            {
-                try
-                {
-                    object val = uiScaleProp.GetValue(null);
-                    if (val is float f && !float.IsNaN(f) && !float.IsInfinity(f))
-                        return Mathf.Clamp(f, 0.75f, 1.6f);
-                }
-                catch (Exception) { }
-            }
-            return 1f;
+            float f = NativeUiTheme.UiScale;
+            return float.IsNaN(f) || float.IsInfinity(f) ? 1f : Mathf.Clamp(f, 0.75f, 1.6f);
         }
 
         static int NumInt(JObject o, string k, int fallback = 0)
@@ -4430,8 +4370,9 @@ namespace Qub3.UnityClient
         {
             activePillar = pillar;
             MainTab target = pillar == MmoPillar.Pilot ? lastPilotTab
+                : pillar == MmoPillar.BioLab ? lastBioTab
+                : pillar == MmoPillar.Pvp ? lastPvpTab
                 : pillar == MmoPillar.Activities ? lastActivitiesTab
-                : pillar == MmoPillar.Endgame ? lastEndgameTab
                 : lastCommunityTab;
             SelectTab(game, target);
         }
@@ -4451,61 +4392,71 @@ namespace Qub3.UnityClient
                 case MainTab.Gear:
                     activePillar = MmoPillar.Pilot;
                     lastPilotTab = tab;
-                    game.SendGear("snapshot");
-                    game.SendProgressionRequest();
+                    game?.SendGear("snapshot");
+                    game?.SendProgressionRequest();
                     break;
                 case MainTab.Healing:
                     activePillar = MmoPillar.Pilot;
                     lastPilotTab = tab;
-                    game.SendHealing("snapshot");
+                    game?.SendHealing("snapshot");
                     break;
                 case MainTab.Roles:
                     activePillar = MmoPillar.Pilot;
                     lastPilotTab = tab;
-                    if (game.RolesCatalog == null) game.SendRolesRequest();
+                    if (game != null && game.RolesCatalog == null) game.SendRolesRequest();
+                    break;
+                case MainTab.Botany:
+                case MainTab.Cooking:
+                case MainTab.Skimming:
+                    activePillar = MmoPillar.BioLab;
+                    lastBioTab = tab;
+                    game?.SendBio("snapshot");
+                    break;
+                case MainTab.RankedPvp:
+                    activePillar = MmoPillar.Pvp;
+                    lastPvpTab = tab;
+                    game?.SendBio("snapshot");
+                    break;
+                case MainTab.Warfront:
+                    activePillar = MmoPillar.Pvp;
+                    lastPvpTab = tab;
+                    game?.SendWvw("snapshot");
+                    break;
+                case MainTab.Ladder:
+                    activePillar = MmoPillar.Pvp;
+                    lastPvpTab = tab;
+                    game?.SendMmoLeaderboardRequest();
                     break;
                 case MainTab.Quests:
                     activePillar = MmoPillar.Activities;
                     lastActivitiesTab = tab;
+                    game?.SendQuest("snapshot");
+                    break;
+                case MainTab.Strikes:
+                    activePillar = MmoPillar.Activities;
+                    lastActivitiesTab = tab;
+                    game?.SendInstances("list");
                     break;
                 case MainTab.Shop:
                     activePillar = MmoPillar.Activities;
                     lastActivitiesTab = tab;
+                    game?.SendQuest("snapshot");
                     break;
                 case MainTab.Contracts:
                     activePillar = MmoPillar.Activities;
                     lastActivitiesTab = tab;
-                    game.SendContract("snapshot");
-                    break;
-                case MainTab.RankedPvp:
-                    activePillar = MmoPillar.Endgame;
-                    lastEndgameTab = tab;
-                    break;
-                case MainTab.Warfront:
-                    activePillar = MmoPillar.Endgame;
-                    lastEndgameTab = tab;
-                    game.SendWvw("snapshot");
-                    break;
-                case MainTab.Strikes:
-                    activePillar = MmoPillar.Endgame;
-                    lastEndgameTab = tab;
-                    game.SendInstances("snapshot");
-                    break;
-                case MainTab.Ladder:
-                    activePillar = MmoPillar.Endgame;
-                    lastEndgameTab = tab;
-                    game.SendMmoLeaderboardRequest();
+                    game?.SendContract("snapshot");
                     break;
                 case MainTab.Guild:
                     activePillar = MmoPillar.Community;
                     lastCommunityTab = tab;
-                    game.SendGuild("get");
-                    game.SendGuildHall("snapshot");
+                    game?.SendGuild("snapshot");
+                    game?.SendGuildHall("snapshot");
                     break;
                 case MainTab.Market:
                     activePillar = MmoPillar.Community;
                     lastCommunityTab = tab;
-                    SendFilteredGearBrowse(game);
+                    if (game != null) SendFilteredGearBrowse(game);
                     break;
                 case MainTab.Social:
                     activePillar = MmoPillar.Community;

@@ -62,6 +62,11 @@ namespace Qub3.Native
                 { "rig3", new FittedPresentation.CraftLabel("Fishing Rig Mk III", "tool") },
                 { "rig4", new FittedPresentation.CraftLabel("Fishing Rig Mk IV", "tool") },
                 { "rig5", new FittedPresentation.CraftLabel("Fishing Rig Mk V", "tool") },
+                { "scoop1", new FittedPresentation.CraftLabel("Fuel Scoop Mk I", "tool") },
+                { "scoop2", new FittedPresentation.CraftLabel("Fuel Scoop Mk II", "tool") },
+                { "scoop3", new FittedPresentation.CraftLabel("Fuel Scoop Mk III", "tool") },
+                { "scoop4", new FittedPresentation.CraftLabel("Fuel Scoop Mk IV", "tool") },
+                { "scoop5", new FittedPresentation.CraftLabel("Fuel Scoop Mk V", "tool") },
             };
     }
 }

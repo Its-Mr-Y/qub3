@@ -34,6 +34,13 @@ namespace Qub3.Native
         public V3 Half { get => half; set { Changed(); half = value; } }
         public double Radius { get => radius; set { Changed(); radius = value; } }
         public SectorVoxelEdits.Field Field { get => field; internal set { Changed(); field = value; } }
+        VoxelGravity.MassProperties gravityMass;
+        internal VoxelGravity.MassProperties GravityMass(string sector)
+        {
+            if (Field != null) return Field.GravityMass;
+            if (gravityMass == null) gravityMass = new VoxelGravity.MassProperties(voxelView, sector, SourceId, SourceKind == "hulk");
+            return gravityMass;
+        }
         public IReadOnlyCollection<int> Mined => Field?.Mined ?? Array.Empty<int>();
         public bool IsMined(int index) => Field != null && Field.IsRemoved(index);
         public ReadOnlyCollection<int> Voxels => voxelView;
@@ -44,7 +51,7 @@ namespace Qub3.Native
             if (published || owner == null || !ReferenceEquals(edits, owner.Edits)
                 || !owner.StrictSector || owner.Ready)
                 throw new InvalidOperationException("Only owner world assembly may attach voxel occupancy");
-            return edits.RegisterField(epoch, mid, SourceId, Id, voxelView, solid);
+            return edits.RegisterField(epoch, mid, SourceId, Id, voxelView, solid, owner.Sector);
         }
         // Explicit standalone fixture construction; never an alias to published
         // occupancy and never permitted on a strict parser-owned world.
@@ -189,6 +196,8 @@ namespace Qub3.Native
         public int Mid { get => mid; set { RotatePublication(); mid = value; } }
         public string Sector { get => sector; set { RotatePublication(); sector = value; } }
         public bool StrictSector { get => strictSector; set { RotatePublication(); strictSector = value; } }
+        public bool GravityEnabled;
+        public double GravityScale;
         public bool CompetitiveArena;
         // Granted only by an accepted 1.12 lesson match; never a sector default.
         public bool AllowTutorial;
@@ -260,7 +269,7 @@ namespace Qub3.Native
             foreach (var n in xyz) FiniteNumber(n);
         }
 
-        static bool SectorName(string name) => name == "hub" || name == "quarry" || name == "haven" || name == "abyss" || name == "drift" || name == "foundry" || name == "reach" || name == "rim" || name == "crucible";
+        static bool SectorName(string name) => name == "hub" || name == "quarry" || name == "haven" || name == "abyss" || name == "drift" || name == "foundry" || name == "reach" || name == "rim" || name == "crucible" || name == "strike" || name == "gravlab";
 
         static int Integer(JToken value)
         {
@@ -336,6 +345,10 @@ namespace Qub3.Native
                 ownedPublication = false;
                 Mid = (int)m["mid"];
                 Sector = (string)m["sector"] ?? (string)m["mode"] ?? "hub";
+                GravityEnabled = (bool?)m["gravity"] == true;
+                GravityScale = m["gravityScale"] == null ? (GravityEnabled ? 1 : 0) : FiniteNumber(m["gravityScale"]);
+                if (GravityScale < 0 || !GravityEnabled && GravityScale != 0)
+                    throw new InvalidOperationException("Invalid sector gravity scale");
                 // Generic standalone collision fixtures are not a native capability grant.
                 // Game enforces Hub/negotiated-sector modes for ALL live sessions.
                 if (StrictSector && (!SectorName(Sector)

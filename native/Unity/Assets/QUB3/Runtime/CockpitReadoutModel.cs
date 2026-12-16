@@ -52,6 +52,7 @@ namespace Qub3.UnityClient
     // fills it from accepted client state; the model never invents any of it.
     public sealed class CockpitExtras
     {
+        public string GravityReadout;
         public string SectorId; // hub / haven / drift / rim, null = unknown
         public CockpitDockGuidance Dock; // dockingGuidance(), null when the browser returns null
         public int RouteStep, RouteDistance; // havenGuidance(), 0 = none
@@ -59,7 +60,7 @@ namespace Qub3.UnityClient
         // Up to three gates: destination id and distance in metres.
         public string[] GateTo = Array.Empty<string>();
         public double[] GateDistance = Array.Empty<double>();
-        public bool ToolOn, Rig;
+        public bool ToolOn, Rig, Scoop;
         public int PingMs;
         public string KeyEngine = "Y",
             KeyGear = "N",
@@ -261,7 +262,7 @@ namespace Qub3.UnityClient
                     : "Choose your next outing";
                 r.QuestText = unfinished
                     ? "Press Esc and open Your first ship license. Pin a project, try a flight style, and earn your choice of Interceptor or Frigate."
-                    : "Haven is safe. The Drift has pirates but keeps your items on death. Black Rim has open PvP. Your cargo drops on death and you keep your fitted modules.";
+                    : "Mine in Haven or start in Solara Belt (Lv 1–10). The Drift has pirates. Black Rim has Hunters (Lv 50–60 PvE). You keep your cargo on death.";
                 return r;
             }
             string tool = String(profile["fit"]?["tool"]);
@@ -351,7 +352,7 @@ namespace Qub3.UnityClient
                 return;
             }
             r.AbilityKeys = x.AbilityKeys ?? r.AbilityKeys;
-            r.Tool = x.ToolOn ? (x.Rig ? "FISHING RIG" : "MINING LASER") : "WEAPONS";
+            r.Tool = x.ToolOn ? (x.Rig ? "FISHING RIG" : x.Scoop ? "FUEL SCOOP" : "MINING LASER") : "WEAPONS";
             // #landinghint: dock guidance, else the engine-off notice.
             string landing = x.Dock != null
                 ? "HUB RING · " + x.Dock.Speed + " m/s · " + x.Dock.Hint
@@ -359,6 +360,9 @@ namespace Qub3.UnityClient
             r.FlightBottom = park
                 ? "HUB RING / DOCKED"
                 : landing.Length > 0 ? landing : x.KeyBrake + " BRAKE  ·  " + x.KeyView + " CHANGE VIEW";
+            if (!string.IsNullOrEmpty(x.GravityReadout))
+                r.FlightBottom = x.GravityReadout + "  ·  " + x.KeyEngine
+                    + (x.EngineOffAlive ? " RESTART" : " COAST");
             if (x.Dock != null)
             {
                 r.NavDockLine = "HUB RING / " + x.Dock.Distance + " m";
@@ -402,6 +406,7 @@ namespace Qub3.UnityClient
         {
             switch (id)
             {
+                case "gravlab": return "Gravity Test Range";
                 case "hub": return "The Hub";
                 case "quarry": return "Haven";
                 case "haven": return "Solara Belt";

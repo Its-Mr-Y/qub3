@@ -24,6 +24,9 @@ namespace Qub3.UnityClient
             ["hauling"] = new[] { ".hhhhhhhhhh.", "hyyyyyyyyyyh", "hyhyyyyyyhyh", "hyyhyyyyhyyh", "hyyyhyyhyyyh", "hyyyyhhyyyyh", "hyyyyhhyyyyh", "hyyyhyyhyyyh", "hyyhyyyyhyyh", "hyhyyyyyyhyh", "hyyyyyyyyyyh", ".hhhhhhhhhh." },
             ["fishing"] = new[] { ".........s..", "........s.s.", ".......s...s", "......s....s", ".....s.....s", "....s......s", "...s.......y", "..s........y", ".s.....cc..y", "s.....cccc.w", ".....ccwcc..", "......cc...." },
             ["piloting"] = new[] { ".....cc.....", ".....cc.....", "....cccc....", "....cwwc....", "...ccwwcc...", "..cccwwccc..", ".ccccwwcccc.", "cccccwwccccc", "....cwwc....", "....cccc....", "...cc..cc...", "............" },
+            ["botany"] = new[] { "......gg....", "....ggggg...", "...ggwgg....", "..ggg.gg....", "....g.g.....", ".....gg..gg.", "....ggggggg.", ".....gg.gg..", ".....gg.....", "....hhhh....", "...hhhhhh...", "............" },
+            ["skimming"] = new[] { "....cccc....", "..ccwwwwcc..", ".cc..cc..cc.", "cc..cccc..cc", "cc.cc..cc.cc", ".cc.cwwc.cc.", "..cc....cc..", "....cccc....", "...oo..oo...", "..oo....oo..", "............", "............" },
+            ["cooking"] = new[] { "...w....w...", "..w....w....", "............", ".ssssssssss.", ".syyyyyyyys.", ".soooooooos.", ".soooooooos.", "..soooooos..", "...ssssss...", "............", "............", "............" },
         };
 
         Texture2D SkillIcon(string key)

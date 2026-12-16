@@ -282,7 +282,8 @@ namespace Qub3.Native
             bool container = (int)Integer(a[start + 6]) == 1;
             if (wrecks.TryGetValue(id.Value, out var old))
             {
-                // Original wreckAdd updates only item count and owner, not a moving wreck's mesh.
+                // Repeated authoritative wk updates move gravity-driven wrecks.
+                old.Position = new V3(x.Value, y.Value, z.Value);
                 old.Items = items.Value;
                 old.Own = (string)a[start + 5] == pilot && (string)a[start + 5] != "";
             }

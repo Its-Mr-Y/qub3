@@ -16,7 +16,8 @@ namespace Qub3.Native
             CargoState,
             Navigation,
             Engine,
-            Gear;
+            Gear,
+            Gravity;
         public double ShieldFill,
             HullFill,
             BoostFill,
@@ -44,6 +45,8 @@ namespace Qub3.Native
             if (game.SectorTravelSupported && game.World.Ready)
                 switch (game.Sector)
                 {
+                    case "gravlab":
+                        return "GRAVITY TEST RANGE";
                     case "quarry":
                         return "HAVEN · MINING";
                     case "haven":
@@ -63,6 +66,20 @@ namespace Qub3.Native
         }
 
         static string Round(double n) => Math.Floor(n + .5).ToString(CultureInfo.InvariantCulture);
+
+        // Field strength and dominant ship-relative axis. Gravity is a world vector;
+        // rotate it back to the pilot's frame without subtracting the world position.
+        public static string GravityLabel(FlightState s)
+        {
+            var q = s.Rotation.Normalized;
+            V3 local = new Q4(-q.X, -q.Y, -q.Z, q.W).Rotate(s.Gravity);
+            double g = local.Length / 9.81;
+            if (g < .005) return "GRAV <0.01 g";
+            double x = Math.Abs(local.X), y = Math.Abs(local.Y), z = Math.Abs(local.Z);
+            string direction = z >= x && z >= y ? (local.Z < 0 ? "AHEAD" : "AFT")
+                : y >= x ? (local.Y > 0 ? "UP" : "DOWN") : (local.X > 0 ? "RIGHT" : "LEFT");
+            return "GRAV " + g.ToString("0.00", CultureInfo.InvariantCulture) + " g · " + direction;
+        }
 
         public static HudReadout From(Game game)
         {
@@ -93,6 +110,7 @@ namespace Qub3.Native
                 Throttle = "throttle " + Round(s.Throttle * 100) + "%",
                 Heading = HeadingDegrees(s.Rotation),
                 Engine = s.EngineOff ? "ENGINES OFF" : "ENGINES ON",
+                Gravity = game.World.GravityEnabled ? GravityLabel(s) : null,
                 Gear =
                     !game.DockingSupported ? "GEAR UNAVAILABLE"
                     : game.Docked ? "DOCKED"

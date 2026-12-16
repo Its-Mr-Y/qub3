@@ -81,6 +81,7 @@ namespace Qub3.Native
 
     public sealed class FlightState
     {
+        public V3 Gravity;
         public V3 Position,
             Velocity,
             Angular;
@@ -114,6 +115,7 @@ namespace Qub3.Native
 
         public void Metadata(JObject f)
         {
+            Gravity = f["gravity"] is JArray ? Vector(f["gravity"]) : new V3();
             Speed = (double)f["speed"];
             Turn = (double)f["turn"];
             Radius = (double)f["radius"];
@@ -180,7 +182,7 @@ namespace Qub3.Native
         public static void Advance(FlightState s, Command c, Action<SkillUseFeedback> success)
             => Advance(s, c, success, null, 0);
         public static void Advance(FlightState s, Command c, Action<SkillUseFeedback> success,
-            V3? winchLoad, double winchArm)
+            V3? winchLoad, double winchArm, V3 gravity = default(V3))
         {
             double dt = Step;
             // Browser applyCmd activates slots in ascending order before setting throttle
@@ -204,6 +206,8 @@ namespace Qub3.Native
                 s.Cooldown = .8;
             s.EngineOff = c.EngineOff;
             s.GearDown = c.GearDown;
+            s.Gravity = gravity;
+            s.Velocity += gravity * dt;
             if (winchLoad.HasValue)
             {
                 V3 pull = winchLoad.Value;
@@ -406,7 +410,7 @@ namespace Qub3.Native
                 try { SkillSucceeded?.Invoke(feedback,replay); }
                 catch (Exception) { /* optional feedback never vetoes command/ACK/replay admission */ }
                 finally { currentSkillReceipt=null; }
-            }, WinchLoad, WinchArm);
+            }, WinchLoad, WinchArm, VoxelGravity.At(State.Position, World));
         }
         void ObserveTick(Command c, bool replay)
         {

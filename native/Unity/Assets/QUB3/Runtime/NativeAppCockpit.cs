@@ -20,13 +20,15 @@ namespace Qub3.UnityClient
                 : SourceControlLabels.Key(options.Key(index));
         }
 
-        // Browser G.tool: 0 weapons, 1 mining laser, 2 fishing rig.
+        // Browser G.tool: 0 weapons, 1 mining laser, 2 fishing rig, 3 fuel scoop.
         public int CockpitToolMode()
         {
             if (game == null)
                 return 0;
             if (game.FishingRigFitted)
                 return FishingToolMode ? 2 : 0;
+            if (game.FuelScoopFitted)
+                return nativeMiningRequested && toolMode ? 3 : 0;
             return nativeMiningRequested && toolMode ? 1 : 0;
         }
     }

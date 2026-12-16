@@ -83,6 +83,53 @@ const RARITY_STAT_BUDGET = Object.freeze({
 
 const RARITY_ORDER = Object.freeze(['common', 'uncommon', 'rare', 'exotic', 'legendary', 'unique']);
 
+const RARITY_RANK = Object.freeze({
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+  exotic: 3,
+  legendary: 4,
+  ascended: 4,
+  unique: 5,
+});
+
+// Fuel Scoop rarity bonuses: higher crafted rarity improves gas yield, exotic seed rate, and skim speed.
+const RARITY_SCOOP_MULT = Object.freeze({
+  common: 1.0,
+  uncommon: 1.08,
+  rare: 1.18,
+  exotic: 1.3,
+  legendary: 1.45,
+  ascended: 1.45,
+  unique: 1.55,
+});
+
+const RARITY_SCOOP_CD_MULT = Object.freeze({
+  common: 1.0,
+  uncommon: 0.96,
+  rare: 0.91,
+  exotic: 0.85,
+  legendary: 0.78,
+  ascended: 0.78,
+  unique: 0.75,
+});
+
+/**
+ * Computes crafting rarity weights (Common -> Legendary, summing to 100) scaled by Engineering level (1..60).
+ * Every rarity is craftable at every level; higher Engineering smoothly improves Rare/Exotic/Legendary odds.
+ */
+function craftRarityWeights(engineeringLevel = 1) {
+  const lv = Math.max(1, Math.min(60, Number(engineeringLevel) || 1));
+  const t = (lv - 1) / 59; // 0.0 at Lv 1 -> 1.0 at Lv 60
+  return [
+    ['common', 46 + (12 - 46) * t],      // 46% -> 12%
+    ['uncommon', 28 + (20 - 28) * t],    // 28% -> 20%
+    ['rare', 15 + (26 - 15) * t],        // 15% -> 26%
+    ['exotic', 8 + (24 - 8) * t],        //  8% -> 24%
+    ['legendary', 3 + (18 - 3) * t],     //  3% -> 18%
+  ];
+}
+
 const RARITIES = Object.freeze({
   common: Object.freeze({
     id: 'common',
@@ -867,25 +914,26 @@ function ensureGear(prof) {
   }
 
   // Idempotently seed the standardized Hub/PvP baseline set so every pilot has all 9 base weapons
-  // plus base shield/thruster/utility, with unequipped items stored in the vault.
-  if (!prof.gear.starterSeeded) {
-    const hasId = id => {
-      for (const s of SLOTS) {
-        if (prof.gear.equipped[s] && prof.gear.equipped[s].id === id) return true;
-      }
-      return prof.gear.inventory.some(it => it && it.id === id);
-    };
-    const activeWep = (prof.lo && typeof prof.lo.wep === 'string' && prof.lo.wep) || 'laser';
-    for (const def of STARTER_WEAPON_DEFS) {
-      const id = `starter_wep_${def.family}`;
-      if (hasId(id)) continue;
-      const item = makeStarterItem(id, def.name, 'weapon', def.family);
-      if (!prof.gear.equipped.weapon && def.family === activeWep) {
-        prof.gear.equipped.weapon = item;
-      } else {
-        prof.gear.inventory.push(item);
-      }
+  // Ensure every pilot owns all 9 standardized Lv 1 starter weapons (idempotent backfill even
+  // for accounts migrated when fewer starter weapons existed), plus base shield/thruster/utility.
+  const hasId = id => {
+    for (const s of SLOTS) {
+      if (prof.gear.equipped[s] && prof.gear.equipped[s].id === id) return true;
     }
+    return prof.gear.inventory.some(it => it && it.id === id);
+  };
+  const activeWep = (prof.lo && typeof prof.lo.wep === 'string' && prof.lo.wep) || 'laser';
+  for (const def of STARTER_WEAPON_DEFS) {
+    const id = `starter_wep_${def.family}`;
+    if (hasId(id)) continue;
+    const item = makeStarterItem(id, def.name, 'weapon', def.family);
+    if (!prof.gear.equipped.weapon && def.family === activeWep) {
+      prof.gear.equipped.weapon = item;
+    } else {
+      prof.gear.inventory.push(item);
+    }
+  }
+  if (!prof.gear.starterSeeded) {
     if (!prof.gear.equipped.weapon) {
       const idx = prof.gear.inventory.findIndex(it => it && it.id === 'starter_wep_laser');
       if (idx >= 0) prof.gear.equipped.weapon = prof.gear.inventory.splice(idx, 1)[0];
@@ -928,13 +976,15 @@ function rollDrop({
   const itemId = makeItemId();
   let rarity = rollRarity(sectorId, source, pilotLevel, luckBonus, rng);
 
-  // Enforce minimum rarity floor when guaranteedRarity is specified (e.g. World Boss medals).
+  // Enforce minimum rarity floor when guaranteedRarity is specified (e.g. World Boss medals, Strikes, Warfront).
+  // Normalize 'ascended' -> 'legendary' for ordering so guaranteed Legendary floors are never skipped.
+  const normOrderTier = r => (r === 'ascended' ? 'legendary' : r);
   if (typeof guaranteedRarity === 'string' && guaranteedRarity.length > 0) {
-    const minTier = guaranteedRarity.toLowerCase();
-    const minIdx = RARITY_ORDER.indexOf(minTier);
-    const curIdx = RARITY_ORDER.indexOf(rarity);
+    const rawMin = guaranteedRarity.toLowerCase();
+    const minIdx = RARITY_ORDER.indexOf(normOrderTier(rawMin));
+    const curIdx = RARITY_ORDER.indexOf(normOrderTier(rarity));
     if (minIdx >= 0 && curIdx < minIdx) {
-      rarity = minTier;
+      rarity = rawMin === 'ascended' ? 'legendary' : rawMin;
     }
   }
 
@@ -1191,16 +1241,20 @@ function salvageGear(prof, itemId) {
 }
 
 /**
- * Rolls a crafted weapon or module with a completely random rarity from Common to Legendary.
+ * Rolls a crafted weapon, module, or tool with a random rarity from Common to Legendary,
+ * weighted by the pilot's Engineering skill level (higher Engineering => higher Rare/Exotic/Legendary odds).
  */
-function rollCraftedGear({ craftId, name, slot = 'weapon', weaponFamily = null, tier = 1, rng = Math.random } = {}) {
-  const craftRarities = [
-    ['common', 38],
-    ['uncommon', 28],
-    ['rare', 18],
-    ['exotic', 11],
-    ['legendary', 5],
-  ];
+function rollCraftedGear({
+  craftId,
+  name,
+  slot = 'weapon',
+  weaponFamily = null,
+  toolFamily = null,
+  tier = 1,
+  engineeringLevel = 1,
+  rng = Math.random,
+} = {}) {
+  const craftRarities = craftRarityWeights(engineeringLevel);
   let roll = nextRand(rng) * 100;
   let rarity = 'common';
   for (const [r, w] of craftRarities) {
@@ -1211,15 +1265,22 @@ function rollCraftedGear({ craftId, name, slot = 'weapon', weaponFamily = null, 
     }
   }
   const rarityInfo = RARITIES[rarity] || RARITIES.common;
-  const archetype = ARCHETYPE_IDS[Math.floor(nextRand(rng) * ARCHETYPE_IDS.length)];
+  const isScoop = toolFamily === 'scoop' || String(craftId || '').startsWith('scoop');
+  const scoopArchetypes = ['sharpshooter', 'speedster', 'balanced'];
+  const archetype = isScoop
+    ? scoopArchetypes[Math.floor(nextRand(rng) * scoopArchetypes.length)]
+    : ARCHETYPE_IDS[Math.floor(nextRand(rng) * ARCHETYPE_IDS.length)];
   const perks = rollPerksForSlot(slot, rarityInfo.perks, rarityInfo.highRoll, rng);
   const stats = rollItemStats(rarity, archetype, rng);
-  const minLevel = Math.max(1, (Math.max(1, Number(tier) || 1) - 1) * 10 + 1);
-  return {
+  const cleanTier = Math.max(1, Number(tier) || 1);
+  const minLevel = Math.max(1, (cleanTier - 1) * 10 + 1);
+  const item = {
     id: makeItemId(),
     name: `${rarityInfo.name} ${name || craftId || 'Module'}`,
     slot,
     weaponFamily,
+    toolFamily: toolFamily || null,
+    tier: cleanTier,
     rarity,
     color: rarityInfo.color,
     minLevel,
@@ -1229,10 +1290,18 @@ function rollCraftedGear({ craftId, name, slot = 'weapon', weaponFamily = null, 
     perks,
     uniqueId: null,
     oneOfOne: false,
+    craftId: craftId || null,
     craftedFrom: craftId || null,
+    engineeringLevel: Math.max(1, Math.min(60, Math.floor(Number(engineeringLevel) || 1))),
     sectorId: 'hub',
     createdAt: Date.now(),
   };
+  if (isScoop) {
+    item.scoopTier = cleanTier;
+    item.scoopYieldBonus = Math.round(((RARITY_SCOOP_MULT[rarity] || 1) - 1) * 100);
+    item.scoopSpeedBonus = Math.round((1 - (RARITY_SCOOP_CD_MULT[rarity] || 1)) * 100);
+  }
+  return item;
 }
 
 /**
@@ -1332,6 +1401,10 @@ function gearSnapshot(prof) {
 
 module.exports = {
   RARITIES,
+  RARITY_ORDER,
+  RARITY_RANK,
+  RARITY_SCOOP_MULT,
+  RARITY_SCOOP_CD_MULT,
   SLOTS,
   STAT_KEYS,
   STAT_ARCHETYPES,
@@ -1341,6 +1414,7 @@ module.exports = {
   PERK_POOL,
   UNIQUES,
   ensureGear,
+  craftRarityWeights,
   rollDrop,
   rollCraftedGear,
   addLootToProfile,

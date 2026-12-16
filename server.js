@@ -34,6 +34,7 @@ const {
 } = require('./mmo/progression.js');
 const {
   RARITY_ORDER,
+  RARITY_RANK,
   ensureGear,
   rollDrop,
   rollCraftedGear,
@@ -55,6 +56,7 @@ const { createMetaDirector, META_SECTOR_IDS } = require('./mmo/meta-events.js');
 const { createWvwEngine } = require('./mmo/wvw.js');
 const { createInstanceManager } = require('./mmo/instances.js');
 const { GearExchange, GuildHallService, GUILD_HALL_UPGRADES, SeasonalLeaderboards } = require('./mmo/mmo-economy.js');
+const BIO = require('./mmo/bio.js');
 const PORT = +process.env.PORT || 8080,
   HOST = process.env.HOST || '0.0.0.0';
 const DATA = process.env.QUB3_DATA || path.join(__dirname, 'data', 'qub3.json');
@@ -216,7 +218,11 @@ function capitalSegHit(cap, capPos, p0, p1, pad = 0) {
   return capitalRayHit(cap, capPos, p0, _capN, len, pad) <= len;
 }
 const _flightStart = new T.Vector3(),
-  _flightEnd = new T.Vector3();
+  _flightEnd = new T.Vector3(),
+  _vNext = new T.Vector3(),
+  _vUp = new T.Vector3(0, 1, 0),
+  _vBossAim = new T.Vector3(),
+  _mLook = new T.Matrix4();
 const _aim = new T.Vector3(),
   _mo = new T.Vector3(),
   _mv = new T.Vector3(),
@@ -405,6 +411,11 @@ function migrate(p) {
   const f = p.fit || {};
   p.fit = {};
   for (const k of S.FIT_SLOTS) p.fit[k] = f[k] && S.fitsSlot(S.CRAFT[f[k]], k) ? f[k] : null;
+  const tr = p.toolRarities && typeof p.toolRarities === 'object' ? p.toolRarities : {};
+  p.toolRarities = {};
+  for (const [k, r] of Object.entries(tr)) {
+    if (own(S.CRAFT, k) && S.CRAFT[k]?.slot === 'tool' && Object.hasOwn(RARITY_RANK, r)) p.toolRarities[k] = r;
+  }
   if (!p.fitMoved) {
     for (const k of S.FIT_SLOTS) {
       const it = p.fit[k];
@@ -422,8 +433,20 @@ function migrate(p) {
   }
   const sk = p.skills || {};
   p.skills = {};
-  for (const k of ['mining', 'salvage', 'engineering', 'hauling', 'hacking', 'piloting', 'fishing'])
+  for (const k of [
+    'mining',
+    'salvage',
+    'engineering',
+    'hauling',
+    'hacking',
+    'piloting',
+    'fishing',
+    'botany',
+    'skimming',
+    'cooking',
+  ])
     p.skills[k] = Number.isFinite(sk[k]) && sk[k] > 0 ? sk[k] : 0;
+  BIO.ensureBio(p);
   {
     const fl = p.flog || {};
     p.flog = {};
@@ -457,7 +480,16 @@ const neg = o => {
   for (const k in o) r[k] = -o[k];
   return r;
 };
-const pidOf = tok => crypto.createHash('sha256').update(tok).digest('hex').slice(0, 12);
+const _pidCache = new Map();
+const pidOf = tok => {
+  if (!tok) return '';
+  let id = _pidCache.get(tok);
+  if (!id) {
+    id = crypto.createHash('sha256').update(tok).digest('hex').slice(0, 12);
+    _pidCache.set(tok, id);
+  }
+  return id;
+};
 
 // ---------- MMO systems: WAL database, Guilds, Wizard's Vault Quests & Dynamic Sector World Events
 const MMO_WAL_DIR = process.env.QUB3_DATA_DIR
@@ -1458,6 +1490,7 @@ function pubProf(p) {
     cargo: p.cargo,
     skills: p.skills,
     fit: p.fit,
+    toolRarities: p.toolRarities || {},
     flog: p.flog,
     mounts: p.mounts,
   };
@@ -1823,7 +1856,18 @@ function httpRoute(req, res, u) {
         .sort((a, b) => b.rating - a.rating || tie(a, b))
         .slice(0, 300);
     const skills = {};
-    for (const k of ['mining', 'salvage', 'engineering', 'hauling', 'hacking', 'piloting', 'fishing'])
+    for (const k of [
+      'mining',
+      'salvage',
+      'engineering',
+      'hauling',
+      'hacking',
+      'piloting',
+      'fishing',
+      'botany',
+      'skimming',
+      'cooking',
+    ])
       skills[k] = pilots
         .filter(({ p }) => p.skills[k] > 0)
         .map(({ pid, p }) => ({ pid, name: p.callsign, xp: p.skills[k], level: S.levelOf(p.skills[k]) }))
@@ -2008,8 +2052,7 @@ class Match {
     this.tut = this.mode === 'tut';
     if (this.tut) this.tutAt = Date.now();
     if (S.SECTORS[this.mode]) {
-      const cfg =
-        this.mode === 'haven' ? Object.assign({}, S.SECTORS[this.mode], { pve: true }) : S.SECTORS[this.mode];
+      const cfg = this.mode === 'haven' ? Object.assign({}, S.SECTORS[this.mode], { pve: true }) : S.SECTORS[this.mode];
       this.sector = this.mode;
       this.cfg = cfg;
       this.practice = true;
@@ -2030,6 +2073,10 @@ class Match {
       this.projs = [];
       this.ev = [];
       this.t = 0;
+      if (cfg.gravity) {
+        this.wreck(new T.Vector3(-400, 0, -70), { ferrite: 8 }, null, null);
+        this.wreck(new T.Vector3(0, 0, 750), { qubite: 2 }, null, null);
+      }
       this.time = 1e12;
       this.cd = 0;
       this.picked = true;
@@ -2218,8 +2265,10 @@ class Match {
       next = S.worldPose(s.npcKind, s.routeIndex || 0, t + 0.1);
     s.pos.fromArray(pose.p);
     s.vel.fromArray(next.p).sub(s.pos).multiplyScalar(10);
-    if (s.vel.lengthSq() > 0.01)
-      s.q.setFromRotationMatrix(new T.Matrix4().lookAt(s.pos, new T.Vector3(...next.p), new T.Vector3(0, 1, 0)));
+    if (s.vel.lengthSq() > 0.01) {
+      _vNext.fromArray(next.p);
+      s.q.setFromRotationMatrix(_mLook.lookAt(s.pos, _vNext, _vUp));
+    }
     s.thr = pose.stop ? 0 : 0.35;
     s.engineOff = !!pose.stop;
   }
@@ -2516,11 +2565,11 @@ class Match {
       .sort((aShip, bShip) => aShip.pos.distanceToSquared(s.pos) - bShip.pos.distanceToSquared(s.pos))[0];
     s.tgt = target || null;
     if (target) {
-      const aim = new T.Vector3().subVectors(target.pos, s.pos).normalize();
-      s.q.setFromRotationMatrix(new T.Matrix4().lookAt(s.pos, target.pos, new T.Vector3(0, 1, 0)));
-      this.fire(s, aim, 0);
+      _vBossAim.subVectors(target.pos, s.pos).normalize();
+      s.q.setFromRotationMatrix(_mLook.lookAt(s.pos, target.pos, _vUp));
+      this.fire(s, _vBossAim, 0);
       const rocketCadence = this.sector === 'haven' ? 7.5 : s.bossEnraged ? 2.2 : 3.8;
-      if (this.t % rocketCadence < 1) this.fire(s, aim, 1);
+      if (this.t % rocketCadence < 1) this.fire(s, _vBossAim, 1);
     }
   }
   // hangar upgrades only count in sectors: ranked and practice are flown on base stats
@@ -2606,6 +2655,8 @@ class Match {
       }, 50);
     send(c, {
       t: 'match',
+      gravity: !!this.cfg?.gravity,
+      gravityScale: this.cfg?.gravity ? (this.cfg.gravityScale ?? 1) : 0,
       nativeFlight: c.native ? NATIVE.flight(S, c.ship, c.native) : undefined,
       mid: this.id,
       mode: this.mode,
@@ -2930,24 +2981,29 @@ class Match {
     const w = S.gunFire(s, dir, slot, rand || Math.random, _mo, _mv);
     if (!w) return;
     if (s.capital) _mo.copy(s.pos).addScaledVector(dir, s.r + 2);
-    if (w.beam) return this.beamTick(s, dir, slot, w, off, sq);
+    // Converge wing-mounted weapon fire onto the aim line (at locked/selected target range or 250m default)
+    // so left/right wing mounts hit dead-center on the crosshair/lead pip instead of firing parallel off-center.
+    const aimTgt = s.lk && s.lk.alive ? s.lk : s.tgt && s.tgt.alive ? s.tgt : null;
+    const convD = aimTgt ? S.clamp(s.pos.distanceTo(aimTgt.pos), 30, 800) : 250;
+    const cdir = s.capital
+      ? dir.clone()
+      : s.pos.clone().addScaledVector(dir, convD).sub(_mo).normalize();
+    if (w.beam) return this.beamTick(s, cdir, slot, w, off, sq);
     const dmul = this.dmulOf(s, slot);
     const pellets = w.pellets > 1 ? w.pellets : 1;
     const vels = [];
     const rfn = rand || Math.random;
     const spd = w.spd * (s.sgT > 0 ? S.SG_PROJ : 1);
     for (let p = 0; p < pellets; p++) {
-      let pv;
-      if (p === 0) {
-        pv = _mv.clone();
-      } else {
-        pv = dir.clone();
-        const sp = w.spread || 0.04;
+      const pv = cdir.clone();
+      const sp = w.spread || (p > 0 ? 0.04 : 0);
+      if (sp) {
         pv.x += (rfn() * 2 - 1) * sp;
         pv.y += (rfn() * 2 - 1) * sp;
         pv.z += (rfn() * 2 - 1) * sp;
-        pv.normalize().multiplyScalar(spd).add(s.vel);
+        pv.normalize();
       }
+      pv.multiplyScalar(spd).add(s.vel);
       this.projs.push({
         p: _mo.clone(),
         q: _mo.clone(),
@@ -2959,7 +3015,7 @@ class Match {
         team: s.team,
         splash: w.splash || 0,
         chain: w.chain || null,
-        prox: w.rocket ? 3 : 0,
+        prox: w.rocket ? 3 : w.splash ? 3.5 : 0.9,
         t0: off ? Date.now() - off : 0,
         age: 0,
         sq: sq || 0,
@@ -3017,6 +3073,8 @@ class Match {
           (this.cfg.pve || this.cfg.teamWarfront || this.sector === 'crucible')
         );
         const gearMods = allowStats && shooterProf ? computeGearModifiers(shooterProf) : { healMult: 1 };
+        const bioHealMult = allowStats && shooterProf ? BIO.buffMultiplier(shooterProf, 'heal', false) : 1;
+        if (bioHealMult > 1) gearMods.healMult = (gearMods.healMult || 1) * bioHealMult;
         const hMods = healingMods || {
           healOutputMult: 1,
           triageMult: 1,
@@ -3121,7 +3179,7 @@ class Match {
           this.ships.filter(x => !x.capital),
           s.team,
           s,
-          at ? x => posAt(x, at, _tA) : null
+          at ? x => posAt(x, at, _tA) : null,
         );
         tgt = h2.s;
         L = h2.t;
@@ -3186,14 +3244,33 @@ class Match {
     let hpMult = fb.hp;
     let shMult = fb.sh;
     let spdMult = 1;
-    if (this.sector && this.cfg && (this.cfg.pve || this.cfg.teamWarfront || this.sector === 'crucible')) {
+    if (
+      this.sector &&
+      this.cfg &&
+      (this.cfg.pve || this.cfg.teamWarfront || this.sector === 'crucible' || this.sector === 'rim')
+    ) {
       const gMods = computeGearModifiers(p);
-      hpMult *= gMods.hullCapMult || 1;
-      shMult *= gMods.shieldCapMult || 1;
-      spdMult *= gMods.speedMult || 1;
-      s.rofMult = gMods.rofMult || 1;
+      const bioDef = BIO.buffMultiplier(p, 'def', false);
+      const bioAgi = BIO.buffMultiplier(p, 'agi', false);
+      const bioRof = BIO.buffMultiplier(p, 'rof', false);
+      const bioDmg = BIO.buffMultiplier(p, 'dmg', false);
+      const bioHeal = BIO.buffMultiplier(p, 'heal', false);
+      hpMult *= (gMods.hullCapMult || 1) * bioDef;
+      shMult *= (gMods.shieldCapMult || 1) * bioDef;
+      spdMult *= (gMods.speedMult || 1) * bioAgi;
+      s.rofMult = (gMods.rofMult || 1) * bioRof;
+      s.heatVentMult = gMods.heatVentMult || 1;
+      s.boostEffMult = gMods.boostEffMult || 1;
+      s.gearShieldRegenMult = gMods.shieldRegenMult || 1;
+      s.bioDmgMult = bioDmg;
+      s.bioHealMult = bioHeal;
     } else {
       s.rofMult = 1;
+      s.heatVentMult = 1;
+      s.boostEffMult = 1;
+      s.gearShieldRegenMult = 1;
+      s.bioDmgMult = 1;
+      s.bioHealMult = 1;
     }
     s.st = Object.assign({}, s.st, {
       hp: s.st.hp * hpMult,
@@ -3329,32 +3406,16 @@ class Match {
     if (!h) return;
     const p = DB.players[s.tok];
     if (!p) return;
-    let ore = S.ORES[h.ore],
-      reqMineLvl = S.ORE_LVL[h.ore],
-      oreXp = S.ORE_XP[h.ore];
-    // High-tier zone signature ores (T4 Aetherium, T5 Solarium, T6 Voidstone)
-    if (h.ore >= 2 && (this.sector === 'abyss' || this.sector === 'drift')) {
-      ore = 'aetherium';
-      reqMineLvl = 15;
-      oreXp = 24;
-    } else if (h.ore >= 2 && (this.sector === 'foundry' || this.sector === 'reach')) {
-      ore = 'solarium';
-      reqMineLvl = 25;
-      oreXp = 36;
-    } else if (h.ore >= 3 && this.sector === 'rim') {
-      ore = 'voidstone';
-      reqMineLvl = 40;
-      oreXp = 52;
-    }
+    const ore = S.voxelMaterial(this.sector, h.a.id, h.vi, h.ore),
+      special = { aetherium: [15, 24], solarium: [25, 36], qubite: [S.ORE_LVL[3], S.ORE_XP[3]], voidstone: [40, 52] },
+      reqMineLvl = special[ore]?.[0] ?? S.ORE_LVL[h.ore],
+      oreXp = special[ore]?.[1] ?? S.ORE_XP[h.ore];
     const lvl = S.levelOf(p.skills.mining);
-    if (lvl < reqMineLvl)
-      return this.note(
-        s,
-        `${ore[0].toUpperCase() + ore.slice(1)} needs Mining level ${reqMineLvl} (you're ${lvl})`,
-      );
+    if (!this.cfg.gravityLab && lvl < reqMineLvl)
+      return this.note(s, `${ore[0].toUpperCase() + ore.slice(1)} needs Mining level ${reqMineLvl} (you're ${lvl})`);
     const used = cargoUsed(p),
       cap = S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount);
-    if (used >= cap)
+    if (!this.cfg.gravityLab && used >= cap)
       return this.note(
         s,
         this.cfg.station
@@ -3368,10 +3429,20 @@ class Match {
       this.mined.set(h.a.id, gone);
     }
     gone.set(h.vi, Date.now());
+    S.gravityEdit(h.a, h.vi, true, this.sector);
     const x = h.a.vox[h.vi * 4],
       y = h.a.vox[h.vi * 4 + 1],
       z = h.a.vox[h.vi * 4 + 2];
     if ((Math.hypot(x, y, z) + 0.6) * S.AST_V >= h.a.r - S.AST_V) S.astRadius(h.a, gone);
+    // Test cuts affect the shared field immediately, even for a beginner or a full hold.
+    if (this.cfg.gravityLab) {
+      this.ev.push(['vx', h.a.id, h.vi, s.id]);
+      if (!s.lastRangeCut || this.t - s.lastRangeCut >= 12) {
+        s.lastRangeCut = this.t;
+        this.note(s, 'Practice cut · ' + ore + ' removed. Gravity updated. No cargo or XP.');
+      }
+      return;
+    }
     p.cargo[ore]++;
     let minedCount = 1;
     const mmoPid = pidOf(s.tok);
@@ -3384,6 +3455,7 @@ class Match {
     const yieldMult =
       (qMods.miningYield || 1) *
       (secMods.miningYieldMultiplier || 1) *
+      BIO.buffMultiplier(p, 'gather', false) *
       (fleetAura.miningMult || 1) *
       (gearMods.miningYieldMult || 1) *
       (guildBuffs.miningYieldMult || 1) *
@@ -3401,7 +3473,7 @@ class Match {
     MILESTONES.mine(p, this.sector, ore);
     (s.minedAcc || (s.minedAcc = {}))[ore] = (s.minedAcc[ore] || 0) + minedCount;
     if (
-      ore === 'qubite' &&
+      (ore === 'qubite' || ore === 'voidstone') &&
       (this.cfg.pvp || this.sector === 'rim') &&
       lvl >= S.PRISM_LVL &&
       used + 1 < cap &&
@@ -3861,6 +3933,13 @@ class Match {
       late = Date.now() > h.start + h.limit + 4000,
       valid = Array.isArray(clicks) && clicks.length === N && clicks.every(x => Number.isInteger(x) && x >= 0 && x < 4),
       on = valid && !late ? S.hackEval(h.pz, clicks) : [];
+    if (this.cfg.gravityLab) {
+      // Reusable practice wreck. Evaluate the same puzzle without granting loot or progress.
+      if (c) send(c, { t: 'hkr', ok: on.length > 0, got: {}, lost: {}, late, nodes: on.length,
+        of: h.pz.nodes.length, full: false, sxp: 0, xp: 0, lvl: 0 });
+      this.note(s, on.length ? 'Practice hack complete. No loot or XP.' : 'Practice hack failed. Try again.');
+      return;
+    }
     const kind = L.kind === 'cont' ? 'cont' : 'wreck',
       before = S.levelOf(p.skills.hacking);
     let xp, res;
@@ -4075,10 +4154,6 @@ class Match {
   hunterObj(b) {
     if (b.leaving) return this.gates[0].p;
     return this.patrol(b);
-  }
-  botLoot(b, w) {
-    // Disabled: NPCs no longer loot wrecks.
-    return;
   }
   hunterStep() {
     for (const b of this.ships.slice()) {
@@ -4316,7 +4391,7 @@ class Match {
   sectorIdle(dt) {
     this.regrow(dt);
     for (let i = this.wrecks.length - 1; i >= 0; i--)
-      if (this.t > this.wrecks[i].until) {
+      if (!this.cfg.gravityLab && this.t > this.wrecks[i].until) {
         this.ev.push(['wr', this.wrecks[i].id]);
         this.wrecks.splice(i, 1);
       }
@@ -4325,12 +4400,13 @@ class Match {
   regrow(dt) {
     if ((this.regrowT = (this.regrowT || 0) - dt) <= 0) {
       this.regrowT = 5;
-      const old = Date.now() - HAVEN_REGROW * 1000;
+      const old = Date.now() - (this.cfg.gravityLab ? 180 : HAVEN_REGROW) * 1000;
       for (const [aid, gone] of this.mined) {
         let ch = false;
         for (const [vi, at] of gone)
           if (at < old) {
             gone.delete(vi);
+            S.gravityEdit(this.field[aid], vi, false, this.sector);
             this.ev.push(['vr', aid, vi]);
             ch = true;
           }
@@ -4340,6 +4416,13 @@ class Match {
     }
   }
   sectorStep(dt) {
+    if (this.cfg.gravity)
+      for (const w of this.wrecks) {
+        // Hold steady while a pilot solves a hack; do not move the goalposts.
+        if (this.ships.some(s => s.hack?.id === w.id)) continue;
+        S.gravityDebris(w.p, w.v || (w.v = new T.Vector3()), dt, this);
+        if (this.tick % 12 === 0) this.ev.push(wkEv(w));
+      }
     this.fishStep(dt);
     if (this.peachSites) this.peachFollows();
     if (this.track) this.raceTick(dt);
@@ -5140,7 +5223,10 @@ class Match {
         const gMods = computeGearModifiers(sp);
         const isBossTgt = s.npcKind === 'dreadnought' || s.isWorldBoss;
         const gBuffs = isBossTgt ? getPilotGuildBuffs(pidOf(src.tok)) : DEFAULT_GUILD_BUFFS;
-        const dm = (gMods.weaponDmgMult || 1) * (isBossTgt ? gBuffs.bossDamageMult || 1 : 1);
+        const dm =
+          (gMods.weaponDmgMult || 1) *
+          (isBossTgt ? gBuffs.bossDamageMult || 1 : 1) *
+          BIO.buffMultiplier(sp, 'dmg', false);
         if (dm > 1) pkt = { l: (pkt.l || 0) * dm, k: (pkt.k || 0) * dm, x: (pkt.x || 0) * dm, hull: pkt.hull };
       }
     }
@@ -5315,9 +5401,11 @@ class Match {
           if (s.hunter && Math.random() < 0.05) it[Math.random() < 0.5 ? 'squadStencil' : 'hunterGlow'] = 1;
           // Higher-level zone crafting drops (Flux Coil, Solar Capacitor, Void Singularity Core)
           if (this.sector === 'abyss' || this.sector === 'drift') {
-            if (Math.random() < (s.elite || s.isWorldBoss ? 0.9 : 0.55)) it.fluxCore = (it.fluxCore || 0) + (s.isWorldBoss ? 3 : 1);
+            if (Math.random() < (s.elite || s.isWorldBoss ? 0.9 : 0.55))
+              it.fluxCore = (it.fluxCore || 0) + (s.isWorldBoss ? 3 : 1);
           } else if (this.sector === 'foundry' || this.sector === 'reach') {
-            if (Math.random() < (s.elite || s.isWorldBoss ? 0.9 : 0.55)) it.plasmaCell = (it.plasmaCell || 0) + (s.isWorldBoss ? 3 : 1);
+            if (Math.random() < (s.elite || s.isWorldBoss ? 0.9 : 0.55))
+              it.plasmaCell = (it.plasmaCell || 0) + (s.isWorldBoss ? 3 : 1);
           } else if (this.sector === 'rim') {
             if (Math.random() < (s.npcKind === 'dreadnought' || s.isWorldBoss ? 1.0 : 0.6))
               it.voidHeart = (it.voidHeart || 0) + (s.npcKind === 'dreadnought' || s.isWorldBoss ? 3 : 1);
@@ -5595,7 +5683,7 @@ class Match {
       }
       if (!s.human && s.ghost > 0) {
         s.ghost -= dt;
-        S.fly(s, dt, ZERO);
+        S.fly(s, dt, ZERO, this);
         S.collide(s, this.rocks, a => this.damage(s, { k: a, hull: true }, null), this.bound || S.ARENA, this.mined);
         S.gunCool(s, dt);
         if (s.ghost <= 0) out.push(s);
@@ -5603,7 +5691,7 @@ class Match {
       if (!s.human) {
         const c = this.cd > 0 || (this.tut && s.passive) ? ZERO : S.botThink(s, dt, this.M);
         if (c.sk) for (let i = 0; i < 3; i++) if (c.sk & (1 << i)) this.skill(s, i);
-        S.fly(s, dt, c);
+        S.fly(s, dt, c, this);
         s.lastC = c;
         if (!s.passive) {
           if (c.fire) this.fire(s, c.aim, 0);
@@ -5656,6 +5744,10 @@ class Match {
           // Measure only this input's free flight. Warps, collision corrections and docking move the ship separately.
           const flying = this.sector && !s.park;
           if (flying) _flightStart.copy(s.pos);
+          const odActive = !!(s.overdriveUntil && this.t < s.overdriveUntil);
+          const prevBoostE = s.boostE;
+          const baseSpd = s.st.spd;
+          if (odActive) s.st.spd = baseSpd * 1.25;
           S.fly(
             s,
             STEP,
@@ -5671,14 +5763,25 @@ class Match {
               gearDown: !!(c[8] & 256),
               throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
             }),
+            this,
           );
+          if (odActive) s.st.spd = baseSpd;
+          if (s.boostEffMult > 1 && s.boostE < prevBoostE) {
+            s.boostE = Math.min(1, s.boostE + (prevBoostE - s.boostE) * (1 - 1 / s.boostEffMult));
+          }
           if (flying) _flightEnd.copy(s.pos);
           S.collide(s, this.rocks, a => this.damage(s, { k: a, hull: true }, null), this.bound || S.ARENA, this.mined);
           if (flying && s.alive && !s.park && _flightEnd.equals(s.pos)) {
             const p = s.human.prof;
             if (MILESTONES.flight(p, _flightStart.distanceTo(s.pos))) refreshCosmetics(p, s.tok);
           }
-          S.gunCool(s, STEP * (s.rofMult || 1));
+          S.gunCool(
+            s,
+            STEP * (s.rofMult || 1) * (s.heatVentMult || 1) * (s.coolUntil && this.t < s.coolUntil ? 2.6 : 1),
+          );
+          if (odActive) {
+            s.boostE = Math.min(1, (s.boostE || 0) + STEP * 0.45);
+          }
           this.heal(s, STEP);
           S.skillTick(s, STEP);
           if (this.sector) {
@@ -5688,7 +5791,7 @@ class Match {
               const dy = s.pos.y - 120;
               const dz = s.pos.z + 420;
               if (dx * dx + dy * dy + dz * dz <= 220 * 220) {
-                s.bst = Math.min(1, (s.bst || 0) + STEP * 0.65);
+                s.boostE = Math.min(1, (s.boostE || 0) + STEP * 0.65);
                 if (s.thr > 0.05) {
                   s.vel.addScaledVector(S.fwdOf(s, _x1), STEP * 22);
                 }
@@ -5696,11 +5799,12 @@ class Match {
             }
             if (s.mineT > 0) s.mineT -= STEP;
             const rig = s.fb && s.fb.fish;
+            const scoop = s.fb && s.fb.scoop;
             if (rig) this.fishIn(s, c, rig, !!(c[8] & 32 && c[8] & 3));
             else if (s.fish) this.fishEnd(s, null);
             if (c[8] & 32) {
-              if (!rig && c[8] & 3 && !(s.mineT > 0) && !s.hack) this.mine(s, S.cmdAim(s, c, 10, _aim));
-            } else if (this.cfg.pve && c[8] & 3 && s.alive) {
+              if (!rig && !scoop && c[8] & 3 && !(s.mineT > 0) && !s.hack) this.mine(s, S.cmdAim(s, c, 10, _aim));
+            } else if ((this.cfg.pve || this.cfg.gravity) && c[8] & 3 && s.alive) {
               if (s.fish) this.fishEnd(s, 'gun');
               const off = S.clamp(Date.now() - c[9], 0, MAXREW);
               for (const sl of [0, 1])
@@ -5721,17 +5825,15 @@ class Match {
         if (
           this.sector &&
           this.cfg &&
-          (this.cfg.pve || this.cfg.teamWarfront || this.sector === 'crucible') &&
-          s.tok &&
-          DB.players[s.tok]
+          (this.cfg.pve || this.cfg.teamWarfront || this.sector === 'crucible' || this.sector === 'rim')
         ) {
-          shMult *= computeGearModifiers(DB.players[s.tok]).shieldRegenMult || 1;
+          shMult *= (s.gearShieldRegenMult || 1) * (s.bioHealMult || 1);
         }
         s.sh = Math.min(s.st.sh, s.sh + s.st.sh * s.st.regen * shMult * dt);
       }
       if (s.lo.hull === 'frigate')
         for (const o of this.ships)
-          if (o.alive && o.team === s.team && o.pos.distanceTo(s.pos) < 120)
+          if (o.alive && o.team === s.team && o.pos.distanceToSquared(s.pos) < 14400)
             o.hp = Math.min(o.st.hp, o.hp + o.st.hp * (o === s ? 0.01 : 0.025) * dt);
     }
     if (!this.tut) this.shipBump();
@@ -5774,9 +5876,37 @@ class Match {
     this.turretStep(dt);
     this.objStep(dt);
     {
-      const ors = this.ships.filter(o => o.alive && !o.decoy && o.lo.hull === 'oracle');
-      for (const s of this.ships)
-        s.lockX = ors.some(o => o !== s && o.team === s.team && o.pos.distanceTo(s.pos) < 300) ? 1.15 : 1;
+      let hasOracle = false;
+      for (let i = 0; i < this.ships.length; i++) {
+        const o = this.ships[i];
+        if (o.alive && !o.decoy && o.lo.hull === 'oracle') {
+          hasOracle = true;
+          break;
+        }
+      }
+      if (!hasOracle) {
+        for (let i = 0; i < this.ships.length; i++) this.ships[i].lockX = 1;
+      } else {
+        for (let i = 0; i < this.ships.length; i++) {
+          const s = this.ships[i];
+          let boosted = false;
+          for (let j = 0; j < this.ships.length; j++) {
+            const o = this.ships[j];
+            if (
+              o !== s &&
+              o.alive &&
+              !o.decoy &&
+              o.lo.hull === 'oracle' &&
+              o.team === s.team &&
+              o.pos.distanceToSquared(s.pos) < 90000
+            ) {
+              boosted = true;
+              break;
+            }
+          }
+          s.lockX = boosted ? 1.15 : 1;
+        }
+      }
     }
     // locks (server truth: humans' targets come from their inputs) and threat awareness for bots and HUDs
     for (const s of this.ships) {
@@ -5801,6 +5931,7 @@ class Match {
         }
       }
       b.q.copy(b.p);
+      S.gravityKick(b.p, b.v, dt, this);
       b.p.addScaledVector(b.v, dt);
       b.life -= dt;
       let hit = false;
@@ -5889,14 +6020,30 @@ class Match {
     if (++this.tick % 2 === 0) {
       const sn = this.snap();
       this.sendSnap(sn);
-      for (const a of sn.s) {
-        const x = this.ships.find(y => y.id === a[0]);
-        if (x && x.alive) histPush(x, sn.ts, [a[1], a[2], a[3]], [a[8], a[9], a[10]]);
+      // sn.s maps 1:1 with this.ships in exact index order (O(N) instead of O(N^2))
+      for (let i = 0; i < sn.s.length && i < this.ships.length; i++) {
+        const a = sn.s[i],
+          x = this.ships[i];
+        if (x && x.id === a[0] && x.alive) histPush(x, sn.ts, [a[1], a[2], a[3]], [a[8], a[9], a[10]]);
+      }
+      // Precompute incoming lock lists once per snapshot tick
+      const lockedBy = new Map();
+      for (let i = 0; i < this.ships.length; i++) {
+        const o = this.ships[i];
+        if (o.lk) {
+          let arr = lockedBy.get(o.lk.id);
+          if (!arr) {
+            arr = [];
+            lockedBy.set(o.lk.id, arr);
+          }
+          arr.push(o.id);
+        }
       }
       for (const s of this.ships)
         if (s.human && s.alive)
           send(s.human, {
             t: 'm',
+            gravity: s.gravity ? s.gravity.toArray() : [0, 0, 0],
             nativeFlight: s.human.native ? NATIVE.flight(S, s, s.human.native) : undefined,
             ack: s.ack || 0,
             sp: s.spawnN,
@@ -5914,7 +6061,7 @@ class Match {
             park: s.park || 0,
             w: [s.heat, s.heat2, (s.oh ? 1 : 0) | (s.oh2 ? 2 : 0), s.fireT, s.fireT2, s.side, s.side2],
             sk: S.skillState(s),
-            lk: this.ships.filter(o => o.lk === s).map(o => o.id),
+            lk: lockedBy.get(s.id) || [],
             my: s.lk ? s.lk.id : 0,
           });
     }
@@ -6128,6 +6275,7 @@ function cgMsg(p, hull = p.lo.hull, used = cargoUsed(p)) {
     wreckTrip: !!p.wreckTrip,
     skills: p.skills,
     fit: p.fit,
+    toolRarities: p.toolRarities || {},
     flog: p.flog,
     credits: p.credits,
     mounts: p.mounts,
@@ -6664,6 +6812,7 @@ async function hello(c, m) {
   });
   send(c, { t: 'guild', ...guildService.getClientSnapshot(welcomePid) });
   send(c, { t: 'quests', ...questEngine.buildClientSnapshot(welcomePid) });
+  send(c, BIO.buildBioSnapshot(p, S));
   mmoSendWorldEventSnapshot(c, c.match && c.match.sector ? c.match.sector : 'haven');
   reconcileTesterLiveries(A);
 }
@@ -6694,9 +6843,7 @@ wss.on('connection', (ws, req) => {
   const acct = ACCOUNTS ? ACC.account(req) : null;
   if (!acct && !SITE.authed(req)) {
     try {
-      ws.send(
-        JSON.stringify({ t: 'refused', msg: 'Please sign in with your QUB3 account to fly.' }),
-      );
+      ws.send(JSON.stringify({ t: 'refused', msg: 'Please sign in with your QUB3 account to fly.' }));
     } catch (e) {}
     setTimeout(() => {
       try {
@@ -6802,6 +6949,7 @@ function handleCommand(c, m) {
     m.t === 'progression' ||
     m.t === 'gear' ||
     m.t === 'healing' ||
+    m.t === 'bio' ||
     m.t === 'metaEvent' ||
     m.t === 'wvw' ||
     m.t === 'instances' ||
@@ -7247,6 +7395,19 @@ function handleCommand(c, m) {
         error: err && err.message ? err.message : 'GEAR_ERROR',
       });
     }
+  }
+
+  if (m.t === 'bio') {
+    if (!allowMmo(c)) return send(c, { t: 'bio_state', ok: false, note: 'Slow down a moment.' });
+    try {
+      BIO.handleBioAction(c, m, { S, send, save, cgMsg, cargoUsed, dockedAtHub });
+      if (m.action === 'eatBuff' && c.match && c.ship && c.match.refit) {
+        c.match.refit(c.ship);
+      }
+    } catch (err) {
+      send(c, { t: 'bio_state', ok: false, note: err.message || 'Bio action failed.' });
+    }
+    return;
   }
 
   if (m.t === 'healing') {
@@ -8884,22 +9045,51 @@ function handleCommand(c, m) {
       const before = lv;
       p.skills.engineering += it.xp;
       const after = S.levelOf(p.skills.engineering);
-      // Crafting any weapon or equipment module also rolls a random-rarity Gear Vault piece (Common -> Legendary).
+      // Crafting any weapon, module, or tool (Mining Laser, Fishing Rig, Fuel Scoop) rolls a
+      // random-rarity Gear Vault piece (Common -> Legendary), with odds boosted by Engineering skill!
       let craftRollNote = '';
-      if (it.slot && !it.part && it.slot !== 'tool') {
+      if (it.slot && !it.part) {
         const gearSlot =
           it.slot === 'gun' ? 'weapon' : it.fam === 'sboost' ? 'shield' : it.fam === 'armor' ? 'thruster' : 'utility';
-        const wepFamMap = { plaser: 'laser', acan: 'kinetic', rpod: 'rocket', mdrv: 'mag' };
+        const wepFamMap = {
+          plaser: 'laser',
+          acan: 'kinetic',
+          rpod: 'rocket',
+          mdrv: 'mag',
+          sflak: 'flak',
+          pmort: 'plasma',
+          aemit: 'arc',
+          rgat: 'gatling',
+          mbeam: 'medbeam',
+        };
         const rolled = rollCraftedGear({
           craftId: m.item,
           name: it.name,
           slot: gearSlot,
-          weaponFamily: it.slot === 'gun' ? wepFamMap[it.fam] || 'laser' : null,
+          weaponFamily: it.slot === 'gun' ? it.wep || wepFamMap[it.fam] || 'laser' : null,
+          toolFamily: it.slot === 'tool' ? it.fam : null,
           tier: it.tier || 1,
+          engineeringLevel: lv,
         });
         addLootToProfile(p, rolled);
-        send(c, { t: 'gear', ok: true, op: 'snapshot', gear: gearSnapshot(p), notice: `Rolled [${rolled.rarity.toUpperCase()}] ${rolled.name}!` });
-        craftRollNote = ` · Rolled [${rolled.rarity.toUpperCase()}] gear into Vault!`;
+        if (it.slot === 'tool') {
+          if (!p.toolRarities || typeof p.toolRarities !== 'object') p.toolRarities = {};
+          const prevRar = p.toolRarities[m.item] || 'common';
+          if ((RARITY_RANK[rolled.rarity] ?? 0) >= (RARITY_RANK[prevRar] ?? 0)) {
+            p.toolRarities[m.item] = rolled.rarity;
+          }
+          if (it.fam === 'scoop') {
+            send(c, BIO.buildBioSnapshot(p, S));
+          }
+        }
+        send(c, {
+          t: 'gear',
+          ok: true,
+          op: 'snapshot',
+          gear: gearSnapshot(p),
+          notice: `Rolled [${rolled.rarity.toUpperCase()}] ${rolled.name} (Eng Lv ${lv})!`,
+        });
+        craftRollNote = ` · Rolled [${rolled.rarity.toUpperCase()}]!`;
       }
       note(
         `Crafted ${it.yield ? it.yield + ' × ' : ''}${it.name} (+${it.xp} Engineering XP)${after > before ? ` · Engineering level ${after}!` : ''}${craftRollNote}`,
@@ -8923,6 +9113,7 @@ function handleCommand(c, m) {
       if (want) p.vault[want]--;
       p.fit[m.slot] = want;
       if (want && m.slot === 'tool') PROG.event(p, 'fitted');
+      if (m.slot === 'tool') send(c, BIO.buildBioSnapshot(p, S));
       ledger(c.tok, 'fit', {
         slot: m.slot,
         vault: Object.assign(old ? { [old]: 1 } : {}, want ? { [want]: -1 } : {}),

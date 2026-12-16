@@ -16,10 +16,10 @@ namespace Qub3.UnityClient
     /// </summary>
     public sealed class SectorNavigation
     {
-        // Presentation budget only, not a gate activation range. Original sectors have <=3 gates.
+        // Presentation budget only. The Hub has seven regular gates and a test portal.
         public const int MaxGates = 8;
         const double Degrees = 180 / Math.PI;
-        readonly List<GateInfo> gates = new List<GateInfo>(3);
+        readonly List<GateInfo> gates = new List<GateInfo>(MaxGates);
         World currentWorld;
         int currentMid;
         string sector;
@@ -100,6 +100,7 @@ namespace Qub3.UnityClient
         {
             switch (id)
             {
+                case "gravlab": return "Gravity Test Range";
                 case "hub": return "The Hub";
                 case "quarry": return "Haven";
                 case "haven": return "Solara Belt";
@@ -117,6 +118,7 @@ namespace Qub3.UnityClient
         {
             switch (id)
             {
+                case "gravlab": return "Coast past a rock. Mine one side to shift the pull.";
                 case "hub": return "Unload, refit, pick a gate.";
                 case "quarry": return "Rich T1–T3 veins, zero hostiles.";
                 case "haven": return "Easy patrols, warm light.";
@@ -124,7 +126,7 @@ namespace Qub3.UnityClient
                 case "drift": return "Keep a little room to turn.";
                 case "foundry": return "Dense ore, hotter guns.";
                 case "reach": return "Mind the hulks.";
-                case "rim": return "Check what you brought.";
+                case "rim": return "PvE · Watch for Hunters. You keep your cargo on death.";
                 default: return null;
             }
         }
@@ -139,7 +141,7 @@ namespace Qub3.UnityClient
                 case "drift": return "Lv 20–30";
                 case "foundry": return "Lv 30–40";
                 case "reach": return "Lv 40–50";
-                case "rim": return "Lv 50–60";
+                case "rim": return "Lv 50–60 PvE";
                 default: return null;
             }
         }
@@ -152,6 +154,7 @@ namespace Qub3.UnityClient
             // Math.Round uses ties-to-even; the original HUD uses JS Math.round instead.
             string metres = Math.Floor(distance + .5).ToString("0", CultureInfo.InvariantCulture);
             string band = SectorLevelBand(destination);
+            if (destination == "gravlab") return name + " · " + metres + " m";
             string prefix = destination == "quarry" ? "Grand Gate to " : "Gate to ";
             return prefix + name + (band != null ? " · " + band : "") + " · " + metres + " m";
         }

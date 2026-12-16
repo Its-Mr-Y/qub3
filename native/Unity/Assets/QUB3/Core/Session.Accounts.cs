@@ -18,6 +18,15 @@ namespace Qub3.Native
         public AccountApi Accounts => new AccountApi(http, endpoint, life.Token);
         public NativeFeedbackApi Feedback => new NativeFeedbackApi(http, endpoint, life.Token);
 
+        public async Task<AccountResult> DiscordSignIn(string action, string code, string handle, string user, string pass)
+        {
+            Status = "Checking Discord sign-in";
+            var result = await Accounts.Discord(action, code, handle, user, pass);
+            await VerifyAccountCookie(result);
+            Status = "Signed in";
+            return result;
+        }
+
         public async Task<AccountResult> SignIn(string user, string password)
         {
             Status = "Signing in";

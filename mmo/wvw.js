@@ -709,13 +709,15 @@ function createWvwEngine(options = {}) {
 
     // Case 1: Objective is already owned by this team — push back enemy capture progress.
     if (obj.ownerFaction === factionId) {
+      let changed = false;
       if (obj.capturingFaction && obj.capturingFaction !== factionId && obj.captureProgress > 0) {
         obj.captureProgress = Math.max(0, obj.captureProgress - progressDelta);
         if (obj.captureProgress === 0) {
           obj.capturingFaction = null;
         }
+        changed = true;
       }
-      persistState();
+      if (changed) persistState();
       return {
         ok: true,
         objectiveId,
@@ -888,7 +890,9 @@ function createWvwEngine(options = {}) {
     }
 
     state.lastConvoyAdvanceAt = now;
-    persistState();
+    if (arrived.length > 0 || activeCount > 0) {
+      persistState();
+    }
 
     return { ok: true, arrived, activeCount };
   }
@@ -1135,7 +1139,9 @@ function createWvwEngine(options = {}) {
       emit('skirmish_completed', completedSkirmish);
     }
 
-    persistState();
+    if (ticksElapsed > 0 || rolledOver) {
+      persistState();
+    }
 
     return {
       ok: true,

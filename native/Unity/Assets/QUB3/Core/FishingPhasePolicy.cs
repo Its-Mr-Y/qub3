@@ -217,8 +217,8 @@ namespace Qub3.Native.FishingPolicy
             if(!rig&&state==null)return true;
             if(!Finite(c.ReticleX)||!Finite(c.ReticleY)||!Finite(c.ViewWidth)||c.ViewWidth<=32)return Fail("finite layout required",out error);
             var data=new List<HudDatum>();double rx=c.ReticleX,ry=c.ReticleY;
-            const string normal="12px \"Chakra Petch\",sans-serif", small="11px \"Chakra Petch\",sans-serif";
-            void Text(string s,double x,double y,string color,string font=normal,string align="center",double blur=0,double? max=null)
+            const string small="11px \"Chakra Petch\",sans-serif";
+            void Text(string s,double x,double y,string color,string font="12px \"Chakra Petch\",sans-serif",string align="center",double blur=0,double? max=null)
             {data.Add(new HudDatum("text",max.HasValue?new[]{x,y,max.Value}:new[]{x,y},s,color,font,align,blur,blur>0?"#000":null));}
             void Rect(double x,double y,double w,double h,string color) => data.Add(new HudDatum("rect",new[]{x,y,w,h},color:color));
             var f=state;

@@ -286,6 +286,9 @@ namespace Qub3.UnityClient
         }
 
         public bool RankedPvpOpen => mmoPanel != null && mmoPanel.IsRankedPvpOpen;
+        public bool BioLabOpen => mmoPanel != null && mmoPanel.IsBioLabOpen;
+        public bool PilotCommandOpen => mmoPanel != null && mmoPanel.Open && !mmoPanel.IsRankedPvpOpen && !mmoPanel.IsBioLabOpen;
+        double nextSkimSendAt;
 
         public void ToggleRankedPvpFromDock()
         {
@@ -301,10 +304,99 @@ namespace Qub3.UnityClient
                 freecam.Stop();
                 dockedFreecam = false;
             }
+            if (menu) CloseMenu();
             pilotGuide?.CloseAll();
             stationUI?.Close();
             starMap?.Close();
             mmoPanel.OpenRankedPvp(game);
+            ResetOverlayInput();
+        }
+
+        public void ToggleBioLabFromDock()
+        {
+            if (mmoPanel == null || game == null || !game.Welcomed || !game.Playing || game.Fatal) return;
+            if (mmoPanel.IsBioLabOpen)
+            {
+                mmoPanel.Close();
+                ResetOverlayInput();
+                return;
+            }
+            if (dockedFreecam)
+            {
+                freecam.Stop();
+                dockedFreecam = false;
+            }
+            if (menu) CloseMenu();
+            pilotGuide?.CloseAll();
+            stationUI?.Close();
+            starMap?.Close();
+            mmoPanel.OpenBioLab(game);
+            ResetOverlayInput();
+        }
+
+        public void TogglePilotFromDock()
+        {
+            if (mmoPanel == null || game == null || !game.Welcomed || !game.Playing || game.Fatal) return;
+            if (PilotCommandOpen)
+            {
+                mmoPanel.Close();
+                ResetOverlayInput();
+                return;
+            }
+            if (dockedFreecam)
+            {
+                freecam.Stop();
+                dockedFreecam = false;
+            }
+            if (menu) CloseMenu();
+            pilotGuide?.CloseAll();
+            stationUI?.Close();
+            starMap?.Close();
+            mmoPanel.OpenPilotGear(game);
+            ResetOverlayInput();
+        }
+
+        public void OpenBioLabFromMenu()
+        {
+            if (mmoPanel == null || game == null || !game.Welcomed || !game.Playing || game.Fatal) return;
+            CloseMenu();
+            pilotGuide?.CloseAll();
+            stationUI?.Close();
+            starMap?.Close();
+            mmoPanel.OpenBioLab(game);
+            ResetOverlayInput();
+        }
+
+        public void OpenPvpHubFromMenu()
+        {
+            if (mmoPanel == null || game == null || !game.Welcomed || !game.Playing || game.Fatal) return;
+            CloseMenu();
+            pilotGuide?.CloseAll();
+            stationUI?.Close();
+            starMap?.Close();
+            mmoPanel.OpenRankedPvp(game);
+            ResetOverlayInput();
+        }
+
+        public void OpenPilotGearFromMenu()
+        {
+            if (mmoPanel == null || game == null || !game.Welcomed || !game.Playing || game.Fatal) return;
+            CloseMenu();
+            pilotGuide?.CloseAll();
+            stationUI?.Close();
+            starMap?.Close();
+            mmoPanel.OpenPilotGear(game);
+            ResetOverlayInput();
+        }
+
+        public void OpenGuildFromMenu()
+        {
+            if (mmoPanel == null || game == null || !game.Welcomed || !game.Playing || game.Fatal) return;
+            CloseMenu();
+            pilotGuide?.CloseAll();
+            stationUI?.Close();
+            starMap?.Close();
+            mmoPanel.OpenGuildTab(game);
             ResetOverlayInput();
         }
 
@@ -743,6 +835,11 @@ namespace Qub3.UnityClient
             accounts.User = user;
             riskPanel = gameObject.AddComponent<SectorRiskPanel>();
             sectorNotices = gameObject.AddComponent<NativeSectorNotices>(); // RIM-PARITY hook 1/3
+            gameObject.AddComponent<NativeDiscordPresence>().PresenceSource = () =>
+                PlayerPrefs.GetInt("QUB3.DiscordActivity", 0) == 1 && game?.Welcomed == true && game.Session.Connected
+                    ? (SectorNotices.Presence(game.Sector) ?? (game.Sector == "crucible" ? "In the Crucible"
+                        : game.Sector == "strike" ? "Running a strike" : "Flying in QUB3"))
+                    : null;
             gameObject.AddComponent<NativeSteamHost>().PresenceSource = () => SteamHello.Presence(game?.Welcomed == true, game?.Sector, game?.Matches.Trial != null ? true : game?.Matches.Practice); // STEAM hook (off without --steam)
         }
 
@@ -779,6 +876,8 @@ namespace Qub3.UnityClient
                 serverDraft = endpoint;
                 serverChosen = true;
             }
+            if (serverChosen && endpoint == ServerEndpoint.OfficialServer && Array.IndexOf(args, "--discord-login") >= 0)
+                accounts.Switch(NativeAccountUI.Form.Discord);
             var launch = ResolveLaunchFeatures(args);
             nativeTutorialRequested = launch.Tutorial;
             nativeRaceRequested = launch.Race;
@@ -1081,7 +1180,7 @@ namespace Qub3.UnityClient
         static bool IsFreeFlightSector(string sector) =>
             sector == "hub" || sector == "haven" || sector == "abyss"
             || sector == "quarry" || sector == "drift" || sector == "foundry" || sector == "reach" || sector == "rim"
-            || sector == "crucible" || sector == "strike";
+            || sector == "crucible" || sector == "strike" || sector == "gravlab";
 
         static bool ContainsBox(FishingCatchCardLayout.Box box, double x, double y) =>
             x >= box.X && x <= box.Right && y >= box.Y && y <= box.Bottom;
@@ -1430,9 +1529,11 @@ namespace Qub3.UnityClient
             if (on)
                 detail = game.FishingRigFitted
                     ? "Click to cast · tow the hook through gas clouds"
-                    : "Both mouse buttons run your mining laser";
+                    : game.FuelScoopFitted
+                        ? "Hold [K] or left click inside a gas cloud to skim nebula gas"
+                        : "Both mouse buttons run your mining laser";
             else
-                detail = FishingCatalog.SectorPve.TryGetValue(game.Sector, out var pve) && pve
+                detail = game.Sector == "gravlab" || (FishingCatalog.SectorPve.TryGetValue(game.Sector, out var pve) && pve)
                     ? "Mouse buttons fire your guns"
                     : "Weapons stay offline in " + SectorNavigation.SectorName(game.Sector);
             sourceNotices?.ControlStep(Time.realtimeSinceStartupAsDouble);
@@ -1565,7 +1666,7 @@ namespace Qub3.UnityClient
             var catalog = JObject.Parse(catalogAsset.text);
             var look = catalog["sectors"]?[sector]
                 ?? (sector == "quarry" ? catalog["sectors"]?["haven"] : null)
-                ?? ((sector == "crucible" || sector == "strike") ? catalog["sectors"]?["rim"] : null);
+                ?? ((sector == "crucible" || sector == "strike" || sector == "gravlab") ? catalog["sectors"]?["rim"] : null);
             string panoramaName = (string)look?["panoramaResource"];
             if (
                 (string)catalog["format"] != "QUB3-original-sectors-1"
@@ -2049,6 +2150,9 @@ namespace Qub3.UnityClient
             }
 
             bool mmoOwned = false;
+            bool pvpKeyPressed = (k?.lKey.wasPressedThisFrame ?? false)
+                || ((k?.vKey.wasPressedThisFrame ?? false) && (game.Docked || !settings.Input.KeyOwnedByOtherAction("KeyV")));
+            bool bioKeyPressed = k?.jKey.wasPressedThisFrame ?? false;
             if (mmoPanel != null && mmoPanel.Open)
             {
                 mmoOwned = true;
@@ -2056,15 +2160,20 @@ namespace Qub3.UnityClient
                 if (focused && !appPaused && (
                     (k?.escapeKey.wasPressedThisFrame ?? false)
                     || (!mmoPanel.TextFocused && (k?.gKey.wasPressedThisFrame ?? false))
-                    || (!mmoPanel.TextFocused && mmoPanel.IsRankedPvpOpen && (k?.vKey.wasPressedThisFrame ?? false))))
+                    || (!mmoPanel.TextFocused && mmoPanel.IsRankedPvpOpen && pvpKeyPressed)
+                    || (!mmoPanel.TextFocused && mmoPanel.IsBioLabOpen && bioKeyPressed)))
                 {
                     mmoPanel.Close();
                     ResetOverlayInput();
                 }
-                else if (focused && !appPaused && !mmoPanel.TextFocused && !mmoPanel.IsRankedPvpOpen
-                    && (k?.vKey.wasPressedThisFrame ?? false))
+                else if (focused && !appPaused && !mmoPanel.TextFocused && !mmoPanel.IsRankedPvpOpen && pvpKeyPressed)
                 {
                     mmoPanel.OpenRankedPvp(game);
+                    ResetOverlayInput();
+                }
+                else if (focused && !appPaused && !mmoPanel.TextFocused && !mmoPanel.IsBioLabOpen && bioKeyPressed)
+                {
+                    mmoPanel.OpenBioLab(game);
                     ResetOverlayInput();
                 }
             }
@@ -2097,19 +2206,19 @@ namespace Qub3.UnityClient
                 && game.Playing
                 && !game.Fatal
                 && !accountNeedsNaming
-                && ((k?.gKey.wasPressedThisFrame ?? false)
-                    || ((k?.vKey.wasPressedThisFrame ?? false) && !settings.Input.KeyOwnedByOtherAction("KeyV")))
+                && ((k?.gKey.wasPressedThisFrame ?? false) || pvpKeyPressed || bioKeyPressed)
             )
             {
-                bool openPvp = k?.vKey.wasPressedThisFrame ?? false;
                 if (dockedFreecam)
                 {
                     freecam.Stop();
                     dockedFreecam = false;
                 }
                 stationUI?.Close();
-                if (openPvp)
+                if (pvpKeyPressed)
                     mmoPanel.OpenRankedPvp(game);
+                else if (bioKeyPressed)
+                    mmoPanel.OpenBioLab(game);
                 else
                     mmoPanel.SetOpen(true, game);
                 mmoOwned = true;
@@ -2401,6 +2510,42 @@ namespace Qub3.UnityClient
                 // Live toggleGear centerMsg, 2 s. CockpitKey is PAD.active ? pad : key.
                 sourceNotices?.ControlMessage(gearDown ? "Landing gear down" : "Landing gear up",
                     CockpitKey("gear") + " · landing gear", 2);
+            }
+            // v32.0 Nebula Skimming ([K] held inside a gas cloud) and Frontline Tactical Cells ([7]-[0])
+            bool bioFlightInputReady = !menu && !menuAtFrameStart && !servicesAtFrameStart && !mmoOwned
+                && !starMapOwned && !feedbackOwned && !socialOwned && !freecam.Active && !SettingsOpen
+                && !riskInput && !hackModal && !tutorialInputOwned
+                && !(stationUI != null && stationUI.Open) && !(mmoPanel != null && mmoPanel.Open)
+                && !(starMap != null && starMap.Open) && !(socialPanel?.OwnsInput ?? false)
+                && !feedback.Draft.Open && !(pilotGuide != null && pilotGuide.Open)
+                && focused && !appPaused && FlightControlsReady && game.Welcomed && game.Playing
+                && !game.Fatal && game.LocalAlive && !game.Docked && GUIUtility.keyboardControl == 0;
+            if (bioFlightInputReady && k != null)
+            {
+                bool inCloud = game.IsInsideGasCloud(out _);
+                bool scoopMouseHeld = game.FuelScoopFitted && nativeMiningRequested && toolMode
+                    && Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.rightButton.isPressed)
+                    && GUIUtility.hotControl == 0;
+                if (inCloud && (k.kKey.isPressed || scoopMouseHeld))
+                {
+                    if (game.FuelScoopFitted)
+                    {
+                        double nowSkim = Time.realtimeSinceStartupAsDouble;
+                        if (nowSkim >= nextSkimSendAt)
+                        {
+                            game.SendBio("skim");
+                            nextSkimSendAt = nowSkim + game.FuelScoopIntervalSec;
+                        }
+                    }
+                    else if (k.kKey.wasPressedThisFrame)
+                    {
+                        game.SendBio("skim");
+                    }
+                }
+                if (k.digit7Key.wasPressedThisFrame) game.UseTacticalConsumable("cons_hull_patch");
+                else if (k.digit8Key.wasPressedThisFrame) game.UseTacticalConsumable("cons_shield_cell");
+                else if (k.digit9Key.wasPressedThisFrame) game.UseTacticalConsumable("cons_thermal_purge");
+                else if (k.digit0Key.wasPressedThisFrame) game.UseTacticalConsumable("cons_overdrive_cell");
             }
             bool canAutoOpenBriefing = !SmokeMode && FlightControlsReady && game.Welcomed && game.Playing
                 && !game.Fatal && game.LocalAlive && !accountNeedsNaming && !menu && !menuAtFrameStart
@@ -4194,6 +4339,8 @@ namespace Qub3.UnityClient
                     return "THE CRUCIBLE";
                 case "strike":
                     return "STRIKE ARENA";
+                case "gravlab":
+                    return "GRAVITY TEST RANGE";
                 default:
                     return "SECTOR UNAVAILABLE";
             }

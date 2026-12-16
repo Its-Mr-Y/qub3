@@ -101,7 +101,7 @@ namespace Qub3.UnityClient
                 return new JObject { ["panoramaResource"] = "stars", ["panoramaFile"] = "stars.jpg",
                     ["fog"] = "0a0e1c", ["sun"] = "ffe4c4", ["sunIntensity"] = 1.15 };
             if (sector != "hub" && sector != "quarry" && sector != "haven" && sector != "abyss" && sector != "drift"
-                && sector != "foundry" && sector != "reach" && sector != "rim" && sector != "crucible" && sector != "strike")
+                && sector != "foundry" && sector != "reach" && sector != "rim" && sector != "crucible" && sector != "strike" && sector != "gravlab")
                 throw new ArgumentException("Unknown explicit sector identity", nameof(sector));
             var catalog = Resources.Load<TextAsset>("OriginalSectors/catalog");
             if (!catalog)
@@ -110,7 +110,7 @@ namespace Qub3.UnityClient
             if ((string)root["format"] != "QUB3-original-sectors-1")
                 throw new InvalidOperationException("Unsupported original sector catalog");
             return root["sectors"]?[sector] as JObject
-                ?? (sector == "crucible" || sector == "strike" ? root["sectors"]?["rim"] as JObject : null)
+                ?? (sector == "crucible" || sector == "strike" || sector == "gravlab" ? root["sectors"]?["rim"] as JObject : null)
                 ?? (sector == "quarry" ? root["sectors"]?["haven"] as JObject : null)
                 ?? throw new InvalidOperationException("Missing original sector look: " + sector);
         }

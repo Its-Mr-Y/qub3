@@ -180,11 +180,13 @@ namespace Qub3.Native
                     new V3(),new V3(),aim,c.Rotation,gun.Heat,gun.FireT,weapon.Size,weapon.Life,weapon.Color,weapon.Beam,weapon.Rocket,gun.Overheated);
             double rate=c.OverchargeAfterSkillTick.Value>0?weapon.Rate/OwnGunSourceCatalog.OverchargeRate:weapon.Rate;
             gun.FireT=Math.Max(gun.FireT,-StepSeconds)+rate;
-            gun.Side*=-1;
-            V3 mount=hull.Mount(slot)*OwnGunSourceCatalog.Voxel;
+            gun.Side=slot==0?-1:1;
+            V3 mount=hull.Mount(0)*OwnGunSourceCatalog.Voxel;
             mount=new V3(mount.X*gun.Side,mount.Y,mount.Z)*hull.Size;
             V3 muzzle=c.Position+c.Rotation.Rotate(mount);
-            V3 direction=aim;
+            V3 aimPoint=c.Position+aim*250;
+            V3 direction=(aimPoint-muzzle).Unit;
+            if (direction.Length<0.5) direction=aim;
             if (weapon.Spread!=0)
             {
                 // Three randoms in exact source slot/sequence order, then normalize.

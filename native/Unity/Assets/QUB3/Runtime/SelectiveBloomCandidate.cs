@@ -104,7 +104,7 @@ namespace Qub3.UnityClient
         }
 
         bool Supported() => flightCamera && flightCamera.renderingPath != RenderingPath.DeferredShading
-            && SystemInfo.supportsImageEffects && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.Depth)
+            && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.Depth)
             && finish && maskShader;
 
         void RestoreCockpit()

@@ -11,8 +11,8 @@ namespace Qub3.UnityClient
     {
         GameObject tutorialRing;
         GameObject root,
-            shipRoot,
-            station;
+            shipRoot;
+        readonly List<int> removedShipIds = new List<int>();
         public Camera FlightCamera;
         // Bound by NativeApp. Presentation-only death camera, before all camera consumers.
         public NativeDeathSpectatorCamera DeathSpectator;
@@ -501,7 +501,7 @@ namespace Qub3.UnityClient
                 shipRoot.SetActive(false);
                 OwnedUnityResources.Release(shipRoot);
             }
-            root = shipRoot = station = null;
+            root = shipRoot = null;
             ships.Clear();
             boundActors.Clear();
             localShadowStates.Clear();
@@ -527,11 +527,10 @@ namespace Qub3.UnityClient
                 bool lesson = world.AllowTutorial && sectorName == "tut";
                 if (!arena && !lesson && sectorName != "hub" && sectorName != "quarry" && sectorName != "haven" && sectorName != "abyss"
                     && sectorName != "drift" && sectorName != "foundry" && sectorName != "reach"
-                    && sectorName != "rim" && sectorName != "crucible" && sectorName != "strike")
+                    && sectorName != "rim" && sectorName != "crucible" && sectorName != "strike" && sectorName != "gravlab")
                     throw new InvalidOperationException("Unrecognized authoritative world sector");
                 root = new GameObject("Original " + sectorName + " art");
                 shipRoot = new GameObject("Replicated voxel ships");
-                var manifest = JObject.Parse(Resources.Load<TextAsset>("OriginalArt/manifest").text);
                 if (sectorName == "hub")
                 {
                     hubMegastructure = new NativeHubMegastructure(root.transform);
@@ -615,7 +614,7 @@ namespace Qub3.UnityClient
                         throw new InvalidOperationException("Arena has no sector clouds or gates");
                     exportedClouds = new JArray();
                 }
-                else if (sectorName == "crucible" || sectorName == "strike" || sectorName == "quarry")
+                else if (sectorName == "crucible" || sectorName == "strike" || sectorName == "gravlab")
                 {
                     exportedClouds = new JArray();
                 }
@@ -1068,7 +1067,7 @@ namespace Qub3.UnityClient
                         selectiveBloom?.RegisterOriginalGlowTree(actor.Model);
                 }
             }
-            var removed = new List<int>();
+            removedShipIds.Clear();
             foreach (var item in ships)
                 if (!game.Ships.ContainsKey(item.Key))
                 {
@@ -1082,9 +1081,9 @@ namespace Qub3.UnityClient
                     finishSurface?.Retire(item.Key);
                     shipShield?.Hide(item.Key);
                     Destroy(item.Value.gameObject);
-                    removed.Add(item.Key);
+                    removedShipIds.Add(item.Key);
                 }
-            foreach (int id in removed)
+            foreach (int id in removedShipIds)
             {
                 if (boundActors.TryGetValue(id, out var retiredActor))
                     deathParticles?.Policy.ForgetActor(id, retiredActor);
@@ -1095,13 +1094,14 @@ namespace Qub3.UnityClient
                 combatAudioDrawSpawns.Remove(id);
             }
             cockpitView.Draw(game.LocalAlive && Cockpit && (Freecam == null || !Freecam.Active), FlightCamera,
-                state.EngineOff, state.GearDown);
+                state.EngineOff, state.GearDown,
+                (float)state.Angular.X, (float)state.Angular.Y, (float)state.Angular.Z);
             combatView?.Draw(game, visualPosition, now, this, localFire, visualQuality);
             deathParticles?.Draw(this, FlightCamera, Time.unscaledDeltaTime);
             if (worldEffectsCurrent)
             {
                 utilityView?.Draw(game.UtilityObjects, this, utilityEndpoints, shipFxFrameSeconds, SourceEffectsLowQuality);
-                bool menuOverlay = GetComponent<NativeApp>()?.IsOverlayOpen == true;
+                bool menuOverlay = damageShakeHost != null && damageShakeHost.IsOverlayOpen;
                 foreach (var entry in game.Ships)
                 {
                     var info = entry.Value;

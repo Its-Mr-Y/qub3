@@ -585,6 +585,12 @@ namespace Qub3.Native
         public JObject PilotProgression { get; private set; }
         public JObject GearState { get; private set; }
         public JObject HealingState { get; private set; }
+        public JObject BioState { get; private set; }
+        public string BioNotice { get; private set; }
+        public double BioNoticeUntil { get; private set; }
+        public double LastSkimmedAt { get; private set; }
+        public string LastSkimmedText { get; private set; }
+        public double BioStateReceivedAt { get; private set; }
         public string GearNotice { get; private set; }
         public double GearNoticeUntil { get; private set; }
         public readonly List<LootToast> RecentLootToasts = new List<LootToast>();
@@ -694,7 +700,10 @@ namespace Qub3.Native
             ("mdrv4", "Mag Driver Mk IV"), ("mdrv5", "Mag Driver Mk V"),
             ("rig1", "Fishing Rig Mk I"), ("rig2", "Fishing Rig Mk II"),
             ("rig3", "Fishing Rig Mk III"), ("rig4", "Fishing Rig Mk IV"),
-            ("rig5", "Fishing Rig Mk V"), ("lattice", "Qubite lattice"),
+            ("rig5", "Fishing Rig Mk V"),
+            ("scoop1", "Fuel Scoop Mk I"), ("scoop2", "Fuel Scoop Mk II"),
+            ("scoop3", "Fuel Scoop Mk III"), ("scoop4", "Fuel Scoop Mk IV"),
+            ("scoop5", "Fuel Scoop Mk V"), ("lattice", "Qubite lattice"),
             ("prismBait", "Prism lure"), ("softBait", "Soft-grip bait"),
             ("peachBait", "Peachskip lure"), ("flashBait", "Flash bait"),
             ("pearlCase3", "Haven Pearl"),
@@ -846,7 +855,7 @@ namespace Qub3.Native
         long worldEpoch;
         double hackRequestedAt = double.NegativeInfinity;
         static bool IsFreeFlightSector(string sector) =>
-            sector == "hub" || sector == "quarry" || sector == "haven" || sector == "abyss" || sector == "drift" || sector == "foundry" || sector == "reach" || sector == "rim" || sector == "crucible" || sector == "strike";
+            sector == "hub" || sector == "quarry" || sector == "haven" || sector == "abyss" || sector == "drift" || sector == "foundry" || sector == "reach" || sector == "rim" || sector == "crucible" || sector == "strike" || sector == "gravlab";
         public int MatchMid => matchMid;
         public long WorldEpoch => worldEpoch;
         // _client.js G.ghIds: ids the server revealed as Mirage decoys ('dc') in this world, any mode.
@@ -1382,7 +1391,7 @@ namespace Qub3.Native
                         || p["minor"]?.Type != JTokenType.Integer
                         || (int)p["major"] != 1
                         || (int)p["minor"] < 0
-                        || (int)p["minor"] > 12
+                        || (int)p["minor"] > 13
                         || (int)p["minor"] > Session.RequestedMinor
                     )
                     {
@@ -1540,6 +1549,13 @@ namespace Qub3.Native
                             Guild.ApplySnapshot(m);
                     }
                     break;
+                case "guildChat":
+                    if (Welcomed && Session.Connected && Generation == Session.Generation)
+                    {
+                        var liveMsg = m["msg"] as JObject ?? m["message"] as JObject;
+                        if (liveMsg != null) Guild.ApplyChatMessage(liveMsg);
+                    }
+                    break;
                 case "quests":
                     if (Welcomed && Session.Connected && Generation == Session.Generation)
                         Quests = NativeQuestState.FromJObject(m);
@@ -1612,6 +1628,31 @@ namespace Qub3.Native
                         else if (m["equipped"] is JObject || m["inventory"] is JArray)
                             GearState = (JObject)m.DeepClone();
                         AcceptGearNotice(m, now);
+                    }
+                    break;
+                case "bio_state":
+                    if (Welcomed && Session.Connected && Generation == Session.Generation)
+                    {
+                        BioState = (JObject)m.DeepClone();
+                        BioStateReceivedAt = now;
+                        string bNote = (string)m["note"];
+                        if (!string.IsNullOrEmpty(bNote))
+                        {
+                            BioNotice = bNote;
+                            BioNoticeUntil = now + 4.5;
+                            GearNotice = bNote;
+                            GearNoticeUntil = now + 4.5;
+                        }
+                        if (m["skimmed"] is JObject skm)
+                        {
+                            LastSkimmedAt = now;
+                            string sName = (string)skm["scoopName"];
+                            string sRar = (string)skm["scoopRarity"];
+                            string tag = !string.IsNullOrEmpty(sName)
+                                ? " [" + sName + (!string.IsNullOrEmpty(sRar) && !string.Equals(sRar, "common", StringComparison.OrdinalIgnoreCase) ? " · " + sRar.ToUpperInvariant() : "") + "]"
+                                : "";
+                            LastSkimmedText = "+" + ((int?)skm["qty"] ?? 1) + " " + ((string)skm["gasName"] ?? "Nebula Gas") + tag;
+                        }
                     }
                     break;
                 case "healing":
@@ -1702,7 +1743,7 @@ namespace Qub3.Native
                         && m["tutorial"]?.Type == JTokenType.Boolean && (bool)m["tutorial"]
                         && m["practice"]?.Type == JTokenType.Boolean && (bool)m["practice"]
                         && m["sector"] == null) && !(SectorTravelSupported
-                        && (mode == "quarry" || mode == "haven" || mode == "abyss" || mode == "drift" || mode == "foundry" || mode == "reach" || mode == "rim" || mode == "crucible" || mode == "strike"))
+                        && (mode == "quarry" || mode == "haven" || mode == "abyss" || mode == "drift" || mode == "foundry" || mode == "reach" || mode == "rim" || mode == "crucible" || mode == "strike" || mode == "gravlab"))
                         && !(CompetitiveSupported && CompetitiveMatchState.Arena(mode)))
                     {
                         ResetConnection(Generation);
@@ -2156,7 +2197,7 @@ namespace Qub3.Native
                                         : Sector == "haven" ? "Solara Belt"
                                 : Sector == "abyss" ? "Velvet Abyss" : Sector == "drift" ? "The Drift"
                                         : Sector == "foundry" ? "The Foundry" : Sector == "reach" ? "Shattered Reach"
-                                        : Sector == "rim" ? "Black Rim"
+                                        : Sector == "gravlab" ? "Gravity Test Range" : Sector == "rim" ? "Black Rim"
                                         : Sector == "crucible" ? "The Crucible"
                                         : Sector == "strike" ? "Strike Arena" : null, now);
                             }
@@ -2955,6 +2996,52 @@ namespace Qub3.Native
             return true;
         }
 
+        public void SendBio(string action, JObject extra = null)
+        {
+            if (!Welcomed || Fatal || !Session.Connected || Generation != Session.Generation
+                || string.IsNullOrWhiteSpace(action))
+                return;
+            var wire = extra != null ? (JObject)extra.DeepClone() : new JObject();
+            wire["t"] = "bio";
+            wire["action"] = action.Trim();
+            Session.Send(wire);
+        }
+
+        public void UseTacticalConsumable(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return;
+            SendBio("useConsumable", new JObject { ["itemId"] = itemId });
+        }
+
+        public bool IsInsideGasCloud(out string gasName)
+        {
+            gasName = null;
+            if (!Playing || !LocalAlive || World == null || !World.Ready || Sector == "hub"
+                || CompetitiveMatchState.Arena(Sector) || Sector == "tut")
+                return false;
+            var clouds = World.Clouds;
+            if (clouds == null || clouds.Count == 0) return false;
+            var pos = Predictor.State.Position;
+            foreach (var tok in clouds)
+            {
+                if (!(tok is JObject c) || !(c["p"] is JArray p) || p.Count != 3) continue;
+                double r = (double?)c["r"] ?? 0;
+                if (r <= 0) continue;
+                double dx = pos.X - (double)p[0], dy = pos.Y - (double)p[1], dz = pos.Z - (double)p[2];
+                if (dx * dx + dy * dy + dz * dz <= r * r)
+                {
+                    gasName = Sector == "abyss" ? "Velvet Mist"
+                        : Sector == "drift" ? "Amber Plasma"
+                        : Sector == "foundry" ? "Solar Gas"
+                        : Sector == "reach" ? "Aether Fume"
+                        : (Sector == "rim" || Sector == "crucible") ? "Void Condensate"
+                        : "Ion Vapor";
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public void SendHealing(string op, JObject extra = null)
         {
             if (!Welcomed || Fatal || !Session.Connected || Generation != Session.Generation
@@ -3405,6 +3492,62 @@ namespace Qub3.Native
         }
 
         public bool FishingInputAllowed => FishingScopeCurrent() && FishingRigFitted;
+
+        public string FittedFuelScoopId
+        {
+            get
+            {
+                var tool = fitted.Get("tool");
+                if (fitted.HasAcceptedProfile && tool != null
+                    && Qub3.Native.Proposed.MiningAdapter.SourceMiningCatalog.IsFuelScoop(tool.Id))
+                    return tool.Id;
+                return null;
+            }
+        }
+
+        public bool FuelScoopFitted => FittedFuelScoopId != null;
+
+        public int FittedFuelScoopTier
+        {
+            get
+            {
+                string id = FittedFuelScoopId;
+                if (string.IsNullOrEmpty(id)) return 0;
+                if (id == "scoop5") return 5;
+                if (id == "scoop4") return 4;
+                if (id == "scoop3") return 3;
+                if (id == "scoop2") return 2;
+                return 1;
+            }
+        }
+
+        public string FittedFuelScoopRarity
+        {
+            get
+            {
+                string id = FittedFuelScoopId;
+                if (string.IsNullOrEmpty(id)) return null;
+                string bioRar = (string)BioState?["scoop"]?["rarity"];
+                if (!string.IsNullOrEmpty(bioRar)) return bioRar;
+                string profRar = (string)Station?.Profile?["toolRarities"]?[id];
+                return !string.IsNullOrEmpty(profRar) ? profRar : "common";
+            }
+        }
+
+        public double FuelScoopIntervalSec
+        {
+            get
+            {
+                int? bioCd = (int?)BioState?["scoop"]?["cdMs"];
+                if (bioCd.HasValue && bioCd.Value >= 380)
+                    return (bioCd.Value + 20) / 1000.0;
+                int t = FittedFuelScoopTier;
+                double baseMs = t == 5 ? 560 : t == 4 ? 680 : t == 3 ? 800 : t == 2 ? 920 : 1050;
+                string r = (FittedFuelScoopRarity ?? "common").ToLowerInvariant();
+                double cdMult = r == "unique" ? 0.75 : (r == "legendary" || r == "ascended") ? 0.78 : r == "exotic" ? 0.85 : r == "rare" ? 0.91 : r == "uncommon" ? 0.96 : 1.0;
+                return Math.Max(0.40, (baseMs * cdMult + 20.0) / 1000.0);
+            }
+        }
 
         // fishx/tag/keep/mark remain requests to Node with current MID/SP, never local rewards.
         public bool FishingRequest(string type, int? tag = null)

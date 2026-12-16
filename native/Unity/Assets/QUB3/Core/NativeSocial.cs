@@ -209,7 +209,7 @@ namespace Qub3.Native
             switch (operation)
             {
                 case "chat":
-                    if (!playing || ChatDisabled || (sector != "hub" && sector != "quarry" && sector != "haven" && sector != "abyss"
+                    if (!playing || ChatDisabled || (sector != "hub" && sector != "gravlab" && sector != "quarry" && sector != "haven" && sector != "abyss"
                         && sector != "drift" && sector != "foundry" && sector != "reach" && sector != "rim")
                         || string.IsNullOrWhiteSpace(text)) return false;
                     wire = new JObject { ["t"] = "chat", ["msg"] = text.Trim().Substring(0, Math.Min(140, text.Trim().Length)) };

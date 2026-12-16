@@ -13,11 +13,14 @@ namespace Qub3.UnityClient
             SignIn,
             Signup,
             Recovery,
+            Discord,
             Password,
             Naming,
         }
 
         public Form Current;
+        public bool DiscordAvailable;
+        public string DiscordCode = "", DiscordHandle = "", DiscordAction = "login";
         public string User = "",
             Password = "",
             PilotName = "",
@@ -56,6 +59,7 @@ namespace Qub3.UnityClient
             Password = "";
             Invite = "";
             OldPassword = "";
+            DiscordCode = "";
         }
 
         public void ArmRestore() => restoreArmed = true;
@@ -66,6 +70,7 @@ namespace Qub3.UnityClient
             Message = "";
             Field = "";
             Current = next;
+            if (next == Form.Discord) { restoreArmed = false; Pending = PendingAction.None; DiscordAction = "login"; }
         }
 
         // The host calls this only for an explicit, accepted auth refusal, never a timeout,
@@ -266,6 +271,8 @@ namespace Qub3.UnityClient
                     Switch(Form.SignIn);
                 if (Tab("Create account", Current == Form.Signup))
                     Switch(Form.Signup);
+                if (DiscordAvailable && Tab("Discord", Current == Form.Discord))
+                    Switch(Form.Discord);
                 if (Tab("Help", Current == Form.Recovery))
                     Switch(Form.Recovery);
                 GUILayout.EndHorizontal();
@@ -286,7 +293,45 @@ namespace Qub3.UnityClient
                 DrawMessage();
                 return;
             }
-            if (Current == Form.Password)
+            if (Current == Form.Discord)
+            {
+                GUILayout.Space(6);
+                GUILayout.BeginHorizontal();
+                if (Tab("Sign in", DiscordAction == "login") && DiscordAction != "login")
+                { ClearSecrets(); Message = ""; DiscordAction = "login"; }
+                if (Tab("Link account", DiscordAction == "link") && DiscordAction != "link")
+                { ClearSecrets(); Message = ""; DiscordAction = "link"; }
+                if (Tab("Unlink", DiscordAction == "unlink") && DiscordAction != "unlink")
+                { ClearSecrets(); Message = ""; DiscordAction = "unlink"; }
+                GUILayout.EndHorizontal();
+                if (DiscordAction != "unlink")
+                {
+                    GUILayout.Label("Use /login in the QUB3 Discord. Paste only your own private code within 3 minutes.", activeHintStyle);
+#if UNITY_5_3_OR_NEWER
+                    if (GUILayout.Button("OPEN QUB3 DISCORD", activeSecondaryButtonStyle))
+                        Application.OpenURL("https://discord.gg/4vnbqaAFzq");
+#endif
+                    GUILayout.Label("Single-use code", activeLabelStyle);
+                    SetControlName("discordCode");
+                    DiscordCode = PasswordField(DiscordCode, '*', activeFieldStyle);
+                    if (DiscordAction == "login")
+                        GUILayout.Label("First time? Choose Link account above.", activeHintStyle);
+                    else
+                    {
+                        GUILayout.Label("Your Discord username", activeLabelStyle);
+                        DiscordHandle = GUILayout.TextField(DiscordHandle, activeFieldStyle);
+                    }
+                }
+                else GUILayout.Label("Disconnect Discord and end other QUB3 sessions. You can still play with your password.", activeHintStyle);
+                if (DiscordAction != "login")
+                {
+                    GUILayout.Label("QUB3 username", activeLabelStyle);
+                    User = GUILayout.TextField(User, activeFieldStyle);
+                    GUILayout.Label("QUB3 password", activeLabelStyle);
+                    Password = PasswordField(Password, '*', activeFieldStyle);
+                }
+            }
+            else if (Current == Form.Password)
             {
                 enterSubmit = SubmitKey("accountOldPassword") || SubmitKey("accountNewPassword");
                 GUILayout.Label("Current password", activeLabelStyle);
@@ -352,6 +397,8 @@ namespace Qub3.UnityClient
             DrawMessage();
             GUILayout.Space(6);
             string submitCaption = busy ? "PLEASE WAIT…"
+                : Current == Form.Discord ? (DiscordAction == "link" ? "LINK ACCOUNT & SIGN IN"
+                    : DiscordAction == "unlink" ? "UNLINK & SIGN IN" : "SIGN IN WITH DISCORD")
                 : Current == Form.Signup ? "CREATE ACCOUNT"
                 : Current == Form.Password ? "CHANGE PASSWORD"
                 : Current == Form.Naming ? "CHOOSE PILOT NAME"

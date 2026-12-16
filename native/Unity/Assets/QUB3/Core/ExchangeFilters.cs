@@ -7,7 +7,7 @@ namespace Qub3.Native
     // Browser _market.js: category filter list, shared.js marketCategory(), and the post-order cost/tax preview.
     public static class ExchangeFilters
     {
-        public static readonly string[] Categories = { "", "Materials", "Equipment", "Fishing", "Cosmetics", "Salvage" };
+        public static readonly string[] Categories = { "", "Materials", "Equipment", "Bio & Cooking", "Fishing", "Cosmetics", "Salvage" };
         public static string CategoryLabel(string c) => string.IsNullOrEmpty(c) ? "All categories" : c;
 
         static bool Has(JToken obj, string k) => obj is JObject o && o[k] != null;
@@ -16,6 +16,12 @@ namespace Qub3.Native
         {
             if (Has(catalog?["FINISHES"], item) || Has(catalog?["PAINT_CASES"], item)
                 || item == "hunterGlow" || item == "mineralPigment" || item == "pearlPigment") return "Cosmetics";
+            if (!string.IsNullOrEmpty(item) && (item == "bio_compost"
+                || item.StartsWith("seed_", StringComparison.Ordinal)
+                || item.StartsWith("crop_", StringComparison.Ordinal)
+                || item.StartsWith("gas_", StringComparison.Ordinal)
+                || item.StartsWith("food_", StringComparison.Ordinal)
+                || item.StartsWith("cons_", StringComparison.Ordinal))) return "Bio & Cooking";
             if (Has(catalog?["BAITS"], item) || Has(catalog?["FISH"], item)) return "Fishing";
             if (catalog?["CRAFT"]?[item]?["slot"] != null) return "Equipment";
             return item == "wreckLead" ? "Salvage" : "Materials";

@@ -113,7 +113,7 @@ const SECTORS = Object.freeze({
     threat: 'low',
     color: '#ff66d9',
     tags: Object.freeze(['fishing', 'sanctuary', 'nebula', 'frontier']),
-    resources: Object.freeze(['lumen', 'cloud_koi', 'velvet_manta', 'synth_leviathan']),
+    resources: Object.freeze(['lumen', 'aetherium', 'gas_velvet', 'drift_eel', 'drift_manta', 'drift_whale']),
     fishingRarityBonus: 1.75,
     gates: Object.freeze(['haven', 'drift']),
   }),

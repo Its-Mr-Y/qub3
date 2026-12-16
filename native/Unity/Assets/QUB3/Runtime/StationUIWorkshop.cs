@@ -130,7 +130,15 @@ namespace Qub3.UnityClient
 
         void CraftPane(WorkshopRecipePlanner plan)
         {
-            Intro("Craft your loadout", "From your vault to your next flight. Craft an item, then equip it here.");
+            Intro("Craft your loadout", "From your vault to your next flight. Crafted gear rolls Common → Legendary rarity.");
+            int engLv = Mathf.Clamp(plan.EngineeringLevel, 1, 60);
+            float t = (engLv - 1) / 59f;
+            int rarePct = Mathf.RoundToInt(15f + (26f - 15f) * t);
+            int exoticPct = Mathf.RoundToInt(8f + (24f - 8f) * t);
+            int legPct = Mathf.RoundToInt(3f + (18f - 3f) * t);
+            Text("Engineering Lv " + engLv + " Craft Rarity Odds:  "
+                + "Rare " + rarePct + "%  ·  Exotic " + exoticPct + "%  ·  Legendary " + legPct + "%  (Higher Engineering increases rarity chance)", small);
+            Gap(8);
             bool wide = contentWidth >= 860;
             RowStart();
             foreach (string category in WorkshopRecipePlanner.Categories)
@@ -206,6 +214,12 @@ namespace Qub3.UnityClient
                 Texture2D art = StationArtTexture(recipe.Family, recipe.Id);
                 if (art != null)
                     DrawStationArt(headRect, art);
+                else
+                {
+                    float ico = 84f;
+                    NativeItemIcons.Draw(new Rect(headRect.x + (headRect.width - ico) * 0.5f,
+                        headRect.y + (headRect.height - ico) * 0.44f, ico, ico), recipe.Id, null, recipe.Family);
+                }
                 float contentX = headRect.x + cardHead.padding.left;
                 float contentW = Mathf.Max(0f, headRect.width - cardHead.padding.horizontal);
                 GUI.Label(new Rect(contentX, headRect.y + cardHead.padding.top, Mathf.Min(statusSize.x, contentW), statusSize.y),
@@ -274,6 +288,13 @@ namespace Qub3.UnityClient
             RowStart();
             Text("Engineering " + recipe.Engineering, small);
             GUILayout.FlexibleSpace();
+            string rolledRar = recipe.Category == "tools" ? (string)profile?["toolRarities"]?[recipe.Id] : null;
+            if (!string.IsNullOrEmpty(rolledRar))
+            {
+                Color rc = NativeItemIcons.RarityColor(rolledRar);
+                Text("<color=" + H(rc) + ">Best Roll: " + rolledRar.ToUpperInvariant() + "</color>", MaterialStyle, GUILayout.ExpandWidth(false));
+                Gap(8);
+            }
             if (recipe.Owned > 0)
                 Text(recipe.Owned + " in vault", right);
             RowEnd();
@@ -310,6 +331,14 @@ namespace Qub3.UnityClient
                 Func<int, string> label = n => n == row.Maximum && n > 1
                     ? (row.AllIsCapped ? "Up to " : "All · ") + n : n.ToString();
                 GUILayout.BeginHorizontal(rrow);
+                Rect refIconRect = GUILayoutUtility.GetRect(38, 38, GUILayout.Width(38), GUILayout.Height(38));
+                if (Event.current.type == EventType.Repaint)
+                {
+                    Fill(refIconRect, NativeUiTheme.InputBg);
+                    Outline(refIconRect, NativeUiTheme.Border);
+                    NativeItemIcons.Draw(new Rect(refIconRect.x + 5, refIconRect.y + 5, 28, 28), row.Id);
+                }
+                Gap(10);
                 GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
                 Text(row.Name, bold);
                 Text(row.OrePerUnit + " " + row.OreName + " → 1 · " + row.OreOwned + " ore in vault · +"
@@ -387,7 +416,11 @@ namespace Qub3.UnityClient
             {
                 if (art != null)
                     DrawStationArt(new Rect(headRect.xMax - 110f, headRect.y, 110f, 80f), art, 0.85f);
-                float drawWidth = art != null ? Mathf.Max(0f, headRect.width - 90f) : headRect.width;
+                else if (!string.IsNullOrEmpty(current))
+                    NativeItemIcons.Draw(new Rect(headRect.xMax - 64f, headRect.y + 10f, 52f, 52f),
+                        current, null, (string)Catalog["CRAFT"]?[current]?["fam"]);
+                float drawWidth = (art != null || !string.IsNullOrEmpty(current))
+                    ? Mathf.Max(0f, headRect.width - 90f) : headRect.width;
                 GUI.Label(new Rect(headRect.x, headRect.y, drawWidth, eyebrowHeight), eyebrowText, eyebrowStyle);
                 GUI.Label(new Rect(headRect.x, headRect.y + eyebrowHeight + 6f, drawWidth, titleHeight), titleText, titleStyle);
             }
@@ -432,7 +465,7 @@ namespace Qub3.UnityClient
                     Text(blurb, small);
             }
             Text(current != null ? "Changing equipment returns the old item to your Vault."
-                : slot == "tool" ? "Mine with the standard laser, or fit a fishing rig."
+                : slot == "tool" ? "Mine with the standard laser, or fit a Fishing Rig or Fuel Scoop."
                 : isGunSlot ? "Switch between all 9 base weapons above, or craft upgraded tiers in Workshop."
                 : "Craft an upgrade to fit this slot.", small);
             string category = slot == "tool" ? "tools" : slot.StartsWith("gun", StringComparison.Ordinal) ? "weapons" : "modules";

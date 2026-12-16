@@ -336,6 +336,7 @@ namespace Qub3.UnityClient
             for (int i = 0; i < Math.Floor(cuts.Count * .1 * stage); i++)
                 cut.Add((string)cuts[i]);
             var cells = new List<Cell>();
+            var canopyCells = new List<Cell>();
             int paint = (int?)loadout["paint"] ?? 0,
                 trim = (int?)loadout["trim"] ?? 6,
                 engine = (int?)loadout["eng"] ?? 0;
@@ -403,19 +404,39 @@ namespace Qub3.UnityClient
                 }
                 color *= 1 + ((int)(Hash(x, y, z) % 7) - 3) * .015f;
                 color.a = 1;
-                cells.Add(
-                    new Cell
-                    {
-                        X = x,
-                        Y = y,
-                        Z = z,
-                        Color = color,
-                        Glow = "ges".Contains(shade),
-                    }
-                );
+                if (shade == "g")
+                {
+                    canopyCells.Add(
+                        new Cell
+                        {
+                            X = x,
+                            Y = y,
+                            Z = z,
+                            Color = new Color(color.r, color.g, color.b, 0.34f),
+                            Glow = false,
+                        }
+                    );
+                }
+                else
+                {
+                    cells.Add(
+                        new Cell
+                        {
+                            X = x,
+                            Y = y,
+                            Z = z,
+                            Color = color,
+                            Glow = "es".Contains(shade),
+                        }
+                    );
+                }
             }
             float voxel = (float)Catalog["voxelSize"];
             var model = Voxels(hull, cells, voxel, Vector3.one * (-voxel / 2), null);
+            if (canopyCells.Count > 0)
+            {
+                BuildTranslucentCanopyAndPilot(model.transform, hull, canopyCells, voxel, pc, dc, team);
+            }
             model.transform.localScale = Vector3.one * (float)Catalog["hulls"][hull]["size"];
             model.SetActive(false);
             if (Application.isPlaying)
@@ -424,6 +445,105 @@ namespace Qub3.UnityClient
             var result = UnityEngine.Object.Instantiate(model, parent, false);
             result.SetActive(true);
             return result;
+        }
+
+        static Material canopyGlassMaterial;
+
+        static Material CanopyGlassMaterial()
+        {
+            if (canopyGlassMaterial) return canopyGlassMaterial;
+            Shader sh = Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Transparent") ?? Shader.Find("Standard");
+            canopyGlassMaterial = new Material(sh) { name = "QUB3 Translucent Canopy Glass", renderQueue = 3050 };
+            if (canopyGlassMaterial.HasProperty("_Color"))
+                canopyGlassMaterial.SetColor("_Color", new Color(1f, 1f, 1f, 1f));
+            return canopyGlassMaterial;
+        }
+
+        // Builds a tinted translucent cockpit glass shell + a stylized voxel pilot seated inside
+        // every ship hull (visible in 3rd-person, Hangar previews, and other players' ships).
+        static void BuildTranslucentCanopyAndPilot(
+            Transform hullRoot,
+            string hull,
+            List<Cell> canopyCells,
+            float voxel,
+            Color hullPrimary,
+            Color hullTrim,
+            Color teamColor)
+        {
+            // 1. Build translucent canopy voxel mesh
+            var canopyObj = Voxels(hull + " canopy", canopyCells, voxel, Vector3.one * (-voxel / 2), hullRoot);
+            foreach (var r in canopyObj.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                r.sharedMaterial = CanopyGlassMaterial();
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            // 2. Compute exact local canopy bounds (matching Voxels' (x-0.5)*v, (y-0.5)*v, -(z-0.5)*v transform)
+            float minX = float.MaxValue, maxX = float.MinValue;
+            float minY = float.MaxValue, maxY = float.MinValue;
+            float minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (var c in canopyCells)
+            {
+                float ux = (c.X - 0.5f) * voxel;
+                float uy = (c.Y - 0.5f) * voxel;
+                float uz = -(c.Z - 0.5f) * voxel;
+                if (ux < minX) minX = ux; if (ux > maxX) maxX = ux;
+                if (uy < minY) minY = uy; if (uy > maxY) maxY = uy;
+                if (uz < minZ) minZ = uz; if (uz > maxZ) maxZ = uz;
+            }
+            float cx = (minX + maxX) * 0.5f;
+            float cy = (minY + maxY) * 0.5f;
+            float cz = (minZ + maxZ) * 0.5f;
+            float spanX = Mathf.Max(voxel, maxX - minX + voxel);
+            float spanY = Mathf.Max(voxel, maxY - minY + voxel);
+            float spanZ = Mathf.Max(voxel, maxZ - minZ + voxel);
+            float pilotScale = Mathf.Clamp(Mathf.Min(spanX * 0.65f, Mathf.Min(spanY * 0.95f, spanZ * 0.55f)) / 0.36f, 0.55f, 1.35f);
+
+            // 3. Build stylized seated voxel pilot inside the canopy
+            var pilotCells = new List<Cell>();
+            Color suitDark = Color.Lerp(new Color(0.11f, 0.14f, 0.19f, 1f), hullPrimary, 0.18f);
+            Color suitTrim = Color.Lerp(hullTrim, new Color(0.75f, 0.84f, 0.92f, 1f), 0.35f);
+            Color helmetCol = Color.Lerp(new Color(0.86f, 0.90f, 0.95f, 1f), hullPrimary, 0.22f);
+            Color visorCol = Color.Lerp(teamColor, new Color(0.24f, 0.94f, 1f, 1f), 0.45f);
+            Color seatCol = new Color(0.08f, 0.10f, 0.14f, 1f);
+
+            void Put(int px, int py, int pz, Color col, bool glow = false)
+            {
+                pilotCells.Add(new Cell { X = px, Y = py, Z = pz, Color = col, Glow = glow });
+            }
+
+            // Pilot seat backrest (aft = +z in Three.js voxel coords -> -Z in Unity)
+            for (int sy = -2; sy <= 2; sy++)
+            {
+                Put(-1, sy, 2, seatCol);
+                Put(0, sy, 2, seatCol);
+                Put(1, sy, 2, seatCol);
+            }
+            // Flight-suit torso + shoulder pauldrons
+            for (int ty = -2; ty <= 0; ty++)
+            {
+                Put(-1, ty, 0, ty == 0 ? suitTrim : suitDark);
+                Put(0, ty, 0, suitDark);
+                Put(1, ty, 0, ty == 0 ? suitTrim : suitDark);
+                Put(0, ty, 1, suitDark);
+            }
+            // Arms reaching forward to flight stick (-z in Three.js = +Z forward in Unity)
+            Put(-1, -1, -1, suitDark);
+            Put(1, -1, -1, suitDark);
+            Put(0, -1, -2, suitTrim); // control yoke/stick center
+            // Helmet (2x2x2 sculpted block) + glowing forward visor
+            for (int hx = -1; hx <= 1; hx++)
+            for (int hy = 1; hy <= 2; hy++)
+            for (int hz = -1; hz <= 1; hz++)
+            {
+                if (Mathf.Abs(hx) == 1 && hz == 1 && hy == 2) continue; // chamfered back crown
+                bool isVisor = (hz == -1 && hy == 1);
+                Put(hx, hy, hz, isVisor ? visorCol : helmetCol, isVisor);
+            }
+
+            float pv = 0.072f * pilotScale;
+            var pilotObj = Voxels(hull + " pilot", pilotCells, pv, Vector3.zero, hullRoot);
+            pilotObj.transform.localPosition = new Vector3(cx, cy - spanY * 0.10f, cz - spanZ * 0.05f);
         }
     }
 }

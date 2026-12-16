@@ -36,6 +36,7 @@ namespace Qub3.Native
                     return false;
                 string shade=(string)row[3];
                 if (shade.Length!=1 || OriginalFinishSurfacePolicy.Group(shade[0],false,false)<0)return false;
+                if (shade=="g")continue; // v32.0: translucent glass is split into "<hull> canopy", not opaque body
                 if (skipped.Contains(x+","+y+","+z))continue;
                 if (!found.TryAdd((x,y,z),new Cell(x,y,z,shade[0])))return false;
             }

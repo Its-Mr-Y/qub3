@@ -10,6 +10,7 @@ namespace Qub3.Native
         {
             switch (mode)
             {
+                case "gravlab": return "Testing voxel gravity";
                 case "hub": return "Hanging out at the Hub";
                 case "quarry": return "Mining in Haven";
                 case "haven": return "Patrolling Solara Belt";
@@ -17,7 +18,7 @@ namespace Qub3.Native
                 case "drift": return "Hunting pirates in the Drift";
                 case "foundry": return "Smelting ore in The Foundry";
                 case "reach": return "Salvaging in Shattered Reach";
-                case "rim": return "Risking it all in Black Rim";
+                case "rim": return "Exploring Black Rim";
                 default: return null;
             }
         }
@@ -27,7 +28,8 @@ namespace Qub3.Native
         {
             switch (sector)
             {
-                case "rim": return "Log off in Black Rim (your ship stays in space for 60 s)";
+                case "gravlab": return "Leave Gravity Test Range (your cargo is kept)";
+                case "rim": return "Leave Black Rim (your cargo is kept)";
                 case "abyss": return "Leave Velvet Abyss";
                 case "drift": return "Leave the Drift";
                 case "foundry": return "Leave The Foundry";
@@ -39,14 +41,15 @@ namespace Qub3.Native
             }
         }
 
-        // Source #hud.safe / #hud.pvp classes: pve=false sectors are safe, rim is open PvP.
-        public static bool IsSafe(string sector) => sector == "hub" || sector == "quarry";
+        // The PvE frontier has hostiles. Only the Crucible pits pilots against one another.
+        public static bool IsSafe(string sector) => sector == "hub" || sector == "quarry" || sector == "gravlab";
         public static bool IsPvp(string sector) => sector == "crucible";
 
         public static string HudTag(string sector)
         {
             switch (sector)
             {
+                case "gravlab": return "GRAVITY TEST · NO HOSTILES";
                 case "hub": return "SAFE STATION";
                 case "quarry": return "PEACEFUL MINING · T1–T3 ORES · NO ENEMIES";
                 case "haven": return "LV 1–10 · ITEMS KEPT ON DEATH";
@@ -54,7 +57,7 @@ namespace Qub3.Native
                 case "drift": return "LV 20–30 · ITEMS KEPT ON DEATH";
                 case "foundry": return "LV 30–40 · ITEMS KEPT ON DEATH";
                 case "reach": return "LV 40–50 · ITEMS KEPT ON DEATH";
-                case "rim": return "LV 50–60 · ENDGAME · ITEMS KEPT";
+                case "rim": return "LV 50–60 · PVE · CARGO KEPT";
                 case "crucible": return "WARFRONT PVP · 2-TEAM AUTO-BALANCED";
                 default: return null;
             }

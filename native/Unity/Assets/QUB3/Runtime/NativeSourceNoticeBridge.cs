@@ -188,13 +188,14 @@ namespace Qub3.UnityClient
             switch (sector)
             {
                 case "hub": return "The Hub. Unload, refit, pick a gate.";
+                case "gravlab": return "Gravity Test Range. Cut engines to coast. Practice mining and salvage grant no loot or XP.";
                 case "quarry": return "Haven. Rich T1–T3 veins, zero hostiles.";
                 case "haven": return "Solara Belt. Easy patrols, warm light.";
                 case "abyss": return "Velvet Abyss. Lush clouds, soft signals.";
                 case "drift": return "The Drift. Keep a little room to turn.";
                 case "foundry": return "The Foundry. Dense ore, hotter guns.";
                 case "reach": return "Shattered Reach. Mind the hulks.";
-                case "rim": return "Black Rim. Check what you brought.";
+                case "rim": return "Black Rim. PvE · Watch for Hunters. You keep your cargo on death.";
                 default: return null;
             }
         }

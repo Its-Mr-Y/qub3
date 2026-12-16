@@ -46,7 +46,7 @@ namespace Qub3.UnityClient
                         || focusedControl.StartsWith("accountTab", StringComparison.Ordinal);
                     if (serverChosen && !nonFieldFocus)
                     {
-                        if (accounts.Current == NativeAccountUI.Form.SignIn) SignIn();
+                        if (accounts.Current == NativeAccountUI.Form.SignIn || (accounts.Current == NativeAccountUI.Form.Discord && accounts.DiscordAction == "login")) SignIn();
                         else if (accounts.Current == NativeAccountUI.Form.Signup) SignUp();
                     }
                 }
@@ -471,7 +471,7 @@ namespace Qub3.UnityClient
                 GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), accountBackdrop, ScaleMode.StretchToFill);
                 var bounds = NativePanelLayout.Account(Screen.width, Screen.height);
                 float panelWidth = Mathf.Min(400f, bounds.Width);
-                bool expandSignup = serverChosen && accounts.Current == NativeAccountUI.Form.Signup;
+                bool expandSignup = serverChosen && (accounts.Current == NativeAccountUI.Form.Signup || accounts.Current == NativeAccountUI.Form.Discord);
                 float panelHeight = expandSignup
                     ? Mathf.Min(700f, Mathf.Max(bounds.Height, Screen.height - 24f))
                     : bounds.Height;
@@ -541,13 +541,24 @@ namespace Qub3.UnityClient
                         try
                         {
                             accountScroll = GUILayout.BeginScrollView(accountScroll, false, false, GUIStyle.none, accountScrollBarStyle);
+                            accounts.DiscordAvailable = endpoint == ServerEndpoint.OfficialServer;
                             accounts.Draw(busy, form =>
                             {
                                 if (form == NativeAccountUI.Form.Signup) SignUp();
-                                else if (form == NativeAccountUI.Form.SignIn) SignIn();
+                                else if (form == NativeAccountUI.Form.SignIn || form == NativeAccountUI.Form.Discord) SignIn();
                             });
                             if (accounts.Current == NativeAccountUI.Form.SignIn)
                                 GUILayout.Label("Forgot your password? Ask Yanni for a temporary one.", accountHintStyle);
+                            if (accounts.DiscordAvailable && (accounts.Current == NativeAccountUI.Form.SignIn || accounts.Current == NativeAccountUI.Form.Discord))
+                            {
+                                bool sharing = PlayerPrefs.GetInt("QUB3.DiscordActivity", 0) != 0;
+                                bool requested = GUILayout.Toggle(sharing, " Show my sector on Discord");
+                                if (requested != sharing)
+                                {
+                                    PlayerPrefs.SetInt("QUB3.DiscordActivity", requested ? 1 : 0);
+                                    PlayerPrefs.Save();
+                                }
+                            }
                             GUILayout.EndScrollView();
                         }
                         finally

@@ -114,7 +114,7 @@ function commandId(value) {
 function allows(protocol, operation) {
   if (!protocol || !Array.isArray(protocol.features)) return ['ping', 'sector', 'in', 'leave'].includes(operation);
   return (
-    ['ping', 'sector', 'in', 'leave'].includes(operation) ||
+    ['ping', 'sector', 'in', 'leave', 'bio'].includes(operation) ||
     (operation === 'pname' &&
       protocol.minor >= 2 &&
       protocol.features.includes('account-cookie') &&
@@ -188,6 +188,7 @@ function racePublication(protocol, match, ship, frame) {
 function flight(S, s, protocol) {
   const handling = s.mount ? S.mountHandling(s.lo.hull, s.mount, s.cargoUnits) : { brake: 1, turn: 1 };
   return {
+    gravity: s.gravity ? s.gravity.toArray() : [0, 0, 0],
     speed: s.st.spd,
     turn: s.st.turn,
     radius: s.r,
@@ -277,7 +278,9 @@ function* world(S, M, protocol) {
   const lesson = tutorial(protocol) && M.tut === true && M.mode === 'tut' && !M.sector;
   if (
     travel &&
-    !['hub', 'haven', 'quarry', 'abyss', 'drift', 'foundry', 'reach', 'rim', 'crucible', 'strike'].includes(M.sector) &&
+    !['hub', 'haven', 'quarry', 'abyss', 'drift', 'foundry', 'reach', 'rim', 'crucible', 'strike', 'gravlab'].includes(
+      M.sector,
+    ) &&
     !arena &&
     !lesson
   )
@@ -298,6 +301,8 @@ function* world(S, M, protocol) {
       : {}),
     bound: arena || lesson ? S.ARENA : M.bound,
     voxelSize: S.AST_V,
+    gravity: !!M.cfg?.gravity,
+    gravityScale: M.cfg?.gravity ? (M.cfg.gravityScale ?? 1) : 0,
     torus: S.RING,
     gates: arena || lesson ? [] : M.gates.map(g => ({ p: g.p.toArray(), to: g.to })),
     // The original track is cleared against rocks in Match; never synthesize rings here.

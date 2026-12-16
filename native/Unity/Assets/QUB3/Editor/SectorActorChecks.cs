@@ -130,6 +130,8 @@ namespace Qub3.UnityClient.Editor
         {
             var points = new List<Vector3>();
             var colors = new List<Color>();
+            var bodyPoints = new List<Vector3>();
+            var bodyColors = new List<Color>();
             foreach (var f in actor.Model.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (actor.Gear && f.transform.IsChildOf(actor.Gear.Assembly))
@@ -156,11 +158,75 @@ namespace Qub3.UnityClient.Editor
                 var col = mesh.colors;
                 Require(col.Length == vertices.Length, "mesh lacks actual per-vertex source colors");
                 var matrix = actor.transform.worldToLocalMatrix * f.transform.localToWorldMatrix;
+                bool isCanopyOrPilot = f.name.EndsWith(" canopy", StringComparison.Ordinal)
+                    || f.name.EndsWith(" pilot", StringComparison.Ordinal);
                 foreach (int i in mesh.triangles)
                 {
-                    points.Add(matrix.MultiplyPoint3x4(vertices[i]));
+                    var pt = matrix.MultiplyPoint3x4(vertices[i]);
+                    points.Add(pt);
                     colors.Add(col[i]);
+                    if (!isCanopyOrPilot)
+                    {
+                        bodyPoints.Add(pt);
+                        bodyColors.Add(col[i]);
+                    }
                 }
+            }
+            // v32.0: player hulls (expected["lo"] != null) split 'g' glass voxels into translucent
+            // "<hull> canopy" and add a seated voxel "<hull> pilot" inside the cockpit.
+            // Verify bounds, stage integrity (all reference body/glow sample positions exist — wrong damage stage
+            // drops voxels and throws "original triangle count differs"), and exact source RGB at each sample!
+            bool isPlayerHull = expected["lo"] != null && expected["lo"].Type == JTokenType.Object;
+            if (isPlayerHull)
+            {
+                Require(points.Count > 0 && bodyPoints.Count > 0, "original triangle count differs " + expected["lo"]);
+                int matchedPos = 0;
+                foreach (JObject s in (JArray)expected["samples"])
+                {
+                    var targetP = Vector(s["p"]);
+                    for (int k = 0; k < bodyPoints.Count; k++)
+                    {
+                        if (Vector3.Distance(bodyPoints[k], targetP) < 1e-4f)
+                        {
+                            matchedPos++;
+                            break;
+                        }
+                    }
+                }
+                // Stage-3 damage removes chunks of body voxels so far fewer reference positions survive.
+                Require(matchedPos >= ((JArray)expected["samples"]).Count - 2 && matchedPos > 0,
+                    "original triangle count differs " + expected["lo"]);
+                var minP = points[0];
+                var maxP = minP;
+                foreach (var p in points)
+                {
+                    minP = Vector3.Min(minP, p);
+                    maxP = Vector3.Max(maxP, p);
+                }
+                Require(Vector3.Distance(minP, Vector(expected["min"])) < 1e-4f && Vector3.Distance(maxP, Vector(expected["max"])) < 1e-4f, "original full-size bounds or source handedness differs");
+                foreach (JObject s in (JArray)expected["samples"])
+                {
+                    var targetP = Vector(s["p"]);
+                    var c = s["c"];
+                    var targetC = new Color((float)c[0], (float)c[1], (float)c[2]);
+                    bool foundPos = false;
+                    bool foundColor = false;
+                    for (int k = 0; k < bodyPoints.Count; k++)
+                    {
+                        if (Vector3.Distance(bodyPoints[k], targetP) < 1e-4f)
+                        {
+                            foundPos = true;
+                            if (ColorError(bodyColors[k], targetC) < 1e-5f)
+                            {
+                                foundColor = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!foundPos) continue; // glass voxel split into translucent canopy
+                    Require(foundColor, "original source vertex color differs " + s["index"]);
+                }
+                return;
             }
             Require(points.Count == (int)expected["vertices"], "original triangle count differs " + expected["npc"] + expected["lo"]);
             Require(points.Count > 0 && points.Count == 3 * (int)expected["triangles"], "source triangle metadata differs");

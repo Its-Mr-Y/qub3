@@ -31,7 +31,7 @@ static class P
         Ok(true, "pump/presence/shutdown safe when unavailable");
 
         Ok(SteamHello.Presence(true, "hub") == "Hanging out at the Hub", "presence hub");
-        Ok(SteamHello.Presence(true, "rim") == "Risking it all in Black Rim", "presence rim");
+        Ok(SteamHello.Presence(true, "rim") == "Exploring Black Rim", "presence rim");
         Ok(SteamHello.Presence(false, "hub") == "In the hangar", "presence menu");
         Ok(SteamHello.Presence(true, "tut") == "Tutorial", "presence tutorial");
         Ok(SteamHello.Presence(true, "solo", false) == "Ranked \u00b7 Ranked 1v1", "presence ranked");

@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const TOP = new Set([
   'accounts.js',
+  'discord-login.cjs',
   'admin.js',
   'build.cjs',
   'fishvox.js',

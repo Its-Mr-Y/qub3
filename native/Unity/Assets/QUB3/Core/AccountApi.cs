@@ -89,6 +89,16 @@ namespace Qub3.Native
             this.lifetime = lifetime;
         }
 
+        public Task<AccountResult> Discord(string action, string code, string handle, string user, string pass)
+        {
+            if (root.AbsoluteUri != ServerEndpoint.OfficialServer) throw new InvalidOperationException("Discord requires the official server.");
+            var body = new JObject { ["action"] = action };
+            if (action != "unlink") body["code"] = code;
+            if (action == "link") body["handle"] = handle;
+            if (action == "link" || action == "unlink") { body["user"] = user; body["pass"] = pass; }
+            return Post("discord", body, true);
+        }
+
         public Task<AccountResult> Login(string user, string pass) =>
             Post("login", new JObject { ["user"] = user ?? "", ["pass"] = pass ?? "" }, true);
 

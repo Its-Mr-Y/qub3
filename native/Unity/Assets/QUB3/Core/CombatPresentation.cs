@@ -404,7 +404,8 @@ namespace Qub3.Native
             V3 ownPosition = default(V3),
             bool ownAlive = false,
             ShotContacts contacts = null,
-            Action<Bolt> contact = null
+            Action<Bolt> contact = null,
+            World gravityWorld = null
         )
         {
             for (int i = 0; i < BoltCount; )
@@ -441,6 +442,7 @@ namespace Qub3.Native
                             // Original homeStep keeps lock when distance is below .001.
                             if (delta.Length < .001)
                             {
+                                b.Velocity += VoxelGravity.At(b.Position, gravityWorld) * dt;
                                 b.Position += b.Velocity * dt;
                                 b.Last = now;
                                 bolts[i] = b;
@@ -469,6 +471,7 @@ namespace Qub3.Native
                         b.Target = 0;
                 }
                 V3 previous = b.Position;
+                b.Velocity += VoxelGravity.At(b.Position, gravityWorld) * dt;
                 b.Position += b.Velocity * dt;
                 b.Last = now;
                 if (contacts != null && contacts.Bolt(previous, b.Position,

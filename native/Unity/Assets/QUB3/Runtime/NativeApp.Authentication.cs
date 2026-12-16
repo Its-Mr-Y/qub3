@@ -52,6 +52,10 @@ namespace Qub3.UnityClient
             string invite = accounts.Invite;
             string name = accounts.PilotName;
             string login = accounts.User;
+            bool discord = !create && accounts.Current == NativeAccountUI.Form.Discord;
+            string discordCode = accounts.DiscordCode, discordHandle = accounts.DiscordHandle;
+            string discordAction = accounts.DiscordAction;
+            if (discord) rememberNow = false;
             password = "";
             accounts.ClearSecrets();
             try
@@ -83,7 +87,7 @@ namespace Qub3.UnityClient
                 if (remembered != null)
                 {
                     try { result = await session.RestoreSession(remembered.Token); }
-                    catch (AccountException rejected)
+                    catch (AccountException)
                     {
                         // The server no longer accepts it: delete and show the normal sign-in.
                         secureSignIn.Forget(chosen);
@@ -91,6 +95,12 @@ namespace Qub3.UnityClient
                         restoreNote = "Your remembered sign-in expired or was refused. Please sign in again.";
                         throw;
                     }
+                }
+                else if (discord)
+                {
+                    result = await session.DiscordSignIn(discordAction, discordCode, discordHandle, login, pass);
+                    secureSignIn.Forget(chosen);
+                    accounts.RememberedUser = "";
                 }
                 else result = create
                     ? await session.SignUp(login, pass, name, invite)
@@ -173,6 +183,16 @@ namespace Qub3.UnityClient
                     {
                         accounts.Field = "";
                         accounts.Message = "This server may not support native sign-in yet. Check the server address or use the browser.";
+                    }
+                    else if (discord)
+                    {
+                        accounts.Message = refusal.StatusCode == 410 ? "Code invalid or expired. Request a new /login code."
+                            : refusal.StatusCode == 428 ? "Choose Link account and get a new code to connect your pilot first."
+                            : refusal.StatusCode == 422 ? "Enter your Discord username, not your nickname. Request a fresh code."
+                            : refusal.StatusCode == 409 ? "Already linked to another account. Unlink it first."
+                            : refusal.StatusCode == 429 ? "Too many attempts. Please wait and try again."
+                            : refusal.StatusCode == 403 ? "Account access is disabled."
+                            : "Check your QUB3 credentials and try again with a fresh code.";
                     }
                     else accounts.Present(refusal);
                 }

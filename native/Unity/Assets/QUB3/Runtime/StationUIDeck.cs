@@ -16,17 +16,40 @@ namespace Qub3.UnityClient
             string hullKey = (string)profile["lo"]?["hull"];
             string hullName = (!string.IsNullOrEmpty(hullKey) ? (string)Catalog["HULLS"]?[hullKey]?["name"] : null)
                 ?? Name(hullKey ?? "");
-            Text("Pilot " + game.Callsign + " · " + hullName + " · Hull " + game.Hp
-                + " / Shield " + game.Shield + " · " + Number(profile["credits"]).ToString("N0") + " cr", small);
+            string activeBuff = (string)game.BioState?["buff"]?["name"];
+            string statusLine = "Pilot " + game.Callsign + " · " + hullName + " · Hull " + game.Hp
+                + " / Shield " + game.Shield + " · " + Number(profile["credits"]).ToString("N0") + " cr";
+            if (!string.IsNullOrEmpty(activeBuff))
+                statusLine += " · Active Ration: " + activeBuff;
+            Text(statusLine, small);
             Gap(8);
+
+            // Live crop readiness count for Bio-Lab tile
+            int readyPlots = NativeMmoPanel.CountReadyBioPlots(game);
+            int topRating = (int)Math.Max(Number(profile["rating"]), Number(profile["solo"]?["rating"]));
+            NativeMmoPanel.ResolveRankTier(topRating, out string tierName, out _, out _, out _);
+
             float third = Column(contentWidth, 3, 0);
             RowStart();
-            MenuEntry("tab2", "Workshop", "Craft, equip & trade", 2, third);
-            MenuEntry("tab1", "Hangar", "Ship, guns & paint", 1, third);
-            MenuEntry("tab5", "Skills", "Levels & XP", 5, third);
+            MenuEntry("tab2", "Workshop [2]", "Craft, equip & salvage", 2, third);
+            MenuEntry("tab1", "Hangar [3]", "Ship, guns & paint", 1, third);
+            MenuEntry("tab4", "Exchange [5]", "Player market & Bio goods", 4, third);
+            RowEnd();
+            Gap(6);
+            RowStart();
+            MenuActionEntry("tabbio", "Bio-Lab [J]",
+                readyPlots > 0 ? readyPlots + " crops ready · Cook & Skim" : "Hydroponics, Cooking & Skim",
+                () => app.ToggleBioLabFromDock(), third, false);
+            MenuActionEntry("tabpvp", "PvP Hub [V]",
+                tierName + " (" + topRating + ") · 1v1, 5v5, Duels",
+                () => app.ToggleRankedPvpFromDock(), third, true);
+            MenuEntry("tab5", "Skills [6]", "10 Career Skills & XP", 5, third);
             RowEnd();
             Gap(10);
             RowStart();
+            if (Button("pilotcmd", "Gear, Stats & Guild [G]", btn, true, false))
+                Defer(() => app.TogglePilotFromDock());
+            Gap(8);
             if (Button("dockguide", "Station & Tab Guide", btn, true, false))
                 Defer(() => app.OpenDockGuide());
             Gap(8);
@@ -58,19 +81,24 @@ namespace Qub3.UnityClient
 
         void MenuEntry(string id, string caption, string detailText, int page, float width)
         {
+            MenuActionEntry(id, caption, detailText, () => SetTab(page), width, page != 2);
+        }
+
+        void MenuActionEntry(string id, string caption, string detailText, Action action, float width, bool leftDivider)
+        {
             deckNavStyle ??= new GUIStyle(tabStyle) { fixedHeight = 0 };
-            if (Button(id, " ", deckNavStyle, true, false, GUILayout.Width(width), GUILayout.Height(70)))
-                Defer(() => SetTab(page));
+            if (Button(id, " ", deckNavStyle, true, false, GUILayout.Width(width), GUILayout.Height(66)))
+                Defer(action);
             if (Event.current.type != EventType.Repaint)
                 return;
             var rect = GUILayoutUtility.GetLastRect();
             bool hover = rect.Contains(Event.current.mousePosition);
             if (hover)
                 Fill(new Rect(rect.x, rect.yMax - 2, rect.width, 2), NativeUiTheme.Accent);
-            if (page != 2)
+            if (leftDivider)
                 Fill(new Rect(rect.x, rect.y + 6, 1, rect.height - 12), NativeUiTheme.Border);
-            GUI.Label(new Rect(rect.x + 16, rect.y + 14, rect.width - 20, 22), caption, NativeFonts.ForText(itemName, caption));
-            GUI.Label(new Rect(rect.x + 16, rect.y + 40, rect.width - 20, 18), detailText, NativeFonts.ForText(small, detailText));
+            GUI.Label(new Rect(rect.x + 14, rect.y + 12, rect.width - 18, 22), caption, NativeFonts.ForText(itemName, caption));
+            GUI.Label(new Rect(rect.x + 14, rect.y + 38, rect.width - 18, 18), detailText, NativeFonts.ForText(small, detailText));
         }
 
         static string Items(JToken items) =>

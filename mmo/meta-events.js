@@ -64,7 +64,7 @@ const META_DEFINITIONS = Object.freeze({
       'Corsair raiders are jamming the Haven navigation relays. Repel the raid, recharge the Solaris array, and destroy the frigate Sunspear.',
     bossId: 'sunspear',
     bossName: 'Corsair Frigate "Sunspear"',
-    uniqueDrop: 'prismatic_qubite_matrix',
+    uniqueDrop: 'lifebinder_emitter',
     relicEligible: false,
     stages: Object.freeze({
       1: Object.freeze({
@@ -101,7 +101,7 @@ const META_DEFINITIONS = Object.freeze({
       phase3Threshold: BOSS_PHASE_THRESHOLDS.PHASE_3,
       phase2Callout: 'Sunspear raises solar deflector shields and launches corsair skiffs!',
       phase3Callout: 'Sunspear vents its main reactor and enters Overdrive Enrage!',
-      uniqueDrop: 'prismatic_qubite_matrix',
+      uniqueDrop: 'lifebinder_emitter',
       relicEligible: false,
     }),
     timings: DEFAULT_TIMINGS,

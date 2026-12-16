@@ -818,7 +818,8 @@ namespace Qub3.UnityClient
                     cachedGates[cachedGateCount++] = new LandmarkEntry
                     {
                         WirePosition = new V3(x, y, z),
-                        Color = to == "rim" ? RimGateColor : NormalGateColor,
+                        Color = to == "gravlab" ? SectorGateVisual.GravityBeacon
+                            : to == "rim" ? RimGateColor : NormalGateColor,
                     };
                 }
                 catch (Exception) { }

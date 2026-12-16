@@ -169,6 +169,7 @@ test('flight metadata comes from server-provided loadout and not client input', 
   );
   assert.equal(called, 1);
   assert.deepEqual(f, {
+    gravity: [0, 0, 0],
     speed: 58,
     turn: 1.2,
     radius: 2,

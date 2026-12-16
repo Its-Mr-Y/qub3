@@ -31,6 +31,9 @@ let DB,
 // tester: site.js's adapter over the per-tester gate: {fromPassword(pw)->Promise<{id,label}|null>, fromReq(req)->{id,label}|null,
 //         active(id)->bool (a removed tester's accounts stop working), startSession(req,id,user) (playtime log),
 //         pilotsOf(id)->[pid] (pilots that tester password has flown, from tester-sessions.jsonl; [] for the shared password)}
+const discordBridge = require('./discord-login.cjs');
+const discordCodes = discordBridge.createCodes();
+let discordSocket;
 function init(o) {
   DB = o.DB;
   save = o.save;
@@ -43,6 +46,8 @@ function init(o) {
   if (!DB.accounts || typeof DB.accounts !== 'object') DB.accounts = {}; // id -> account
   if (!DB.users || typeof DB.users !== 'object') DB.users = {}; // lowercased username -> id
   if (!DB.sessions || typeof DB.sessions !== 'object') DB.sessions = {}; // sha256(session id) -> {a: account id, exp, ip, ua, at}
+  if (process.env.QUB3_DISCORD_SOCKET && !discordSocket)
+    discordSocket = discordBridge.listen(process.env.QUB3_DISCORD_SOCKET, discordCodes);
   prune();
   setInterval(prune, 3600e3).unref();
 }
@@ -320,7 +325,7 @@ function route(req, res, u) {
   if (!sameSite(req)) return (json(res, 403, { error: 'Refused (cross-site request).' }), true);
   readBody(req, b => {
     if (!b) return json(res, 400, { error: 'Bad request.' });
-    const h = API[op];
+    const h = Object.hasOwn(API, op) && API[op];
     if (!h) return json(res, 404, { error: 'Unknown.' });
     h(req, res, b).catch(e => {
       log('account error', op, e.stack);
@@ -406,6 +411,54 @@ const API = {
       { ok: true, account: pub(a), carried: !!carry },
       { 'set-cookie': cookieHdr(req, sid, SESSION_DAYS * 86400) },
     );
+  },
+  // Linking requires independent proof of the existing QUB3 account and Discord identity.
+  async discord(req, res, b) {
+    const ip = ipOf(req);
+    if (!hit('discord:' + ip, 25, 5 * 60e3)) return json(res, 429, { error: 'Try again later.' });
+    const link = b.action === 'link', unlink = b.action === 'unlink';
+    if (!link && !unlink && b.action !== 'login') return json(res, 400, { error: 'Choose an action.' });
+    const proof = unlink ? null : discordCodes.consume(b.code);
+    if (!unlink && !proof) return json(res, 410, { error: 'Request a new private code with /login.' });
+    const owner = () => Object.values(DB.accounts).find(a => a.discordKey === proof.key);
+    let a;
+    if (link || unlink) {
+      const user = typeof b.user === 'string' ? b.user.trim().toLowerCase() : '';
+      if (!USER_RE.test(user) || typeof b.pass !== 'string' || b.pass.length > PASS_MAX)
+        return json(res, 400, { error: 'Enter your QUB3 username and password.' });
+      if (blocked('ip:' + ip, LIM.ipFail[0]) || blocked('user:' + user, LIM.userFail[0]))
+        return json(res, 429, { error: 'Too many failed sign-ins.' });
+      a = findUser(user);
+      const original = a ? a.hash : await dummy();
+      const ok = await checkPass(b.pass, original);
+      if (!ok || !a || a.hash !== original || a !== findUser(user)) {
+        hit('ip:' + ip, ...LIM.ipFail);
+        hit('user:' + user, ...LIM.userFail);
+        return json(res, 401, { error: 'Wrong username or password.' });
+      }
+      if (link && (Date.now() >= proof.until || typeof b.handle !== 'string' ||
+          b.handle.trim().toLowerCase().replace(/^@/, '') !== proof.name))
+        return json(res, 422, { error: 'Check your Discord username and get a fresh code.' });
+    } else {
+      a = owner();
+      if (!a) return json(res, 428, { error: 'Link an existing QUB3 account first.' });
+    }
+    if (a.disabled || (tester.active && !tester.active(a.tester)))
+      return json(res, 403, { error: 'Sign-in is unavailable for this account.' });
+    // Synchronous uniqueness check after scrypt. Never transfer an existing link.
+    if (link) {
+      const other = owner();
+      if ((other && other !== a) || (a.discordKey && a.discordKey !== proof.key))
+        return json(res, 409, { error: 'An account is already linked.' });
+      a.discordKey = proof.key;
+    }
+    if (unlink && a.discordKey) {
+      delete a.discordKey;
+      endSessions(a.id);
+    }
+    a.lastLogin = Date.now();
+    const sid = newSession(a.id, req);
+    json(res, 200, { ok: true, account: pub(a) }, { 'set-cookie': cookieHdr(req, sid, SESSION_DAYS * 86400) });
   },
   async login(req, res, b) {
     const ip = ipOf(req),
@@ -534,6 +587,7 @@ const admin = {
     if (!a) return { error: 'no such account' };
     const pw = crypto.randomBytes(6).toString('base64url');
     a.hash = await hashPass(pw);
+    delete a.discordKey;
     endSessions(a.id);
     log(`account ${a.user} password reset by admin`);
     return { ok: true, password: pw };

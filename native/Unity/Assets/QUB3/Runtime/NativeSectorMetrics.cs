@@ -135,7 +135,7 @@ namespace Qub3.UnityClient
         {
             if (!capturing || generation < 0 || generation < highestGeneration || worldEpoch < -1 || !Label(matchId, 96)
                 || !(sector == "hub" || sector == "quarry" || sector == "haven" || sector == "abyss" || sector == "drift"
-                    || sector == "foundry" || sector == "reach" || sector == "rim"))
+                    || sector == "foundry" || sector == "reach" || sector == "rim" || sector == "gravlab"))
                 return false;
             // Game.WorldEpoch identifies each accepted world admission, even when MID is reused.
             // Once known, do not downgrade to legacy identity within the same real Session.

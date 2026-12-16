@@ -1116,7 +1116,7 @@ namespace Qub3.UnityClient
             RowEnd();
         }
 
-        // Browser .ex-icon: 38x38 box, #192e38 fill, 1px #41616b border; empty when the item has no station art.
+        // Browser .ex-icon: 38x38 box with StationArt PNG or crisp NativeItemIcons fallback (never blank).
         void OrderIcon(string key)
         {
             var box = GUILayoutUtility.GetRect(38, 38, GUILayout.Width(38), GUILayout.Height(38));
@@ -1127,6 +1127,8 @@ namespace Qub3.UnityClient
             Texture2D art = key == null ? null : StationArtTexture((string)Catalog?["CRAFT"]?[key]?["fam"], key);
             if (art != null)
                 DrawStationArt(new Rect(box.x + 1, box.y + 1, 36, 36), art);
+            else if (!string.IsNullOrEmpty(key))
+                NativeItemIcons.Draw(new Rect(box.x + 5, box.y + 5, 28, 28), key);
         }
 
         void OrderRow(JObject order, GUIStyle background)

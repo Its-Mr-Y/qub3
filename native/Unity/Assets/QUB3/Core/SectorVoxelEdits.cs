@@ -59,6 +59,7 @@ namespace Qub3.Native
                 centeredRadius = live > 0 ? (Math.Sqrt(maxSquared) + .6) * 1.5 : 0;
             }
 
+            internal VoxelGravity.MassProperties GravityMass { get; }
             public int FieldId { get; }
             public int WireBodyId { get; }
             public int CellCount => packed.Length / 4;
@@ -71,7 +72,7 @@ namespace Qub3.Native
                 && owner.fields.TryGetValue(FieldId, out Field field) && ReferenceEquals(this, field);
 
             internal Field(SectorVoxelEdits owner, int fieldId, int wireBodyId, int[] packed,
-                Dictionary<(int, int, int), int> index, HashSet<(int, int, int)> solid)
+                Dictionary<(int, int, int), int> index, HashSet<(int, int, int)> solid, string sector)
             {
                 this.owner = owner;
                 epoch = owner.WorldEpoch;
@@ -79,6 +80,7 @@ namespace Qub3.Native
                 WireBodyId = wireBodyId;
                 this.packed = packed;
                 this.solid = solid;
+                GravityMass = new VoxelGravity.MassProperties(packed, sector, fieldId);
                 Packed = Array.AsReadOnly(packed);
                 var view = new ReadOnlyMined(mined);
                 Mined = view;
@@ -128,6 +130,7 @@ namespace Qub3.Native
                     solid.Add(cell);
                     mined.Remove(cellIndex);
                 }
+                GravityMass.SetRemoved(cellIndex, removed);
                 if (owner.Ready) RefreshBounds();
                 return true;
             }
@@ -261,7 +264,7 @@ namespace Qub3.Native
         /// Returns null for a stale epoch/MID. No incoming collection is retained except solid.
         /// </summary>
         public Field RegisterField(long epoch, int mid, int fieldId, int wireBodyId,
-            IReadOnlyList<int> packed, HashSet<(int, int, int)> solid)
+            IReadOnlyList<int> packed, HashSet<(int, int, int)> solid, string sector = null)
         {
             if (!Matches(epoch, mid))
                 return null;
@@ -305,7 +308,7 @@ namespace Qub3.Native
                 if (edit.Key.fieldId == fieldId && edit.Key.cellIndex >= cells)
                     throw Fail("Pending voxel index outside authored field");
 
-            var field = new Field(this, fieldId, wireBodyId, copy, index, solid);
+            var field = new Field(this, fieldId, wireBodyId, copy, index, solid, sector);
             ChangeWitness = new object();
             fields.Add(fieldId, field);
             wireBodies.Add(wireBodyId);

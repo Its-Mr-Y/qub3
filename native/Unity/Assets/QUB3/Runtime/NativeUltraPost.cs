@@ -198,7 +198,7 @@ namespace Qub3.UnityClient
         {
             bool anyExtraFx = visualSsao || (qualityLevel >= 3 && (visualSsr || visualGodRays || visualLensFx));
             if (!enhancedGraphics || qualityLevel < 2 || (!bloomFeature && !anyExtraFx) || !material
-                || !SystemInfo.supportsImageEffects || !source || source.width < 1 || source.height < 1)
+                || !source || source.width < 1 || source.height < 1)
             {
                 Graphics.Blit(source, destination);
                 return;

@@ -106,7 +106,7 @@ namespace Qub3.Native
             string equipped = tool.Type == JTokenType.String ? (string)tool : null;
             if (seen) return !projectDone
                 ? new Card("Earn your first ship license", "Open Your first ship license below. Pin a project, try a flight style, and earn your choice of Interceptor or Frigate.", done: true)
-                : new Card("Choose your next outing", "Haven is safe for mining. Solara Belt is Lv 1–10. The Drift has pirates, and Black Rim has open PvP. Cargo drops on death, fitted modules stay.", done: true);
+                : new Card("Choose your next outing", "Mine in Haven or start in Solara Belt (Lv 1–10). The Drift has pirates. Black Rim has Hunters (Lv 50–60 PvE). You keep your cargo on death.", done: true);
             // Do not re-trigger the starter route arrow once the pilot has leveled up or already gained mining XP.
             int pilotLv = profile["level"]?.Type == JTokenType.Integer ? profile["level"].Value<int>() : 1;
             long mineXp = profile["skills"] is JObject skObj && skObj["mine"]?.Type == JTokenType.Integer ? skObj["mine"].Value<long>() : 0;

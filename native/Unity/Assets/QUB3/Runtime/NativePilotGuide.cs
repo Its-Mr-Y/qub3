@@ -338,9 +338,9 @@ namespace Qub3.UnityClient
                 Lead = "Every activity grows your Pilot Level, and every open-world sector gate is PvE-safe.",
                 Highlights = new[]
                 {
-                    "<b>Everything grants Pilot XP</b>: combat, mining, fishing, salvage, racing, public events, and quests.",
-                    "Press <b>M</b> anytime to open the interactive <b>7-sector Star Map</b> with live pilot counts and route plotting.",
-                    "Progress from <b>Haven (Lv 1–10)</b> through <b>Black Rim (Lv 50–60)</b> — all 6 outer gates are <b>PvE-safe with zero cargo loss</b>.",
+                    "<b>Earn Pilot XP</b> from combat, mining, fishing, salvage, racing, public events, and quests.",
+                    "Press <b>M</b> to open the <b>Star Map</b> for live pilot counts and route plotting.",
+                    "Progress from <b>Solara Belt (Lv 1–10)</b> to <b>Black Rim (Lv 50–60)</b>. These six PvE sectors let you <b>keep your cargo on death</b>.",
                     "Check World Boss beacons directly on the Star Map before jumping through a gate."
                 },
                 KeyHints = new[] { "M Star Map", "Lv 1–60 XP", "6 PvE-Safe Gates", "Zero Cargo Loss" },

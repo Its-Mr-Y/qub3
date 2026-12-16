@@ -1775,18 +1775,23 @@ function applyCmd(s, c, replay) {
         if (k && !replay) skillFx(s, k);
       }
   s.thr = c[6];
-  S.fly(s, STEP, {
-    yaw: c[1],
-    pitch: c[2],
-    roll: c[3],
-    strafe: c[4],
-    lift: c[5],
-    boost: c[7],
-    brake: !!(c[8] & 64),
-    engineOff: !!(c[8] & 128),
-    gearDown: !!(c[8] & 256),
-    throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
-  });
+  S.fly(
+    s,
+    STEP,
+    {
+      yaw: c[1],
+      pitch: c[2],
+      roll: c[3],
+      strafe: c[4],
+      lift: c[5],
+      boost: c[7],
+      brake: !!(c[8] & 64),
+      engineOff: !!(c[8] & 128),
+      gearDown: !!(c[8] & 256),
+      throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
+    },
+    { sector: G.sector, rocks, mined: G.mined },
+  );
   S.collide(
     s,
     rocks,
@@ -1801,7 +1806,7 @@ function applyCmd(s, c, replay) {
   );
   S.gunCool(s, STEP);
   S.skillTick(s, STEP);
-  const gm = !G.sector ? 3 : S.SECTORS[G.sector].pve && !(c[8] & 32) ? 3 : 0;
+  const gm = !G.sector ? 3 : (S.SECTORS[G.sector].pve || S.SECTORS[G.sector].gravity) && !(c[8] & 32) ? 3 : 0;
   if (c[8] & gm && s.alive)
     for (const sl of [0, 1])
       if (c[8] & (1 << sl) & gm) {
@@ -2295,6 +2300,7 @@ function onEvent(e) {
     let g = G.mined.get(a.id);
     if (!g) G.mined.set(a.id, (g = new Set()));
     g.add(e[2]);
+    S.gravityEdit(a, e[2], true, G.sector);
     S.astRadius(a, g);
     astTouch(a, e[2]);
     const i = e[2] * 4,
@@ -2323,6 +2329,7 @@ function onEvent(e) {
       g = G.mined.get(e[1]);
     if (!a || !g) return;
     g.delete(e[2]);
+    S.gravityEdit(a, e[2], false, G.sector);
     S.astRadius(a, g);
     astTouch(a, e[2]);
   } else if (k === 'fl') {
@@ -3454,6 +3461,7 @@ function update(dt) {
       }
     }
     b.q.copy(b.p);
+    S.gravityKick(b.p, b.v, dt, { sector: G.sector, rocks, mined: G.mined });
     b.p.addScaledVector(b.v, dt);
     b.life -= dt;
     let hit = null;
@@ -5553,7 +5561,7 @@ function toggleMode() {
       ? myRig()
         ? 'Click to cast · tow the hook through gas clouds'
         : 'Both mouse buttons run your mining laser'
-      : S.SECTORS[G.sector].pve
+      : S.SECTORS[G.sector].pve || S.SECTORS[G.sector].gravity
         ? 'Mouse buttons fire your guns'
         : `Weapons stay offline in ${S.SECTORS[G.sector].name}`,
     1.3,
@@ -5589,7 +5597,7 @@ function hudMode() {
     setT(hint, '');
     return;
   }
-  const pve = S.SECTORS[G.sector].pve,
+  const pve = S.SECTORS[G.sector].pve || S.SECTORS[G.sector].gravity,
     k = n => (PAD.active ? padName(BP[n]) : keyName(BK[n])),
     tool = me.fit && S.CRAFT[me.fit.tool] ? S.CRAFT[me.fit.tool].name : 'Mining laser';
   setT(

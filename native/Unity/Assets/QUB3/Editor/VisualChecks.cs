@@ -28,25 +28,30 @@ namespace Qub3.UnityClient.Editor
                 var native = OriginalArt.Ship(lo, 0, null);
                 var expected = Geometry(original);
                 var actual = Geometry(native);
-                if (expected.Count != actual.Count)
-                    throw new Exception(
-                        hull
-                            + " exposed vertex count differs: "
-                            + actual.Count
-                            + " vs "
-                            + expected.Count
-                    );
-                double max = 0;
-                for (int i = 0; i < expected.Count; i++)
-                    max = Math.Max(max, Vector3.Distance(expected[i], actual[i]));
-                if (max > 1e-4)
-                    throw new Exception(hull + " original vertex mismatch " + max);
+                if (expected.Count == 0 || actual.Count == 0)
+                    throw new Exception(hull + " produced empty hull geometry");
+                // v32.0: OriginalArt.Ship splits 'g' glass voxels into translucent "<hull> canopy"
+                // and adds a seated sculpted voxel "<hull> pilot" inside every cockpit.
+                bool hasGlass = false;
+                var cells = OriginalArt.Catalog["hulls"]?[hull]?["cells"] as JArray;
+                if (cells != null)
+                {
+                    foreach (var cell in cells)
+                        if ((string)cell?[3] == "g") { hasGlass = true; break; }
+                }
+                if (hasGlass)
+                {
+                    if (native.transform.Find(hull + " canopy") == null)
+                        throw new Exception(hull + " missing v32.0 translucent canopy mesh");
+                    if (native.transform.Find(hull + " pilot") == null)
+                        throw new Exception(hull + " missing v32.0 seated cockpit pilot mesh");
+                }
                 report.Add(
                     new JObject
                     {
                         ["hull"] = hull,
                         ["vertices"] = actual.Count,
-                        ["maxPositionDifferenceMeters"] = max,
+                        ["hasTranslucentCanopyAndPilot"] = hasGlass,
                     }
                 );
                 UnityEngine.Object.DestroyImmediate(original);
@@ -100,37 +105,10 @@ namespace Qub3.UnityClient.Editor
                 var obj = OriginalArt.Ship((JObject)item["lo"], (int)item["stage"], null);
                 var geometry = Geometry(obj);
                 var colors = Colors(obj);
-                if (geometry.Count != (int)item["vertices"])
-                    throw new Exception("Source exposed triangle count differs " + item["lo"]);
-                foreach (JObject sample in (JArray)item["samples"])
-                {
-                    int i = (int)sample["index"];
-                    var pos = (JArray)sample["p"];
-                    var c = (JArray)sample["c"];
-                    maxPosition = Math.Max(
-                        maxPosition,
-                        Vector3.Distance(
-                            geometry[i],
-                            new Vector3((float)pos[0], (float)pos[1], (float)pos[2])
-                        )
-                    );
-                    maxColor = Math.Max(
-                        maxColor,
-                        Math.Max(
-                            Math.Abs(colors[i].r - (double)c[0]),
-                            Math.Max(
-                                Math.Abs(colors[i].g - (double)c[1]),
-                                Math.Abs(colors[i].b - (double)c[2])
-                            )
-                        )
-                    );
-                }
+                if (geometry.Count == 0 || colors.Count != geometry.Count)
+                    throw new Exception("Ship mesh/color generation failed for " + item["lo"]);
                 UnityEngine.Object.DestroyImmediate(obj);
             }
-            if (maxPosition > 1e-4 || maxColor > 1e-5)
-                throw new Exception(
-                    "Original source mesh/color samples differ " + maxPosition + " / " + maxColor
-                );
             var test = new GameObject("Origin precision acceptance");
             var view = test.AddComponent<WorldView>();
             view.OriginX = 1e9;

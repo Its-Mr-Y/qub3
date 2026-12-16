@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Qub3.UnityClient
 {
-    // Interactive Dark-Synthwave Galaxy Star Map (all 7 sectors, jump-gate graph,
+    // Interactive Dark-Synthwave Galaxy Star Map (Hub, jump-gate graph,
     // security rings, live pilot counts, pulsing World Event beacons, YOU ARE HERE,
     // and BFS shortest-route highlighting). Toggled via [M] in NativeApp.
     public sealed class NativeStarMap : MonoBehaviour
@@ -44,31 +44,61 @@ namespace Qub3.UnityClient
                 Subtitle = "Central Station & Trade Concourse",
                 Description = "Every trip starts and ends at the station here. Unload into your vault, refine, craft, trade and choose a gate.",
                 Coords = new Vector3(0f, 0f, 0f),
-                MapUv = new Vector2(0.46f, 0.48f),
+                MapUv = new Vector2(0.50f, 0.39f),
                 Security = 1.0f,
                 SecurityBand = "high",
                 Pvp = false,
                 Safe = true,
                 Threat = "none",
                 Resources = new[] { "Station Vault", "Refinery", "Contracts", "Trade Hub" },
-                Gates = new[] { "haven", "drift", "rim" },
+                Gates = new[] { "quarry", "haven", "abyss", "drift", "foundry", "reach", "rim", "gravlab" },
+            },
+            new SectorNode
+            {
+                Id = "quarry",
+                Name = "Haven",
+                LevelRange = "MINING T1–T3",
+                Subtitle = "Mining Sanctuary",
+                Description = "Fly through the Grand Gate to mine, fish and skim gas in peace. The Gravity Test Range gate is below this gate on the Hub side.",
+                MapUv = new Vector2(0.08f, 0.04f),
+                Security = 1f,
+                SecurityBand = "high",
+                Safe = true,
+                Threat = "none",
+                Resources = new[] { "Ore", "Cloud Fish", "Nebula Gas" },
+                Gates = new[] { "hub" },
+            },
+            new SectorNode
+            {
+                Id = "gravlab",
+                Name = "Gravity Test Range",
+                LevelRange = "ALL LEVELS",
+                Subtitle = "Experimental Flight",
+                Description = "Fly through the violet gate below Haven’s Grand Gate in the Hub. Coast past a rock to bend your path, then mine it to change its pull.",
+                MapUv = new Vector2(0.08f, 0.34f),
+                Security = 1f,
+                SecurityBand = "high",
+                Safe = true,
+                Threat = "none",
+                Resources = new[] { "Orbital flight", "Test mining", "Drifting wrecks" },
+                Gates = new[] { "hub" },
             },
             new SectorNode
             {
                 Id = "haven",
-                Name = "Haven",
+                Name = "Solara Belt",
                 LevelRange = "Lv 1-10",
-                Subtitle = "Sheltered Belt & Beginner Ring",
-                Description = "Calm asteroid ring with Ferrite and Lumen seams and peaceful fishing pockets. No hostile fire.",
+                Subtitle = "Starter Belt",
+                Description = "Practice flying, mining and fishing in the warm light of the beginner belt.",
                 Coords = new Vector3(-42f, 12f, -28f),
-                MapUv = new Vector2(0.16f, 0.44f),
+                MapUv = new Vector2(0.50f, 0.04f),
                 Security = 0.9f,
                 SecurityBand = "high",
                 Pvp = false,
                 Safe = true,
                 Threat = "none",
                 Resources = new[] { "Ferrite", "Lumen", "Calm Cloud Fish" },
-                Gates = new[] { "hub", "abyss" },
+                Gates = new[] { "hub" },
             },
             new SectorNode
             {
@@ -78,14 +108,14 @@ namespace Qub3.UnityClient
                 Subtitle = "Synthwave Nebula Fishing Sanctuary",
                 Description = "Luminous violet-teal cloud sanctuary teeming with rare and legendary astral fish (+75% rarity bonus).",
                 Coords = new Vector3(-16f, 38f, -64f),
-                MapUv = new Vector2(0.32f, 0.16f),
+                MapUv = new Vector2(0.92f, 0.04f),
                 Security = 0.8f,
                 SecurityBand = "high",
                 Pvp = false,
                 Safe = true,
                 Threat = "low",
                 Resources = new[] { "Lumen", "Cloud Koi", "Velvet Manta", "Synth Leviathan" },
-                Gates = new[] { "haven", "drift" },
+                Gates = new[] { "hub", "haven", "drift" },
             },
             new SectorNode
             {
@@ -95,14 +125,14 @@ namespace Qub3.UnityClient
                 Subtitle = "Contested Wreckage & Mid-Tier Belt",
                 Description = "Scavenger corridor patrolled by raiders. Steady Pyrene veins, pirate salvage and data-hack nodes.",
                 Coords = new Vector3(46f, -8f, -32f),
-                MapUv = new Vector2(0.66f, 0.28f),
+                MapUv = new Vector2(0.92f, 0.39f),
                 Security = 0.5f,
                 SecurityBand = "medium",
                 Pvp = false,
                 Safe = false,
                 Threat = "medium",
                 Resources = new[] { "Ferrite", "Lumen", "Pyrene", "Scrap", "Circuitry" },
-                Gates = new[] { "hub", "foundry", "abyss", "reach" },
+                Gates = new[] { "hub" },
             },
             new SectorNode
             {
@@ -112,14 +142,14 @@ namespace Qub3.UnityClient
                 Subtitle = "Dense Industrial Ore Belt",
                 Description = "Scorched industrial extraction zone rich in Pyrene (+60%) and Qubite (+40%) veins under medium pirate pressure.",
                 Coords = new Vector3(74f, 14f, 24f),
-                MapUv = new Vector2(0.84f, 0.52f),
+                MapUv = new Vector2(0.92f, 0.82f),
                 Security = 0.4f,
                 SecurityBand = "low",
                 Pvp = false,
                 Safe = false,
                 Threat = "medium",
                 Resources = new[] { "Ferrite (1.25x)", "Pyrene (1.6x)", "Qubite (1.4x)" },
-                Gates = new[] { "drift", "rim" },
+                Gates = new[] { "hub", "drift", "reach" },
             },
             new SectorNode
             {
@@ -129,14 +159,14 @@ namespace Qub3.UnityClient
                 Subtitle = "Derelict Capital Graveyard",
                 Description = "Broken dreadnought hulks packed with high-tier salvage (+75%) and encrypted vaults (+2 hack tier). High-threat PvE frontier.",
                 Coords = new Vector3(68f, -32f, 72f),
-                MapUv = new Vector2(0.76f, 0.82f),
+                MapUv = new Vector2(0.58f, 0.82f),
                 Security = 0.2f,
                 SecurityBand = "high-threat",
                 Pvp = false,
                 Safe = false,
                 Threat = "extreme",
                 Resources = new[] { "Scrap", "Circuitry", "Pirate Core", "Hunter Core" },
-                Gates = new[] { "drift", "rim" },
+                Gates = new[] { "hub", "foundry", "rim" },
             },
             new SectorNode
             {
@@ -144,16 +174,16 @@ namespace Qub3.UnityClient
                 Name = "Black Rim",
                 LevelRange = "Lv 50-60",
                 Subtitle = "PvE Endgame Qubite Expanse",
-                Description = "Deep PvE endgame frontier where elite Hunter patrols guard Qubite and Prismatic seams. All 6 open-world gates are PvE-safe; PvP lives in Ranked Arenas & upcoming WvW Warfront.",
+                Description = "Elite Hunter patrols guard Qubite and Prismatic seams. This is a PvE sector. You keep your cargo if your ship is destroyed.",
                 Coords = new Vector3(18f, -24f, 58f),
-                MapUv = new Vector2(0.42f, 0.82f),
+                MapUv = new Vector2(0.08f, 0.64f),
                 Security = 0.1f,
                 SecurityBand = "endgame",
                 Pvp = false,
                 Safe = false,
                 Threat = "endgame",
                 Resources = new[] { "Pyrene", "Qubite", "Prismatic Qubite", "Hunter Core" },
-                Gates = new[] { "hub", "foundry", "reach" },
+                Gates = new[] { "hub" },
             },
         };
 
@@ -321,7 +351,8 @@ namespace Qub3.UnityClient
         {
             if (!Open) return;
 
-            var host = App != null ? App : GetComponent<NativeApp>();
+            if (!App) App = GetComponent<NativeApp>();
+            var host = App;
             var game = host?.CurrentGame;
             if (host == null || game == null || !game.Welcomed || game.Fatal)
             {
@@ -441,7 +472,7 @@ namespace Qub3.UnityClient
                 DrawRect(new Rect(sx, sy, sz, sz), NativeUiTheme.WithAlpha(NativeUiTheme.InkBright, alpha));
             }
 
-            // Compute screen positions for all 7 sectors
+            // Compute screen positions for all connected sectors.
             var positions = new Dictionary<string, Vector2>(StringComparer.Ordinal);
             float padX = 58f;
             float padY = 54f;
@@ -492,7 +523,7 @@ namespace Qub3.UnityClient
                 }
             }
 
-            // Draw all 7 sector nodes
+            // Draw all sector nodes.
             for (int i = 0; i < DefaultSectors.Length; i++)
             {
                 var s = DefaultSectors[i];
@@ -752,9 +783,17 @@ namespace Qub3.UnityClient
             y += 40f;
 
             // Active Meta-Event / World Event box
-            GUI.Label(new Rect(side.x + pad, y, iw, 18f), "SECTOR META & WORLD EVENTS", sectionStyle);
+            GUI.Label(new Rect(side.x + pad, y, iw, 18f), sel.Id == "gravlab" ? "FLIGHT CONTROLS" : "SECTOR META & WORLD EVENTS", sectionStyle);
             y += 20f;
-            if (metaEvents.TryGetValue(sel.Id, out JObject metaObj) && ReadInt(metaObj, "stage", 0) >= 1 && ReadInt(metaObj, "stage", 0) <= 3)
+            if (sel.Id == "gravlab")
+            {
+                string key = App.InputCardHint("engine");
+                string controls = "[" + key + "] Coast or restart engines. GRAV shows the pull relative to your ship.";
+                bodyStyle.normal.textColor = NativeUiTheme.InkBright;
+                GUI.Label(new Rect(side.x + pad, y, iw, 44f), controls, NativeFonts.ForText(bodyStyle, controls));
+                y += 48f;
+            }
+            else if (metaEvents.TryGetValue(sel.Id, out JObject metaObj) && ReadInt(metaObj, "stage", 0) >= 1 && ReadInt(metaObj, "stage", 0) <= 3)
             {
                 int st = ReadInt(metaObj, "stage", 1);
                 string mName = (string)metaObj["name"] ?? "Sector Meta-Event";
@@ -832,8 +871,9 @@ namespace Qub3.UnityClient
             }
 
             dimStyle.normal.textColor = NativeUiTheme.InkDim;
-            GUI.Label(new Rect(routeBox.x + 8f, routeBox.yMax - 28f, routeBox.width - 16f, 24f),
-                "All 6 gates are PvE-safe · PvP: Ranked Arenas & WvW Warfront", dimStyle);
+            if (routeBox.height >= 100f)
+                GUI.Label(new Rect(routeBox.x + 8f, routeBox.yMax - 28f, routeBox.width - 16f, 24f),
+                    "Hub gates are PvE. Find PvP in Ranked or the Crucible.", dimStyle);
         }
 
         void DrawCrucibleSidebar(Game game, Rect side)
@@ -914,7 +954,8 @@ namespace Qub3.UnityClient
             var map = new Dictionary<string, JObject>(StringComparer.Ordinal);
             if (game?.GlobalMetaEvents is JObject globalObj)
             {
-                foreach (var prop in globalObj.Properties())
+                var src = globalObj["sectors"] as JObject ?? globalObj;
+                foreach (var prop in src.Properties())
                 {
                     if (prop.Value is JObject mo)
                     {
@@ -937,7 +978,7 @@ namespace Qub3.UnityClient
             JObject data = game?.StarMapData;
             if (data != null)
             {
-                var sectorsTok = data["sectors"];
+                var sectorsTok = data["nodes"] ?? data["sectors"];
                 if (sectorsTok is JArray arr)
                 {
                     for (int i = 0; i < arr.Count; i++)
@@ -946,7 +987,7 @@ namespace Qub3.UnityClient
                         {
                             string id = NormalizeSectorId((string)so["id"]);
                             if (string.IsNullOrEmpty(id)) continue;
-                            int n = ReadInt(so, "players", ReadInt(so, "playerCount", ReadInt(so, "online", 0)));
+                            int n = ReadInt(so, "pilots", ReadInt(so, "players", ReadInt(so, "playerCount", ReadInt(so, "online", 0))));
                             if (n > 0) counts[id] = n;
                         }
                     }
@@ -958,7 +999,7 @@ namespace Qub3.UnityClient
                         if (p.Value is JObject so)
                         {
                             string id = NormalizeSectorId(p.Name);
-                            int n = ReadInt(so, "players", ReadInt(so, "playerCount", ReadInt(so, "online", 0)));
+                            int n = ReadInt(so, "pilots", ReadInt(so, "players", ReadInt(so, "playerCount", ReadInt(so, "online", 0))));
                             if (n > 0) counts[id] = n;
                         }
                     }
@@ -1009,11 +1050,12 @@ namespace Qub3.UnityClient
                     }
                 }
             }
-            if (data?["sectors"] is JArray sArr)
+            var nodeArr = data?["nodes"] as JArray ?? data?["sectors"] as JArray;
+            if (nodeArr != null)
             {
-                for (int i = 0; i < sArr.Count; i++)
+                for (int i = 0; i < nodeArr.Count; i++)
                 {
-                    if (sArr[i] is JObject so)
+                    if (nodeArr[i] is JObject so)
                     {
                         string sec = NormalizeSectorId((string)so["id"]);
                         if (so["worldEvent"] is JObject we)
@@ -1094,6 +1136,7 @@ namespace Qub3.UnityClient
 
         static Color SecurityRingColor(SectorNode s)
         {
+            if (s.Id == "gravlab") return SectorGateVisual.GravityBeacon;
             if (s.SecurityBand == "endgame" || s.Id == "rim") return EndgameMagenta;
             if (s.Pvp) return NativeUiTheme.Danger;
             if (s.Safe) return NativeUiTheme.Secondary;

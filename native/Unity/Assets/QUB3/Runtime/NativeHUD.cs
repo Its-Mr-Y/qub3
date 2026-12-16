@@ -1343,7 +1343,8 @@ namespace Qub3.UnityClient
                 }
                 bool danger = gate.Destination == "rim";
                 bool grand = gate.Destination == "quarry";
-                Color gateCol = danger ? GateRed : grand ? RouteColor : GateBlue;
+                Color gateCol = gate.Destination == "gravlab" ? SectorGateVisual.GravityBeacon
+                    : danger ? GateRed : grand ? RouteColor : GateBlue;
                 Mark(app.View.Relative(gate.Position), gateLabels[i],
                     gateCol, danger ? gateDanger : grand ? routeText : gateText,
                     cam, scale, w, h);
@@ -1784,6 +1785,7 @@ namespace Qub3.UnityClient
             string material = game.TryMiningCargoText(out var accepted) ? accepted : null;
             string held = material ?? r.CargoState;
             if (held == "Hold empty" && game.FishingRigFitted) held = "Hold empty · fishing rig fitted";
+            else if (held == "Hold empty" && game.FuelScoopFitted) held = "Hold empty · fuel scoop fitted";
             string skills = SkillLine(game);
             string goal = null;
             try { goal = app.Services?.PinnedGoalText(game.Docked, game.Station.Profile); }
@@ -1811,6 +1813,7 @@ namespace Qub3.UnityClient
             var table = StationUI.Catalog?["XP_AT"] as Newtonsoft.Json.Linq.JArray;
             if (xp == null || table == null) return null;
             bool fishing = game.FishingRigFitted;
+            bool scooping = game.FuelScoopFitted;
             double Xp(string key)
             {
                 var token = xp[key];
@@ -1818,7 +1821,7 @@ namespace Qub3.UnityClient
                     || token.Type == Newtonsoft.Json.Linq.JTokenType.Float) ? Math.Max(0, (double)token) : 0;
             }
             int Level(double value) => Qub3.Native.FishingPolicy.FishingCatalog.LevelOf(value);
-            double mine = Xp(fishing ? "fishing" : "mining");
+            double mine = Xp(fishing ? "fishing" : scooping ? "skimming" : "mining");
             int level = Level(mine);
             string progress = "";
             if (level < 60 && level + 1 < table.Count)
@@ -1826,7 +1829,7 @@ namespace Qub3.UnityClient
                 double from = (double)table[level], to = (double)table[level + 1];
                 if (to > from) progress = " · " + (int)Math.Floor((mine - from) / (to - from) * 100) + "% to " + (level + 1);
             }
-            return (fishing ? "Fishing " : "Mining ") + level + progress
+            return (fishing ? "Fishing " : scooping ? "Skimming " : "Mining ") + level + progress
                 + " · Salvage " + Level(Xp("salvage")) + " · Hauling " + Level(Xp("hauling"));
         }
 
@@ -1870,7 +1873,9 @@ namespace Qub3.UnityClient
             ("[4] Vault", 3),
             ("[5] Exchange", 4),
             ("[6] Skills", 5),
+            ("[J] Bio-Lab", -4),
             ("[V] PvP", -3),
+            ("[G] Pilot", -5),
             ("[M] Map", -2),
         };
 
@@ -1894,13 +1899,13 @@ namespace Qub3.UnityClient
 
             try
             {
-                float padX = 10f;
+                float padX = 8f;
                 float padY = 6f;
-                float gap = 6f;
+                float gap = 5f;
                 float btnH = 28f;
                 int count = DockQuickBarItems.Length;
-                float maxBarW = Mathf.Max(320f, virtualW - 24f);
-                float idealBtnW = 94f;
+                float maxBarW = Mathf.Max(340f, virtualW - 24f);
+                float idealBtnW = 90f;
                 float totalIdealW = padX * 2f + count * idealBtnW + (count - 1) * gap;
                 float barW = Mathf.Min(totalIdealW, maxBarW);
                 float btnW = (barW - padX * 2f - (count - 1) * gap) / count;
@@ -1917,8 +1922,13 @@ namespace Qub3.UnityClient
                 bool stationOpen = station != null && station.Open;
                 int stationTab = stationOpen ? station.CurrentTab : -1;
                 bool pvpOpen = app.RankedPvpOpen;
+                bool bioOpen = app.BioLabOpen;
+                bool pilotOpen = app.PilotCommandOpen;
                 bool mapOpen = app.StarMapOpen;
                 bool stationSupported = game.Station.Supported;
+
+                // Count ready Hydroponics crops for live Bio-Lab badge (matches mmo/bio.js plots schema)
+                int readyPlots = NativeMmoPanel.CountReadyBioPlots(game);
 
                 var idleStyle = NativeMenuSkin.PillButton;
                 var activeStyle = NativeMenuSkin.PillActive;
@@ -1930,17 +1940,29 @@ namespace Qub3.UnityClient
                     var item = DockQuickBarItems[i];
                     bool isActive = item.Page >= 0
                         ? (stationOpen && stationTab == item.Page)
-                        : (item.Page == -3 ? pvpOpen : mapOpen);
+                        : item.Page == -4 ? bioOpen
+                        : item.Page == -3 ? pvpOpen
+                        : item.Page == -5 ? pilotOpen
+                        : mapOpen;
                     bool enabled = item.Page < 0 || stationSupported;
+                    string label = item.Label;
+                    if (item.Page == -4 && readyPlots > 0)
+                        label = "[J] Bio (" + readyPlots + ")";
+                    else if (item.Page == -3 && game.Matches.Queued)
+                        label = "[V] PvP ●";
 
                     bool prevEnabled = GUI.enabled;
                     GUI.enabled = enabled;
-                    if (GUI.Button(new Rect(bx, by, btnW, btnH), item.Label, isActive ? activeStyle : idleStyle))
+                    if (GUI.Button(new Rect(bx, by, btnW, btnH), label, isActive ? activeStyle : idleStyle))
                     {
                         if (item.Page >= 0)
                             app.OpenDockedStationPage(item.Page);
+                        else if (item.Page == -4)
+                            app.ToggleBioLabFromDock();
                         else if (item.Page == -3)
                             app.ToggleRankedPvpFromDock();
+                        else if (item.Page == -5)
+                            app.TogglePilotFromDock();
                         else
                             app.ToggleStarMapFromDock();
                     }
@@ -1955,10 +1977,212 @@ namespace Qub3.UnityClient
             }
         }
 
+        // Interactive top-center HUD overlays for queue status and incoming duels.
+        // Runs on ALL IMGUI events so buttons remain clickable both in flight and while docked.
+        void DrawLivePvpAndBioOverlays()
+        {
+            if (app == null) return;
+            var game = app.CurrentGame;
+            if (game == null || !game.Welcomed || !game.Playing || game.Fatal) return;
+
+            bool queued = game.Matches.Queued && !game.Matches.InMatch;
+            var challenge = game.Matches.Challenge;
+            bool incomingDuel = challenge != null && challenge.Incoming && !game.Matches.InMatch;
+            if (!queued && !incomingDuel) return;
+
+            float scale = Mathf.Clamp(NativeUiTheme.UiScale, 0.75f, 1.5f);
+            float vw = Screen.width / scale;
+            int oldDepth = GUI.depth;
+            Matrix4x4 oldMatrix = GUI.matrix;
+            GUI.depth = -45;
+            if (Mathf.Abs(scale - 1f) > 0.001f)
+                GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f)) * oldMatrix;
+
+            try
+            {
+                Styles();
+                float topY = 12f;
+
+                if (queued)
+                {
+                    string qMode = (game.Matches.QueueMode ?? "PVP").ToUpperInvariant();
+                    string qLabel = qMode == "SOLO" ? "RANKED 1V1 QUEUE" : "RANKED 5V5 QUEUE (" + qMode + ")";
+                    if (game.Matches.QueueCount > 0)
+                        qLabel += " · " + game.Matches.QueueCount + " searching";
+                    if (game.Matches.QueueSeconds.HasValue && game.Matches.QueueSeconds.Value > 0)
+                        qLabel += " · " + game.Matches.QueueSeconds.Value + "s";
+
+                    float pillW = Mathf.Min(vw - 24f, 440f);
+                    float pillH = 34f;
+                    Rect pill = new Rect((vw - pillW) * 0.5f, topY, pillW, pillH);
+                    GUI.Box(pill, GUIContent.none, NativeMenuSkin.RoundedPanel);
+                    float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 5f);
+                    NativeMenuSkin.Fill(new Rect(pill.x + 10f, pill.y + 12f, 10f, 10f),
+                        NativeUiTheme.WithAlpha(NativeUiTheme.Gold, pulse));
+                    NativeMenuSkin.Fill(new Rect(pill.x + 12f, pill.y + 1f, pill.width - 24f, 2f),
+                        NativeUiTheme.WithAlpha(NativeUiTheme.Gold, 0.85f));
+                    GUI.Label(new Rect(pill.x + 28f, pill.y + 6f, pill.width - 118f, 22f),
+                        "<b>" + qLabel + "</b>", NativeMenuSkin.Note);
+                    if (GUI.Button(new Rect(pill.xMax - 84f, pill.y + 5f, 76f, 24f), "✕ Cancel", NativeMenuSkin.PillButton))
+                    {
+                        if (!game.MatchControl("cancel"))
+                            game.Session.Send(new Newtonsoft.Json.Linq.JObject { ["t"] = "cancel" });
+                    }
+                    topY += pillH + 8f;
+                }
+
+                if (incomingDuel)
+                {
+                    float toastW = Mathf.Min(vw - 24f, 470f);
+                    float toastH = 36f;
+                    Rect toast = new Rect((vw - toastW) * 0.5f, topY, toastW, toastH);
+                    GUI.Box(toast, GUIContent.none, NativeMenuSkin.RoundedPanel);
+                    NativeMenuSkin.Fill(new Rect(toast.x + 12f, toast.y + 1f, toast.width - 24f, 2f),
+                        new Color(0.95f, 0.35f, 0.38f, 0.92f));
+                    string challenger = string.IsNullOrEmpty(challenge.From) ? "A pilot" : challenge.From;
+                    GUI.Label(new Rect(toast.x + 14f, toast.y + 7f, toast.width - 178f, 22f),
+                        "<b>⚔ HUB DUEL:</b> " + challenger + " challenges you!", NativeMenuSkin.Note);
+                    if (GUI.Button(new Rect(toast.xMax - 158f, toast.y + 6f, 74f, 24f), "Accept", NativeMenuSkin.PillActive))
+                        game.MatchControl("duelaccept");
+                    if (GUI.Button(new Rect(toast.xMax - 80f, toast.y + 6f, 72f, 24f), "Decline", NativeMenuSkin.PillButton))
+                        game.MatchControl("duelcancel");
+                }
+            }
+            finally
+            {
+                GUI.matrix = oldMatrix;
+                GUI.depth = oldDepth;
+            }
+        }
+
+        static readonly (string Key, string Short, string Id, Color Tint)[] TacticalCellSlots =
+        {
+            ("7", "HULL", "cons_hull_patch", new Color(0.32f, 0.92f, 0.56f, 1f)),
+            ("8", "SHLD", "cons_shield_cell", new Color(0.35f, 0.78f, 1f, 1f)),
+            ("9", "VENT", "cons_thermal_purge", new Color(1f, 0.76f, 0.30f, 1f)),
+            ("0", "SURGE", "cons_overdrive_cell", new Color(1f, 0.38f, 0.52f, 1f)),
+        };
+
+        void DrawFlightBioHud(Game game, float w, float h, bool cockpit, bool safe)
+        {
+            if (game == null || game.Docked || !game.Playing || game.Sector == "tut") return;
+
+            // 1. Nebula Gas Cloud Skimmer prompt (bottom-center above XP strip)
+            bool inCloud = game.IsInsideGasCloud(out string gasName);
+            bool skimFlash = !string.IsNullOrEmpty(game.LastSkimmedText)
+                && (Time.realtimeSinceStartupAsDouble - game.LastSkimmedAt) < 2.6;
+            if (inCloud || skimFlash)
+            {
+                bool hasScoop = game.FuelScoopFitted;
+                float pw = Mathf.Min(w - 40f, 470f);
+                float ph = 28f;
+                float py = h - (cockpit ? 56f : 112f);
+                Rect cloudRect = new Rect((w - pw) * 0.5f, py, pw, ph);
+                Fill(cloudRect, hasScoop || skimFlash
+                    ? new Color(0.04f, 0.16f, 0.22f, 0.88f)
+                    : new Color(0.20f, 0.13f, 0.04f, 0.90f));
+                Edges(cloudRect, hasScoop || skimFlash
+                    ? new Color(0.28f, 0.92f, 0.86f, 0.85f)
+                    : new Color(0.95f, 0.72f, 0.26f, 0.88f));
+                string scoopLabel = "";
+                if (hasScoop)
+                {
+                    int tier = game.FittedFuelScoopTier;
+                    string roman = tier == 5 ? "V" : tier == 4 ? "IV" : tier == 3 ? "III" : tier == 2 ? "II" : "I";
+                    string rar = game.FittedFuelScoopRarity;
+                    scoopLabel = " · Scoop Mk " + roman + (!string.IsNullOrEmpty(rar) && !string.Equals(rar, "common", StringComparison.OrdinalIgnoreCase) ? " [" + rar.ToUpperInvariant() + "]" : "");
+                }
+                string msg = skimFlash && !string.IsNullOrEmpty(game.LastSkimmedText)
+                    ? "☁ " + game.LastSkimmedText
+                    : hasScoop
+                        ? "☁ GAS CLOUD: " + (gasName ?? "Nebula Vapor") + " · Hold [K] or LMB (Tool)" + scoopLabel
+                        : "☁ GAS CLOUD: " + (gasName ?? "Nebula Vapor") + " · Equip a Fuel Scoop (Hub Workshop → Tools) to Skim";
+                var prev = hintText.normal.textColor;
+                hintText.normal.textColor = hasScoop || skimFlash
+                    ? new Color(0.68f, 0.98f, 0.95f, 1f)
+                    : new Color(1.00f, 0.86f, 0.52f, 1f);
+                Label(new Rect(cloudRect.x + 8f, cloudRect.y + 5f, cloudRect.width - 16f, 18f), msg, hintText);
+                hintText.normal.textColor = prev;
+            }
+
+            // 2. Active Ration Buff Pill + 4-Slot Tactical Consumables Bar ([7]-[0])
+            var bio = game.BioState;
+            var activeBuff = bio?["buff"] as JObject;
+            var cds = bio?["cds"] as JObject;
+            var stock = bio?["stock"] as JObject;
+            double elapsed = game.BioStateReceivedAt > 0
+                ? Math.Max(0.0, Time.realtimeSinceStartupAsDouble - game.BioStateReceivedAt)
+                : 0.0;
+
+            int totalCells = 0;
+            for (int i = 0; i < TacticalCellSlots.Length; i++)
+            {
+                string id = TacticalCellSlots[i].Id;
+                int cnt = stock?[id] != null ? (int)stock[id] : 0;
+                totalCells += cnt;
+            }
+
+            int buffRemSec = activeBuff?["remSec"] != null
+                ? Math.Max(0, (int)Math.Ceiling((double)activeBuff["remSec"] - elapsed))
+                : 0;
+            bool hasBuff = activeBuff != null && buffRemSec > 0;
+            bool showCells = (!safe || totalCells > 0) && !CompetitiveMatchState.Arena(game.Sector);
+            if (!hasBuff && !showCells) return;
+
+            float right = w - 20f;
+            float baseY = cockpit ? h - 88f : h - 222f;
+
+            if (showCells)
+            {
+                float slotW = 68f;
+                float slotH = 38f;
+                float gap = 6f;
+                float stripW = TacticalCellSlots.Length * slotW + (TacticalCellSlots.Length - 1) * gap;
+                float sx = right - stripW;
+                for (int i = 0; i < TacticalCellSlots.Length; i++)
+                {
+                    var slot = TacticalCellSlots[i];
+                    int qty = stock?[slot.Id] != null ? (int)stock[slot.Id] : 0;
+                    double rawCd = cds?[slot.Id] != null ? (double)cds[slot.Id] : 0.0;
+                    int cdSec = Math.Max(0, (int)Math.Ceiling(rawCd - elapsed));
+                    Rect r = new Rect(sx + i * (slotW + gap), baseY, slotW, slotH);
+                    Fill(r, NativeUiTheme.WithAlpha(NativeUiTheme.Surface, qty > 0 ? 0.86f : 0.45f));
+                    Color borderCol = cdSec > 0
+                        ? new Color(1f, 0.48f, 0.32f, 0.85f)
+                        : qty > 0 ? NativeUiTheme.WithAlpha(slot.Tint, 0.85f) : NativeUiTheme.WithAlpha(NativeUiTheme.Border, 0.55f);
+                    Edges(r, borderCol);
+                    Fill(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, 2f),
+                        NativeUiTheme.WithAlpha(slot.Tint, qty > 0 && cdSec == 0 ? 0.90f : 0.25f));
+                    var prev = dim.normal.textColor;
+                    dim.normal.textColor = qty > 0 ? NativeUiTheme.Ink : NativeUiTheme.InkDim;
+                    Label(new Rect(r.x + 5f, r.y + 5f, r.width - 10f, 14f), "[" + slot.Key + "] " + slot.Short, dim);
+                    dim.normal.textColor = cdSec > 0 ? new Color(1f, 0.55f, 0.45f, 1f) : (qty > 0 ? slot.Tint : NativeUiTheme.InkDim);
+                    Label(new Rect(r.x + 5f, r.y + 20f, r.width - 10f, 14f), cdSec > 0 ? (cdSec + "s CD") : ("×" + qty), dim);
+                    dim.normal.textColor = prev;
+                }
+                baseY -= 28f;
+            }
+
+            if (hasBuff)
+            {
+                string bName = (string)activeBuff["name"] ?? "Ration Buff";
+                string timeTxt = (buffRemSec / 60) + ":" + (buffRemSec % 60).ToString("D2");
+                float bw = 248f;
+                Rect br = new Rect(right - bw, baseY, bw, 22f);
+                Fill(br, new Color(0.06f, 0.17f, 0.14f, 0.88f));
+                Edges(br, new Color(0.32f, 0.92f, 0.62f, 0.85f));
+                var prev = dim.normal.textColor;
+                dim.normal.textColor = new Color(0.62f, 0.98f, 0.78f, 1f);
+                Label(new Rect(br.x + 8f, br.y + 3f, br.width - 16f, 16f), "✦ " + bName + "  ·  " + timeTxt, dim);
+                dim.normal.textColor = prev;
+            }
+        }
+
         void OnGUI()
         {
             DrawFps();
             DrawDockedQuickBar();
+            DrawLivePvpAndBioOverlays();
             if (Event.current.type != EventType.Repaint || app == null || app.IsOverlayOpen)
                 return;
             Game game = app.CurrentGame;
@@ -2023,10 +2247,26 @@ namespace Qub3.UnityClient
                 Label(new Rect(sx, speedTop + 12, unitWidth, 19), "m/s", unit);
                 Label(new Rect(sx + unitWidth + 10, speedTop + 12, 140, 19), r.Throttle, unit);
 
+                if (r.Gravity != null && game.World.GravityEnabled)
+                {
+                    var gravityArea = new Rect(x, y - 27, panel, 24);
+                    Box(gravityArea);
+                    Fill(new Rect(x, gravityArea.y, 3, gravityArea.height), SectorGateVisual.GravityBeacon);
+                    string control = app.InputCardHint("engine")
+                        + (game.Predictor.State.EngineOff ? " restart" : " coast");
+                    float readoutWidth = TextWidth(r.Gravity, text);
+                    float keyWidth = TextWidth(control, unit);
+                    if (readoutWidth + keyWidth + 30 <= panel)
+                    {
+                        Label(new Rect(x + 12, gravityArea.y, readoutWidth, 24), r.Gravity, text);
+                        Label(new Rect(x + panel - keyWidth - 12, gravityArea.y, keyWidth, 24), control, unit);
+                    }
+                    else Label(gravityArea, r.Gravity, hintText);
+                }
                 // .abil: right/bottom 20, weapon row under the skill row, 8px gaps.
                 float right = w - 20, skillBottom = h - 20;
-                // Safe sectors hide .wrow. Names come from the exact source catalog.
-                if (!safe)
+                // The range has no hostiles, but pilots can still test curved shots there.
+                if (!safe || game.Sector == "gravlab")
                 {
                     game.Ships.TryGetValue(game.You, out var localShip);
                     string primary = WeaponReadout.CatalogName(
@@ -2157,6 +2397,7 @@ namespace Qub3.UnityClient
                 Label(new Rect(area.x + 6, area.y + 2, area.width - 12, 25), banner, hintText);
             }
             // Accepted notes render in the source center/big slots, not Game.Note diagnostics.
+            DrawFlightBioHud(game, w, h, cockpit, safe);
             DrawPilotXpStrip(game, w, h, cockpit);
             DrawLootToasts(game, w, h);
             GUI.matrix = old;

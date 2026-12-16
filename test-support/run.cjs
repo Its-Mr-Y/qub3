@@ -143,6 +143,7 @@ const protectedFiles = [
   'public/media/qub3-starbox-v1.png',
   'shared.js',
   'accounts.js',
+  'discord-login.cjs',
   'monitor.js',
   'progression.js',
   'trading.js',
@@ -278,7 +279,7 @@ async function execute(name, argv, timeout = 300000) {
     for (const ent of fs.readdirSync(repo, { withFileTypes: true }))
       if (ent.isFile() && /\.(?:c?js|json)$/.test(ent.name))
         fs.copyFileSync(path.join(repo, ent.name), path.join(stage, ent.name));
-    for (const sub of ['public', 'test-support'])
+    for (const sub of ['public', 'test-support', 'mmo'])
       fs.cpSync(path.join(repo, sub), path.join(stage, sub), { recursive: true });
     testMap = stageTests(repo, stage);
     fs.writeFileSync(path.join(dir, 'test-source-map.json'), JSON.stringify(testMap, null, 2));

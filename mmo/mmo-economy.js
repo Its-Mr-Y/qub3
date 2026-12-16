@@ -69,7 +69,7 @@ const MARKET_FEE_RATE = 0.05;
 const LISTING_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours
 const GEAR_EXCHANGE_TABLE = 'gear_exchange';
 
-const LISTABLE_RARITIES = Object.freeze(['uncommon', 'rare', 'exotic', 'ascended', 'unique']);
+const LISTABLE_RARITIES = Object.freeze(['uncommon', 'rare', 'exotic', 'legendary', 'ascended', 'unique']);
 
 const LISTABLE_RARITY_SET = new Set(LISTABLE_RARITIES);
 

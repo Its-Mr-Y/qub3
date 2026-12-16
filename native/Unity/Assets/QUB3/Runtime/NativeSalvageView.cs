@@ -26,7 +26,7 @@ namespace Qub3.UnityClient
         double feedbackUntil;
         public bool Open => app != null && app.CurrentGame != null
             && app.CurrentGame.Salvage.Active != null && app.CurrentGame.SalvageScopeCurrent();
-        NativeNoticeAudio audio;
+        new NativeNoticeAudio audio;
         long seenOpened, seenResult;
         double resultUntil, bigUntil;
         public void Attach(NativeApp owner)

@@ -14,6 +14,7 @@ namespace Qub3.UnityClient
     public sealed class SectorGateVisual : MonoBehaviour
     {
         public const int MaxGates = 8;
+        public static readonly Color GravityBeacon = new Color(.79f, .62f, 1f, 1f);
         readonly List<Transform> gates = new List<Transform>();
         readonly List<V3> positions = new List<V3>();
         readonly List<Mesh> meshes = new List<Mesh>();
@@ -35,7 +36,7 @@ namespace Qub3.UnityClient
                         throw new InvalidDataException("Invalid authoritative gate position");
                     string to = item["to"]?.Type == JTokenType.String ? (string)item["to"] : null;
                     if (to != "hub" && to != "haven" && to != "quarry" && to != "abyss" && to != "drift"
-                        && to != "foundry" && to != "reach" && to != "rim")
+                        && to != "foundry" && to != "reach" && to != "rim" && to != "gravlab")
                         throw new InvalidDataException("Unknown authoritative gate destination");
                     var pos = new V3(SectorGateGeometry.Number(p[0]),
                         SectorGateGeometry.Number(p[1]), SectorGateGeometry.Number(p[2]));
@@ -121,6 +122,14 @@ namespace Qub3.UnityClient
                         obj.AddComponent<MeshFilter>().sharedMesh = parts[part];
                         var renderer = obj.AddComponent<MeshRenderer>();
                         renderer.sharedMaterial = part == 0 ? OriginalArt.Lit : OriginalArt.Glow;
+                        if (part == 1 && to == "gravlab")
+                        {
+                            // Tint only this gate's cyan vertex lights. Keep the normal ring
+                            // mesh and borrowed glow material shared by every other gate.
+                            var tint = new MaterialPropertyBlock();
+                            tint.SetVector("_Color", new Vector4(GravityBeacon.r / .35f, GravityBeacon.g / .9f, 1f, 1f));
+                            renderer.SetPropertyBlock(tint);
+                        }
                         // Source gates use default Three Mesh castShadow=false, receiveShadow=false.
                         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         renderer.receiveShadows = false;

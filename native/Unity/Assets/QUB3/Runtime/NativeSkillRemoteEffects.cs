@@ -37,7 +37,7 @@ namespace Qub3.UnityClient
             }
             catch (Exception) { bursts?.Dispose(); bursts = null; } // optional visual never vetoes gameplay
         }
-        NativeSkillAudio audio;
+        new NativeSkillAudio audio;
         // Browser skillFx sfx(name, at): positional, 1-dist/700 attenuation, cutoff at <=.02 (NativeSkillAudio.Play does the math).
         void PlayRemoteSound(SkillBurstPresentation.AcceptedEvent ev)
         {

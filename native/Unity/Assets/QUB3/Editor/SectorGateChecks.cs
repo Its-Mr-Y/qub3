@@ -118,6 +118,23 @@ namespace Qub3.UnityClient.Editor
                     }
                     finally { UnityEngine.Object.DestroyImmediate(helper.gameObject); }
                 }
+                // The legacy export omits newer Hub routes. Exercise the entire live
+                // destination set through the exact builder used during Hub admission.
+                var hubWire = new JArray();
+                foreach (string destination in new[] { "quarry", "haven", "abyss", "drift", "foundry", "reach", "rim", "gravlab" })
+                    hubWire.Add(new JObject { ["to"] = destination, ["p"] = destination == "gravlab"
+                        ? new JArray(0, -700, -2300) : new JArray(100 * hubWire.Count, 0, 0) });
+                var expanded = SectorGateVisual.Build(parent.transform, hubWire, new V3());
+                try
+                {
+                    Require(expanded.GateCount == 8 && expanded.OwnedMeshCount == 4, "full Hub gate budget");
+                    var lab = expanded.transform.Find("Gate to gravlab");
+                    Require(lab && lab.localPosition == new Vector3(0, -700, 2300), "gravity portal position");
+                    Require(lab.GetChild(1).GetComponent<MeshRenderer>().HasPropertyBlock()
+                        && !expanded.transform.GetChild(1).GetChild(1).GetComponent<MeshRenderer>().HasPropertyBlock(),
+                        "gravity portal lights do not change ordinary gates");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(expanded.gameObject); }
                 var far = new JArray(new JObject { ["to"] = "rim",
                     ["p"] = new JArray(1e9 + .125, -1e9 + .25, 1e9 + .375) });
                 var precise = SectorGateVisual.Build(parent.transform, far, new V3(1e9, -1e9, 1e9));

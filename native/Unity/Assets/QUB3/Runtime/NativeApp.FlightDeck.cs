@@ -248,46 +248,123 @@ namespace Qub3.UnityClient
             ResetOverlayInput();
         }
 
-        // Live #menu .mnav. Workshop and Hangar need the dock; Skills is always reachable in flight.
+        // Live #menu .mnav (v32.0 Command Hub): 6 categorized tiles + live badges + utility strip.
         void DrawMenuNav(float width)
         {
             if (game.Fatal || hostFailed) return;
             bool docked = game.Docked && game.Station.Supported;
             bool station = docked && FlightControlsReady;
-            bool pilotSkills = game.Welcomed && game.Station.Supported && !game.Fatal && !hostFailed
-                && session != null && session.Connected
+            bool online = game.Welcomed && !game.Fatal && !hostFailed && session != null && session.Connected;
+            bool pilotSkills = online && game.Station.Supported
                 && !CompetitiveMatchState.Arena(game.Sector) && game.Sector != "tut";
-            // Registration order (workshop, hangar, skills, board, settings) is the keyboard/controller order.
-            void Workshop(GUILayoutOption[] o) => MenuRowButton("workshop", NavCaption("Workshop", docked ? "Craft, equip & trade" : "Dock at Hub", !docked),
-                NativeMenuSkin.Nav, station, () => OpenStationPage(2), o);
+            bool commandOpenable = online && game.Playing && mmoPanel != null;
+
+            // Live pilot telemetry strip (Callsign · Sector · Credits · Rank · Active Ration)
+            var prof = game.Station.Profile;
+            long credits = prof?["credits"] != null ? (long)prof["credits"] : 0;
+            int rating5v5 = prof?["rating"] != null ? (int)prof["rating"] : 1000;
+            int rating1v1 = prof?["solo"]?["rating"] != null ? (int)prof["solo"]["rating"] : 1000;
+            int topRating = Math.Max(rating5v5, rating1v1);
+            NativeMmoPanel.ResolveRankTier(topRating, out string tierName, out Color tierColor, out _, out _);
+            int readyPlots = NativeMmoPanel.CountReadyBioPlots(game);
+            int statPts = game.PilotProgression?["unspentStatPoints"] != null ? (int)game.PilotProgression["unspentStatPoints"] : 0;
+            int claimableQuests = game.Quests != null ? game.Quests.ClaimableQuestCount : 0;
+            string activeBuffName = (string)game.BioState?["buff"]?["name"];
+
+            string telemetry = "<b>" + (game.Callsign ?? "PILOT") + "</b>"
+                + "  ·  <color=" + NativeUiTheme.Hex(tierColor) + "><b>" + tierName.ToUpperInvariant() + "</b> (" + topRating + ")</color>"
+                + "  ·  <color=" + NativeUiTheme.Hex(NativeUiTheme.Gold) + ">" + credits.ToString("N0") + " cr</color>"
+                + "  ·  " + (docked ? "Docked at Hub" : FormatSectorName(game.Sector));
+            if (!string.IsNullOrEmpty(activeBuffName))
+                telemetry += "  ·  <color=" + NativeUiTheme.Hex(NativeUiTheme.Secondary) + ">Buff: " + activeBuffName + "</color>";
+            MenuNote(telemetry);
+            GUILayout.Space(4);
+
+            string bioSub = readyPlots > 0
+                ? readyPlots + " crop" + (readyPlots == 1 ? "" : "s") + " ready · Cook & Skim"
+                : "Hydroponics, Cooking & Skim [J]";
+            string pvpSub = game.Matches.Queued
+                ? "IN QUEUE · Click to manage"
+                : tierName + " " + topRating + " · 1v1, 5v5, Duels [L]";
+            string pilotSub = statPts > 0
+                ? statPts + " stat pt" + (statPts == 1 ? "" : "s") + " · Gear & Guild [G]"
+                : claimableQuests > 0
+                    ? claimableQuests + " quest" + (claimableQuests == 1 ? "" : "s") + " ready · Gear & Guild [G]"
+                    : "Gear, Stats, Quests & Guild [G]";
+
             void Hangar(GUILayoutOption[] o) => MenuRowButton("hangar", NavCaption("Hangar", docked ? "Ship, guns & paint" : "Dock at Hub", !docked),
                 NativeMenuSkin.Nav, station, () => OpenStationPage(1), o);
-            void Skills(GUILayoutOption[] o) => MenuRowButton("skills", NavCaption("Skills", "Levels & XP", false),
+            void Workshop(GUILayoutOption[] o) => MenuRowButton("workshop", NavCaption("Workshop & Market", docked ? "Craft, equip & Exchange" : "Dock at Hub", !docked),
+                NativeMenuSkin.Nav, station, () => OpenStationPage(2), o);
+            void BioLab(GUILayoutOption[] o) => MenuRowButton("biolab", NavCaption("Bio-Lab [J]", bioSub, readyPlots > 0),
+                NativeMenuSkin.Nav, commandOpenable, OpenBioLabFromMenu, o);
+            void PvpHub(GUILayoutOption[] o) => MenuRowButton("pvphub", NavCaption("PvP Hub [L]", pvpSub, game.Matches.Queued),
+                NativeMenuSkin.Nav, commandOpenable, OpenPvpHubFromMenu, o);
+            void PilotCmd(GUILayoutOption[] o) => MenuRowButton("pilotcmd", NavCaption("Pilot & Guild [G]", pilotSub, statPts > 0 || claimableQuests > 0),
+                NativeMenuSkin.Nav, commandOpenable, OpenPilotGearFromMenu, o);
+            void Skills(GUILayoutOption[] o) => MenuRowButton("skills", NavCaption("Career Skills [6]", "10 Skills · Combat, Bio & Trade", false),
                 NativeMenuSkin.Nav, pilotSkills, () => OpenStationPage(5), o);
-            void Board(GUILayoutOption[] o) => MenuRowButton("board", NavCaption("Leaderboards", "Human pilots", false),
-                NativeMenuSkin.Nav, HumanBoardAvailable, OpenHumanBoard, o);
-            void Settings(GUILayoutOption[] o) => MenuRowButton("settings", NavCaption("Settings", "Video & controls", false),
-                NativeMenuSkin.Nav, true, () => { settings.OpenPanel(); ResetOverlayInput(); }, o);
-            if (width >= 600)
+
+            if (width >= 560)
             {
-                var five = new[] { GUILayout.Width(Mathf.Floor(width / 5f) - 1), GUILayout.Height(54) };
+                var three = new[] { GUILayout.Width(Mathf.Floor(width / 3f) - 2), GUILayout.Height(56) };
                 GUILayout.BeginHorizontal();
-                Workshop(five); Hangar(five); Skills(five); Board(five); Settings(five);
+                Hangar(three); Workshop(three); BioLab(three);
+                GUILayout.EndHorizontal();
+                GUILayout.Space(4);
+                GUILayout.BeginHorizontal();
+                PvpHub(three); PilotCmd(three); Skills(three);
                 GUILayout.EndHorizontal();
             }
             else
             {
-                // Narrow panels: two rows, 3 + 2, same registration order.
-                var three = new[] { GUILayout.Width(Mathf.Floor(width / 3f) - 1), GUILayout.Height(54) };
-                var two = new[] { GUILayout.Width(Mathf.Floor(width / 2f) - 1), GUILayout.Height(54) };
-                GUILayout.BeginHorizontal();
-                Workshop(three); Hangar(three); Skills(three);
-                GUILayout.EndHorizontal();
-                GUILayout.BeginHorizontal();
-                Board(two); Settings(two);
-                GUILayout.EndHorizontal();
+                var two = new[] { GUILayout.Width(Mathf.Floor(width / 2f) - 2), GUILayout.Height(54) };
+                GUILayout.BeginHorizontal(); Hangar(two); Workshop(two); GUILayout.EndHorizontal();
+                GUILayout.Space(3);
+                GUILayout.BeginHorizontal(); BioLab(two); PvpHub(two); GUILayout.EndHorizontal();
+                GUILayout.Space(3);
+                GUILayout.BeginHorizontal(); PilotCmd(two); Skills(two); GUILayout.EndHorizontal();
             }
-            MenuNote("Level out over the Hub ring, lower your gear and slow below 12 m/s. Once docked, open the Workshop and choose Exchange to trade.");
+
+            // Secondary utility strip: Star Map, Leaderboards, Settings, Pilot Guide
+            GUILayout.Space(6);
+            var utilOpt = new[] { GUILayout.Width(Mathf.Floor(width / 4f) - 2), GUILayout.Height(34) };
+            GUILayout.BeginHorizontal();
+            MenuRowButton("starmap", "Star Map [M]", NativeMenuSkin.Button, online && game.Playing && starMap != null, () =>
+            {
+                CloseMenu();
+                starMap?.SetOpen(true, game);
+                ResetOverlayInput();
+            }, utilOpt);
+            MenuRowButton("board", "Leaderboards", NativeMenuSkin.Button, HumanBoardAvailable, OpenHumanBoard, utilOpt);
+            MenuRowButton("settings", "Settings", NativeMenuSkin.Button, true, () => { settings.OpenPanel(); ResetOverlayInput(); }, utilOpt);
+            MenuRowButton("guide", "Pilot Guide", NativeMenuSkin.Button, pilotGuide != null, () => { CloseMenu(); OpenPilotGuide(); }, utilOpt);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(4);
+            MenuNote(docked
+                ? "Docked · Press [1]–[6], [J] Bio-Lab, [V] PvP, [G] Command, [M] Map, or [N] to launch."
+                : "In Flight · [J] Bio-Lab · [L] PvP Hub · [G] Pilot & Guild · [K] Skim Gas Clouds · [7]–[0] Tactical Cells · [N] Gear.");
+        }
+
+        static string FormatSectorName(string s)
+        {
+            switch (s)
+            {
+                case "hub": return "QUB3 Hub";
+                case "gravlab": return "Gravity Test Range";
+                case "quarry": return "Haven Sanctuary";
+                case "haven": return "Solara Belt";
+                case "drift": return "The Drift";
+                case "ember": return "Ember Rift";
+                case "ashen": return "Ashen Reach";
+                case "void": return "Void Expanse";
+                case "rim": return "Black Rim";
+                case "tut": return "Flight School";
+                case "duel": return "1v1 Arena";
+                case "arena": return "5v5 Arena";
+                default: return string.IsNullOrEmpty(s) ? "Deep Space" : s;
+            }
         }
 
         // ---------------------------------------------------------------- fly together

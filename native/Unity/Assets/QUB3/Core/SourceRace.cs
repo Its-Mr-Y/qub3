@@ -89,7 +89,7 @@ namespace Qub3.Native
         }
         public static Course ReadCourse(JToken token, string sector, double bound)
         {
-            if (sector == "hub" || sector == "quarry" || sector == "crucible" || sector == "strike")
+            if (sector == "hub" || sector == "quarry" || sector == "crucible" || sector == "strike" || sector == "gravlab")
             {
                 if (token != null) throw new InvalidOperationException("Race course in non-race sector");
                 return null;
@@ -148,7 +148,7 @@ namespace Qub3.Native
             : sector == "drift" ? "Pirates don't stop for racers, but a crash here only sends you back to the Hub."
             : sector == "foundry" ? "Heavy pirates patrol the ore lanes, but your cargo stays safe on death."
             : sector == "reach" ? "Elite patrols weave between the hulks, though a loss only returns you to the Hub."
-            : sector == "rim" ? "Hunters and other pilots can still shoot you. Your cargo drops on death. Fitted modules are safe." : null;
+            : sector == "rim" ? "Hunters patrol the course. If destroyed, you return to the Hub with your cargo." : null;
         public bool AcceptBoard(JObject m)
         {
             if (Track == null) return false;

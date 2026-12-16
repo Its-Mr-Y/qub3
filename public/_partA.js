@@ -921,7 +921,7 @@ function dropHaven(nextSector = null) {
 // sector doesn't stall for ~0.4 s. Mining never changes this data (mined cubes live in G.mined), so it is reused as is.
 const SECT_DATA = {};
 let gasGroup = null;
-const GAS_MATS = { haven: 0x74b6b0, drift: 0xb69c70, rim: 0xa56f9e };
+const GAS_MATS = { quarry: 0x74b6b0, haven: 0x74b6b0, drift: 0xb69c70, rim: 0xa56f9e };
 function dropGasClouds() {
   if (gasGroup) {
     scene.remove(gasGroup);
@@ -1115,6 +1115,7 @@ function wreckAdd(id, x, y, z, n, owner, cont) {
     w = { id, p: m.position, m, n, cont: !!cont };
     G.wrecks.set(id, w);
   }
+  w.p.set(x, y, z); // Repeated authoritative wk updates move drifting salvage.
   w.n = n;
   w.own = !!owner && owner === N.pid;
 }

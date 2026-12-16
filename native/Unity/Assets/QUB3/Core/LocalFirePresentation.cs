@@ -73,7 +73,7 @@ namespace Qub3.Native
             {
                 var b = bolts[i];
                 V3 previous = b.Pos;
-                if (b.HomeId == 0 && !b.Integrated)
+                if (b.HomeId == 0 && !b.Integrated && (world == null || !world.GravityEnabled))
                 {
                     b.Pos = b.Muzzle + b.Velocity * Math.Max(0, now - b.Born);
                     Settle(i, b, previous, contacts, owner, team, contact);
@@ -90,6 +90,7 @@ namespace Qub3.Native
                     else if (b.HomeAge > SourceProjectileVisualPolicy.HomeDelay
                         && !SourceProjectileVisualPolicy.HomeStep(b.Pos, ref b.Vel, target.Value, dt)) b.HomeId = 0;
                 }
+                b.Vel += VoxelGravity.At(b.Pos, world) * dt;
                 b.Pos = b.Pos + b.Vel * dt;
                 Settle(i, b, previous, contacts, owner, team, contact);
             }
@@ -147,15 +148,15 @@ namespace Qub3.Native
             }
             if (visual.Beam)
             {
-                // Browser beamEnds uses the centre mount (y/z), then draws BOTH
-                // symmetrical +/- x emitters. The toggled gunFire side applies to
-                // projectiles only, not to a continuous beam's two visible barrels.
+                // Left click (slot 0) fires from the left wing mount (-X); right click (slot 1)
+                // fires from the right wing mount (+X) as a single beam per slot.
                 if (!OwnGunSourceCatalog.Hulls.TryGetValue(actor.Hull ?? "", out var hull)) return 0;
-                var mount = hull.Mount(slot) * (OwnGunSourceCatalog.Voxel * hull.Size);
+                var mount = hull.Mount(0) * (OwnGunSourceCatalog.Voxel * hull.Size);
+                int sideSign = slot == 0 ? -1 : 1;
                 Q4 inv = Inverse(visual.MuzzleRotation);
-                beams[slot] = new Beam { Slot = slot, Side = visual.Side,
+                beams[slot] = new Beam { Slot = slot, Side = sideSign,
                     Weapon = visual.WeaponKey, Color = visual.Color,
-                    LocalMuzzle = new V3(0, mount.Y, mount.Z), SideOffset = Math.Abs(mount.X),
+                    LocalMuzzle = new V3(mount.X * sideSign, mount.Y, mount.Z), SideOffset = 0,
                     LocalAim = inv.Rotate(visual.Aim), Fresh = true,
                     Deadline = now + SourceProjectileVisualPolicy.BeamTtl };
                 beamActive[slot] = true;

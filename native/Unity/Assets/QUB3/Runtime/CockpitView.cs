@@ -17,6 +17,9 @@ namespace Qub3.UnityClient
         readonly List<Mesh> orderedMeshes = new List<Mesh>();
         readonly List<bool> preCompositeEnabled = new List<bool>();
         bool withheldForComposite;
+        Transform pilotStickRoot;
+        Transform pilotStickPivot;
+        Vector3 stickEuler;
         readonly Dictionary<string, Material> screens = new Dictionary<string, Material>();
         readonly Dictionary<string, Material> lamps = new Dictionary<string, Material>();
         bool initialized;
@@ -135,7 +138,65 @@ namespace Qub3.UnityClient
                     orderedMeshes.Insert(insert, mesh);
                 }
             }
+            BuildFirstPersonPilotStick();
             deck.gameObject.SetActive(false);
+            if (pilotStickRoot) pilotStickRoot.gameObject.SetActive(false);
+        }
+
+        // Sleek 1st-person HOTAS flight stick + gloved pilot hand anchored low in the cockpit
+        // (sibling of deck so original 124-mesh deck geometry stays untouched, below all 5 MFD screens)
+        // that tilts smoothly with live pitch/yaw/roll telemetry.
+        void BuildFirstPersonPilotStick()
+        {
+            var rootObj = new GameObject("Cockpit Pilot Stick Root");
+            rootObj.transform.SetParent(transform, false);
+            pilotStickRoot = rootObj.transform;
+
+            var pivotObj = new GameObject("Cockpit Pilot Stick Pivot");
+            pivotObj.transform.SetParent(pilotStickRoot, false);
+            pivotObj.transform.localPosition = new Vector3(0f, -1.28f, 1.62f);
+            pilotStickPivot = pivotObj.transform;
+
+            var cells = new List<OriginalArt.Cell>();
+            Color gripCol = new Color(0.11f, 0.14f, 0.19f, 1f);
+            Color gloveCol = new Color(0.18f, 0.22f, 0.29f, 1f);
+            Color cuffCol = new Color(0.32f, 0.39f, 0.48f, 1f);
+            Color trimGlow = new Color(0.24f, 0.94f, 1f, 1f);
+            void Put(int x, int y, int z, Color c, bool glow = false) =>
+                cells.Add(new OriginalArt.Cell { X = x, Y = y, Z = z, Color = c, Glow = glow });
+
+            // Stick shaft & ergonomic grip
+            for (int y = 0; y <= 5; y++)
+            {
+                Put(0, y, 0, gripCol);
+                if (y >= 2 && y <= 4) Put(0, y, -1, gripCol);
+            }
+            Put(0, 5, -1, trimGlow, true); // thumb trigger LED
+            // Pilot gloved hand wrapping grip + forearm cuff angling down-right
+            for (int y = 1; y <= 3; y++)
+            {
+                Put(1, y, 0, gloveCol);
+                Put(-1, y, 0, gloveCol);
+                Put(1, y, -1, gloveCol);
+            }
+            Put(2, 0, 1, gloveCol);
+            Put(3, -1, 2, cuffCol);
+            Put(4, -2, 3, cuffCol);
+            Put(3, -1, 1, trimGlow, true); // wrist telemetry strip
+
+            var stickObj = OriginalArt.Voxels("Cockpit pilot hand", cells, 0.055f, Vector3.zero, pilotStickPivot);
+            foreach (var r in stickObj.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf && mf.sharedMesh)
+                {
+                    if (r.sharedMaterial) r.sharedMaterial.renderQueue = 3090;
+                    orderedRenderers.Add(r);
+                    orderedMeshes.Add(mf.sharedMesh);
+                }
+            }
         }
 
         // Browser _visuals.js hides COCK for base+mask and draws it only AFTER
@@ -177,16 +238,28 @@ namespace Qub3.UnityClient
             return Mathf.Min(1, half / 1.78f, half * aspect / 2.55f);
         }
 
-        public void Draw(bool visible, Camera camera, bool engineOff, bool gearDown)
+        public void Draw(bool visible, Camera camera, bool engineOff, bool gearDown,
+            float pitchRate = 0f, float yawRate = 0f, float rollRate = 0f)
         {
             if (!visible && !initialized)
                 return;
             Initialize();
             deck.gameObject.SetActive(visible);
+            if (pilotStickRoot) pilotStickRoot.gameObject.SetActive(visible);
             if (!visible)
                 return;
             float fit = Fit(camera.fieldOfView, camera.aspect);
             deck.localScale = new Vector3(fit, fit, 1);
+            if (pilotStickRoot) pilotStickRoot.localScale = new Vector3(fit, fit, 1);
+            if (pilotStickPivot)
+            {
+                Vector3 target = new Vector3(
+                    Mathf.Clamp(-pitchRate * 14f, -18f, 18f),
+                    Mathf.Clamp(yawRate * 10f, -14f, 14f),
+                    Mathf.Clamp(-rollRate * 16f, -22f, 22f));
+                stickEuler = Vector3.Lerp(stickEuler, target, Mathf.Clamp01(Time.unscaledDeltaTime * 12f));
+                pilotStickPivot.localEulerAngles = stickEuler;
+            }
             lamps["engine"]
                 .SetColor("_Color", engineOff ? NativeUiTheme.Danger : NativeUiTheme.Secondary);
             lamps["gear"]
@@ -205,6 +278,8 @@ namespace Qub3.UnityClient
         {
             if (deck)
                 deck.gameObject.SetActive(false);
+            if (pilotStickRoot)
+                pilotStickRoot.gameObject.SetActive(false);
         }
 
         public void Release()
@@ -223,7 +298,11 @@ namespace Qub3.UnityClient
             lamps.Clear();
             if (deck)
                 OwnedUnityResources.Release(deck.gameObject);
+            if (pilotStickRoot)
+                OwnedUnityResources.Release(pilotStickRoot.gameObject);
             deck = null;
+            pilotStickRoot = null;
+            pilotStickPivot = null;
             initialized = false;
         }
 

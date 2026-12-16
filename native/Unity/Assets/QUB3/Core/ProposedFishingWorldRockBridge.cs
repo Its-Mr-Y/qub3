@@ -132,6 +132,7 @@ namespace Qub3.Native.ProposedFishingRope
                 return Fail(WorldRockFailure.WorldNotPublishedStrict, out failure);
             if (World.Sector != "hub" && World.Sector != "quarry" && World.Sector != "haven" && World.Sector != "abyss"
                 && World.Sector != "drift" && World.Sector != "foundry" && World.Sector != "reach" && World.Sector != "rim"
+                && World.Sector != "gravlab"
                 || !Finite(World.Bound) || World.Bound <= 0 || World.Bound > 10000000
                 || World.VoxelSize != 1.5 || !Finite(World.TorusRadius) || World.TorusRadius <= 0
                 || World.TorusRadius > 10000000 || !Finite(World.TorusTube) || World.TorusTube <= 0 || World.TorusTube > 10000000)

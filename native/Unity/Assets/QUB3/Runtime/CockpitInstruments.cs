@@ -631,6 +631,7 @@ namespace Qub3.UnityClient
             var x = new CockpitExtras
             {
                 SectorId = game.Sector,
+                GravityReadout = game.World.GravityEnabled ? HudReadout.GravityLabel(s) : null,
                 PingMs = game.Session != null ? game.Session.PingMs : 0,
                 KeyEngine = app.CockpitKey("engine"),
                 KeyGear = app.CockpitKey("gear"),
@@ -648,6 +649,7 @@ namespace Qub3.UnityClient
             int tool = app.CockpitToolMode();
             x.ToolOn = tool != 0;
             x.Rig = tool == 2;
+            x.Scoop = tool == 3;
             bool hub = game.Sector == "hub";
             if (hub && game.LocalAlive && !s.Parked && !game.Docked)
             {
@@ -673,14 +675,19 @@ namespace Qub3.UnityClient
                 var dist = new List<double>(3);
                 foreach (JToken token in world.Gates)
                 {
-                    if (to.Count == 3)
-                        break;
                     if (!(token is JObject g) || g["to"]?.Type != JTokenType.String
                         || !(g["p"] is JArray a) || a.Count != 3)
                         continue;
                     var at = new V3((double)a[0], (double)a[1], (double)a[2]);
-                    to.Add((string)g["to"]);
-                    dist.Add((at - s.Position).Length);
+                    // The Hub has more gates than the panel's three lines. Show the
+                    // nearest three so the test gate can move into view on approach.
+                    double distance = (at - s.Position).Length;
+                    int index = 0;
+                    while (index < dist.Count && dist[index] <= distance) index++;
+                    if (index >= 3) continue;
+                    if (dist.Count == 3) { dist.RemoveAt(2); to.RemoveAt(2); }
+                    to.Insert(index, (string)g["to"]);
+                    dist.Insert(index, distance);
                 }
                 x.GateTo = to.ToArray();
                 x.GateDistance = dist.ToArray();

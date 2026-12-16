@@ -317,7 +317,8 @@
     medbeam: {
       name: 'Nanite Repair Beam',
       type: 'Support',
-      blurb: 'Continuous nanite beam that restores ally shields and hull (scales with MND & Healing Tree), or disrupts hostiles.',
+      blurb:
+        'Continuous nanite beam that restores ally shields and hull (scales with MND & Healing Tree), or disrupts hostiles.',
       dmg: 10,
       heal: 22,
       mix: { l: 1, k: 0, x: 0 },
@@ -1242,15 +1243,15 @@
       s.ckT = 0;
       s.ambT = AMB_T;
     }
-    const g = (slot ? GUNS2 : GUNS)[s.lo.hull];
+    const g = GUNS[s.lo.hull];
     let side;
     const rof = s.ocT > 0 ? w.rof / OC_ROF : w.rof;
     if (slot) {
       s.fireT2 = Math.max(s.fireT2, -1 / 60) + rof;
-      side = s.side2 *= -1;
+      side = s.side2 = 1;
     } else {
       s.fireT = Math.max(s.fireT, -1 / 60) + rof;
-      side = s.side *= -1;
+      side = s.side = -1;
     }
     o.set(g[0] * side * VOX, g[1] * VOX, g[2] * VOX)
       .multiplyScalar(s.def.size)
@@ -1784,6 +1785,37 @@
     sboost3: 1050,
     sboost4: 2650,
     sboost5: 11350,
+    // v32.0 Bio-Industry: Seeds, Crops, Compost, Nebula Gases, Cooked Rations & Tactical Consumables
+    seed_glowkelp: 35,
+    seed_starpepper: 110,
+    seed_cryomoss: 240,
+    seed_solbloom: 480,
+    seed_nebula_orchid: 920,
+    seed_voidspore: 1650,
+    crop_glowkelp: 24,
+    crop_starpepper: 70,
+    crop_cryomoss: 155,
+    crop_solbloom: 310,
+    crop_nebula_orchid: 600,
+    crop_voidspore: 1100,
+    bio_compost: 18,
+    gas_ion: 22,
+    gas_velvet: 58,
+    gas_amber: 135,
+    gas_slag: 280,
+    gas_aether: 540,
+    gas_void: 980,
+    food_solara_skewer: 95,
+    food_miners_feast: 110,
+    food_pepper_seared: 240,
+    food_cryo_broth: 480,
+    food_solar_elixir: 860,
+    food_orchid_tea: 1550,
+    food_void_banquet: 2950,
+    cons_hull_patch: 75,
+    cons_shield_cell: 95,
+    cons_thermal_purge: 195,
+    cons_overdrive_cell: 360,
   };
   const NAMES2 = {
     ferrite: 'Ferrite',
@@ -1808,6 +1840,37 @@
     lattice: 'Qubite lattice',
     prism: 'Prismatic Qubite',
     hcore: 'Hunter command core',
+    // v32.0 Bio-Industry display names
+    seed_glowkelp: 'Glowkelp Spores',
+    seed_starpepper: 'Starpepper Seeds',
+    seed_cryomoss: 'Cryomoss Spores',
+    seed_solbloom: 'Solbloom Bulbs',
+    seed_nebula_orchid: 'Nebula Orchid Pod',
+    seed_voidspore: 'Voidspore Nucleus',
+    crop_glowkelp: 'Glowkelp',
+    crop_starpepper: 'Starpepper',
+    crop_cryomoss: 'Cryomoss',
+    crop_solbloom: 'Solbloom',
+    crop_nebula_orchid: 'Nebula Orchid',
+    crop_voidspore: 'Voidspore',
+    bio_compost: 'Fish Bio-Compost',
+    gas_ion: 'Ion Vapor',
+    gas_velvet: 'Velvet Mist',
+    gas_amber: 'Amber Plasma',
+    gas_slag: 'Solar Gas',
+    gas_aether: 'Aether Fume',
+    gas_void: 'Void Condensate',
+    food_solara_skewer: 'Solara Fish Skewer',
+    food_miners_feast: "Prospector's Chowder",
+    food_pepper_seared: 'Starpepper Seared Fillet',
+    food_cryo_broth: 'Cryomoss Bastion Broth',
+    food_solar_elixir: 'Solbloom Velocity Elixir',
+    food_orchid_tea: 'Nebula Orchid Infusion',
+    food_void_banquet: 'Apex Void Banquet',
+    cons_hull_patch: 'Nanite Hull Patch',
+    cons_shield_cell: 'Capacitor Shield Cell',
+    cons_thermal_purge: 'Thermal Purge Cell',
+    cons_overdrive_cell: 'Overdrive Surge Cell',
   };
   // station refining: 5 ore make 1 refined material
   // flavour text (v22): f = tooltip line under the stats, x = longer "examine" line
@@ -2003,6 +2066,11 @@
   };
   // sector arrival banners and map/codex text
   const SECTOR_TEXT = {
+    'gravlab': {
+      'arrival': 'Gravity Test Range. Cut engines to coast. Practice mining and salvage grant no loot or XP.',
+      'about':
+        'Practice only. No hostiles, loot or XP. Binary and clustered ore asteroids, a massive voxel planetoid, and drifting salvage. Thrust to escape; engines off to orbit. Return through the Hub gate.',
+    },
     'haven': {
       'arrival': 'Solara Belt. Easy patrols, warm light.',
       'about':
@@ -2041,7 +2109,7 @@
     'hub': {
       'arrival': 'The Hub. Unload, refit, pick a gate.',
       'about':
-        'Every trip starts and ends at the station here. Unload into your vault, refine, craft and fit modules, then choose one of the six gates: Haven, Velvet Abyss, The Drift, The Foundry, Shattered Reach or Black Rim. No combat here.',
+        'Every trip starts and ends at the station here. Unload into your vault, refine, craft and fit modules, then choose a gate to Haven, Solara Belt, Velvet Abyss, The Drift, The Foundry, Shattered Reach, Black Rim or the Gravity Test Range. No combat here.',
     },
     'crucible': {
       'arrival': 'The Crucible. Team Warfront active — capture Keeps, Depots, and the Central Spire.',
@@ -2049,7 +2117,8 @@
         'Persistent 2-team PvPvE Warfront where Solaris Vanguard and Obsidian Syndicate clash over Keeps, Supply Depots, and the Central Spire. Bring your PvE gear; no cargo is lost on death.',
     },
     'strike': {
-      'arrival': 'Strike Arena. Instanced Strike & Raid Boss encounter active — coordinate with your squad and engage the boss.',
+      'arrival':
+        'Strike Arena. Instanced Strike & Raid Boss encounter active — coordinate with your squad and engage the boss.',
       'about':
         'PvE-safe instanced boss arena for 3–5 player Strikes and the 8–10 player Flagship Raid. Bring your PvE gear; no cargo is lost on death.',
     },
@@ -2819,7 +2888,17 @@
       fam: 'pmort',
       tier: 5,
       eng: 60,
-      cost: { plate: 336, lens: 120, charge: 144, circuitry: 168, core: 12, qubite: 32, lattice: 10, prism: 3, hcore: 4 },
+      cost: {
+        plate: 336,
+        lens: 120,
+        charge: 144,
+        circuitry: 168,
+        core: 12,
+        qubite: 32,
+        lattice: 10,
+        prism: 3,
+        hcore: 4,
+      },
       xp: 1500,
       fx: { wdmg: 1.35 },
       blurb: 'Your primary or secondary gun becomes a Plasma Mortar in sectors, +35% damage.',
@@ -3058,6 +3137,61 @@
       xp: 1400,
       fx: { fish: { t: 5, reel: 0.21, tens: 0.72, hook: 1.25, luck: 0.1, range: 220 } },
       blurb: 'Reels 50% faster, 28% less line strain, 1.25 s hook window, the best catches. Sectors only.',
+    },
+    scoop1: {
+      name: 'Fuel Scoop Mk I',
+      slot: 'tool',
+      fam: 'scoop',
+      tier: 1,
+      eng: 1,
+      cost: { plate: 2, lens: 1 },
+      xp: 6,
+      fx: { scoop: { t: 1, cd: 1050, bonus: 0, seed: 0.14 } },
+      blurb: 'Skim nebula gas clouds in sectors ([K] or Tool Mode + LMB). 1.05 s cycle, 14% exotic seed chance.',
+    },
+    scoop2: {
+      name: 'Fuel Scoop Mk II',
+      slot: 'tool',
+      fam: 'scoop',
+      tier: 2,
+      eng: 10,
+      cost: { plate: 18, lens: 6, circuitry: 4 },
+      xp: 60,
+      fx: { scoop: { t: 2, cd: 920, bonus: 0.18, seed: 0.18 } },
+      blurb: 'Skims 12% faster (0.92 s cycle), +18% bonus gas canister chance, 18% exotic seed pod chance.',
+    },
+    scoop3: {
+      name: 'Fuel Scoop Mk III',
+      slot: 'tool',
+      fam: 'scoop',
+      tier: 3,
+      eng: 25,
+      cost: { plate: 36, lens: 14, circuitry: 10, core: 1 },
+      xp: 180,
+      fx: { scoop: { t: 3, cd: 800, bonus: 0.35, seed: 0.22 } },
+      blurb: 'Pressurized manifold (0.80 s cycle), +35% bonus gas canister chance, 22% exotic seed pod chance.',
+    },
+    scoop4: {
+      name: 'Fuel Scoop Mk IV',
+      slot: 'tool',
+      fam: 'scoop',
+      tier: 4,
+      eng: 40,
+      cost: { plate: 76, lens: 26, core: 2, qubite: 8, lattice: 2 },
+      xp: 500,
+      fx: { scoop: { t: 4, cd: 680, bonus: 0.55, seed: 0.26 } },
+      blurb: 'Vortex intake array (0.68 s cycle), +55% bonus gas canister chance, 26% exotic seed pod chance.',
+    },
+    scoop5: {
+      name: 'Fuel Scoop Mk V',
+      slot: 'tool',
+      fam: 'scoop',
+      tier: 5,
+      eng: 55,
+      cost: { plate: 130, lens: 44, core: 4, qubite: 20, lattice: 5, prism: 2, hcore: 1 },
+      xp: 1400,
+      fx: { scoop: { t: 5, cd: 560, bonus: 0.8, seed: 0.32 } },
+      blurb: 'Singularity collector (0.56 s cycle), +80% bonus gas canister chance, 32% exotic seed pod chance.',
     },
     lattice: {
       name: 'Qubite lattice',
@@ -3663,17 +3797,38 @@
   for (const k in FISH) NAMES2[k] = FISH[k].n;
   for (const k of FISH_KEYS) VALUE[k] = FISH[k].v;
   Object.assign(VALUE, { rig1: 60, rig2: 270, rig3: 730, rig4: 1780, rig5: 6980 });
+  Object.assign(VALUE, { scoop1: 65, scoop2: 280, scoop3: 760, scoop4: 1850, scoop5: 7200 });
   FLAVOR.rig1 = {
     f: 'A line, a hook and a great deal of patience.',
     x: 'A Fishing Rig bolted where the mining laser used to sit. The reel clicks a little. The creatures do not seem to mind.',
+  };
+  FLAVOR.scoop1 = {
+    f: 'A wide funnel, a cold tank, and a cloud willing to share.',
+    x: 'A Fuel Scoop bolted to the tool hardpoint. Fly straight into a glowing nebula cloud and let the intake hum.',
+  };
+  FLAVOR.scoop2 = {
+    f: 'Baffled intake vanes that waste far less vapor.',
+    x: 'Pressurized baffles compress thin nebula mist before it can drift back out the throat.',
+  };
+  FLAVOR.scoop3 = {
+    f: 'Aetherium-lined ducting built for hot plasma clouds.',
+    x: 'Flux coils pull ionized mist straight toward the collector ring, catching stray seed pods along the way.',
+  };
+  FLAVOR.scoop4 = {
+    f: 'A controlled whirlpool mounted on the nose.',
+    x: 'Solarium field rings spin incoming nebula gas into a tight vortex, filling canisters two at a time.',
+  };
+  FLAVOR.scoop5 = {
+    f: 'Drinks clouds dry before the rest of the wing arrives.',
+    x: 'Prismatic Qubite and a Voidstone Core anchor a micro-singularity throat. Nothing drifting inside a nebula stays outside for long.',
   };
   const FISH_SELL = 0.4,
     FISH_JUNK = 0.08,
     FISH_WAIT = [8, 17],
     FISH_TIMEOUT = 60,
     FISH_SNAP = 1.3,
-    FISH_XP = { haven: 80, abyss: 150, drift: 260, foundry: 360, reach: 440, rim: 520 },
-    FISH_POOL = { abyss: 'haven', foundry: 'drift', reach: 'rim' },
+    FISH_XP = { quarry: 80, haven: 80, abyss: 150, drift: 260, foundry: 360, reach: 440, rim: 520 },
+    FISH_POOL = { quarry: 'haven', abyss: 'haven', foundry: 'drift', reach: 'rim' },
     fishSec = sec => FISH_POOL[sec] || sec,
     FISH_RAR = {
       junk: { pull: 0.12, xp: 0.3, odds: 0 },
@@ -3759,7 +3914,7 @@
   // Gas volumes are deterministic world data, shared by rendering, fishing and future scoops.
   function genGasClouds(name) {
     const cfg = SECTORS[name];
-    if (!cfg || name === 'hub') return [];
+    if (!cfg || name === 'hub' || cfg.gravityLab) return [];
     const R = rng(cfg.seed ^ 0x6a5c10),
       clouds = [],
       gate = new T.Vector3(...cfg.gates[0].p);
@@ -4420,6 +4575,36 @@
     'pearlPigment',
     'hunterGlow',
     'wreckLead',
+    'seed_glowkelp',
+    'seed_starpepper',
+    'seed_cryomoss',
+    'seed_solbloom',
+    'seed_nebula_orchid',
+    'seed_voidspore',
+    'crop_glowkelp',
+    'crop_starpepper',
+    'crop_cryomoss',
+    'crop_solbloom',
+    'crop_nebula_orchid',
+    'crop_voidspore',
+    'bio_compost',
+    'gas_ion',
+    'gas_velvet',
+    'gas_amber',
+    'gas_slag',
+    'gas_aether',
+    'gas_void',
+    'food_solara_skewer',
+    'food_miners_feast',
+    'food_pepper_seared',
+    'food_cryo_broth',
+    'food_solar_elixir',
+    'food_orchid_tea',
+    'food_void_banquet',
+    'cons_hull_patch',
+    'cons_shield_cell',
+    'cons_thermal_purge',
+    'cons_overdrive_cell',
   ];
   // Refine higher-tier Workshop recipes (Mk III–V) so they make direct, achievable use of the
   // new zone ores (Aetherium Alloy, Solarium Matrix, Voidstone Core) and high-zone enemy drops
@@ -4447,6 +4632,15 @@
     if (FINISHES[item] || PAINT_CASES[item] || ['hunterGlow', 'mineralPigment', 'pearlPigment'].includes(item))
       return 'Cosmetics';
     if (BAITS[item] || FISH[item]) return 'Fishing';
+    if (
+      item === 'bio_compost' ||
+      item.startsWith('seed_') ||
+      item.startsWith('crop_') ||
+      item.startsWith('gas_') ||
+      item.startsWith('food_') ||
+      item.startsWith('cons_')
+    )
+      return 'Bio & Cooking';
     if (CRAFT[item]?.slot) return 'Equipment';
     return item === 'wreckLead' ? 'Salvage' : 'Materials';
   }
@@ -4714,10 +4908,7 @@
     if (d >= s.r) return;
     if (d > 1e-6) {
       _n.divideScalar(d);
-      const r =
-        a.style === 'disc' && s.park && s.gearDown && _n.y > 0.99
-          ? Math.min(s.r, landingHeight(s.lo))
-          : s.r;
+      const r = a.style === 'disc' && s.park && s.gearDown && _n.y > 0.99 ? Math.min(s.r, landingHeight(s.lo)) : s.r;
       if (d < r) bump(_n, r - d);
       return;
     }
@@ -4755,7 +4946,25 @@
         { p: [-1063, 160, 2207], to: 'foundry' },
         { p: [-2388, 160, 545], to: 'reach' },
         { p: [-1915, 160, -1528], to: 'rim' },
+        { p: [0, -700, -2300], to: 'gravlab' },
       ],
+    },
+    gravlab: {
+      name: 'Gravity Test Range',
+      seed: 161216,
+      n: 6,
+      size: 2600,
+      hulks: 0,
+      rich: 1,
+      gravity: true,
+      gravityScale: 1,
+      gravityLab: true,
+      pve: false,
+      pvp: false,
+      station: false,
+      spool: 0,
+      wreckT: 600,
+      gates: [{ p: [0, 80, -1800], to: 'hub' }],
     },
     haven: {
       name: 'Solara Belt',
@@ -4897,7 +5106,13 @@
         central_spire: { id: 'central_spire', name: 'Central Spire', type: 'grand_keep', pos: [0, 40, 0], radius: 170 },
         north_bastion: { id: 'north_bastion', name: 'North Bastion', type: 'keep', pos: [0, 20, -680], radius: 140 },
         south_citadel: { id: 'south_citadel', name: 'South Citadel', type: 'keep', pos: [0, 20, 680], radius: 140 },
-        alpha_refinery: { id: 'alpha_refinery', name: 'Alpha Refinery', type: 'supply_depot', pos: [-620, -10, 0], radius: 110 },
+        alpha_refinery: {
+          id: 'alpha_refinery',
+          name: 'Alpha Refinery',
+          type: 'supply_depot',
+          pos: [-620, -10, 0],
+          radius: 110,
+        },
         beta_relay: { id: 'beta_relay', name: 'Beta Relay', type: 'supply_depot', pos: [620, -10, 0], radius: 110 },
       },
       lighting: {
@@ -5311,8 +5526,156 @@
       }
     return out;
   }
+  // Gravity units are gameplay mass per 1.5 m voxel, not real-world kilograms.
+  // Integer weights and cell-space moments make add/remove exactly reversible.
+  // Keep VoxelGravity.cs and the source-derived service catalog in lockstep.
+  const GRAVITY = Object.freeze({
+    G: 6,
+    softening: 12,
+    radiusSoftening: 0.5,
+    maxAccel: 65,
+    debrisAccel: 12,
+    debrisSpeed: 30,
+    debrisDamping: 0.15,
+    debrisRadius: 6,
+  });
+  const VOXEL_DENSITY = Object.freeze({
+    rock: 1,
+    ferrite: 3,
+    lumen: 4,
+    pyrene: 6,
+    aetherium: 8,
+    solarium: 10,
+    qubite: 12,
+    voidstone: 16,
+  });
+  function voxelMaterial(sector, id, vi, ore, hulk = false) {
+    if (hulk) return ['ferrite', 'qubite', 'lumen', 'rock', 'ferrite'][ore] || 'rock';
+    const hash = ((id * 73 + vi * 137) & 255) / 256;
+    if (sector === 'gravlab' && ore >= 2) return ['aetherium', 'solarium', 'qubite', 'voidstone'][(id + vi) & 3];
+    if (ore >= 2 && (sector === 'abyss' || sector === 'drift') && (ore >= 3 || hash < 0.58)) return 'aetherium';
+    if (ore >= 2 && (sector === 'foundry' || sector === 'reach') && (ore >= 3 || hash < 0.65)) return 'solarium';
+    if (ore >= 3 && sector === 'rim' && hash < 0.58) return 'voidstone';
+    return ORES[ore] || 'rock';
+  }
+  function gravityMass(a, gone = null, sector = '') {
+    let m = a.gravityMass;
+    if (!m || m.sector !== sector || m.vox !== a.vox) {
+      m = a.gravityMass = { sector, vox: a.vox, mass: 0, moment: new T.Vector3(), removed: new Set() };
+      for (let vi = 0; vi < a.n; vi++) {
+        const w = VOXEL_DENSITY[voxelMaterial(sector, a.id, vi, a.vox[vi * 4 + 3], a.hulk)];
+        m.mass += w;
+        m.moment.x += a.vox[vi * 4] * w;
+        m.moment.y += a.vox[vi * 4 + 1] * w;
+        m.moment.z += a.vox[vi * 4 + 2] * w;
+      }
+    }
+    // Initial snapshots and callers replacing a mined map are reconciled without
+    // rescanning the voxel grid. Live writers call gravityEdit for O(1) changes.
+    if (m.gone !== gone || m.removed.size !== (gone ? gone.size : 0)) {
+      for (const vi of m.removed) if (!gone || !gone.has(vi)) gravityEdit(a, vi, false, sector);
+      if (gone) for (const vi of gone.keys()) gravityEdit(a, vi, true, sector);
+      m.gone = gone;
+    }
+    m.center = a.c.clone();
+    if (m.mass > 0) m.center.addScaledVector(m.moment, AST_V / m.mass);
+    return m;
+  }
+  function gravityEdit(a, vi, removed, sector = '') {
+    // Authoritative occupancy is changed separately, exactly once, before this helper.
+    // Lazy first use reads that occupancy through gravityMass on the next sample.
+    const m = a.gravityMass;
+    if (!m || m.sector !== sector) return;
+    if (!Number.isInteger(vi) || vi < 0 || vi >= a.n) throw Error('Invalid gravity voxel');
+    if (m.removed.has(vi) === removed) return;
+    const w = VOXEL_DENSITY[voxelMaterial(sector, a.id, vi, a.vox[vi * 4 + 3], a.hulk)] * (removed ? -1 : 1);
+    m.mass += w;
+    m.moment.x += a.vox[vi * 4] * w;
+    m.moment.y += a.vox[vi * 4 + 1] * w;
+    m.moment.z += a.vox[vi * 4 + 2] * w;
+    if (removed) m.removed.add(vi);
+    else m.removed.delete(vi);
+  }
+  function gravityAt(pos, world, maxAccel = GRAVITY.maxAccel) {
+    const out = new T.Vector3(),
+      cfg = world && SECTORS[world.sector];
+    if (!cfg?.gravity) return out;
+    const scale = world.gravityScale ?? cfg.gravityScale ?? 1;
+    for (const a of world.rocks) {
+      if (!a.vox || !a.n) continue; // Structures are anchored, never point-mass sources.
+      const m = gravityMass(a, goneOf(a, world.mined), world.sector);
+      if (m.mass <= 0) continue;
+      const d = m.center.clone().sub(pos),
+        r2 = d.lengthSq();
+      if (r2 <= 1e-18) continue;
+      const soft = Math.max(GRAVITY.softening, a.r * GRAVITY.radiusSoftening);
+      out.addScaledVector(d, (GRAVITY.G * m.mass * scale) / ((r2 + soft * soft) * Math.sqrt(r2)));
+    }
+    const length = out.length();
+    if (length > maxAccel) out.multiplyScalar(maxAccel / length);
+    return out;
+  }
+  function gravityKick(pos, velocity, dt, world, maxAccel = GRAVITY.maxAccel) {
+    const acceleration = gravityAt(pos, world, maxAccel);
+    velocity.addScaledVector(acceleration, dt);
+    return acceleration;
+  }
+  function gravityDebris(p, v, dt, world) {
+    if (!SECTORS[world?.sector]?.gravity) return;
+    // Conservative bounding-sphere surface keeps hackable wrecks outside even
+    // concave mined bodies. Small substeps and a speed cap prevent tunnelling.
+    const steps = Math.max(1, Math.ceil(dt * 60)),
+      h = dt / steps;
+    for (let step = 0; step < steps; step++) {
+      gravityKick(p, v, h, world, GRAVITY.debrisAccel);
+      v.multiplyScalar(Math.exp(-h * GRAVITY.debrisDamping));
+      if (v.length() > GRAVITY.debrisSpeed) v.setLength(GRAVITY.debrisSpeed);
+      p.addScaledVector(v, h);
+      for (const a of world.rocks) {
+        if (!a.vox || a.r <= 0) continue;
+        const d = p.clone().sub(a.c),
+          length = d.length(),
+          surface = a.r + GRAVITY.debrisRadius;
+        if (length >= surface) continue;
+        if (length < 1e-9) d.set(0, 1, 0);
+        else d.multiplyScalar(1 / length);
+        p.copy(a.c).addScaledVector(d, surface);
+        const inward = v.dot(d);
+        if (inward < 0) v.addScaledVector(d, -inward);
+        v.multiplyScalar(Math.exp(-h * 4));
+      }
+    }
+  }
+  function genGravityField() {
+    // Stable, non-overlapping anchored spheres: binary, cluster, and a 72 m
+    // radius planetoid (463k real mineable voxels, under the native cell cap).
+    const specs = [
+        [-400, 0, -150, 10],
+        [-180, 0, -150, 14],
+        [250, 40, -500, 6],
+        [500, -40, -100, 18],
+        [0, 0, 600, 48],
+        [420, 80, 220, 12],
+      ],
+      field = [];
+    for (const [x, y, z, r] of specs) {
+      const list = [],
+        id = field.length;
+      for (let X = -r; X <= r; X++)
+        for (let Y = -r; Y <= r; Y++)
+          for (let Z = -r; Z <= r; Z++)
+            if (X * X + Y * Y + Z * Z <= r * r) list.push(X, Y, Z, id === 2 ? 0 : 2 + ((X + Y + Z) & 1));
+      const { vox, idx } = packVox(list),
+        a = { id, c: new T.Vector3(x, y, z), vox, idx, n: vox.length / 4, tint: id % 4, r: 0, shape: 'solid' };
+      astRadius(a, null);
+      a.r0 = a.r;
+      field.push(a);
+    }
+    return field;
+  }
   function genField(seed, cfg) {
     cfg = cfg || SECTORS.haven;
+    if (cfg.gravityLab) return genGravityField();
     if (!cfg.n) return [];
     const r = rng(seed),
       R = (a, b) => a + r() * (b - a),
@@ -5945,7 +6308,7 @@
   }
   const THROTTLE_STOP_SPEED = 10;
   const THROTTLE_STOP_FLAG = 512;
-  function fly(s, dt, c) {
+  function fly(s, dt, c, gravityWorld = null) {
     s.boostCooldown = Math.max(0, (s.boostCooldown || 0) - dt);
     if (s.hub) {
       s.boostE = 1;
@@ -5953,6 +6316,7 @@
     } else if (s.free <= 0 && s.boostE <= 0 && !s.boostCooldown) s.boostCooldown = BOOST_RECOVERY;
     if (c.engineOff !== undefined) s.engineOff = !!c.engineOff;
     if (c.gearDown !== undefined) s.gearDown = !!c.gearDown;
+    s.gravity = gravityKick(s.pos, s.vel, dt, gravityWorld);
     const handling = s.mount ? mountHandling(s.lo.hull, s.mount, s.cargoUnits) : null;
     if (s.mount && s.winchLoad) {
       _gd.fromArray(s.winchLoad);
@@ -6889,6 +7253,15 @@
     fitBonus,
     carryValue,
     SECTORS,
+    GRAVITY,
+    VOXEL_DENSITY,
+    voxelMaterial,
+    gravityMass,
+    gravityEdit,
+    gravityAt,
+    gravityKick,
+    gravityDebris,
+    packVox,
     gateTo,
     sectorSpot,
     GATE_R,

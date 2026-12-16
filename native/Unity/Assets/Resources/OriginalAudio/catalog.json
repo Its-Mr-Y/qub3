@@ -46,8 +46,8 @@
     "/qub3spacemusic.wav": "/music/stalled.wav"
   },
   "sourceSha256": {
-    "shared.js": "91d426df45046d79f804c2a4747cb067014367b95dd81444e4f47d9da0b22c42",
-    "public/_partA.js": "cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece",
+    "shared.js": "03efa6f42f91f810c40cfd2893370b1bcea9c71a43acbde36a4289d5fa53efbe",
+    "public/_partA.js": "33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030",
     "public/_partB.js": "dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31",
     "public/_partC.js": "7788879635121674a217fc6fcf5298be6b06864a286bff7e09efbd22b041da9a",
     "serverMusicRoute": "49df7dab96c8d008534437e9fcdeb43cf50a45c71ffcf6efa1c04fd974257aea"

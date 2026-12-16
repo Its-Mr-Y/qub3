@@ -22,7 +22,7 @@ namespace Qub3.Launcher
     static class Program
     {
         public const string DefaultServer = "https://qub3.dev/";
-        public const string LauncherVersion = "2.2.0";
+        public const string LauncherVersion = "2.3.0";
 
         [STAThread]
         static int Main(string[] args)
@@ -31,12 +31,14 @@ namespace Qub3.Launcher
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
 
             bool checkOnly = false;
+            bool discordLogin = false;
             string cliServer = null;
             string screenshotPath = null;
             int initialTab = 0;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--check-only") checkOnly = true;
+                else if (args[i] == "--discord-login") discordLogin = true;
                 else if (args[i] == "--server" && i + 1 < args.Length) cliServer = args[++i];
                 else if (args[i] == "--screenshot" && i + 1 < args.Length) screenshotPath = args[++i];
                 else if (args[i] == "--tab" && i + 1 < args.Length) int.TryParse(args[++i], out initialTab);
@@ -74,7 +76,7 @@ namespace Qub3.Launcher
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new LauncherForm(baseDir, cliServer, screenshotPath, initialTab));
+            Application.Run(new LauncherForm(baseDir, cliServer, screenshotPath, initialTab, discordLogin));
             return 0;
         }
 
@@ -589,7 +591,8 @@ namespace Qub3.Launcher
             string baseDir,
             CheckResult info,
             Action<int, string> onProgress,
-            CancellationToken ct)
+            CancellationToken ct,
+            bool discordLogin)
         {
             if (!info.LauncherUpdateAvailable || string.IsNullOrEmpty(info.RemoteLauncherFile))
                 throw new InvalidOperationException("No launcher update available.");
@@ -644,7 +647,7 @@ namespace Qub3.Launcher
                 ")\r\n" +
                 ":swap\r\n" +
                 "move /Y \"" + newExe + "\" \"" + selfPath + "\" >NUL\r\n" +
-                "start \"\" \"" + selfPath + "\"\r\n" +
+                "start \"\" \"" + selfPath + "\"" + (discordLogin ? " --discord-login" : "") + "\r\n" +
                 "del \"%~f0\" >NUL 2>&1\r\n";
             File.WriteAllText(swapCmd, script, Encoding.ASCII);
 
@@ -726,7 +729,7 @@ namespace Qub3.Launcher
         Panel newsFeedHost;
         Label serverDot, serverStateLbl, buildVerLbl, statusLbl, pctLbl;
         Panel progressTrack, progressFill;
-        Button playBtn, checkBtn, shortcutBtn, repairBtn;
+        Button playBtn, discordBtn, checkBtn, shortcutBtn, repairBtn;
         Rectangle[] tabRects = new Rectangle[3];
         static readonly string[] TabNames = { "Tester rewards", "Cloud fishing", "Unity port" };
         int progressPct;
@@ -744,7 +747,7 @@ namespace Qub3.Launcher
             catch { }
         }
 
-        public LauncherForm(string baseDir, string cliServer, string screenshotPath, int initialTab)
+        public LauncherForm(string baseDir, string cliServer, string screenshotPath, int initialTab, bool discordLogin = false)
         {
             this.baseDir = baseDir;
             this.screenshotPath = screenshotPath;
@@ -793,6 +796,11 @@ namespace Qub3.Launcher
                     await Task.Delay(350);
                     CaptureForm(screenshotPath);
                     Close();
+                }
+                else if (discordLogin && DiscordAvailable && latest != null && !latest.LauncherUpdateAvailable)
+                {
+                    // Resume once after a verified launcher update. Avoid a restart loop on failed replacement.
+                    await OnPlayOrUpdateAsync(true);
                 }
             };
         }
@@ -989,10 +997,11 @@ namespace Qub3.Launcher
             };
             bar.Controls.Add(buildVerLbl);
 
+            int progressRight = DiscordAvailable ? 576 : 784;
             checkBtn = new Button
             {
                 Text = "↻",
-                Location = new Point(756, 12),
+                Location = new Point(progressRight - 28, 12),
                 Size = new Size(30, 28),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = BarBg,
@@ -1010,7 +1019,8 @@ namespace Qub3.Launcher
             {
                 Text = "Checking for updates...",
                 Location = new Point(216, 39),
-                Size = new Size(510, 20),
+                Size = new Size(progressRight - 274, 20),
+                AutoEllipsis = true,
                 Font = new Font("Segoe UI", 9f, FontStyle.Regular),
                 ForeColor = InkDim
             };
@@ -1019,7 +1029,7 @@ namespace Qub3.Launcher
             pctLbl = new Label
             {
                 Text = "",
-                Location = new Point(726, 39),
+                Location = new Point(progressRight - 58, 39),
                 Size = new Size(58, 20),
                 TextAlign = ContentAlignment.MiddleRight,
                 Font = new Font("Consolas", 8.5f, FontStyle.Bold),
@@ -1030,7 +1040,7 @@ namespace Qub3.Launcher
             progressTrack = new Panel
             {
                 Location = new Point(216, 65),
-                Size = new Size(568, 4),
+                Size = new Size(progressRight - 216, 4),
                 BackColor = Color.FromArgb(26, 36, 50)
             };
             progressFill = new Panel
@@ -1041,6 +1051,41 @@ namespace Qub3.Launcher
             };
             progressTrack.Controls.Add(progressFill);
             bar.Controls.Add(progressTrack);
+
+            if (DiscordAvailable)
+            {
+                const string hint = "Use Dockbot's private /login code in QUB3 to link your account or sign in.";
+                discordBtn = new Button
+                {
+                    Text = "Sign in with Discord",
+                    AccessibleDescription = hint,
+                    Location = new Point(600, 13),
+                    Size = new Size(198, 38),
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(68, 79, 191),
+                    ForeColor = Color.White,
+                    Cursor = Cursors.Hand,
+                    Font = new Font("Segoe UI", 10f, FontStyle.Bold)
+                };
+                discordBtn.FlatAppearance.BorderSize = 1;
+                discordBtn.FlatAppearance.BorderColor = Color.FromArgb(119, 129, 255);
+                discordBtn.FlatAppearance.MouseOverBackColor = Color.FromArgb(85, 98, 225);
+                discordBtn.FlatAppearance.MouseDownBackColor = Color.FromArgb(56, 66, 165);
+                discordBtn.Click += async (s, e) => await OnPlayOrUpdateAsync(true);
+                tip.SetToolTip(discordBtn, hint);
+                bar.Controls.Add(discordBtn);
+                var hintLabel = new Label
+                {
+                    Text = "Dockbot’s private /login code",
+                    Location = new Point(600, 53),
+                    Size = new Size(198, 20),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Font = new Font("Segoe UI", 8.5f),
+                    ForeColor = InkDim
+                };
+                tip.SetToolTip(hintLabel, hint);
+                bar.Controls.Add(hintLabel);
+            }
 
             // Right primary PLAY / UPDATE button
             playBtn = new Button
@@ -1317,6 +1362,7 @@ namespace Qub3.Launcher
         {
             busy = value;
             playBtn.Enabled = !value;
+            if (discordBtn != null) discordBtn.Enabled = !value;
             checkBtn.Enabled = !value;
             repairBtn.Enabled = !value;
         }
@@ -1370,7 +1416,7 @@ namespace Qub3.Launcher
                 playBtn.ForeColor = Color.White;
                 statusLbl.ForeColor = Gold;
                 progressFill.BackColor = Magenta;
-                SetProgress(0, "A new QUB3 Launcher update is available. Click to self-update & restart.");
+                SetProgress(0, "Update the launcher to continue.");
             }
             else if (r.UpdateAvailable && r.ManifestOk)
             {
@@ -1403,24 +1449,29 @@ namespace Qub3.Launcher
             }
         }
 
-        async Task OnPlayOrUpdateAsync()
+        bool DiscordAvailable
         {
-            if (busy) return;
+            get { return string.Equals(serverUrl, Program.DefaultServer, StringComparison.OrdinalIgnoreCase); }
+        }
+
+        async Task OnPlayOrUpdateAsync(bool discordLogin = false)
+        {
+            if (busy || (discordLogin && !DiscordAvailable)) return;
             if (latest == null) await RefreshAsync();
             if (latest != null && latest.LauncherUpdateAvailable && latest.ManifestOk)
             {
-                await RunLauncherSelfUpdateAsync();
+                await RunLauncherSelfUpdateAsync(discordLogin);
                 return;
             }
             if (latest != null && latest.UpdateAvailable && latest.ManifestOk)
             {
-                await RunInstallAsync(true);
+                await RunInstallAsync(true, discordLogin);
                 return;
             }
-            LaunchGame();
+            LaunchGame(discordLogin);
         }
 
-        async Task RunLauncherSelfUpdateAsync()
+        async Task RunLauncherSelfUpdateAsync(bool discordLogin)
         {
             SetBusy(true);
             busyCts = new CancellationTokenSource();
@@ -1433,7 +1484,8 @@ namespace Qub3.Launcher
                     baseDir,
                     latest,
                     (pct, msg) => SetProgress(pct, msg),
-                    busyCts.Token);
+                    busyCts.Token,
+                    discordLogin);
                 Application.Exit();
             }
             catch (Exception ex)
@@ -1461,7 +1513,7 @@ namespace Qub3.Launcher
             await RunInstallAsync(false);
         }
 
-        async Task RunInstallAsync(bool launchAfter)
+        async Task RunInstallAsync(bool launchAfter, bool discordLogin = false)
         {
             SetBusy(true);
             busyCts = new CancellationTokenSource();
@@ -1477,7 +1529,7 @@ namespace Qub3.Launcher
                     busyCts.Token);
                 latest = await LauncherCore.CheckRemoteAsync(serverUrl, baseDir);
                 UpdateUiFromCheck(latest);
-                if (launchAfter) LaunchGame();
+                if (launchAfter) LaunchGame(discordLogin);
             }
             catch (Exception ex)
             {
@@ -1491,7 +1543,7 @@ namespace Qub3.Launcher
             }
         }
 
-        void LaunchGame()
+        void LaunchGame(bool discordLogin)
         {
             string exe = LauncherCore.GameExe(baseDir);
             if (!File.Exists(exe))
@@ -1506,7 +1558,9 @@ namespace Qub3.Launcher
                 {
                     FileName = exe,
                     WorkingDirectory = Path.GetDirectoryName(exe),
-                    Arguments = customServer ? ("--native-server " + serverUrl) : "",
+                    // Discord credentials stay in the game. Override any inherited custom endpoint for this launch only.
+                    Arguments = discordLogin ? "--native-server " + Program.DefaultServer + " --discord-login"
+                        : customServer ? ("--native-server " + serverUrl) : "",
                     UseShellExecute = true
                 };
                 Process.Start(psi);

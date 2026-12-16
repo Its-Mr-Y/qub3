@@ -19,6 +19,8 @@ const catalog = {
     .digest('hex'),
 };
 for (const key of [
+  'GRAVITY',
+  'VOXEL_DENSITY',
   'HULLS',
   'WEAPONS',
   'SHIELDS',

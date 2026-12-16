@@ -59,7 +59,7 @@ namespace Qub3.UnityClient
             if (!camera) return "Fixed scale awaits a flight camera.";
             if (QualitySettings.antiAliasing > 1 && camera.allowMSAA)
                 return "Unavailable with anti-aliasing on. Select the Low or Medium preset to turn it off.";
-            if (!SystemInfo.supportsImageEffects || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGB32)
+            if (!SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGB32)
                 || camera.rect != new Rect(0, 0, 1, 1))
                 return "Unavailable on this graphics path or non-full-screen camera.";
             if (!NativeRenderScaleSizing.TrySize(Screen.width, Screen.height, scale,
@@ -134,7 +134,7 @@ namespace Qub3.UnityClient
                 Status = "Fixed scale unavailable with MSAA; select Low/Medium preset. Original camera remains intact.";
                 return;
             }
-            if (!SystemInfo.supportsImageEffects || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGB32)
+            if (!SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGB32)
                 || candidate.rect != new Rect(0, 0, 1, 1))
             {
                 Release();
@@ -309,7 +309,7 @@ namespace Qub3.UnityClient
     public sealed class NativeFlightScaleCapture : MonoBehaviour
     {
         internal NativeFlightRenderScale Owner;
-        Camera camera;
+        new Camera camera;
         void Awake() => camera = GetComponent<Camera>();
         void OnPreCull() => Owner?.BeginRender(camera);
         void OnRenderImage(RenderTexture source, RenderTexture destination)

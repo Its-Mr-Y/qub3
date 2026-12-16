@@ -61,7 +61,24 @@ namespace Qub3.Native
                 P(45,"Keelwander, the Drift legendary"),
                 P(60,"Farwake, the Black Rim legendary")),
             new Definition("piloting", "Piloting", "Shoot down pirates in the Drift and hunters in Black Rim.",
-                P(20,"Gate spool 17% shorter"), P(40,"Gate spool 33% shorter"))
+                P(20,"Gate spool 17% shorter"), P(40,"Gate spool 33% shorter")),
+            new Definition("botany", "Botany",
+                "Grow nebula crops in your Hub Hydroponics Bay (6 plots). Compost fish into Bio-Compost to halve grow timers and boost yields.",
+                P(1,"Plant Glowkelp Spores (T1)"), P(5,"Plant Starpepper Seeds (T2)"),
+                P(15,"Plant Cryomoss Spores (T3)"), P(25,"Plant Solbloom Bulbs (T4)"),
+                P(38,"Plant Nebula Orchid Pods (T5)"), P(50,"Plant Voidspore Nuclei (T6)")),
+            new Definition("skimming", "Skimming",
+                "Fly inside glowing sector gas clouds and hold [K] to scoop pressurized nebula gases and drifting seed pods.",
+                P(1,"Skim Ion Vapor (Haven / Solara)"), P(8,"Skim Velvet Mist (Velvet Abyss)"),
+                P(18,"Skim Amber Plasma (The Drift)"), P(28,"Skim Solar Gas (The Foundry)"),
+                P(40,"Skim Aether Fume (Shattered Reach)"), P(50,"Skim Void Condensate (Black Rim)")),
+            new Definition("cooking", "Cooking",
+                "Combine fish, hydroponic crops, and skimmed gases in the Galley into 30-45 min stat rations and frontline PvP tactical cells ([7]-[0]).",
+                P(1,"Solara Fish Skewer, Prospector Chowder & Nanite Hull Patch"),
+                P(5,"Capacitor Shield Cell"), P(8,"Starpepper Seared Fillet (+DEX)"),
+                P(12,"Thermal Purge Cell"), P(18,"Cryomoss Bastion Broth (+DEF)"),
+                P(20,"Overdrive Surge Cell"), P(28,"Solbloom Velocity Elixir (+AGI)"),
+                P(38,"Nebula Orchid Infusion (+MND)"), P(50,"Apex Void Banquet (+10% All Stats)"))
         });
         static readonly IReadOnlyDictionary<string,Definition> ByKey = BuildLookup();
         static IReadOnlyDictionary<string,Definition> BuildLookup()

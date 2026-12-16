@@ -885,7 +885,7 @@ namespace Qub3.UnityClient
                 : effectsQuality == NativeVisualQuality.Medium ? ContactQuality.Medium : ContactQuality.High;
             GatherContacts(game, visualPosition, now);
             combat.Tick(now, game.Ships, game.You, game.Predictor.State.Position, game.LocalAlive,
-                contacts, ReceivedImpact);
+                contacts, ReceivedImpact, game.World);
             Array.Clear(counts, 0, counts.Length);
             Array.Clear(orbCounts, 0, orbCounts.Length);
             Array.Clear(ringCounts, 0, ringCounts.Length);
@@ -967,14 +967,15 @@ namespace Qub3.UnityClient
                 bool known = mounts.TryGetValue(ship.Hull ?? "", out var slots);
                 if (known)
                 {
-                    var m = slots[b.Slot];
+                    var m = slots[0];
                     side = m.Side * .21;
                     y = m.Y * .21;
                     z = m.Z * .21;
                     size = m.Size;
                 }
+                double xSign = b.Slot == 0 ? -1 : 1;
                 V3 muzzle = known
-                    ? origin + rotation.Rotate(new V3(0, y * size, z * size))
+                    ? origin + rotation.Rotate(new V3(xSign * side * size, y * size, z * size))
                     : origin
                         + direction * ((b.Id == game.You ? game.Predictor.State.Radius : 4) + 2);
                 V3 end = muzzle + direction * b.Length;
@@ -991,17 +992,8 @@ namespace Qub3.UnityClient
                 }
                 if (fade <= 0)
                     continue;
-                int sides = known && side != 0 ? 2 : 1;
-                for (int j = 0; j < sides; j++)
                 {
-                    V3 start =
-                        muzzle
-                        + (
-                            sides == 2
-                                ? rotation.Rotate(new V3((j == 0 ? -side : side) * size, 0, 0))
-                                : new V3()
-                        );
-                    Vector3 a = view.Relative(start),
+                    Vector3 a = view.Relative(muzzle),
                         e = view.Relative(end);
                     Vector3 delta = e - a;
                     if (delta.magnitude < .5f)
