@@ -79,7 +79,17 @@ async function start() {
   env.ADMIN_PORT = String(await port());
   base = 'http://127.0.0.1:' + env.PORT;
   log = '';
-  server = spawn(process.execPath, ['server.js'], { cwd: stage, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // Windows kill('SIGTERM') terminates Node without running its save handler.
+  // Use the fixture's private IPC channel to invoke the real shutdown path.
+  const windows = process.platform === 'win32';
+  const args = windows
+    ? ['-e', "require('./server.js'); process.once('disconnect', () => process.emit('SIGTERM'));"]
+    : ['server.js'];
+  server = spawn(process.execPath, args, {
+    cwd: stage,
+    env,
+    stdio: windows ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
+  });
   server.stdout.on('data', b => {
     log += b;
   });
@@ -92,10 +102,12 @@ async function stop() {
   for (const o of sockets) o.ws.terminate();
   if (server && server.exitCode === null) {
     const exited = new Promise(r => server.once('exit', r));
-    server.kill('SIGTERM');
+    if (server.connected) server.disconnect();
+    else server.kill('SIGTERM');
     const timer = setTimeout(() => server?.kill('SIGKILL'), 10000);
-    await exited;
+    const code = await exited;
     clearTimeout(timer);
+    assert.equal(code, 0, 'disposable station server must flush saves and shut down cleanly');
   }
   server = null;
 }
@@ -165,19 +177,23 @@ async function flyToDock(o) {
       disc = i;
     }
   }
-  const deadline = Date.now() + 28000;
-  while (Date.now() < deadline) {
+  const deadline = performance.now() + 60000;
+  let nextInput = performance.now();
+  while (performance.now() < deadline) {
     const m = [...o.messages].reverse().find(x => x.t === 'm');
     if (m.park > 0) return m;
     const time = clock(),
       deck = S.hubDiscPos(disc, time),
       drift = S.hubDiscVel(disc, time);
-    const target = new T.Vector3(deck.x, deck.y + m.nativeFlight.landingHeight + 2, deck.z);
+    // Fly to the same clear berth as the native protocol suite, above the deck
+    // and away from the central spire. The server still decides when to dock.
+    const outward = new T.Vector3(deck.x, 0, deck.z).normalize().multiplyScalar(100);
+    const target = new T.Vector3(deck.x, deck.y + 24, deck.z).add(outward);
     const velocity = target
       .clone()
       .sub(new T.Vector3(...m.p))
       .multiplyScalar(0.5)
-      .clampLength(0, 35)
+      .clampLength(0, 65)
       .add(new T.Vector3(drift.x, drift.y, drift.z))
       .applyQuaternion(new T.Quaternion(...m.q).invert());
     const clamp = (v, low = -1) => Math.max(low, Math.min(1, v));
@@ -198,7 +214,10 @@ async function flyToDock(o) {
         ],
       ],
     });
-    await delay(17);
+    // A 17 ms Windows timer may sleep 31 ms. Pace at the authoritative step
+    // and allow at most one catch-up input following a slow timer.
+    nextInput = Math.max(nextInput + S.STEP * 1000, performance.now());
+    await delay(Math.max(1, nextInput - performance.now()));
   }
   const last = [...o.messages].reverse().find(x => x.t === 'm');
   assert.fail(
