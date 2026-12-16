@@ -309,19 +309,6 @@ namespace Qub3.UnityClient
             }
             else if (Current != Form.Naming)
             {
-                if (Current == Form.Signup)
-                {
-                    GUILayout.Label(
-                        "Tester password",
-                        activeLabelStyle
-                    );
-                    Invite = PasswordField(
-                        Invite,
-                        '*',
-                        NativeFonts.ForText(FieldStyleFor("invite", activeFieldStyle), "*")
-                    );
-                    GUILayout.Label("The word on your tester card.", activeHintStyle);
-                }
                 GUILayout.Label("Username", activeLabelStyle);
                 var userStyle = FieldStyleFor("user", activeFieldStyle);
                 User = GUILayout.TextField(User, NativeFonts.ForText(userStyle, User));

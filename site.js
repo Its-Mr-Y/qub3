@@ -555,14 +555,18 @@ const tester = {
     const t = id === ENVT.id ? envTester() : reg().testers.find(t => t.id === id);
     return !(t && (t.chatDisabled || (t.env && PASS === 'starship')));
   },
-  // a removed tester (testers.js remove) closes its accounts too; the shared-password tester needs QUB3_PLAY_PASS set
+  // Open-registration and auto-approved accounts stay active; removed legacy testers stay closed.
   active: id => {
+    if (!id || id === 'open' || id === 'approved') return true;
     if (id === ENVT.id) return !!PASS;
     const t = reg().testers.find(x => x.id === id);
     return !!t && (!t.env || !!PASS);
   },
   startSession: (req, id, acct) => {
-    const t = reg().testers.find(x => x.id === id) || (id === ENVT.id && PASS ? ENVT : null);
+    const t =
+      id === 'open' || id === 'approved'
+        ? { id, label: id === 'open' ? 'Open' : 'Approved' }
+        : reg().testers.find(x => x.id === id) || (id === ENVT.id && PASS ? ENVT : null);
     if (t) startSession(req, t, acct);
   },
 };

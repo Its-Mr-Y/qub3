@@ -500,6 +500,7 @@ namespace Qub3.UnityClient
             switch (normalizedSector)
             {
                 case "hub":      return ProfileHub;
+                case "quarry":   return ProfileHaven;
                 case "haven":    return ProfileHaven;
                 case "abyss":    return ProfileAbyss;
                 case "drift":    return ProfileDrift;

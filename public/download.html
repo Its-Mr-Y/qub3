@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QUB3 · Download Windows Launcher</title>
-<meta name="description" content="Download the QUB3 Windows Launcher. QUB3 has moved from the browser to the native Unity Windows client with automatic updates.">
+<title>QUB3 · Download Launcher (Windows & macOS)</title>
+<meta name="description" content="Download the QUB3 Launcher for Windows and macOS. Native Unity 6000 space MMO with automatic updates.">
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Oxanium:wght@600;800&display=swap" rel="stylesheet">
@@ -27,6 +27,7 @@ p strong{color:var(--ink)}
 .cta-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:22px 0 8px}
 .btn{display:inline-flex;align-items:center;gap:10px;background:var(--accent);color:#120614;text-decoration:none;font:800 16px Oxanium,sans-serif;letter-spacing:.06em;padding:14px 26px;border:1px solid #ff80cf;box-shadow:0 0 24px rgba(255,77,184,.3)}
 .btn:hover{filter:brightness(1.1)}
+.btn.mac{background:rgba(60,240,255,.14);color:var(--accent2);border-color:var(--accent2);box-shadow:0 0 20px rgba(60,240,255,.2)}
 .meta{font-size:13px;color:var(--dim)}
 .steps{display:grid;gap:10px;margin:18px 0 0;padding:18px 20px;background:var(--card);border:1px solid var(--line)}
 .steps h3{font:700 13px Oxanium,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin:0 0 4px}
@@ -40,19 +41,20 @@ p strong{color:var(--ink)}
   <nav><a href="/">Home</a><a href="/hulls">Hulls</a><a href="/login">Account</a></nav>
  </div>
  <section class="card">
-  <p class="eyebrow">Native Windows Client</p>
-  <h2>The browser version has been retired.</h2>
-  <p>QUB3 now runs as a native Windows game with Ultra graphics, full first-person cockpit screens, controller support, customizable UI themes, and automatic updates through the <strong>QUB3 Launcher</strong>.</p>
+  <p class="eyebrow">Native Desktop Client · Windows & macOS</p>
+  <h2>Download the QUB3 Launcher</h2>
+  <p>QUB3 runs as a native desktop Space MMO for Windows x64 and Universal macOS with Ultra+ graphics, first-person cockpit screens, controller support, customizable UI themes, and automatic updates through the <strong>QUB3 Launcher</strong>.</p>
   <div class="cta-row">
-   <a class="btn" href="/download/QUB3-Launcher-Windows.zip">Download QUB3 Launcher (Windows)</a>
-   <span class="meta">Windows 10/11 64-bit · Portable .zip · Auto-updates from qub3.dev</span>
+   <a class="btn" href="/download/QUB3-Launcher-Windows.zip">Download Launcher (Windows)</a>
+   <a class="btn mac" href="/download/QUB3-Launcher-macOS.zip">Download Launcher (macOS)</a>
   </div>
+  <p class="meta">Windows 10/11 64-bit &amp; Universal macOS (Apple Silicon + Intel) · Auto-updates from qub3.dev</p>
   <div class="steps">
    <h3>Quick start</h3>
    <ol>
-    <li>Unzip <strong>QUB3-Launcher-Windows.zip</strong> anywhere on your PC.</li>
-    <li>Run <strong>QUB3\QUB3-Launcher.exe</strong> (click <strong>Desktop Icon</strong> inside the launcher to add a Desktop shortcut).</li>
-    <li>Click <strong>PLAY QUB3</strong> and sign in with your existing account.</li>
+    <li><strong>Windows:</strong> Unzip <strong>QUB3-Launcher-Windows.zip</strong>, run <strong>QUB3-Launcher.exe</strong>, and click <strong>PLAY</strong>.</li>
+    <li><strong>macOS:</strong> Unzip <strong>QUB3-Launcher-macOS.zip</strong>, drag <strong>QUB3 Launcher.app</strong> to Applications, and run <code>xattr -cr "/Applications/QUB3 Launcher.app"</code> once if Gatekeeper prompts.</li>
+    <li>Sign in with your account (or register on the home page for instant access).</li>
    </ol>
   </div>
   <p class="note"><strong>Your progress is safe:</strong> All existing accounts, pilots, ships, credits, skills, and vault items carry straight over from the browser build — no fresh account needed.</p>

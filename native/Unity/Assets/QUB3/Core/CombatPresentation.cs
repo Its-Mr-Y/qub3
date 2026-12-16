@@ -40,8 +40,10 @@ namespace Qub3.Native
     public sealed class CombatPresentation
     {
         public const int ProjectileCapacity = 512,
-            BeamCapacity = 128;
-        public const double BeamLife = .18;
+            BeamCapacity = 128,
+            MiningBeamCapacity = 64;
+        public const double BeamLife = .18,
+            MiningBeamLife = .65;
         public static readonly CombatStyle[] Styles =
         {
             new CombatStyle(0x9ff4ff, .35, 1.22, 1.75, true),
@@ -80,10 +82,21 @@ namespace Qub3.Native
             public bool Fresh; // contact flash not yet shown
         }
 
+        public struct MiningBeam
+        {
+            public int Id;
+            public V3 End;
+            public double Born;
+            public bool Hit,
+                Fresh;
+        }
+
         readonly Bolt[] bolts = new Bolt[ProjectileCapacity];
         readonly Beam[] beams = new Beam[BeamCapacity];
+        readonly MiningBeam[] miningBeams = new MiningBeam[MiningBeamCapacity];
         public int BoltCount { get; private set; }
         public int BeamCount { get; private set; }
+        public int MiningBeamCount { get; private set; }
         public int DroppedBolts { get; private set; }
         public int DroppedBeams { get; private set; }
         // Read-only counters of validated, pooled server records for this own ship.
@@ -93,7 +106,7 @@ namespace Qub3.Native
 
         public void Clear()
         {
-            BoltCount = BeamCount = DroppedBolts = DroppedBeams = 0;
+            BoltCount = BeamCount = MiningBeamCount = DroppedBolts = DroppedBeams = 0;
             OwnBeamEvents = OwnBoltEvents = 0;
             AcceptedSoundEvents = 0;
         }
@@ -101,6 +114,8 @@ namespace Qub3.Native
         public Bolt GetBolt(int index) => bolts[index];
 
         public Beam GetBeam(int index) => beams[index];
+
+        public MiningBeam GetMiningBeam(int index) => miningBeams[index];
 
         static bool Finite(double x) => !double.IsNaN(x) && !double.IsInfinity(x);
 
@@ -240,6 +255,37 @@ namespace Qub3.Native
                 AcceptedSoundEvents++;
                 return;
             }
+            if (kind == "mb")
+            {
+                // ['mb', shipId, ex, ey, ez, hit]: remote player's live mining laser beam.
+                if (
+                    id == own
+                    || e.Count != 6
+                    || !ships.ContainsKey(id)
+                    || !Number(e[2], out double ex)
+                    || !Number(e[3], out double ey)
+                    || !Number(e[4], out double ez)
+                )
+                    return;
+                bool hitRock = Number(e[5], out double hv) && hv > 0.5;
+                var mb = new MiningBeam
+                {
+                    Id = id,
+                    End = new V3(ex, ey, ez),
+                    Born = now,
+                    Hit = hitRock,
+                    Fresh = true,
+                };
+                for (int i = 0; i < MiningBeamCount; i++)
+                    if (miningBeams[i].Id == id)
+                    {
+                        miningBeams[i] = mb;
+                        return;
+                    }
+                if (MiningBeamCount < MiningBeamCapacity)
+                    miningBeams[MiningBeamCount++] = mb;
+                return;
+            }
             if (kind != "f" && kind != "bz")
                 return;
             if (!ships.TryGetValue(id, out RemoteShip s) || s.Loadout == null)
@@ -347,6 +393,7 @@ namespace Qub3.Native
         // One-shot presentation flags, cleared once the renderer has used them.
         public void ShownMuzzle(int index) => bolts[index].MuzzleFlash = false;
         public void ShownBeam(int index) => beams[index].Fresh = false;
+        public void ShownMiningBeam(int index) => miningBeams[index].Fresh = false;
 
         // Browser homeStep visual steering (HOME_DELAY=.12, HOME_TURN=1.6), no hit tests.
         // Target positions are snapshot hints, never local hit/damage or authoritative positions.
@@ -439,6 +486,13 @@ namespace Qub3.Native
             {
                 if (now - beams[i].Born >= BeamLife || now < beams[i].Born)
                     beams[i] = beams[--BeamCount];
+                else
+                    i++;
+            }
+            for (int i = 0; i < MiningBeamCount; )
+            {
+                if (now - miningBeams[i].Born >= MiningBeamLife || now < miningBeams[i].Born)
+                    miningBeams[i] = miningBeams[--MiningBeamCount];
                 else
                     i++;
             }

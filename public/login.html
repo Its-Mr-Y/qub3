@@ -32,7 +32,7 @@ button.go:disabled{opacity:.6;cursor:wait}
 </style></head><body>
 <main class="panel">
  <h1>QUB<span>3</span></h1>
- <p class="sub">Tester sign-in. Sign in or create an account here, then launch the native Windows client. Your pilot, credits, skills and vault carry straight over.</p>
+ <p class="sub">Sign in or create your QUB3 pilot account, then launch the native client. Your pilot, credits, skills and vault carry straight over.</p>
  <p class="note" style="margin-bottom:16px">Browser play is retired — <a href="/download/QUB3-Launcher-Windows.zip" style="color:var(--ally);font-weight:600">Download QUB3 Launcher (Windows)</a>.</p>
  <div class="tabs" role="tablist">
   <button role="tab" id="t-in" aria-selected="true" aria-controls="f-in">Sign in</button>
@@ -47,7 +47,6 @@ button.go:disabled{opacity:.6;cursor:wait}
  </form>
  <form id="f-up" novalidate>
   <p class="note" id="carry" hidden>The pilot you've been flying in this browser comes with you into the new account.</p>
-  <label id="inv">Tester password<input name="invite" type="password" autocomplete="off" required><span class="hint">The word on your tester card.</span></label>
   <label>Username<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required><span class="hint">3 to 20 characters: letters, numbers, _ . or -. Only you see it.</span></label>
   <label>Password<input name="pass" type="password" autocomplete="new-password" minlength="8" required><span class="hint">At least 8 characters.</span></label>
   <label>Pilot name<input name="name" maxlength="16" autocomplete="off" required><span class="hint">What other pilots see in space and on the ladder.</span></label>
@@ -62,10 +61,8 @@ const oldTok=get('qub3_tok'),oldMe=get('qub3_me')||{};
 function tab(up){$('#t-in').setAttribute('aria-selected',!up);$('#t-up').setAttribute('aria-selected',up);$('#f-in').classList.toggle('on',!up);$('#f-up').classList.toggle('on',up);(up?$('#f-up'):$('#f-in')).querySelector('input:not([type=hidden]):not([disabled])').focus()}
 $('#t-in').onclick=()=>tab(false);$('#t-up').onclick=()=>tab(true);
 if(oldTok){$('#carry').hidden=false;if(oldMe.callsign)$('#f-up [name=name]').value=oldMe.callsign}
-let testerKnown=false;
 fetch('/api/account/me',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.account)return location.replace('/download');
- if(j.tester){testerKnown=true;$('#inv').hidden=true;$('#f-up [name=invite]').disabled=true}
- if(oldTok||j.tester)tab(true)}).catch(()=>{});
+ if(oldTok)tab(true)}).catch(()=>{});
 async function post(op,body){const r=await fetch('/api/account/'+op,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function wire(form,op,build){form.onsubmit=async e=>{e.preventDefault();const err=form.querySelector('.err'),btn=form.querySelector('.go');err.textContent='';
   for(const i of form.querySelectorAll('input'))i.removeAttribute('aria-invalid');
@@ -75,6 +72,6 @@ function wire(form,op,build){form.onsubmit=async e=>{e.preventDefault();const er
   catch(x){err.textContent='Can\'t reach the server. Try again.'}btn.disabled=false}}
 const val=(f,n)=>f.querySelector(`[name=${n}]`).value;
 wire($('#f-in'),'login',f=>({user:val(f,'user').trim(),pass:val(f,'pass')}));
-wire($('#f-up'),'signup',f=>({user:val(f,'user').trim(),pass:val(f,'pass'),name:val(f,'name').trim(),invite:testerKnown?undefined:val(f,'invite'),tok:oldTok||undefined}));
+wire($('#f-up'),'signup',f=>({user:val(f,'user').trim(),pass:val(f,'pass'),name:val(f,'name').trim(),tok:oldTok||undefined}));
 </script>
 </body></html>

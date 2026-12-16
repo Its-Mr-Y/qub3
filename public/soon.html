@@ -50,6 +50,11 @@ footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:
 @media(max-width:760px){.feats{grid-template-columns:1fr}main{gap:40px;padding-top:56px}.interest .row{flex-direction:column}.interest button{padding:13px}}
 @media(prefers-reduced-motion:reduce){.status i{animation:none}}
 .topnav{position:absolute;top:22px;right:24px;z-index:2;display:flex;gap:20px}.topnav a{color:var(--dim);text-decoration:none;font-weight:600;letter-spacing:.02em}.topnav a:hover{color:var(--ink)}
+.dl-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.dl-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;font:600 16px "Chakra Petch",sans-serif;text-decoration:none;border:1px solid var(--ally);background:var(--ally);color:#041311;cursor:pointer;transition:filter .15s}
+.dl-btn:hover{filter:brightness(1.12)}
+.dl-btn.mac{background:rgba(62,232,210,.12);color:var(--ally)}
+.dl-note{margin:8px 0 0;font-size:13px;color:var(--dim)}.dl-note code{color:var(--ink);font-size:12px}
 .feat a{color:var(--ally)}
 .lede .tag{display:block;color:var(--ink);font-weight:600;margin-bottom:8px}
 /* Hero: title and intro on the left, combat clip on the right. */
@@ -67,13 +72,18 @@ main{max-width:1240px}
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
 <main>
- <nav class="topnav" aria-label="Site"><a href="/hulls">Hulls</a></nav>
+ <nav class="topnav" aria-label="Site"><a href="/download/QUB3-Launcher-Windows.zip">Windows</a><a href="/download/QUB3-Launcher-macOS.zip">macOS</a><a href="/hulls">Hulls</a></nav>
  <div class="hero">
  <header>
   <p class="eyebrow">Coming to Steam Early Access</p>
   <h1>QUB<span>3</span></h1>
   <p class="lede"><strong class="tag">Build, fly and fight in a voxel galaxy.</strong> QUB3 is a space game of voxel ships and many ways to play. Mine and craft in the safety of Haven, haul cargo and loot wrecks through the Drift, risk your haul against hunters and rival pilots in Black Rim, or queue for 5v5 ranked dogfights where skill matters more than gear. Pick from sixteen hulls, tune your guns and shields, and fly it your way.</p>
-  <div class="status"><i></i>In closed testing</div>
+  <div class="status"><i></i>Playtest open — instant access</div>
+  <div class="dl-row">
+   <a class="dl-btn" href="/download/QUB3-Launcher-Windows.zip">Download Launcher (Windows)</a>
+   <a class="dl-btn mac" href="/download/QUB3-Launcher-macOS.zip">Download Launcher (macOS)</a>
+  </div>
+  <p class="dl-note">macOS Gatekeeper: unzip, drag to Applications, and run <code>xattr -cr "/Applications/QUB3 Launcher.app"</code> once if prompted.</p>
   <form class="interest" id="interest" novalidate>
    <label for="em">Want to help test? Leave your email and we'll send an invite.</label>
    <div class="row">

@@ -164,9 +164,14 @@ namespace Qub3.UnityClient
             // (and whenever an explicit -screen-width/-screen-height/-screen-fullscreen CLI override is supplied).
             bool cliWindowOverride = HasCliWindowOverride();
             string window = store.Read(NativeSettings.Prefix + "fullscreen");
-            windowChoiceMade = !cliWindowOverride && (window == "0" || window == "1");
+            string wmPref = store.Read(NativeSettings.Prefix + "windowMode");
+            windowChoiceMade = !cliWindowOverride && (window == "0" || window == "1" || wmPref != null);
             if (!windowChoiceMade)
-                Model.Fullscreen = Screen.fullScreenMode != FullScreenMode.Windowed;
+            {
+                Model.WindowMode = Screen.fullScreenMode == FullScreenMode.Windowed ? 0
+                    : Screen.fullScreenMode == FullScreenMode.ExclusiveFullScreen ? 2 : 1;
+                Model.Fullscreen = Model.WindowMode != 0;
+            }
             if (cliWindowOverride)
                 Model.ResolutionChoiceMade = false;
             frameChoiceMade = store.Read(NativeSettings.Prefix + "frameCap") != null;
@@ -280,17 +285,19 @@ namespace Qub3.UnityClient
         void ApplyDisplayMode()
         {
             NativeDisplaySize(out int nw, out int nh);
-            if (Model.Fullscreen)
+            if (Model.WindowMode == 1)
             {
+                // Borderless Fullscreen: always native desktop resolution for instant Alt+Tab & zero pillarbox.
+                if (Screen.width != nw || Screen.height != nh || Screen.fullScreenMode != FullScreenMode.FullScreenWindow)
+                    Screen.SetResolution(nw, nh, FullScreenMode.FullScreenWindow);
+            }
+            else if (Model.WindowMode == 2)
+            {
+                // Exclusive Fullscreen: uses selected resolution (or native if Auto).
                 int targetW = Model.ResolutionWidth > 0 ? Model.ResolutionWidth : nw;
                 int targetH = Model.ResolutionHeight > 0 ? Model.ResolutionHeight : nh;
-                bool isNative = targetW == nw && targetH == nh;
-                // Borderless FullScreenWindow at native monitor size prevents ultrawide pillarboxing
-                // (e.g. 3440x1440 fills edge-to-edge). Explicit lower fullscreen resolutions use
-                // ExclusiveFullScreen so the selected output resolution actually takes effect.
-                var mode = isNative ? FullScreenMode.FullScreenWindow : FullScreenMode.ExclusiveFullScreen;
-                if (Screen.width != targetW || Screen.height != targetH || Screen.fullScreenMode != mode)
-                    Screen.SetResolution(targetW, targetH, mode);
+                if (Screen.width != targetW || Screen.height != targetH || Screen.fullScreenMode != FullScreenMode.ExclusiveFullScreen)
+                    Screen.SetResolution(targetW, targetH, FullScreenMode.ExclusiveFullScreen);
             }
             else
             {
@@ -397,11 +404,10 @@ namespace Qub3.UnityClient
         // F11: exactly what the Fullscreen row does, so the choice is kept by later Settings changes.
         public void ToggleFullscreen()
         {
-            bool wasFullscreen = Model.Fullscreen;
-            Model.Adjust(0, Model.Fullscreen ? -1 : 1);
-            if (!wasFullscreen && Model.Fullscreen)
+            Model.WindowMode = Model.WindowMode == 0 ? 1 : 0;
+            Model.Fullscreen = Model.WindowMode != 0;
+            if (Model.Fullscreen)
             {
-                // Auto-detect native monitor resolution whenever Fullscreen is toggled on.
                 Model.ResolutionWidth = 0;
                 Model.ResolutionHeight = 0;
             }
@@ -779,7 +785,7 @@ namespace Qub3.UnityClient
             FlushFocus();
             if (Event.current.type == EventType.Layout && pendingTab >= 0) { int next = pendingTab; pendingTab = -1; SetTab(next); }
             bool mouseDown = Event.current.type == EventType.MouseDown;
-            if (text == null || themeRevision != NativeUiTheme.Revision)
+            if (text == null || (themeRevision != NativeUiTheme.Revision && Event.current.type == EventType.Layout))
             {
                 themeRevision = NativeUiTheme.Revision;
                 ReleaseThemeTextures();
@@ -991,7 +997,7 @@ namespace Qub3.UnityClient
             {
                 GUI.enabled = prevEnabled;
             }
-            Row(0, "Fullscreen window", Model.Fullscreen ? "On" : "Windowed");
+            Row(0, "Display mode", NativeSettings.WindowModeLabel(Model.WindowMode));
             if (!FlatSmokeLayout)
             {
                 string resLine = "Resolution: " + ResolutionLabel();
@@ -1316,7 +1322,7 @@ namespace Qub3.UnityClient
                 narrow,
                 v => { Model.ThemeChoiceMade = true; Model.ThemePreset = NativeUiThemePreset.Custom; Model.ThemeDangerHue = v; }
             );
-            if (GUILayout.Button("Reset UI colors to Dark Synthwave", control, GUILayout.MinHeight(36)))
+            if (GUILayout.Button("Reset UI colors to Cyber Cyan", control, GUILayout.MinHeight(36)))
             {
                 selected = 97;
                 Model.ResetTheme();
@@ -1363,7 +1369,7 @@ namespace Qub3.UnityClient
 
         void DrawThemePresetButtons(bool narrow)
         {
-            int perRow = narrow ? 3 : 5;
+            const int perRow = 3;
             for (int start = 0; start < QuickThemePresets.Length; start += perRow)
             {
                 GUILayout.BeginHorizontal();
@@ -1373,7 +1379,7 @@ namespace Qub3.UnityClient
                     var preset = QuickThemePresets[i];
                     var style = Model.ThemePreset == preset ? presetActiveControl : control;
                     string caption = NativeSettings.ThemePresetLabel(preset);
-                    if (GUILayout.Button(caption, NativeFonts.ForText(style, caption), GUILayout.MinHeight(34)))
+                    if (GUILayout.Button(caption, NativeFonts.ForText(style, caption), GUILayout.MinHeight(34), GUILayout.ExpandWidth(true)))
                     {
                         selected = 90;
                         Model.ApplyThemePreset(preset);

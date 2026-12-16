@@ -12,7 +12,7 @@
 const crypto = require('crypto');
 const { ensureProgression } = require('./progression.js');
 
-const BAG_CAP = 40;
+const BAG_CAP = 60;
 
 const SLOTS = Object.freeze(['weapon', 'shield', 'thruster', 'utility']);
 
@@ -76,11 +76,12 @@ const RARITY_STAT_BUDGET = Object.freeze({
   uncommon: 12,
   rare: 20,
   exotic: 30,
-  ascended: 40,
-  unique: 44,
+  legendary: 42,
+  ascended: 42,
+  unique: 48,
 });
 
-const RARITY_ORDER = Object.freeze(['common', 'uncommon', 'rare', 'exotic', 'ascended', 'unique']);
+const RARITY_ORDER = Object.freeze(['common', 'uncommon', 'rare', 'exotic', 'legendary', 'unique']);
 
 const RARITIES = Object.freeze({
   common: Object.freeze({
@@ -97,50 +98,60 @@ const RARITIES = Object.freeze({
     id: 'uncommon',
     name: 'Uncommon',
     color: '#4ccb65',
-    statMult: 1.04,
-    perks: 0,
+    statMult: 1.05,
+    perks: 1,
     highRoll: false,
-    minLevel: 10,
+    minLevel: 1,
     salvageCredits: 45,
   }),
   rare: Object.freeze({
     id: 'rare',
     name: 'Rare',
     color: '#549dff',
-    statMult: 1.08,
+    statMult: 1.1,
     perks: 1,
     highRoll: false,
-    minLevel: 20,
+    minLevel: 1,
     salvageCredits: 120,
   }),
   exotic: Object.freeze({
     id: 'exotic',
     name: 'Exotic',
     color: '#ffb85c',
-    statMult: 1.12,
+    statMult: 1.15,
     perks: 2,
     highRoll: false,
-    minLevel: 35,
+    minLevel: 1,
     salvageCredits: 350,
+  }),
+  legendary: Object.freeze({
+    id: 'legendary',
+    name: 'Legendary',
+    color: '#ff4db8',
+    statMult: 1.22,
+    perks: 2,
+    highRoll: true,
+    minLevel: 1,
+    salvageCredits: 950,
   }),
   ascended: Object.freeze({
     id: 'ascended',
-    name: 'Ascended',
+    name: 'Legendary',
     color: '#ff4db8',
-    statMult: 1.15,
+    statMult: 1.22,
     perks: 2,
     highRoll: true,
-    minLevel: 50,
-    salvageCredits: 900,
+    minLevel: 1,
+    salvageCredits: 950,
   }),
   unique: Object.freeze({
     id: 'unique',
     name: 'Unique',
-    color: '#3cf0ff',
-    statMult: 1.15,
+    color: '#ff384c',
+    statMult: 1.25,
     perks: 2,
     highRoll: true,
-    minLevel: 50,
+    minLevel: 1,
     salvageCredits: 2500,
   }),
 });
@@ -563,18 +574,19 @@ const SOURCE_MULTS = Object.freeze({
   boss: Object.freeze({ common: 0.0, uncommon: 0.55, rare: 1.35, exotic: 2.2, ascended: 2.5, unique: 3.0 }),
 });
 
-// Bounded PvE modifier ceilings (GW2 horizontal balance).
+// Bounded PvE modifier ceilings.
 const MODIFIER_CAPS = Object.freeze({
-  weaponDmgMult: 1.5,
-  shieldCapMult: 1.55,
-  hullCapMult: 1.55,
-  shieldRegenMult: 1.6,
-  speedMult: 1.35,
-  boostEffMult: 1.6,
-  miningYieldMult: 1.65,
-  fishingLuckMult: 1.75,
-  heatVentMult: 1.5,
-  healMult: 1.85,
+  weaponDmgMult: 1.75,
+  rofMult: 1.4,
+  shieldCapMult: 1.75,
+  hullCapMult: 1.75,
+  shieldRegenMult: 1.75,
+  speedMult: 1.45,
+  boostEffMult: 1.7,
+  miningYieldMult: 1.75,
+  fishingLuckMult: 1.85,
+  heatVentMult: 1.65,
+  healMult: 2.0,
 });
 
 function rollItemStats(rarity, archetypeId, rng) {
@@ -728,21 +740,31 @@ function rollRarity(sectorId, source, pilotLevel, luckBonus, rng) {
   const luck = Math.max(0, Number(luckBonus) || 0);
   const lvl = Math.max(1, Math.floor(Number(pilotLevel) || 1));
 
-  // Luck and high pilot level gently shift weights upward toward rarer tiers.
+  // All rarities (Common -> Legendary) can drop at any level range; higher sectors shift odds upward.
   const tierLuckScale = {
     common: Math.max(0.2, 1 - luck * 0.4),
     uncommon: Math.max(0.4, 1 - luck * 0.15),
     rare: 1 + luck * 0.25,
-    exotic: 1 + luck * 0.5 + (lvl >= 35 ? 0.15 : 0),
-    ascended: 1 + luck * 0.75 + (lvl >= 50 ? 0.25 : 0),
-    unique: 1 + luck * 1.0 + (lvl >= 50 ? 0.25 : 0),
+    exotic: 1 + luck * 0.5,
+    legendary: 1 + luck * 0.85,
+    unique: 1 + luck * 1.0,
   };
 
   const weights = {};
   let total = 0;
   for (const r of RARITY_ORDER) {
-    const mult = Object.prototype.hasOwnProperty.call(srcMult, r) ? srcMult[r] : 1;
-    const w = Math.max(0, (base[r] || 0) * mult * tierLuckScale[r]);
+    const mult = Object.prototype.hasOwnProperty.call(srcMult, r)
+      ? srcMult[r]
+      : r === 'legendary' && Object.prototype.hasOwnProperty.call(srcMult, 'ascended')
+        ? srcMult.ascended
+        : 1;
+    const baseW =
+      base[r] !== undefined
+        ? base[r]
+        : r === 'legendary'
+          ? Math.max(2, base.ascended || 2)
+          : 0;
+    const w = Math.max(0, baseW * mult * tierLuckScale[r]);
     weights[r] = w;
     total += w;
   }
@@ -783,8 +805,44 @@ function tryClaimOneOfOneRelic({ walDb, ownerName, sectorId, itemId, now, rng })
   return claimFn(walDb);
 }
 
+const STARTER_WEAPON_DEFS = Object.freeze([
+  { family: 'laser', name: 'Standard Pulse Laser' },
+  { family: 'kinetic', name: 'Standard Autocannon' },
+  { family: 'rocket', name: 'Standard Rocket Pods' },
+  { family: 'mag', name: 'Standard Mag Driver' },
+  { family: 'flak', name: 'Standard Flak Scattergun' },
+  { family: 'plasma', name: 'Standard Plasma Mortar' },
+  { family: 'arc', name: 'Standard Arc Discharger' },
+  { family: 'gatling', name: 'Standard Gatling Repeater' },
+  { family: 'medbeam', name: 'Standard Nanite Repair Beam' },
+]);
+
+function makeStarterItem(id, name, slot, weaponFamily = null) {
+  return {
+    id,
+    name,
+    slot,
+    weaponFamily,
+    rarity: 'common',
+    color: RARITIES.common.color,
+    minLevel: 1,
+    powerMult: 1.0,
+    archetype: 'balanced',
+    stats: { atk: 0, def: 0, dex: 0, agi: 0, mnd: 0 },
+    perks: [],
+    uniqueId: null,
+    oneOfOne: false,
+    starter: true,
+    hubStandard: true,
+    sectorId: 'hub',
+    createdAt: 0,
+  };
+}
+
 /**
- * Ensures `prof.gear` has the standard `{ equipped, inventory }` structure.
+ * Ensures `prof.gear` has the standard `{ equipped, inventory }` structure and
+ * seeds the standardized Hub/PvP base weapon & module set (all 9 base weapons:
+ * active weapon equipped, unequipped weapons stored in the vault/inventory).
  */
 function ensureGear(prof) {
   if (!prof || typeof prof !== 'object') {
@@ -807,6 +865,48 @@ function ensureGear(prof) {
   if (!Array.isArray(prof.gear.inventory)) {
     prof.gear.inventory = [];
   }
+
+  // Idempotently seed the standardized Hub/PvP baseline set so every pilot has all 9 base weapons
+  // plus base shield/thruster/utility, with unequipped items stored in the vault.
+  if (!prof.gear.starterSeeded) {
+    const hasId = id => {
+      for (const s of SLOTS) {
+        if (prof.gear.equipped[s] && prof.gear.equipped[s].id === id) return true;
+      }
+      return prof.gear.inventory.some(it => it && it.id === id);
+    };
+    const activeWep = (prof.lo && typeof prof.lo.wep === 'string' && prof.lo.wep) || 'laser';
+    for (const def of STARTER_WEAPON_DEFS) {
+      const id = `starter_wep_${def.family}`;
+      if (hasId(id)) continue;
+      const item = makeStarterItem(id, def.name, 'weapon', def.family);
+      if (!prof.gear.equipped.weapon && def.family === activeWep) {
+        prof.gear.equipped.weapon = item;
+      } else {
+        prof.gear.inventory.push(item);
+      }
+    }
+    if (!prof.gear.equipped.weapon) {
+      const idx = prof.gear.inventory.findIndex(it => it && it.id === 'starter_wep_laser');
+      if (idx >= 0) prof.gear.equipped.weapon = prof.gear.inventory.splice(idx, 1)[0];
+    }
+    const baseModules = [
+      ['starter_shd_base', 'Standard Adaptive Matrix', 'shield'],
+      ['starter_thr_base', 'Standard Ion Thruster', 'thruster'],
+      ['starter_utl_base', 'Standard Utility Bus', 'utility'],
+    ];
+    for (const [id, name, slot] of baseModules) {
+      if (hasId(id)) continue;
+      const item = makeStarterItem(id, name, slot, null);
+      if (!prof.gear.equipped[slot]) {
+        prof.gear.equipped[slot] = item;
+      } else {
+        prof.gear.inventory.push(item);
+      }
+    }
+    prof.gear.starterSeeded = true;
+  }
+
   return prof.gear;
 }
 
@@ -881,13 +981,14 @@ function rollDrop({
       }
     }
 
-    // If no unique or unclaimed 1-of-1 relic is available for this drop, downgrade cleanly to Ascended.
+    // If no unique or unclaimed 1-of-1 relic is available for this drop, downgrade cleanly to Legendary.
     if (!uniqueDef) {
-      rarity = 'ascended';
+      rarity = 'legendary';
     }
   }
 
-  const rarityInfo = RARITIES[rarity];
+  const SECTOR_MIN_LEVEL = { haven: 1, quarry: 1, abyss: 10, drift: 20, foundry: 30, reach: 40, rim: 50 };
+  const rarityInfo = RARITIES[rarity] || RARITIES.common;
   let slot;
   let name;
   let minLevel;
@@ -898,7 +999,7 @@ function rollDrop({
   if (uniqueDef) {
     slot = uniqueDef.slot;
     name = uniqueDef.name;
-    minLevel = uniqueDef.minLevel;
+    minLevel = SECTOR_MIN_LEVEL[uniqueDef.sectorId] || 1;
     perks = rollFixedPerks(uniqueDef.fixedPerks, true, rng);
     weaponFamily = uniqueDef.weaponFamily || (slot === 'weapon' ? 'laser' : null);
     archetype = uniqueDef.archetype || ARCHETYPE_IDS[Math.floor(nextRand(rng) * ARCHETYPE_IDS.length)];
@@ -910,8 +1011,9 @@ function rollDrop({
     if (slot === 'weapon') {
       weaponFamily = WEAPON_FAMILIES[nounIdx] || 'laser';
     }
-    name = `${RARITY_PREFIXES[rarity]} ${noun}`;
-    minLevel = rarityInfo.minLevel;
+    const prefix = RARITY_PREFIXES[rarity] || (rarity === 'legendary' ? 'Legendary' : 'Standard');
+    name = `${prefix} ${noun}`;
+    minLevel = SECTOR_MIN_LEVEL[sectorId] || 1;
     perks = rollPerksForSlot(slot, rarityInfo.perks, rarityInfo.highRoll, rng);
     archetype = ARCHETYPE_IDS[Math.floor(nextRand(rng) * ARCHETYPE_IDS.length)];
   }
@@ -1059,6 +1161,16 @@ function salvageGear(prof, itemId) {
     };
   }
 
+  if (gear.inventory[idx].starter || gear.inventory[idx].hubStandard) {
+    return {
+      ok: false,
+      error: 'Standardized Hub/PvP base gear cannot be salvaged',
+      credits: 0,
+      novaTokens: 0,
+      gear,
+    };
+  }
+
   const [item] = gear.inventory.splice(idx, 1);
   const rarityInfo = RARITIES[item.rarity] || RARITIES.common;
   const credits = rarityInfo.salvageCredits;
@@ -1079,7 +1191,52 @@ function salvageGear(prof, itemId) {
 }
 
 /**
- * Aggregates equipped items into bounded PvE ship modifiers.
+ * Rolls a crafted weapon or module with a completely random rarity from Common to Legendary.
+ */
+function rollCraftedGear({ craftId, name, slot = 'weapon', weaponFamily = null, tier = 1, rng = Math.random } = {}) {
+  const craftRarities = [
+    ['common', 38],
+    ['uncommon', 28],
+    ['rare', 18],
+    ['exotic', 11],
+    ['legendary', 5],
+  ];
+  let roll = nextRand(rng) * 100;
+  let rarity = 'common';
+  for (const [r, w] of craftRarities) {
+    roll -= w;
+    if (roll <= 0) {
+      rarity = r;
+      break;
+    }
+  }
+  const rarityInfo = RARITIES[rarity] || RARITIES.common;
+  const archetype = ARCHETYPE_IDS[Math.floor(nextRand(rng) * ARCHETYPE_IDS.length)];
+  const perks = rollPerksForSlot(slot, rarityInfo.perks, rarityInfo.highRoll, rng);
+  const stats = rollItemStats(rarity, archetype, rng);
+  const minLevel = Math.max(1, (Math.max(1, Number(tier) || 1) - 1) * 10 + 1);
+  return {
+    id: makeItemId(),
+    name: `${rarityInfo.name} ${name || craftId || 'Module'}`,
+    slot,
+    weaponFamily,
+    rarity,
+    color: rarityInfo.color,
+    minLevel,
+    powerMult: rarityInfo.statMult,
+    archetype,
+    stats,
+    perks,
+    uniqueId: null,
+    oneOfOne: false,
+    craftedFrom: craftId || null,
+    sectorId: 'hub',
+    createdAt: Date.now(),
+  };
+}
+
+/**
+ * Aggregates equipped items + allocated pilot level stat points into bounded PvE ship modifiers.
  */
 function computeGearModifiers(prof) {
   const gear = ensureGear(prof);
@@ -1093,21 +1250,31 @@ function computeGearModifiers(prof) {
       totalStats[k] += Math.max(0, Number(item.stats[k]) || 0);
     }
   }
+  // Fold pilot level stat allocations (STR->atk, DEX, DEF, AGI, MND) into totalStats.
+  const ps = prof && prof.pilotStats && typeof prof.pilotStats === 'object' ? prof.pilotStats : null;
+  if (ps) {
+    totalStats.atk += Math.max(0, Math.floor(Number(ps.str) || 0));
+    totalStats.def += Math.max(0, Math.floor(Number(ps.def) || 0));
+    totalStats.dex += Math.max(0, Math.floor(Number(ps.dex) || 0));
+    totalStats.agi += Math.max(0, Math.floor(Number(ps.agi) || 0));
+    totalStats.mnd += Math.max(0, Math.floor(Number(ps.mnd) || 0));
+  }
   const buildArchetype = detectBuildArchetype(totalStats);
 
   const mods = {
-    weaponDmgMult: (eq.weapon ? Math.min(1.15, Number(eq.weapon.powerMult) || 1.0) : 1.0) + totalStats.atk * 0.0025,
-    shieldCapMult: (eq.shield ? Math.min(1.15, Number(eq.shield.powerMult) || 1.0) : 1.0) + totalStats.def * 0.0035,
-    hullCapMult: 1.0 + totalStats.def * 0.0035,
-    shieldRegenMult: 1.0 + totalStats.mnd * 0.003,
+    weaponDmgMult: (eq.weapon ? Math.min(1.25, Number(eq.weapon.powerMult) || 1.0) : 1.0) + totalStats.atk * 0.0035,
+    rofMult: 1.0 + totalStats.dex * 0.004,
+    shieldCapMult: (eq.shield ? Math.min(1.25, Number(eq.shield.powerMult) || 1.0) : 1.0) + totalStats.def * 0.004,
+    hullCapMult: 1.0 + totalStats.def * 0.004,
+    shieldRegenMult: 1.0 + totalStats.mnd * 0.004,
     speedMult:
-      (eq.thruster ? 1.0 + (Math.min(1.15, Number(eq.thruster.powerMult) || 1.0) - 1.0) * 0.6 : 1.0) +
-      totalStats.agi * 0.0022,
-    boostEffMult: (eq.thruster ? Math.min(1.15, Number(eq.thruster.powerMult) || 1.0) : 1.0) + totalStats.agi * 0.003,
-    miningYieldMult: (eq.utility ? Math.min(1.15, Number(eq.utility.powerMult) || 1.0) : 1.0) + totalStats.dex * 0.002,
-    fishingLuckMult: (eq.utility ? Math.min(1.15, Number(eq.utility.powerMult) || 1.0) : 1.0) + totalStats.dex * 0.002,
-    heatVentMult: 1.0 + totalStats.dex * 0.003,
-    healMult: 1.0 + totalStats.mnd * 0.006,
+      (eq.thruster ? 1.0 + (Math.min(1.25, Number(eq.thruster.powerMult) || 1.0) - 1.0) * 0.6 : 1.0) +
+      totalStats.agi * 0.0025,
+    boostEffMult: (eq.thruster ? Math.min(1.25, Number(eq.thruster.powerMult) || 1.0) : 1.0) + totalStats.agi * 0.0035,
+    miningYieldMult: (eq.utility ? Math.min(1.25, Number(eq.utility.powerMult) || 1.0) : 1.0) + totalStats.dex * 0.002,
+    fishingLuckMult: (eq.utility ? Math.min(1.25, Number(eq.utility.powerMult) || 1.0) : 1.0) + totalStats.dex * 0.002,
+    heatVentMult: 1.0 + totalStats.dex * 0.0035,
+    healMult: 1.0 + totalStats.mnd * 0.007,
   };
 
   const activePerks = [];
@@ -1141,7 +1308,7 @@ function computeGearModifiers(prof) {
 
   return {
     ...mods,
-    stats: totalStats,
+    stats: { ...totalStats, str: totalStats.atk },
     buildArchetype,
     activePerks,
   };
@@ -1175,6 +1342,7 @@ module.exports = {
   UNIQUES,
   ensureGear,
   rollDrop,
+  rollCraftedGear,
   addLootToProfile,
   equipGear,
   unequipSlot,

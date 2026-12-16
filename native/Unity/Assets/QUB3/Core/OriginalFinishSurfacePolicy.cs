@@ -53,7 +53,7 @@ namespace Qub3.Native
         }
         public static string Tint(string sector) => sector switch
         {
-            "hub"=>"#749eae", "haven"=>"#709b87", "abyss"=>"#9c6ab8", "drift"=>"#b08a61", "foundry"=>"#c86d42", "reach"=>"#4aa396", "rim"=>"#985457", _=>"#7e91a5"
+            "hub"=>"#749eae", "quarry"=>"#62c493", "haven"=>"#709b87", "abyss"=>"#9c6ab8", "drift"=>"#b08a61", "foundry"=>"#c86d42", "reach"=>"#4aa396", "rim"=>"#985457", _=>"#7e91a5"
         };
         public readonly struct Panel
         {

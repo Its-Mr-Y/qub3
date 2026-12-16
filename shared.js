@@ -1676,9 +1676,10 @@
     GATE_R = 42,
     WRECK_R = 30;
   // salvage from pirate wrecks, and what fits in a cargo hold
-  const SALV = ['scrap', 'circuitry', 'core'],
-    SALV_XP = { scrap: 2, circuitry: 6, core: 25, hcore: 150 },
-    RAW = ORES.concat(SALV);
+  const SALV = ['scrap', 'circuitry', 'core', 'fluxCore', 'plasmaCell', 'voidHeart'],
+    EXTRA_ORES = ['aetherium', 'solarium', 'voidstone'],
+    SALV_XP = { scrap: 2, circuitry: 6, core: 25, fluxCore: 35, plasmaCell: 55, voidHeart: 110, hcore: 150 },
+    RAW = ORES.concat(EXTRA_ORES, SALV);
   // legendary materials (v23), only for Tier V modules: Prismatic Qubite turns up now and then when a Mining 55+ pilot cuts Qubite
   // in Black Rim; a Hunter command core is sometimes in a dead hunter's wreck, and only a Salvage 55+ pilot can pull it out
   const LEGEND = ['prism', 'hcore'],
@@ -1694,12 +1695,21 @@
     lumen: 4,
     pyrene: 7,
     qubite: 16,
+    aetherium: 28,
+    solarium: 48,
+    voidstone: 85,
     scrap: 2,
     circuitry: 8,
     core: 40,
+    fluxCore: 65,
+    plasmaCell: 120,
+    voidHeart: 260,
     plate: 6,
     lens: 22,
     charge: 38,
+    aetherIngot: 150,
+    solarBar: 260,
+    voidPrism: 450,
     mlaser2: 180,
     cargo1: 160,
     armor1: 220,
@@ -1780,12 +1790,21 @@
     lumen: 'Lumen',
     pyrene: 'Pyrene',
     qubite: 'Qubite',
+    aetherium: 'Aetherium',
+    solarium: 'Solarium',
+    voidstone: 'Voidstone',
     scrap: 'Scrap',
     circuitry: 'Circuitry',
     core: 'Pirate core',
+    fluxCore: 'Flux Coil',
+    plasmaCell: 'Solar Capacitor',
+    voidHeart: 'Void Singularity Core',
     plate: 'Ferrite plate',
     lens: 'Focusing lens',
     charge: 'Shaped charge',
+    aetherIngot: 'Aetherium Alloy',
+    solarBar: 'Solarium Matrix',
+    voidPrism: 'Voidstone Core',
     lattice: 'Qubite lattice',
     prism: 'Prismatic Qubite',
     hcore: 'Hunter command core',
@@ -1985,9 +2004,14 @@
   // sector arrival banners and map/codex text
   const SECTOR_TEXT = {
     'haven': {
-      'arrival': 'Haven. Plenty of rock, nobody shooting.',
+      'arrival': 'Solara Belt. Easy patrols, warm light.',
       'about':
-        'Quiet rocks and easy ore for new pilots. Fill your hold at your own pace, then take the gate back to the Hub to unload. No combat here.',
+        'Lv 1–10 starter frontier with light patrols, starter ore, and gentle combat. Fill your hold or practice your weapons, then gate back to the Hub.',
+    },
+    'quarry': {
+      'arrival': 'Haven. Rich T1–T3 veins, zero hostiles.',
+      'about':
+        'Peaceful mining sanctuary reached through the Hub Grand Gate. No enemies — just dense Ferrite, Lumen, Pyrene and Qubite asteroids.',
     },
     'abyss': {
       'arrival': 'Velvet Abyss. Lush clouds, soft signals.',
@@ -2147,6 +2171,9 @@
     plate: { from: 'ferrite', n: 5, xp: 3 },
     lens: { from: 'lumen', n: 5, xp: 9 },
     charge: { from: 'pyrene', n: 5, xp: 15 },
+    aetherIngot: { from: 'aetherium', n: 5, xp: 28 },
+    solarBar: { from: 'solarium', n: 5, xp: 45 },
+    voidPrism: { from: 'voidstone', n: 5, xp: 75 },
   };
   // sector modules (they never affect ranked). v23: five tiers per family (fam, tier); fx is what the fitted module changes
   // (mine: seconds per cube; cargo/hp/dmg/sh: multipliers). One module per slot, so tiers never stack. part: a crafted component, never fitted.
@@ -4394,6 +4421,25 @@
     'hunterGlow',
     'wreckLead',
   ];
+  // Refine higher-tier Workshop recipes (Mk III–V) so they make direct, achievable use of the
+  // new zone ores (Aetherium Alloy, Solarium Matrix, Voidstone Core) and high-zone enemy drops
+  // (Flux Coil, Solar Capacitor, Void Singularity Core) without excessive base-plate bloat.
+  for (const it of Object.values(CRAFT)) {
+    if (!it || !it.cost || !it.slot || it.part) continue;
+    if (it.tier === 3) {
+      if (it.cost.plate > 30) it.cost.plate = 24;
+      it.cost.aetherIngot = 3;
+      it.cost.fluxCore = 2;
+    } else if (it.tier === 4) {
+      if (it.cost.plate > 45) it.cost.plate = 36;
+      it.cost.solarBar = 4;
+      it.cost.plasmaCell = 2;
+    } else if (it.tier >= 5) {
+      if (it.cost.plate > 60) it.cost.plate = 48;
+      it.cost.voidPrism = 5;
+      it.cost.voidHeart = 2;
+    }
+  }
   const FIT_SLOTS = ['tool', 'util', 'mod', 'gun1', 'gun2'],
     fitsSlot = (it, sl) => !!it && (it.slot === sl || (it.slot === 'gun' && (sl === 'gun1' || sl === 'gun2'))),
     VAULT_KEYS = [...new Set(RAW.concat(LEGEND, Object.keys(REFINE), Object.keys(CRAFT), FISH_KEYS, TRADE_EXTRAS))];
@@ -4477,9 +4523,9 @@
     return (Date.now() % 86400000) / 1000;
   }
   function hubDiscPos(i, t = hubClockSeconds()) {
-    const angle = i * (Math.PI / 3) + t * 0.016;
-    const r = 1080 + 140 * Math.sin(t * 0.042 + i * 1.0471975512);
-    const y = 140 * Math.sin(t * 0.036 + i * 2.0943951024);
+    const angle = i * (Math.PI / 3) + t * 0.0065;
+    const r = 1080 + 140 * Math.sin(t * 0.017 + i * 1.0471975512);
+    const y = 140 * Math.sin(t * 0.015 + i * 2.0943951024);
     return { x: Math.sin(angle) * r, y, z: Math.cos(angle) * r, r: 190, inner: 0 };
   }
   function hubDiscVel(i, t = hubClockSeconds()) {
@@ -4524,12 +4570,14 @@
       r: Math.hypot(...b.size) / 2,
     }));
   function syncHubDiscs(rocks, t = hubClockSeconds()) {
-    if (!rocks || rocks.length < 30) return;
+    if (!rocks) return;
+    const baseIdx = rocks.findIndex(r => r && r.hubBox);
+    if (baseIdx < 0 || rocks.length < baseIdx + 30) return;
     for (let i = 0; i < HUB_DISC_COUNT; i++) {
       const d = hubDiscPos(i, t);
-      const deck = rocks[12 + i * 3];
-      const spire = rocks[12 + i * 3 + 1];
-      const pylon = rocks[12 + i * 3 + 2];
+      const deck = rocks[baseIdx + 12 + i * 3];
+      const spire = rocks[baseIdx + 12 + i * 3 + 1];
+      const pylon = rocks[baseIdx + 12 + i * 3 + 2];
       if (deck && deck.hubBox) deck.c.set(d.x, d.y - 13, d.z);
       if (spire && spire.hubBox) spire.c.set(d.x, d.y + 42, d.z);
       if (pylon && pylon.hubBox) pylon.c.set(d.x, d.y - 58, d.z);
@@ -4700,16 +4748,17 @@
       spool: 0,
       wreckT: 180,
       gates: [
-        { p: [0, 160, -2450], to: 'haven' },
-        { p: [2122, 160, -1225], to: 'abyss' },
-        { p: [2122, 160, 1225], to: 'drift' },
-        { p: [0, 160, 2450], to: 'foundry' },
-        { p: [-2122, 160, 1225], to: 'rim' },
-        { p: [-2122, 160, -1225], to: 'reach' },
+        { p: [0, 180, -2450], to: 'quarry' },
+        { p: [1915, 160, -1528], to: 'haven' },
+        { p: [2388, 160, 545], to: 'abyss' },
+        { p: [1063, 160, 2207], to: 'drift' },
+        { p: [-1063, 160, 2207], to: 'foundry' },
+        { p: [-2388, 160, 545], to: 'reach' },
+        { p: [-1915, 160, -1528], to: 'rim' },
       ],
     },
     haven: {
-      name: 'Haven',
+      name: 'Solara Belt',
       seed: 424242,
       n: 100,
       size: 2600,
@@ -4721,6 +4770,23 @@
       spool: 0,
       wreckT: 180,
       gates: [{ p: [0, 60, -1750], to: 'hub' }],
+    },
+    quarry: {
+      name: 'Haven',
+      seed: 619421,
+      n: 120,
+      size: 2700,
+      hulks: 0,
+      rich: 1.5,
+      qub: 0.22,
+      cl: 8,
+      clf: 0.65,
+      pve: false,
+      pvp: false,
+      station: false,
+      spool: 0,
+      wreckT: 180,
+      gates: [{ p: [0, 80, -1800], to: 'hub' }],
     },
     abyss: {
       name: 'Velvet Abyss',
@@ -4902,12 +4968,13 @@
   function sectorSpot(name, via) {
     const c = SECTORS[name];
     if (c.station && !gateTo(name, via))
-      return { p: [0, 320, 1520], look: [0, 60, 0], spread: 32, stationary: via === 'menu' };
+      return { p: [0, 260, -1480], look: [0, 60, 0], spread: 32, stationary: via === 'menu' };
     const g = (gateTo(name, via) || c.gates[0]).p,
       h = Math.hypot(g[0], g[2]) || 1,
       ix = -g[0] / h,
-      iz = -g[2] / h;
-    return { p: [g[0] + ix * 70, g[1], g[2] + iz * 70], look: [g[0] + ix * 600, g[1], g[2] + iz * 600], spread: 20 };
+      iz = -g[2] / h,
+      pad = via === 'quarry' ? 140 : 70;
+    return { p: [g[0] + ix * pad, g[1], g[2] + iz * pad], look: [g[0] + ix * 600, g[1], g[2] + iz * 600], spread: 20 };
   }
   // time trials: one solo course per sector outside the Hub. Racing changes no sector rules: pirates, hunters and
   // (in Black Rim) other pilots can still shoot you, and a death or a jump out abandons the run.

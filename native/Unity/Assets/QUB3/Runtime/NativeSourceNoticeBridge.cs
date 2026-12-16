@@ -188,7 +188,8 @@ namespace Qub3.UnityClient
             switch (sector)
             {
                 case "hub": return "The Hub. Unload, refit, pick a gate.";
-                case "haven": return "Haven. Plenty of rock, nobody shooting.";
+                case "quarry": return "Haven. Rich T1–T3 veins, zero hostiles.";
+                case "haven": return "Solara Belt. Easy patrols, warm light.";
                 case "abyss": return "Velvet Abyss. Lush clouds, soft signals.";
                 case "drift": return "The Drift. Keep a little room to turn.";
                 case "foundry": return "The Foundry. Dense ore, hotter guns.";

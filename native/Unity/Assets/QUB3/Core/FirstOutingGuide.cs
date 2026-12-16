@@ -106,7 +106,11 @@ namespace Qub3.Native
             string equipped = tool.Type == JTokenType.String ? (string)tool : null;
             if (seen) return !projectDone
                 ? new Card("Earn your first ship license", "Open Your first ship license below. Pin a project, try a flight style, and earn your choice of Interceptor or Frigate.", done: true)
-                : new Card("Choose your next outing", "Haven is safe. The Drift has pirates but keeps your items on death. Black Rim has open PvP. Your cargo drops on death and you keep your fitted modules.", done: true);
+                : new Card("Choose your next outing", "Haven is safe for mining. Solara Belt is Lv 1–10. The Drift has pirates, and Black Rim has open PvP. Cargo drops on death, fitted modules stay.", done: true);
+            // Do not re-trigger the starter route arrow once the pilot has leveled up or already gained mining XP.
+            int pilotLv = profile["level"]?.Type == JTokenType.Integer ? profile["level"].Value<int>() : 1;
+            long mineXp = profile["skills"] is JObject skObj && skObj["mine"]?.Type == JTokenType.Integer ? skObj["mine"].Value<long>() : 0;
+            if (pilotLv >= 2 || mineXp > 0) return null;
             if (Rig(equipped)) return new Card("Catch your first space fish", sector == "haven"
                 ? "Use " + toolKey + " for tools. Cast into a gas cloud, release fire, then reverse or strafe until the line is taut. Keep towing for bites. Click on a bite; hold to reel, release before strain turns red."
                 : "Follow the green Haven route around the station to the gate. In tool mode, cast and tow your hook through a gas cloud. A stationary hook gets no bites.", destination: "haven");

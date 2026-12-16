@@ -85,7 +85,7 @@ namespace Qub3.UnityClient
                     case "d": c = dc; break;
                     case "g": case "s": c = team; break;
                     case "e": c = OriginalArt.ColorOf((string)catalog["engines"][engine][1]); break;
-                    case "w": c = OriginalArt.ColorOf((string)catalog["weapons"][weapon]["col"]); break;
+                    case "w": c = OriginalArt.ColorOf(OriginalArt.WeaponColorHex(weapon)); break;
                     case "l": c = pc * .68f; break;
                     case "m": c = Color.LerpUnclamped(dc, OriginalArt.ColorOf("#9aa3ad"), .45f); break;
                     case "k": c = Color.LerpUnclamped(dc, OriginalArt.ColorOf("#06080b"), .55f); break;

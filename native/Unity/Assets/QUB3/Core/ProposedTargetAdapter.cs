@@ -179,11 +179,20 @@ namespace Qub3.Native.ProposedTargetAdapter
             catch(Exception e) when(!(e is OutOfMemoryException)) { FactsFailure=e.GetType().Name; }
             return facts!=null && KnownHull(self) && facts.Hull==self.Hull ? facts : null;
         }
+        static bool HasHealingWeapon(RemoteShip s)
+        {
+            var lo = s?.Loadout;
+            if (lo == null) return false;
+            string w1 = lo["wep"]?.Type == Newtonsoft.Json.Linq.JTokenType.String ? (string)lo["wep"] : null;
+            string w2 = lo["wep2"]?.Type == Newtonsoft.Json.Linq.JTokenType.String ? (string)lo["wep2"] : null;
+            return w1 == "medbeam" || w2 == "medbeam";
+        }
         LocalTargetInput Local(KnownTargetCombatFacts facts) => new LocalTargetInput
         {
             Position=game.Predictor.State.Position, Rotation=game.Predictor.State.Rotation,
             Team=self.Team, Alive=game.LocalAlive, Hull=facts?.Hull,
-            Slot0Range=facts?.Slot0Range, Slot1Range=facts?.Slot1Range, LockX=facts?.LockX
+            Slot0Range=facts?.Slot0Range, Slot1Range=facts?.Slot1Range, LockX=facts?.LockX,
+            AllowAllies=HasHealingWeapon(self)
         };
         Command BeforeAcceptedStep(Command command)
         {

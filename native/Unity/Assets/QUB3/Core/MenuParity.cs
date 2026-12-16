@@ -94,19 +94,20 @@ namespace Qub3.Native
 
         public static string BoardTitle(string sector) => SectorNotices.ScoreboardTitle(sector);
 
-        // Static 'Latest update' dispatch panel from public/_head.html (December 11, 2026).
-        public const string ChangelogDate = "DECEMBER 11, 2026";
+        // Latest update dispatch panel shown in Flight Deck & Docked Station Deck.
+        public const string ChangelogDate = "DECEMBER 15, 2026";
         public static readonly string[][] Changelog =
         {
-            new[] { "v26.1 · At the dock", "The camera follows the repair robot and the station music fades as you arrive and leave. Dock at the Hub for the Workshop, Hangar and Exchange." },
-            new[] { "v26.1 · Under boost", "Exhaust trails animate twice as fast while boosting. Holding boost and air brake together for more than 15 seconds overloads the engine and destroys your ship." },
-            new[] { "Ring docking", "Lower your gear, level out and approach the Hub ring below 12 m/s. Dock for a full hull repair, an itemized unloading receipt and access to station services." },
-            new[] { "Hub Exchange", "Trade with other pilots, fund a buy order or pin one to track the cargo you need on your next flight." },
-            new[] { "Flight and fishing", "All 16 player hulls fly 10% faster. Below 10 m/s, tap the opposite throttle to stop. Craft four kinds of bait to change what bites and how it handles." },
-            new[] { "Hangar finishes", "Collect 40 new paint colors, paint your landing gear and change fleet liveries at the dock. Each of the seven skills unlocks a livery at level 60." },
-            new[] { "Thruster trails", "Craft six exhaust colors at Engineering level 5. Six more trail effects are earned through achievements." },
-            new[] { "Black Rim wrecks", "Check the cargo warning before crossing. After a loss, your receipt shows what dropped into the wreck and what came home with the ship." },
-            new[] { "On the radio", "Listen for Docked at the station and Adrift out in flight." },
+            new[] { "v31.5 · Open Account Creation (No Tester Passwords)", "Removed the legacy tester password requirement from both the in-game Create Account screen and qub3.dev/play — new pilots can create an account directly with just a username, password, and callsign." },
+            new[] { "v31.4 · Haven Sanctuary Asset & Cloud Fix", "Fixed ValidatePresentationAssets panorama catalog lookup and WorldView static cloud check for Haven (quarry) so entering the 12 o'clock Great Haven Mega Gate loads straight into the 120-asteroid mining sanctuary." },
+            new[] { "v31.3 · Haven Sanctuary Loading Fix", "Fixed client-side sector validation in SourceRace, WorldView, SectorSky, mining rock bridge, and chat that caused a black screen and disconnect when entering the Haven mining sanctuary (quarry)." },
+            new[] { "v31.2 · Clock-Face Hub Gate Ring", "Reorganized all Hub gates into an evenly spaced clock ring around the QUB3 station: the Great Haven Mega Gate sits at 12 o'clock with all six combat zones encircling clockwise (Solara Belt through Black Rim). Pilots now spawn between the QUB3 and the Great Haven Gate, facing the Hub." },
+            new[] { "v31.1 · Gate & Mining Hotfix", "Fixed the Hub Grand Gate to Haven (mining sanctuary) and repositioned it clear of the Solara Belt flight lane. Fixed new pilots being unable to fire their default Mining Laser Mk I right out of the tutorial, defaulted tool mode on in Haven, and stopped the green starter route from re-appearing for leveled pilots." },
+            new[] { "v31.0 · Haven Sanctuary & Solara Belt", "Renamed the Lv 1–10 starter zone to Solara Belt with a gentler World Boss, and opened the 2.2× Grand Gate in the Hub to Haven — a peaceful T1–T3 mining world with zero enemies." },
+            new[] { "v31.0 · T4–T6 Ores, Random Craft Rarity & Uniques", "Added Aetherium, Solarium, and Voidstone ores plus high-zone enemy crafting drops for Mk III–V recipes. Level and rarity are decoupled (Common to Legendary at any tier), crafting rolls random rarity into your Vault, and Unique world drops glow red." },
+            new[] { "v31.0 · Stat Points & Gear Overhaul", "Earn 2 Stat Points per Pilot Level (STR, DEX attack speed, DEF, AGI, MND) with a 500 cr Reset. Every pilot starts with all 9 standardized Lv 1 base weapons in the Vault, with fixed Workshop Equip dropdowns and live loadout sync." },
+            new[] { "v31.0 · Combat, HUD & Party Polish", "Center-locked crosshair, ally targeting (HEAL LOCK) for the Med-Beam, bottom Pilot XP bar in 1st & 3rd person, prominent Dynamic Event banners, right-center Party HUD, bright real-player beacons, and theme-clean station art." },
+            new[] { "v30.0 · PvP Menu, Visible Beams & Hitboxes", "Added the [V] PvP menu tab, visible remote players' Pulse & Mining Lasers, starter bots in Solara Belt, War Thunder / Star Citizen blended flight cursor, and fixed QCS Wayfarer & Black Crown hitboxes." },
         };
         public const string ThanksNote = "Thanks for flying with us. Use Feedback to report a problem or suggest a change.";
     }

@@ -34,7 +34,7 @@ namespace Qub3.UnityClient
                     if (!(entry is JObject item) || !(item["p"] is JArray p) || p.Count != 3)
                         throw new InvalidDataException("Invalid authoritative gate position");
                     string to = item["to"]?.Type == JTokenType.String ? (string)item["to"] : null;
-                    if (to != "hub" && to != "haven" && to != "abyss" && to != "drift"
+                    if (to != "hub" && to != "haven" && to != "quarry" && to != "abyss" && to != "drift"
                         && to != "foundry" && to != "reach" && to != "rim")
                         throw new InvalidDataException("Unknown authoritative gate destination");
                     var pos = new V3(SectorGateGeometry.Number(p[0]),
@@ -109,6 +109,8 @@ namespace Qub3.UnityClient
                     string to = destinations[i];
                     var gate = new GameObject("Gate to " + to).transform;
                     gate.SetParent(root.transform, false);
+                    if (to == "quarry")
+                        gate.localScale = Vector3.one * 2.2f;
                     result.gates.Add(gate);
                     result.positions.Add(sourcePositions[i]);
                     var parts = variantMeshes[to == "rim" ? "red" : "normal"];

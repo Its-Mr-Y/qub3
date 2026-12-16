@@ -25,11 +25,18 @@ const { createContractBoard } = require('./mmo/contracts.js');
 const galaxy = require('./mmo/galaxy.js');
 const roles = require('./mmo/roles.js');
 const socialHub = require('./mmo/social-hub.js');
-const { ensureProgression, grantPilotXp, progressionSnapshot } = require('./mmo/progression.js');
+const {
+  ensureProgression,
+  allocateStatPoint,
+  resetStatPoints,
+  grantPilotXp,
+  progressionSnapshot,
+} = require('./mmo/progression.js');
 const {
   RARITY_ORDER,
   ensureGear,
   rollDrop,
+  rollCraftedGear,
   addLootToProfile,
   equipGear,
   unequipSlot,
@@ -67,7 +74,147 @@ const MAXREW = process.env.MAXREW !== undefined ? +process.env.MAXREW : 500,
   HIST = 16,
   HITLOG = !!process.env.HITLOG; // HITLOG: test only
 const _bn = new T.Vector3(),
-  _bv = new T.Vector3();
+  _bv = new T.Vector3(),
+  _capQ = new T.Quaternion(),
+  _capL = new T.Vector3(),
+  _capO = new T.Vector3(),
+  _capD = new T.Vector3(),
+  _capN = new T.Vector3();
+// Compound oriented bounding boxes in the capital ship's local frame (+X right, +Y up, -Z bow, +Z stern),
+// matching public/_world.js buildCapital() geometry so players fly cleanly along the hull, deck, and bow prongs
+// instead of colliding with an invisible 190m-radius sphere. Each box is [cx, cy, cz, hx, hy, hz].
+const CAPITAL_BOXES_BASE = [
+  [0, -1, 0, 36, 25, 162], // main armored keel + lower keel + stern engine block
+  [0, 28, 35, 29, 8, 90], // upper flight deck
+  [0, 52, 83, 33, 15, 36], // raised bridge tower + bridge wings
+  [-52, -4, 5, 15, 15, 135], // port inner sponson
+  [52, -4, 5, 15, 15, 135], // starboard inner sponson
+  [-78, -1, 45, 20, 21, 85], // port outer nacelle + wing fin
+  [78, -1, 45, 20, 21, 85], // starboard outer nacelle + wing fin
+  [-54, 2, -147, 14, 15, 24], // port split bow prong
+  [54, 2, -147, 14, 15, 24], // starboard split bow prong
+];
+const CAPITAL_BOXES_DREAD = CAPITAL_BOXES_BASE.concat([
+  [-78, 12, -75, 12, 33, 6], // port forward dreadnought pylon
+  [78, 12, -75, 12, 33, 6], // starboard forward dreadnought pylon
+  [-34, 52, -115, 6, 33, 8], // port forward dorsal spire
+  [34, 52, -115, 6, 33, 8], // starboard forward dorsal spire
+  [0, 38, -75, 10, 5, 63], // dorsal spine
+]);
+function capitalBoxes(cap) {
+  return cap.npcKind === 'dreadnought' ? CAPITAL_BOXES_DREAD : CAPITAL_BOXES_BASE;
+}
+// Returns penetration depth (> 0) and writes world-space outward normal (from capital toward sphere) into outNormal.
+function capitalSphereContact(cap, pos, radius, outNormal) {
+  _capQ.copy(cap.q).invert();
+  _capL.subVectors(pos, cap.pos).applyQuaternion(_capQ);
+  const boxes = capitalBoxes(cap),
+    r2 = radius * radius;
+  let bestPen = 0,
+    nx = 0,
+    ny = 1,
+    nz = 0;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i],
+      dx = _capL.x - b[0],
+      dy = _capL.y - b[1],
+      dz = _capL.z - b[2],
+      hx = b[3],
+      hy = b[4],
+      hz = b[5],
+      qx = dx < -hx ? -hx : dx > hx ? hx : dx,
+      qy = dy < -hy ? -hy : dy > hy ? hy : dy,
+      qz = dz < -hz ? -hz : dz > hz ? hz : dz,
+      ox = dx - qx,
+      oy = dy - qy,
+      oz = dz - qz,
+      d2 = ox * ox + oy * oy + oz * oz;
+    if (d2 >= r2) continue;
+    let pen, lx, ly, lz;
+    if (d2 > 1e-8) {
+      const d = Math.sqrt(d2);
+      pen = radius - d;
+      lx = ox / d;
+      ly = oy / d;
+      lz = oz / d;
+    } else {
+      const px = hx - Math.abs(dx),
+        py = hy - Math.abs(dy),
+        pz = hz - Math.abs(dz);
+      if (px <= py && px <= pz) {
+        pen = px + radius;
+        lx = dx < 0 ? -1 : 1;
+        ly = 0;
+        lz = 0;
+      } else if (py <= pz) {
+        pen = py + radius;
+        lx = 0;
+        ly = dy < 0 ? -1 : 1;
+        lz = 0;
+      } else {
+        pen = pz + radius;
+        lx = 0;
+        ly = 0;
+        lz = dz < 0 ? -1 : 1;
+      }
+    }
+    if (pen > bestPen) {
+      bestPen = pen;
+      nx = lx;
+      ny = ly;
+      nz = lz;
+    }
+  }
+  if (bestPen <= 0) return 0;
+  outNormal.set(nx, ny, nz).applyQuaternion(cap.q).normalize();
+  return bestPen;
+}
+// Ray (o + d*t, 0 <= t <= maxT) against capital ship compound OBB expanded by pad; returns nearest hit distance or Infinity.
+function capitalRayHit(cap, capPos, o, d, maxT, pad = 0) {
+  _capQ.copy(cap.q).invert();
+  _capO.subVectors(o, capPos).applyQuaternion(_capQ);
+  _capD.copy(d).applyQuaternion(_capQ);
+  const boxes = capitalBoxes(cap);
+  let best = Infinity;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    let tmin = 0,
+      tmax = Math.min(maxT, best);
+    for (let axis = 0; axis < 3; axis++) {
+      const orig = axis === 0 ? _capO.x : axis === 1 ? _capO.y : _capO.z,
+        dir = axis === 0 ? _capD.x : axis === 1 ? _capD.y : _capD.z,
+        minB = b[axis] - b[axis + 3] - pad,
+        maxB = b[axis] + b[axis + 3] + pad;
+      if (Math.abs(dir) < 1e-8) {
+        if (orig < minB || orig > maxB) {
+          tmin = 1;
+          tmax = 0;
+          break;
+        }
+      } else {
+        let t1 = (minB - orig) / dir,
+          t2 = (maxB - orig) / dir;
+        if (t1 > t2) {
+          const tmp = t1;
+          t1 = t2;
+          t2 = tmp;
+        }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) break;
+      }
+    }
+    if (tmin <= tmax && tmin < best) best = tmin;
+  }
+  return best;
+}
+function capitalSegHit(cap, capPos, p0, p1, pad = 0) {
+  _capN.subVectors(p1, p0);
+  const len = _capN.length();
+  if (len < 1e-6) return capitalSphereContact(cap, p0, Math.max(0.5, pad), _capN) > 0;
+  _capN.divideScalar(len);
+  return capitalRayHit(cap, capPos, p0, _capN, len, pad) <= len;
+}
 const _flightStart = new T.Vector3(),
   _flightEnd = new T.Vector3();
 const _aim = new T.Vector3(),
@@ -1461,7 +1608,7 @@ ACC.init({
 });
 if (SITE.setAccountCreator) SITE.setAccountCreator(ACC.createApproved);
 const SECTOR_LEVEL_BANDS = {
-  haven: { min: 1, max: 10, hpMult: 0.9, dmgMult: 0.85, name: 'Haven' },
+  haven: { min: 1, max: 5, hpMult: 0.35, dmgMult: 0.25, name: 'Solara Belt' },
   abyss: { min: 10, max: 20, hpMult: 1.5, dmgMult: 1.35, name: 'Velvet Abyss' },
   drift: { min: 20, max: 30, hpMult: 2.2, dmgMult: 1.8, name: 'The Drift' },
   foundry: { min: 30, max: 40, hpMult: 3.1, dmgMult: 2.3, name: 'The Foundry' },
@@ -1483,7 +1630,8 @@ function pilotLevelOf(tok) {
 
 const MONITOR_SECTORS = [
   { id: 'hub', name: 'Central Hub', band: 'Safe Station' },
-  { id: 'haven', name: 'Haven', band: 'Lv 1-10 PvE' },
+  { id: 'quarry', name: 'Haven', band: 'Mining Sanctuary (T1-T3)' },
+  { id: 'haven', name: 'Solara Belt', band: 'Lv 1-10' },
   { id: 'abyss', name: 'Neon Abyss', band: 'Lv 10-20 PvE' },
   { id: 'drift', name: 'Fractured Drift', band: 'Lv 20-30 PvE' },
   { id: 'foundry', name: 'Shattered Foundry', band: 'Lv 30-40 PvE' },
@@ -1860,7 +2008,8 @@ class Match {
     this.tut = this.mode === 'tut';
     if (this.tut) this.tutAt = Date.now();
     if (S.SECTORS[this.mode]) {
-      const cfg = S.SECTORS[this.mode];
+      const cfg =
+        this.mode === 'haven' ? Object.assign({}, S.SECTORS[this.mode], { pve: true }) : S.SECTORS[this.mode];
       this.sector = this.mode;
       this.cfg = cfg;
       this.practice = true;
@@ -2024,13 +2173,8 @@ class Match {
   }
   initTraffic() {
     if (this.sector === 'hub') {
+      // Keep QCS Wayfarer patrolling the Hub ring; omit small civilian shuttles so every small ship in the Hub is a real player.
       this.addWorld('guardian', 'QCS Wayfarer', 0);
-      for (let i = 0; i < 6; i++)
-        this.addWorld(
-          'civilian',
-          ['Parcel Finch', 'Dawn Commuter', 'Little Voyager', 'Orchard Courier', 'Evening Shuttle', 'Harbor Tender'][i],
-          i,
-        );
     }
     if (this.sector === 'rim') this.addWorld('dreadnought', 'Black Crown', 0);
   }
@@ -2116,8 +2260,10 @@ class Match {
               : 'frigate';
     const bossHull = isDread ? 'dreadnought' : hull;
     const radius = isDread ? 110 : hull === 'furnace' ? 75 : hull === 'oracle' ? 70 : 65;
-    const maxHp = Math.max(1000, Math.round(Number(boss.maxHp || boss.hp) || 25000));
-    const maxSh = Math.round(maxHp * 0.15);
+    const isStarterBoss = this.sector === 'haven';
+    const rawMaxHp = Math.max(1000, Math.round(Number(boss.maxHp || boss.hp) || 25000));
+    const maxHp = isStarterBoss ? Math.max(1200, Math.round(rawMaxHp * 0.35)) : rawMaxHp;
+    const maxSh = Math.round(maxHp * (isStarterBoss ? 0.1 : 0.15));
     const bPos = boss.pos || { x: 0, y: 40, z: 0 };
     const s = S.newShip({
       id: this.nid++,
@@ -2143,6 +2289,8 @@ class Match {
     s.bossEnraged = false;
     s.escortsSpawned = false;
     s.bossAnchor = new T.Vector3(Number(bPos.x) || 0, Number(bPos.y) || 40, Number(bPos.z) || 0);
+    s.bossRange = isStarterBoss ? 420 : 900;
+    if (isStarterBoss) s.fb = { dmg: 0.35, mine: S.MINE_T };
     s.r = radius;
     s.def = { ...s.def, r: radius };
     s.st = { ...s.st, hp: maxHp, sh: maxSh, regen: 0 };
@@ -2362,15 +2510,17 @@ class Match {
     }
     S.gunCool(s, dt);
     S.skillTick(s, dt);
+    const aggroR = s.bossRange || 900;
     const target = this.ships
-      .filter(x => x.human && S.targetable(x) && x.prot <= 0 && x.pos.distanceTo(s.pos) < 1000)
+      .filter(x => x.human && S.targetable(x) && x.prot <= 0 && x.pos.distanceTo(s.pos) < aggroR)
       .sort((aShip, bShip) => aShip.pos.distanceToSquared(s.pos) - bShip.pos.distanceToSquared(s.pos))[0];
     s.tgt = target || null;
     if (target) {
       const aim = new T.Vector3().subVectors(target.pos, s.pos).normalize();
       s.q.setFromRotationMatrix(new T.Matrix4().lookAt(s.pos, target.pos, new T.Vector3(0, 1, 0)));
       this.fire(s, aim, 0);
-      if (this.t % (s.bossEnraged ? 2.2 : 3.8) < 1) this.fire(s, aim, 1);
+      const rocketCadence = this.sector === 'haven' ? 7.5 : s.bossEnraged ? 2.2 : 3.8;
+      if (this.t % rocketCadence < 1) this.fire(s, aim, 1);
     }
   }
   // hangar upgrades only count in sectors: ranked and practice are flown on base stats
@@ -2852,7 +3002,9 @@ class Match {
         if (!isAllyShip(x)) continue;
         const pos = at ? posAt(x, at, _tA) : x.pos;
         if (!pos) continue;
-        const t = S.beamSphere(o, d, pos, (x.r || 4) * 1.35, bestAllyT);
+        const t = x.capital
+          ? capitalRayHit(x, pos, o, d, bestAllyT, 4)
+          : S.beamSphere(o, d, pos, (x.r || 4) * 1.35, bestAllyT);
         if (t < bestAllyT) {
           bestAllyT = t;
           bestAlly = x;
@@ -2954,6 +3106,27 @@ class Match {
     const h = S.beamShips(o, d, L, this.ships, s.team, s, at ? x => posAt(x, at, _tA) : null);
     let tgt = h.s;
     L = h.t;
+    if (tgt && tgt.capital) {
+      const capPos = (at ? posAt(tgt, at, _tA) : null) || tgt.pos;
+      const ct = capitalRayHit(tgt, capPos, o, d, L, 2);
+      if (ct < Infinity) {
+        L = ct;
+      } else {
+        // Ray passed through the broadphase sphere without touching any capital hull box; re-check non-capital ships.
+        const fullL = S.beamWorld(o, d, range, this.rocks, this.mined);
+        const h2 = S.beamShips(
+          o,
+          d,
+          fullL,
+          this.ships.filter(x => !x.capital),
+          s.team,
+          s,
+          at ? x => posAt(x, at, _tA) : null
+        );
+        tgt = h2.s;
+        L = h2.t;
+      }
+    }
     // Resolve the nearest surface before applying any damage. A full-length ray
     // must not inherit the projectile helpers' first-array-entry ordering.
     let obstacle = null;
@@ -3018,6 +3191,9 @@ class Match {
       hpMult *= gMods.hullCapMult || 1;
       shMult *= gMods.shieldCapMult || 1;
       spdMult *= gMods.speedMult || 1;
+      s.rofMult = gMods.rofMult || 1;
+    } else {
+      s.rofMult = 1;
     }
     s.st = Object.assign({}, s.st, {
       hp: s.st.hp * hpMult,
@@ -3141,6 +3317,8 @@ class Match {
   mine(s, dir) {
     s.mineT = 0.1;
     const h = S.rayVoxel(this.field, this.mined, s.pos, dir, S.MINE_RANGE);
+    _be.copy(s.pos).addScaledVector(dir, h ? h.t : S.MINE_RANGE);
+    this.ev.push(['mb', s.id, ...v3(_be), h ? 1 : 0]);
     if (process.env.MINEDBG)
       log(
         'mine',
@@ -3151,12 +3329,28 @@ class Match {
     if (!h) return;
     const p = DB.players[s.tok];
     if (!p) return;
-    const ore = S.ORES[h.ore],
-      lvl = S.levelOf(p.skills.mining);
-    if (lvl < S.ORE_LVL[h.ore])
+    let ore = S.ORES[h.ore],
+      reqMineLvl = S.ORE_LVL[h.ore],
+      oreXp = S.ORE_XP[h.ore];
+    // High-tier zone signature ores (T4 Aetherium, T5 Solarium, T6 Voidstone)
+    if (h.ore >= 2 && (this.sector === 'abyss' || this.sector === 'drift')) {
+      ore = 'aetherium';
+      reqMineLvl = 15;
+      oreXp = 24;
+    } else if (h.ore >= 2 && (this.sector === 'foundry' || this.sector === 'reach')) {
+      ore = 'solarium';
+      reqMineLvl = 25;
+      oreXp = 36;
+    } else if (h.ore >= 3 && this.sector === 'rim') {
+      ore = 'voidstone';
+      reqMineLvl = 40;
+      oreXp = 52;
+    }
+    const lvl = S.levelOf(p.skills.mining);
+    if (lvl < reqMineLvl)
       return this.note(
         s,
-        `${ore[0].toUpperCase() + ore.slice(1)} needs Mining level ${S.ORE_LVL[h.ore]} (you're ${lvl})`,
+        `${ore[0].toUpperCase() + ore.slice(1)} needs Mining level ${reqMineLvl} (you're ${lvl})`,
       );
     const used = cargoUsed(p),
       cap = S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount);
@@ -3230,7 +3424,7 @@ class Match {
       }
     }
     const before = S.levelOf(p.skills.mining);
-    p.skills.mining += Math.round(S.ORE_XP[h.ore] * (qMods.xpMult || 1));
+    p.skills.mining += Math.round(oreXp * (qMods.xpMult || 1));
     const after = S.levelOf(p.skills.mining);
     this.ev.push(['vx', h.a.id, h.vi, s.id]);
     if (after > before) {
@@ -3813,25 +4007,29 @@ class Match {
     return b.patrolP;
   }
   addPirate() {
+    const isHaven = this.sector === 'haven';
     const band = sectorLevelBand(this.sector) || { min: 10, max: 20, hpMult: 1.2, dmgMult: 1.0 };
-    const elite = Math.random() < 0.15;
+    const elite = isHaven ? false : Math.random() < 0.15;
     const npcLv = elite ? band.max : band.min + Math.floor(Math.random() * Math.max(1, band.max - band.min + 1));
     const ref = {
       name: `[Lv ${npcLv}] ` + pick(PIRATE_NAMES) + (elite ? ' (elite)' : ''),
-      rating: elite ? 1450 : pick([760, 820, 880, 950]),
+      rating: isHaven ? 520 : elite ? 1450 : pick([760, 820, 880, 950]),
     };
     const b = this.addBot(
       ref,
       1,
       pick(
-        elite
-          ? ['fighter', 'frigate', 'lancer']
-          : ['interceptor', 'fighter', 'fighter', 'frigate', 'interceptor', 'recon'],
+        isHaven
+          ? ['interceptor', 'recon', 'fighter']
+          : elite
+            ? ['fighter', 'frigate', 'lancer']
+            : ['interceptor', 'fighter', 'fighter', 'frigate', 'interceptor', 'recon'],
       ),
     );
     b.pirate = true;
     b.elite = elite;
     b.npcLevel = npcLv;
+    if (isHaven) b.skill = 0.2;
     b.carry = {};
     b.bTier = 0;
     // Scale hostile pirates cleanly by the sector's level band (Lv 10-20 Abyss -> Lv 40-50 Reach)
@@ -4148,7 +4346,7 @@ class Match {
     // gates: the Hub's and Haven's are instant; the Drift and Black Rim spool 3 s, and any hit restarts the spool (Piloting 20/40 shortens it)
     for (const s of this.ships.slice()) {
       if (!s.human || !s.alive) continue;
-      const g = this.gates.find(x => s.pos.distanceTo(x.p) <= S.GATE_R);
+      const g = this.gates.find(x => s.pos.distanceTo(x.p) <= (x.to === 'quarry' ? S.GATE_R * 2.1 : S.GATE_R));
       if (!g) {
         s.spool = 0;
         s.gateAt = null;
@@ -4264,7 +4462,9 @@ class Match {
               : Math.max(2, 6 - this.humans().length)
             : TESTHOOK && process.env.PIRATES !== undefined
               ? +process.env.PIRATES
-              : Math.max(3, 6 - this.humans().length),
+              : this.sector === 'haven'
+                ? 3
+                : Math.max(3, 6 - this.humans().length),
         bots = this.ships.filter(x => !x.human && !x.tok && !x.decoy && !x.npcKind);
       if (bots.length < want) this.ffa || this.sector === 'rim' ? this.addHunter() : this.addPirate();
       else if (bots.length > want) {
@@ -5109,10 +5309,19 @@ class Match {
             : s.hunter
               ? this.hunterRoll()
               : this.salvageRoll(s);
-        if (s.hunter || s.pirate || s.npcKind === 'dreadnought') {
+        if (s.hunter || s.pirate || s.npcKind === 'dreadnought' || s.isWorldBoss) {
           if (Math.random() < (s.hunter ? 0.18 : 0.07)) it.salvageCase = 1;
           if (Math.random() < 0.04) it.wreckLead = 1;
           if (s.hunter && Math.random() < 0.05) it[Math.random() < 0.5 ? 'squadStencil' : 'hunterGlow'] = 1;
+          // Higher-level zone crafting drops (Flux Coil, Solar Capacitor, Void Singularity Core)
+          if (this.sector === 'abyss' || this.sector === 'drift') {
+            if (Math.random() < (s.elite || s.isWorldBoss ? 0.9 : 0.55)) it.fluxCore = (it.fluxCore || 0) + (s.isWorldBoss ? 3 : 1);
+          } else if (this.sector === 'foundry' || this.sector === 'reach') {
+            if (Math.random() < (s.elite || s.isWorldBoss ? 0.9 : 0.55)) it.plasmaCell = (it.plasmaCell || 0) + (s.isWorldBoss ? 3 : 1);
+          } else if (this.sector === 'rim') {
+            if (Math.random() < (s.npcKind === 'dreadnought' || s.isWorldBoss ? 1.0 : 0.6))
+              it.voidHeart = (it.voidHeart || 0) + (s.npcKind === 'dreadnought' || s.isWorldBoss ? 3 : 1);
+          }
         }
         const fieldItems = { ...it };
         for (const key in s.carry || {}) it[key] = (it[key] || 0) + s.carry[key];
@@ -5256,17 +5465,27 @@ class Match {
         _bn.subVectors(a.pos, b.pos);
         const dd = _bn.lengthSq();
         if (dd >= m * m) continue;
-        let d = Math.sqrt(dd);
-        if (d < 1e-3) {
-          _bn.set(0, 1, 0);
-          d = 0;
-        } else _bn.divideScalar(d);
+        let pen;
+        const capContact = (a.capital ? 1 : 0) ^ (b.capital ? 1 : 0);
+        if (capContact) {
+          const cap = a.capital ? a : b,
+            other = a.capital ? b : a;
+          pen = capitalSphereContact(cap, other.pos, other.r, _bn);
+          if (pen <= 0) continue;
+          if (cap === a) _bn.negate();
+        } else {
+          let d = Math.sqrt(dd);
+          if (d < 1e-3) {
+            _bn.set(0, 1, 0);
+            d = 0;
+          } else _bn.divideScalar(d);
+          pen = m - d;
+        }
         const ma = S.massOf(a),
           mb = S.massOf(b),
           ia = 1 / ma,
           ib = 1 / mb,
-          w = ia + ib,
-          pen = m - d;
+          w = ia + ib;
         a.pos.addScaledVector(_bn, (pen * ia) / w);
         b.pos.addScaledVector(_bn, (-pen * ib) / w);
         const vr = _bv.subVectors(a.vel, b.vel).dot(_bn);
@@ -5276,7 +5495,13 @@ class Match {
         b.vel.addScaledVector(_bn, -J * ib);
         const cl = -vr;
         if (cl < 8) continue;
-        this.ev.push(['bm', ...v3(_bv.addVectors(a.pos, b.pos).multiplyScalar(0.5)), Math.round(cl), a.id, b.id]);
+        if (capContact) {
+          const other = a.capital ? b : a;
+          _bv.copy(other.pos).addScaledVector(_bn, a.capital ? other.r : -other.r);
+        } else {
+          _bv.addVectors(a.pos, b.pos).multiplyScalar(0.5);
+        }
+        this.ev.push(['bm', ...v3(_bv), Math.round(cl), a.id, b.id]);
         if (safe || a.team === b.team) continue;
         if (a.rmT > 0 || b.rmT > 0) {
           const r = a.rmT > 0 ? a : b;
@@ -5453,7 +5678,7 @@ class Match {
             const p = s.human.prof;
             if (MILESTONES.flight(p, _flightStart.distanceTo(s.pos))) refreshCosmetics(p, s.tok);
           }
-          S.gunCool(s, STEP);
+          S.gunCool(s, STEP * (s.rofMult || 1));
           this.heal(s, STEP);
           S.skillTick(s, STEP);
           if (this.sector) {
@@ -5599,6 +5824,7 @@ class Match {
           B = s.pos;
         }
         if (S.segDist(_u.subVectors(b.q, A), _w.subVectors(b.p, B), _O) < s.r + b.prox) {
+          if (s.capital && !capitalSegHit(s, B, b.q, b.p, b.prox)) continue;
           if (HITLOG && b.sq && own && s.prot <= 0) this.ev.push(['bh', own.id, b.sq]);
           this.damage(s, S.packet(b.lo, b.dmul || 1, b.slot), own, b.slot);
           if (b.chain && b.chain.jumps > 0 && (!this.sector || this.cfg.pve)) {
@@ -6309,6 +6535,27 @@ async function hello(c, m) {
   if (negotiation.error) return refuse(c, negotiation.error, null, 'protocol');
   // Native preview uses the real account path; guest/tester tokens are not a native credential.
   if (negotiation.protocol && !c.acct) return refuse(c, 'Sign in to play.', null, 'signin');
+  // Enforce client patch version: kick outdated native clients to update via the QUB3 Launcher
+  // instead of reconnecting them into the Hub on an old binary.
+  if (negotiation.protocol) {
+    let requiredVer = process.env.QUB3_MIN_CLIENT_VERSION || '';
+    if (!requiredVer) {
+      try {
+        const yml = fs.readFileSync('/opt/qub3/downloads/native-latest.yml', 'utf8');
+        const vm = yml.match(/^version:\s*(\S+)/m);
+        if (vm && vm[1]) requiredVer = vm[1].trim();
+      } catch (_) {}
+    }
+    const clientVer = typeof m.clientVersion === 'string' ? m.clientVersion.trim() : '';
+    if (requiredVer && /^v\d+/.test(requiredVer) && clientVer !== requiredVer) {
+      return refuse(
+        c,
+        `A new QUB3 update (${requiredVer}) is available! Please close the game and relaunch via the QUB3 Launcher to update.`,
+        null,
+        'update',
+      );
+    }
+  }
   c.native = negotiation.protocol || null;
   let sid = null,
     sname = null,
@@ -6448,7 +6695,7 @@ wss.on('connection', (ws, req) => {
   if (!acct && !SITE.authed(req)) {
     try {
       ws.send(
-        JSON.stringify({ t: 'refused', msg: 'Testing needs the tester password. Reload the page and enter it.' }),
+        JSON.stringify({ t: 'refused', msg: 'Please sign in with your QUB3 account to fly.' }),
       );
     } catch (e) {}
     setTimeout(() => {
@@ -6859,6 +7106,45 @@ function handleCommand(c, m) {
       if (op === 'snapshot') {
         return send(c, { t: 'progression', ok: true, op, progression: progressionSnapshot(p) });
       }
+      if (op === 'alloc') {
+        const res = allocateStatPoint(p, m.stat, m.amount);
+        if (res.ok) {
+          if (c.match && c.match.sector && c.ship) {
+            c.match.refit(c.ship);
+            c.ship.hp = Math.min(c.ship.hp, c.ship.st.hp);
+            c.ship.sh = Math.min(c.ship.sh, c.ship.st.sh);
+          }
+          save(c.tok);
+          send(c, { t: 'gear', ok: true, op: 'snapshot', gear: gearSnapshot(p) });
+        }
+        return send(c, {
+          t: 'progression',
+          ok: res.ok,
+          op,
+          progression: progressionSnapshot(p),
+          ...(res.ok ? { notice: `+${res.amount} ${res.stat.toUpperCase()} allocated.` } : { error: res.error }),
+        });
+      }
+      if (op === 'resetStats') {
+        const res = resetStatPoints(p);
+        if (res.ok) {
+          if (c.match && c.match.sector && c.ship) {
+            c.match.refit(c.ship);
+            c.ship.hp = Math.min(c.ship.hp, c.ship.st.hp);
+            c.ship.sh = Math.min(c.ship.sh, c.ship.st.sh);
+          }
+          save(c.tok);
+          prof();
+          send(c, { t: 'gear', ok: true, op: 'snapshot', gear: gearSnapshot(p) });
+        }
+        return send(c, {
+          t: 'progression',
+          ok: res.ok,
+          op,
+          progression: progressionSnapshot(p),
+          ...(res.ok ? { notice: `Stat points reset (-${res.cost} cr).` } : { error: res.error }),
+        });
+      }
       return send(c, { t: 'progression', ok: false, op, error: 'UNKNOWN_OP' });
     } catch (err) {
       return send(c, {
@@ -6882,19 +7168,33 @@ function handleCommand(c, m) {
       if (op === 'equip') {
         const res = equipGear(p, m.itemId);
         if (res.ok) {
+          const eqWep = res.gear && res.gear.equipped && res.gear.equipped.weapon;
+          if (
+            eqWep &&
+            eqWep.id === m.itemId &&
+            eqWep.weaponFamily &&
+            S.WEAPONS[eqWep.weaponFamily] &&
+            p.lo &&
+            p.lo.wep !== eqWep.weaponFamily
+          ) {
+            if (!p.owned.wep.includes(eqWep.weaponFamily)) p.owned.wep.push(eqWep.weaponFamily);
+            p.lo.wep = eqWep.weaponFamily;
+            if (p.los && p.los[p.lo.hull]) p.los[p.lo.hull].wep = eqWep.weaponFamily;
+          }
           if (c.match && c.match.sector && c.ship) {
-            c.match.refit(c.ship);
+            c.match.reship ? c.match.reship(c.ship) : c.match.refit(c.ship);
             c.ship.hp = Math.min(c.ship.hp, c.ship.st.hp);
             c.ship.sh = Math.min(c.ship.sh, c.ship.st.sh);
           }
           save(c.tok);
+          prof();
         }
         return send(c, {
           t: 'gear',
           ok: res.ok,
           op,
           gear: gearSnapshot(p),
-          ...(res.ok ? { notice: 'Gear equipped.' } : { error: res.error }),
+          ...(res.ok ? { notice: 'Gear equipped. Previous item returned to vault.' } : { error: res.error }),
         });
       }
       if (op === 'unequip') {
@@ -8484,7 +8784,7 @@ function handleCommand(c, m) {
     if (c.native && !(c.native.minor >= 3 && c.native.features.includes('sector-travel')) && p.loc && p.loc.s !== 'hub')
       return send(c, { t: 'note', msg: 'This pilot is outside the Hub. Return using the browser client first.' });
     ready(c); // a ranked search keeps running while you fly
-    const L = p.loc && own(S.SECTORS, p.loc.s) ? p.loc : null;
+    const L = p.loc && own(S.SECTORS, p.loc.s) && p.loc.s !== 'crucible' && p.loc.s !== 'strike' ? p.loc : null;
     delete p.loc; // left the Drift or Black Rim without the gate last time: back to that spot (or to the ship, if it's still in space)
     return L ? sector(L.s).enter(c, 'resume', L.p) : sector('hub').enter(c, 'menu');
   }
@@ -8584,8 +8884,25 @@ function handleCommand(c, m) {
       const before = lv;
       p.skills.engineering += it.xp;
       const after = S.levelOf(p.skills.engineering);
+      // Crafting any weapon or equipment module also rolls a random-rarity Gear Vault piece (Common -> Legendary).
+      let craftRollNote = '';
+      if (it.slot && !it.part && it.slot !== 'tool') {
+        const gearSlot =
+          it.slot === 'gun' ? 'weapon' : it.fam === 'sboost' ? 'shield' : it.fam === 'armor' ? 'thruster' : 'utility';
+        const wepFamMap = { plaser: 'laser', acan: 'kinetic', rpod: 'rocket', mdrv: 'mag' };
+        const rolled = rollCraftedGear({
+          craftId: m.item,
+          name: it.name,
+          slot: gearSlot,
+          weaponFamily: it.slot === 'gun' ? wepFamMap[it.fam] || 'laser' : null,
+          tier: it.tier || 1,
+        });
+        addLootToProfile(p, rolled);
+        send(c, { t: 'gear', ok: true, op: 'snapshot', gear: gearSnapshot(p), notice: `Rolled [${rolled.rarity.toUpperCase()}] ${rolled.name}!` });
+        craftRollNote = ` · Rolled [${rolled.rarity.toUpperCase()}] gear into Vault!`;
+      }
       note(
-        `Crafted ${it.yield ? it.yield + ' × ' : ''}${it.name} (+${it.xp} Engineering XP)${after > before ? ` · Engineering level ${after}!` : ''}`,
+        `Crafted ${it.yield ? it.yield + ' × ' : ''}${it.name} (+${it.xp} Engineering XP)${after > before ? ` · Engineering level ${after}!` : ''}${craftRollNote}`,
       );
     }
     if (m.t === 'fit') {

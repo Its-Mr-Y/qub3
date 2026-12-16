@@ -658,15 +658,18 @@ namespace Qub3.Native
             return true;
         }
         static readonly string[] RequiredRawCargoKeys = {
-            "ferrite", "lumen", "pyrene", "qubite", "scrap", "circuitry", "core", "prism", "hcore"
+            "ferrite", "lumen", "pyrene", "qubite", "aetherium", "solarium", "voidstone", "scrap", "circuitry", "core", "fluxCore", "plasmaCell", "voidHeart", "prism", "hcore"
         };
 
         // Exact S.VAULT_KEYS order and display names (shared.js NAMES2 / CRAFT).
         static readonly (string Key, string Name)[] CargoCatalog = {
             ("ferrite", "Ferrite"), ("lumen", "Lumen"), ("pyrene", "Pyrene"), ("qubite", "Qubite"),
+            ("aetherium", "Aetherium"), ("solarium", "Solarium"), ("voidstone", "Voidstone"),
             ("scrap", "Scrap"), ("circuitry", "Circuitry"), ("core", "Pirate core"),
+            ("fluxCore", "Flux Coil"), ("plasmaCell", "Solar Capacitor"), ("voidHeart", "Void Singularity Core"),
             ("prism", "Prismatic Qubite"), ("hcore", "Hunter command core"),
             ("plate", "Ferrite plate"), ("lens", "Focusing lens"), ("charge", "Shaped charge"),
+            ("aetherIngot", "Aetherium Alloy"), ("solarBar", "Solarium Matrix"), ("voidPrism", "Voidstone Core"),
             ("mlaser2", "Mining Laser Mk II"), ("cargo1", "Cargo Pod I"),
             ("armor1", "Armor Plating I"), ("wtune1", "Weapon Tuning Kit I"),
             ("sboost1", "Shield Booster I"), ("mlaser3", "Mining Laser Mk III"),
@@ -843,7 +846,7 @@ namespace Qub3.Native
         long worldEpoch;
         double hackRequestedAt = double.NegativeInfinity;
         static bool IsFreeFlightSector(string sector) =>
-            sector == "hub" || sector == "haven" || sector == "abyss" || sector == "drift" || sector == "foundry" || sector == "reach" || sector == "rim" || sector == "crucible" || sector == "strike";
+            sector == "hub" || sector == "quarry" || sector == "haven" || sector == "abyss" || sector == "drift" || sector == "foundry" || sector == "reach" || sector == "rim" || sector == "crucible" || sector == "strike";
         public int MatchMid => matchMid;
         public long WorldEpoch => worldEpoch;
         // _client.js G.ghIds: ids the server revealed as Mirage decoys ('dc') in this world, any mode.
@@ -1231,7 +1234,7 @@ namespace Qub3.Native
                         + detail.Substring(0, Math.Min(384, detail.Length));
                     ResetConnection(Generation);
                     Fatal = true;
-                    Note = "Malformed native protocol message";
+                    Note = "Malformed native protocol message (" + ProtocolFault + ")";
                     Session.Dispose();
                     break;
                 }
@@ -1699,7 +1702,7 @@ namespace Qub3.Native
                         && m["tutorial"]?.Type == JTokenType.Boolean && (bool)m["tutorial"]
                         && m["practice"]?.Type == JTokenType.Boolean && (bool)m["practice"]
                         && m["sector"] == null) && !(SectorTravelSupported
-                        && (mode == "haven" || mode == "abyss" || mode == "drift" || mode == "foundry" || mode == "reach" || mode == "rim" || mode == "crucible" || mode == "strike"))
+                        && (mode == "quarry" || mode == "haven" || mode == "abyss" || mode == "drift" || mode == "foundry" || mode == "reach" || mode == "rim" || mode == "crucible" || mode == "strike"))
                         && !(CompetitiveSupported && CompetitiveMatchState.Arena(mode)))
                     {
                         ResetConnection(Generation);
@@ -2148,8 +2151,10 @@ namespace Qub3.Native
                                     { knownName = true; break; }
                                 if (!knownName)
                                     Death.Arrived(addedId, arrival.Name, CompetitiveMatchState.Arena(Sector) ? null
-                                        : Sector == "hub" ? "The Hub" : Sector == "haven" ? "Haven"
-                                        : Sector == "abyss" ? "Velvet Abyss" : Sector == "drift" ? "The Drift"
+                                        : Sector == "hub" ? "The Hub"
+                                        : Sector == "quarry" ? "Haven"
+                                        : Sector == "haven" ? "Solara Belt"
+                                : Sector == "abyss" ? "Velvet Abyss" : Sector == "drift" ? "The Drift"
                                         : Sector == "foundry" ? "The Foundry" : Sector == "reach" ? "Shattered Reach"
                                         : Sector == "rim" ? "Black Rim"
                                         : Sector == "crucible" ? "The Crucible"
@@ -2963,9 +2968,17 @@ namespace Qub3.Native
 
         public bool SendProgressionRequest()
         {
+            return SendProgressionOp("snapshot");
+        }
+
+        public bool SendProgressionOp(string op, JObject extra = null)
+        {
             if (!Welcomed || Fatal || !Session.Connected || Generation != Session.Generation)
                 return false;
-            Session.Send(new JObject { ["t"] = "progression", ["op"] = "snapshot" });
+            var msg = extra != null ? (JObject)extra.DeepClone() : new JObject();
+            msg["t"] = "progression";
+            msg["op"] = string.IsNullOrEmpty(op) ? "snapshot" : op;
+            Session.Send(msg);
             return true;
         }
 
@@ -3291,7 +3304,7 @@ namespace Qub3.Native
                     || self.ScopeWorldEpoch != WorldEpoch || self.ScopeSpawn != Predictor.Spawn)
                     return false;
                 var tool = fitted.Get("tool");
-                return fitted.HasAcceptedProfile && tool != null && tool.Id != null
+                return fitted.HasAcceptedProfile && tool != null
                     && Qub3.Native.Proposed.MiningAdapter.SourceMiningCatalog.IsMiningTool(tool.Id);
             }
         }
@@ -3373,7 +3386,7 @@ namespace Qub3.Native
         }
 
         public bool FishingScopeCurrent() => FishingSupported && Playing && Session.Connected
-            && (Sector == "haven" || Sector == "abyss" || Sector == "drift" || Sector == "foundry" || Sector == "reach" || Sector == "rim")
+            && (Sector == "quarry" || Sector == "haven" || Sector == "abyss" || Sector == "drift" || Sector == "foundry" || Sector == "reach" || Sector == "rim")
             && LocalAlive && World.Ready && World.StrictSector && World.Edits.Ready
             && Generation == Session.Generation && MatchMid >= 0 && Predictor.Spawn >= 0
             && ReferenceEquals(World, ownScopeWorld) && Ships.TryGetValue(You, out var own)

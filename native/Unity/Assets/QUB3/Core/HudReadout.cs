@@ -44,8 +44,10 @@ namespace Qub3.Native
             if (game.SectorTravelSupported && game.World.Ready)
                 switch (game.Sector)
                 {
+                    case "quarry":
+                        return "HAVEN · MINING";
                     case "haven":
-                        return "HAVEN";
+                        return "SOLARA BELT";
                     case "abyss":
                         return "VELVET ABYSS";
                     case "drift":

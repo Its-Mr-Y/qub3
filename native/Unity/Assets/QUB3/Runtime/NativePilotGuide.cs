@@ -72,7 +72,7 @@ namespace Qub3.UnityClient
             new DirectoryEntry
             {
                 Hotkey = "[G]",
-                Title = "MMO Hub",
+                Title = "Galactic Command",
                 Summary = "4 pillars: <b>Pilot</b> (Gear & Level, T2 Roles), <b>Activities</b> (Quests, Nova Shop, Contracts), <b>Endgame</b> (Warfront, Strikes/Raid, Ladder), <b>Community</b> (Guild & Hall, Gear Market, Hub Social).",
                 StationPage = -1,
                 BadgeColor = new Color(1.00f, 0.30f, 0.72f, 1f),
@@ -389,9 +389,9 @@ namespace Qub3.UnityClient
                     "Complete play-your-way Daily & Weekly <b>Quests</b> (<b>G → Activities</b>) for <b>Nova Tokens</b> & <b>30-min Boons</b>.",
                     "Join or found a <b>[TAG] Guild</b> (<b>G → Community</b>) with a shared <b>Guild Vault</b> and <b>Guild Hall buffs</b>.",
                     "Buy and sell god-roll drops with other pilots on the <b>Gear Market</b>.",
-                    "When docked, press <b>[1]–[6]</b> for Station tabs, <b>[G]</b> for MMO Hub, and <b>[M]</b> for Star Map!"
+                    "When docked, press <b>[1]–[6]</b> for Station tabs, <b>[G]</b> for Galactic Command, and <b>[M]</b> for Star Map!"
                 },
-                KeyHints = new[] { "[1]–[6] Station", "[G] MMO Hub", "[M] Star Map", "Quests & Guilds" },
+                KeyHints = new[] { "[1]–[6] Station", "[G] Command", "[M] Star Map", "Quests & Guilds" },
                 AccentColor = new Color(0.79f, 0.56f, 1.00f, 1f),
             },
         };
@@ -681,7 +681,7 @@ namespace Qub3.UnityClient
             DrawChecklistRow(x, ref y, w, ckMoved, "Fly & Boost (W / Shift)");
             DrawChecklistRow(x, ref y, w, ckViewToggled, "Toggle Cockpit View (V)");
             DrawChecklistRow(x, ref y, w, ckStarMap, "Open Star Map (M)");
-            DrawChecklistRow(x, ref y, w, ckMmoHub, "Open MMO Hub (G)");
+            DrawChecklistRow(x, ref y, w, ckMmoHub, "Open Galactic Command (G)");
             DrawChecklistRow(x, ref y, w, ckDocked, "Dock on a Hub Disc (N)");
 
             y += 6f;

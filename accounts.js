@@ -180,7 +180,8 @@ function account(req) {
     a.chatDisabled = true;
     save();
   }
-  if (tester.active && !tester.active(a.tester)) return null; // their tester password was removed (testers.js remove)
+  if (a.tester && a.tester !== 'open' && a.tester !== 'approved' && tester.active && !tester.active(a.tester))
+    return null;
   if (s.exp - Date.now() < (SESSION_DAYS - 1) * 864e5) {
     s.exp = Date.now() + SESSION_DAYS * 864e5;
     save();
@@ -342,20 +343,15 @@ const API = {
       return json(res, 400, { error: 'Usernames are 3 to 20 characters: letters, numbers, _ . or -', field: 'user' });
     const pp = passProblem(b.pass, user);
     if (pp) return json(res, 400, { error: pp, field: 'pass' });
+    // Open account registration: no tester password required.
     let t = tester.fromReq(req);
-    if (b.invite) {
-      if (blocked('invite:' + ip, LIM.invite[0]))
-        return json(res, 429, {
-          error: `Too many wrong tester passwords. Try again in ${waitMin('invite:' + ip)} min.`,
-        });
-      const ti = await tester.fromPassword(String(b.invite).trim());
-      if (!ti) {
-        hit('invite:' + ip, ...LIM.invite);
-        return json(res, 403, { error: "That tester password isn't right.", field: 'invite' });
-      }
-      t = ti;
+    if (!t && b.invite && tester.fromPassword) {
+      try {
+        const ti = await tester.fromPassword(String(b.invite).trim());
+        if (ti) t = ti;
+      } catch (_) {}
     }
-    if (!t) return json(res, 403, { error: 'Enter your tester password to make an account.', field: 'invite' });
+    if (!t) t = { id: 'open', label: 'Open Registration' };
     const name = pilots.cleanName(b.name);
     if (!name)
       return json(res, 400, { error: 'Choose a pilot name (letters, numbers, spaces, . or -).', field: 'name' });

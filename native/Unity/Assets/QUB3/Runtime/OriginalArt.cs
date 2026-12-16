@@ -295,6 +295,21 @@ namespace Qub3.UnityClient
             Ship(loadout, stage, parent, ColorOf("#3ee8d2"));
 
         // Browser teamCol(s), supplied from authoritative actor/viewer teams.
+        public static string WeaponColorHex(string weapon)
+        {
+            var col = !string.IsNullOrEmpty(weapon) ? (string)Catalog?["weapons"]?[weapon]?["col"] : null;
+            if (!string.IsNullOrEmpty(col)) return col;
+            switch (weapon)
+            {
+                case "flak": return "#ff9a3c";
+                case "plasma": return "#c45cff";
+                case "arc": return "#5cf2ff";
+                case "gatling": return "#ffd24a";
+                case "medbeam": return "#47f59e";
+                default: return "#5cf2ff";
+            }
+        }
+
         public static GameObject Ship(JObject loadout, int stage, Transform parent, Color teamColor)
         {
             string hull = (string)loadout["hull"];
@@ -350,7 +365,7 @@ namespace Qub3.UnityClient
                         color = ColorOf((string)Catalog["engines"][engine][1]);
                         break;
                     case "w":
-                        color = ColorOf((string)Catalog["weapons"][weapon]["col"]);
+                        color = ColorOf(WeaponColorHex(weapon));
                         break;
                     case "l":
                         color = pc * .68f;

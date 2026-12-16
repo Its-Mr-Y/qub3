@@ -34,6 +34,11 @@ namespace Qub3.UnityClient
         public static readonly int[] FrameCaps = { 0, 30, 60, 120, 144, 165, 240 };
         public static readonly int[] UiScales = { 75, 85, 100, 115, 125, 150 };
         public static readonly float[] RenderScaleSteps = { 0.50f, 0.60f, 0.70f, 0.80f, 0.90f, 1.00f, 1.25f, 1.50f };
+        // 0 = Windowed, 1 = Borderless Fullscreen (FullScreenWindow), 2 = Exclusive Fullscreen
+        public int WindowMode = 1;
+        public static string WindowModeLabel(int mode) =>
+            mode <= 0 ? "Windowed" : mode == 1 ? "Borderless Fullscreen" : "Exclusive Fullscreen";
+
         public bool Fullscreen = true,
             Vsync = true,
             Cockpit,
@@ -277,6 +282,8 @@ namespace Qub3.UnityClient
 
         public void Clamp()
         {
+            if (WindowMode < 0 || WindowMode > 2) WindowMode = Fullscreen ? 1 : 0;
+            Fullscreen = WindowMode != 0;
             if (ResolutionWidth < 640 || ResolutionHeight < 480 || ResolutionWidth > 16384 || ResolutionHeight > 16384)
             {
                 ResolutionWidth = 0;
@@ -286,8 +293,8 @@ namespace Qub3.UnityClient
                 VisualQuality = NativeVisualQuality.Ultra;
             if (GraphicsPreset < NativeGraphicsPreset.Custom || GraphicsPreset > NativeGraphicsPreset.Cinematic)
                 GraphicsPreset = NativeGraphicsPreset.Custom;
-            if (ThemePreset < NativeUiThemePreset.Synthwave || ThemePreset > NativeUiThemePreset.Custom)
-                ThemePreset = NativeUiThemePreset.Synthwave;
+            if (ThemePreset < NativeUiThemePreset.Synthwave || ThemePreset > NativeUiThemePreset.StealthCarbon)
+                ThemePreset = NativeUiThemePreset.CyberCyan;
             ThemeAccentHue = ((ThemeAccentHue % 360) + 360) % 360;
             ThemeAccentSat = Math.Max(40, Math.Min(100, ThemeAccentSat));
             ThemeSecondaryHue = ((ThemeSecondaryHue % 360) + 360) % 360;
@@ -331,9 +338,13 @@ namespace Qub3.UnityClient
         {
             ReadResolution(store, out int resW, out int resH);
             var loadedQuality = ReadQuality(store, Prefix + "quality");
+            bool legacyFs = ReadBool(store, Prefix + "fullscreen", true);
+            string wmRaw = store.Read(Prefix + "windowMode");
+            int wm = wmRaw == "windowed" ? 0 : wmRaw == "borderless" ? 1 : wmRaw == "exclusive" ? 2 : (legacyFs ? 1 : 0);
             var s = new NativeSettings
             {
-                Fullscreen = ReadBool(store, Prefix + "fullscreen", true),
+                WindowMode = wm,
+                Fullscreen = wm != 0,
                 ResolutionChoiceMade = store.Read(Prefix + "resolution") != null,
                 ResolutionWidth = resW,
                 ResolutionHeight = resH,
@@ -385,6 +396,7 @@ namespace Qub3.UnityClient
         public void Reset()
         {
             var defaults = new NativeSettings();
+            WindowMode = defaults.WindowMode;
             Fullscreen = defaults.Fullscreen;
             ResolutionWidth = defaults.ResolutionWidth;
             ResolutionHeight = defaults.ResolutionHeight;
@@ -430,6 +442,7 @@ namespace Qub3.UnityClient
             Clamp();
             if (!MatchesPreset()) GraphicsPreset = NativeGraphicsPreset.Custom;
             store.Write(Prefix + "fullscreen", Fullscreen ? "1" : "0");
+            store.Write(Prefix + "windowMode", WindowMode == 0 ? "windowed" : WindowMode == 2 ? "exclusive" : "borderless");
             store.Write(Prefix + "vsync", Vsync ? "1" : "0");
             store.Write(
                 Prefix + "frameCap",
@@ -521,7 +534,8 @@ namespace Qub3.UnityClient
                     break;
                 }
                 case 0:
-                    Fullscreen = direction > 0;
+                    WindowMode = ((WindowMode + (direction >= 0 ? 1 : -1)) % 3 + 3) % 3;
+                    Fullscreen = WindowMode != 0;
                     break;
                 case 1:
                     GraphicsPreset = NativeGraphicsPreset.Custom;
@@ -598,7 +612,8 @@ namespace Qub3.UnityClient
                     break;
                 case 90:
                 {
-                    int next = (((int)ThemePreset + direction) % 6 + 6) % 6;
+                    const int themePresetCount = 10;
+                    int next = (((int)ThemePreset + direction) % themePresetCount + themePresetCount) % themePresetCount;
                     ApplyThemePreset((NativeUiThemePreset)next);
                     break;
                 }

@@ -277,7 +277,7 @@ function* world(S, M, protocol) {
   const lesson = tutorial(protocol) && M.tut === true && M.mode === 'tut' && !M.sector;
   if (
     travel &&
-    !['hub', 'haven', 'abyss', 'drift', 'foundry', 'reach', 'rim', 'crucible', 'strike'].includes(M.sector) &&
+    !['hub', 'haven', 'quarry', 'abyss', 'drift', 'foundry', 'reach', 'rim', 'crucible', 'strike'].includes(M.sector) &&
     !arena &&
     !lesson
   )

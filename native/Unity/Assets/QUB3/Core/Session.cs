@@ -186,6 +186,7 @@ namespace Qub3.Native
                     var hello = new JObject
                     {
                         ["t"] = "hello",
+                        ["clientVersion"] = "v31.5",
                         ["protocol"] = new JObject
                         {
                             ["name"] = "qub3-native",

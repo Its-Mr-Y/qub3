@@ -16,10 +16,12 @@ namespace Qub3.UnityClient
 
         static int builtRevision = -1;
         static GUISkin skin;
+        static GUISkin retiredSkin;
         static GUIStyle eyebrow, title, heading, note, primary, primarySelected, secondary, buttonSelected,
             nav, navSelected, link, linkSelected, summary, summarySelected, card, dialog,
             roundedPanel, roundedCard, pillButton, pillActive, tab, tabActive, input, sectionHeader;
         static readonly List<Texture2D> Textures = new List<Texture2D>();
+        static readonly List<Texture2D> RetiredTextures = new List<Texture2D>();
 
         public static GUISkin Skin { get { Ensure(); return skin; } }
         public static GUIStyle Eyebrow { get { Ensure(); return eyebrow; } }
@@ -270,13 +272,18 @@ namespace Qub3.UnityClient
         {
             int rev = NativeUiTheme.Revision;
             // Textures can be released by a domain/scene reload while the statics survive.
-            if (builtRevision == rev && skin != null && Textures.Count > 0 && Textures[0] != null) return;
-            foreach (var texture in Textures) if (texture != null) Object.Destroy(texture);
+            bool valid = skin != null && Textures.Count > 0 && Textures[0] != null;
+            if (valid && builtRevision == rev) return;
+            // Never destroy/swap active IMGUI skins or textures mid-MouseUp/Repaint; wait for next Layout pass.
+            if (valid && Event.current != null && Event.current.type != EventType.Layout) return;
+            foreach (var texture in RetiredTextures) if (texture != null) Object.Destroy(texture);
+            RetiredTextures.Clear();
+            if (retiredSkin != null) { Object.Destroy(retiredSkin); retiredSkin = null; }
+            RetiredTextures.AddRange(Textures);
             Textures.Clear();
-            var oldSkin = skin;
+            retiredSkin = skin;
             skin = Object.Instantiate(GUI.skin);
             skin.hideFlags = HideFlags.HideAndDontSave;
-            if (oldSkin != null) Object.Destroy(oldSkin);
             builtRevision = rev;
 
             bool synthwave = NativeUiTheme.Preset == NativeUiThemePreset.Synthwave;

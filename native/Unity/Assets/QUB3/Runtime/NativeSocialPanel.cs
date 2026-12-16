@@ -558,12 +558,12 @@ namespace Qub3.UnityClient
                     GUIStyle headStyle = TextStyle(partyHeadStyle, headText);
                     measureContent.text = headText;
                     Vector2 headSize = headStyle.CalcSize(measureContent);
-                    float maxInnerW = Mathf.Max(130f * s, Mathf.Min(240f * s, Screen.width * .36f - partyPadX * 2f));
-                    float innerW = Mathf.Min(maxInnerW, Mathf.Max(130f * s, Mathf.Ceil(headSize.x)));
+                    float maxInnerW = Mathf.Max(220f * s, Mathf.Min(300f * s, Screen.width * .36f - partyPadX * 2f));
+                    float innerW = Mathf.Min(maxInnerW, Mathf.Max(210f * s, Mathf.Ceil(headSize.x)));
                     partyRows.Clear();
                     foreach (var m in social.Members)
                     {
-                        string row = (m.Leader ? "* " : "") + m.Name + (m.Busy.Length > 0 ? " · " + m.Busy : "");
+                        string row = (m.Leader ? "★ " : "• ") + m.Name + (m.Busy.Length > 0 ? " · " + m.Busy : "");
                         GUIStyle rowStyle = TextStyle(partyRowStyle, row);
                         measureContent.text = row;
                         rowStyle.CalcMinMaxWidth(measureContent, out _, out float rowMaxW);
@@ -580,27 +580,11 @@ namespace Qub3.UnityClient
                     }
                     float cardW = innerW + partyPadX * 2f;
                     float cardH = partyPadY * 2f + headH + (partyRows.Count > 0 ? 4f * s + rowsH : 0f);
-                    float px, py;
-                    if (!FirstOutingVisible(game, cockpit))
-                    {
-                        px = 16f * s;
-                        py = 60f * s;
-                    }
-                    else
-                    {
-                        px = Screen.width - 16f * s - cardW;
-                        int feedCount = game.Death?.Feed?.Count ?? 0;
-                        py = 14f * s + (feedCount > 0 ? feedCount * 28f * s + 6f * s : 0f);
-                        var hud = GetComponent<NativeHUD>();
-                        if (hud != null && hud.TryTargetCardBounds(out var targetBounds) && targetBounds.Valid)
-                        {
-                            var candidate = new Rect(px, py, cardW, cardH);
-                            var targetRect = new Rect((float)targetBounds.X, (float)targetBounds.Y,
-                                (float)targetBounds.Width, (float)targetBounds.Height);
-                            if (candidate.Overlaps(targetRect))
-                                py = targetRect.yMax + 8f * s;
-                        }
-                    }
+                    // Anchor Party box cleanly at right-center so it never overlaps top-right Guild/World Event HUD
+                    // or left-side Squad/First-Outing panels.
+                    float px = Screen.width - 18f * s - cardW;
+                    float py = Mathf.Clamp(Screen.height * 0.48f - cardH * 0.5f, 240f * s,
+                        Mathf.Max(240f * s, Screen.height - cardH - 72f * s));
                     var partyBox = new Rect(px, py, cardW, cardH);
                     DrawOverlayCard(partyBox, s);
                     float ry = partyBox.y + partyPadY;

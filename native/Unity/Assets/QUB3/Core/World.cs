@@ -119,26 +119,28 @@ namespace Qub3.Native
         public void SyncHubDiscs(double hubTimeSeconds)
         {
             if (Sector != "hub") return;
-            if (bodies.Count >= 30)
+            int baseIdx = bodies.FindIndex(b => b != null && b.Kind == "box");
+            if (baseIdx < 0) return;
+            if (bodies.Count >= baseIdx + 30)
             {
                 for (int i = 0; i < CockpitDockGuidance.DiscCount; i++)
                 {
                     CockpitDockGuidance.DiscPosition(i, hubTimeSeconds, out double x, out double y, out double z);
-                    var deck = bodies[12 + i * 3];
-                    var spire = bodies[12 + i * 3 + 1];
-                    var pylon = bodies[12 + i * 3 + 2];
+                    var deck = bodies[baseIdx + 12 + i * 3];
+                    var spire = bodies[baseIdx + 12 + i * 3 + 1];
+                    var pylon = bodies[baseIdx + 12 + i * 3 + 2];
                     if (deck != null && deck.Kind == "box") deck.SetDynamicHubPosition(new V3(x, y - 13.0, z));
                     if (spire != null && spire.Kind == "box") spire.SetDynamicHubPosition(new V3(x, y + 42.0, z));
                     if (pylon != null && pylon.Kind == "box") pylon.SetDynamicHubPosition(new V3(x, y - 58.0, z));
                 }
                 return;
             }
-            if (bodies.Count < 24) return;
+            if (bodies.Count < baseIdx + 24) return;
             for (int i = 0; i < CockpitDockGuidance.DiscCount; i++)
             {
                 CockpitDockGuidance.DiscPosition(i, hubTimeSeconds, out double x, out double y, out double z);
-                var deck = bodies[12 + i * 2];
-                var spire = bodies[12 + i * 2 + 1];
+                var deck = bodies[baseIdx + 12 + i * 2];
+                var spire = bodies[baseIdx + 12 + i * 2 + 1];
                 if (deck != null && deck.Kind == "box") deck.SetDynamicHubPosition(new V3(x, y - 13.0, z));
                 if (spire != null && spire.Kind == "box") spire.SetDynamicHubPosition(new V3(x, y + 42.0, z));
             }
@@ -258,7 +260,7 @@ namespace Qub3.Native
             foreach (var n in xyz) FiniteNumber(n);
         }
 
-        static bool SectorName(string name) => name == "hub" || name == "haven" || name == "abyss" || name == "drift" || name == "foundry" || name == "reach" || name == "rim" || name == "crucible";
+        static bool SectorName(string name) => name == "hub" || name == "quarry" || name == "haven" || name == "abyss" || name == "drift" || name == "foundry" || name == "reach" || name == "rim" || name == "crucible";
 
         static int Integer(JToken value)
         {

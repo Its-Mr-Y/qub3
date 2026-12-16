@@ -27,18 +27,10 @@ namespace Qub3.UnityClient
             }
         }
 
-        // Source forward aim point (P.vpos + fwd * 400) in screen pixels, top-left origin.
+        // Crosshair locked to the exact center of the screen (top-left origin).
         public static Vector2 ReticleScreen(NativeApp host, Game game)
         {
-            var centre = new Vector2(Screen.width * .5f, Screen.height * .5f);
-            var view = host != null ? host.View : null;
-            if (view == null || game == null || !view.FlightCamera || !view.TryHudFrame(game, out _))
-                return centre;
-            var state = game.Predictor.State;
-            V3 ahead = state.Rotation.Rotate(new V3(0, 0, -400));
-            var point = view.FlightCamera.WorldToScreenPoint(view.Relative(
-                new V3(state.Position.X + ahead.X, state.Position.Y + ahead.Y, state.Position.Z + ahead.Z)));
-            return point.z > 0 ? new Vector2(point.x, Screen.height - point.y) : centre;
+            return new Vector2(Screen.width * .5f, Screen.height * .5f);
         }
 
         NativeApp app;
@@ -125,6 +117,8 @@ namespace Qub3.UnityClient
         readonly HudCollisionLayout.Box[] projectedLabels = new HudCollisionLayout.Box[32];
         int projectedLabelCount;
         bool gameHubForGateLabels;
+        Vector2 wtChasePos;
+        bool wtChaseReady;
         sealed class NameCache { public string Name, Text; public int Meters; }
         readonly System.Collections.Generic.Dictionary<RemoteShip, NameCache> carryLabels =
             new System.Collections.Generic.Dictionary<RemoteShip, NameCache>();
@@ -472,14 +466,16 @@ namespace Qub3.UnityClient
 
         void DrawPilotXpStrip(Game game, float w, float h, bool cockpit)
         {
-            var prog = game?.PilotProgression;
-            if (prog == null) return;
+            if (game == null) return;
+            // Avoid overlapping the docked bottom quick-bar while docked.
+            if (game.Docked && app != null && app.DockedQuickBarVisible) return;
 
-            int level = Math.Max(1, ReadHudInt(prog, "level", 1));
-            int maxLevel = Math.Max(1, ReadHudInt(prog, "maxLevel", 60));
-            int xpInto = Math.Max(0, ReadHudInt(prog, "xpIntoLevel", 0));
-            int xpNext = Math.Max(0, ReadHudInt(prog, "xpForNext", 0));
-            double pct = ReadHudDouble(prog, "pct", -1.0);
+            var prog = game.PilotProgression;
+            int level = prog != null ? Math.Max(1, ReadHudInt(prog, "level", 1)) : 1;
+            int maxLevel = prog != null ? Math.Max(1, ReadHudInt(prog, "maxLevel", 60)) : 60;
+            int xpInto = prog != null ? Math.Max(0, ReadHudInt(prog, "xpIntoLevel", 0)) : 0;
+            int xpNext = prog != null ? Math.Max(0, ReadHudInt(prog, "xpForNext", 100)) : 100;
+            double pct = prog != null ? ReadHudDouble(prog, "pct", -1.0) : -1.0;
             float fill;
             if (level >= maxLevel)
                 fill = 1f;
@@ -488,32 +484,52 @@ namespace Qub3.UnityClient
             else
                 fill = xpNext > 0 ? Mathf.Clamp01((float)xpInto / xpNext) : 0f;
 
-            float panelW = Mathf.Min(260f, w * .34f);
-            float stripH = 30f;
-            float x = 20f;
-            float y = 42f;
+            // Sleek GW2-style bottom-edge XP bar visible in both third-person and first-person (cockpit) POV.
+            float marginX = 24f;
+            float stripW = Mathf.Max(260f, w - marginX * 2f);
+            float stripH = 18f;
+            float x = (w - stripW) * 0.5f;
+            float y = h - stripH - 4f;
 
-            var rect = new Rect(x, y, panelW, stripH);
-            Fill(rect, NativeUiTheme.WithAlpha(NativeUiTheme.InputBg, .80f));
+            var rect = new Rect(x, y, stripW, stripH);
+            Fill(rect, NativeUiTheme.WithAlpha(NativeUiTheme.InputBg, .84f));
             Border(rect);
-            Fill(new Rect(x, y, 3f, stripH), level >= maxLevel ? NativeUiTheme.Gold : Accent);
 
-            xpLevelStyle.normal.textColor = level >= maxLevel ? NativeUiTheme.Gold : Accent;
-            Label(new Rect(x + 10f, y + 3f, 74f, 16f), "LV " + level, xpLevelStyle);
+            Color barAccent = level >= maxLevel ? NativeUiTheme.Gold : Accent;
+            Fill(new Rect(x, y, 3f, stripH), barAccent);
 
+            // Left level badge
+            xpLevelStyle.normal.textColor = barAccent;
+            Label(new Rect(x + 8f, y + 1f, 56f, 16f), "LV " + level, xpLevelStyle);
+
+            // Right XP numeric readout
             string xpLabel = level >= maxLevel
-                ? "MAX LEVEL (" + maxLevel + ")"
+                ? "MAX LV " + maxLevel
                 : xpInto.ToString("N0", CultureInfo.InvariantCulture) + " / "
-                    + xpNext.ToString("N0", CultureInfo.InvariantCulture) + " XP";
+                    + xpNext.ToString("N0", CultureInfo.InvariantCulture) + " XP ("
+                    + Mathf.RoundToInt(fill * 100f) + "%)";
+            float rightW = 164f;
             xpValueStyle.normal.textColor = Ink;
-            Label(new Rect(x + 76f, y + 3f, panelW - 88f, 16f), xpLabel, xpValueStyle);
+            Label(new Rect(x + stripW - rightW - 8f, y + 1f, rightW, 16f), xpLabel, xpValueStyle);
 
-            float barX = x + 10f;
-            float barY = y + 21f;
-            float barW = panelW - 22f;
-            Fill(new Rect(barX, barY, barW, 4f), NativeUiTheme.SurfaceCard);
+            // Segmented progress track between level badge and numeric readout
+            float barX = x + 64f;
+            float barW = Mathf.Max(80f, stripW - 64f - rightW - 14f);
+            float barY = y + 6f;
+            float barH = 6f;
+            Fill(new Rect(barX, barY, barW, barH), NativeUiTheme.SurfaceCard);
             if (fill > 0.001f)
-                Fill(new Rect(barX, barY, barW * fill, 4f), level >= maxLevel ? NativeUiTheme.Gold : Ally);
+            {
+                float fillW = barW * fill;
+                Color fillCol = level >= maxLevel ? NativeUiTheme.Gold : Ally;
+                Fill(new Rect(barX, barY, fillW, barH), fillCol);
+                Fill(new Rect(barX + Mathf.Max(0f, fillW - 2f), barY, 2f, barH),
+                    NativeUiTheme.WithAlpha(Color.white, .85f));
+            }
+            // 10 subtle GW2-style segment notches
+            Color notchCol = NativeUiTheme.WithAlpha(NativeUiTheme.InputBg, .75f);
+            for (int seg = 1; seg < 10; seg++)
+                Fill(new Rect(barX + barW * (seg * 0.1f), barY, 1f, barH), notchCol);
         }
 
         void DrawLootToasts(Game game, float w, float h)
@@ -1153,6 +1169,13 @@ namespace Qub3.UnityClient
                 bool selectedHere = pair.Key == selectedId;
                 bool lkr = checkLockRing && IsLockedBy(game.Threat, pair.Key);
                 Color color = !enemy ? Ally : (ship.SnapshotFlags.Value & 512) != 0 ? TargetBright : Enemy;
+                // Make real human players unmistakably visible across the sector with a bright beacon diamond + distance tag.
+                if (ship.Human == true && !enemy && !selectedHere && ship.Name != null)
+                {
+                    int pMeters = TargetHudGeometry.DistanceLabel(distance);
+                    Color playerCol = new Color(0.32f, 0.96f, 1f, 1f);
+                    Mark(world, "◆ " + ship.Name + " · " + pMeters + " m", playerCol, capitalText, cam, scale, w, h);
+                }
                 if (TargetHudGeometry.TryBracket(ship.Hull, distance, point.z, x, y, w, h,
                     out double halfSize))
                 {
@@ -1319,8 +1342,10 @@ namespace Qub3.UnityClient
                     gateLabels[i] = SectorNavigation.GateLabel(gate.Destination, distance);
                 }
                 bool danger = gate.Destination == "rim";
+                bool grand = gate.Destination == "quarry";
+                Color gateCol = danger ? GateRed : grand ? RouteColor : GateBlue;
                 Mark(app.View.Relative(gate.Position), gateLabels[i],
-                    danger ? GateRed : GateBlue, danger ? gateDanger : gateText,
+                    gateCol, danger ? gateDanger : grand ? routeText : gateText,
                     cam, scale, w, h);
             }
             DrawGasCloudMark(game, cam, scale, w, h);
@@ -1562,13 +1587,15 @@ namespace Qub3.UnityClient
             double distance = Vector3.Distance(cam.transform.position, viewPos);
             // Original CSS hides the card at viewport <=760px. It does not hide a projected bracket.
             // Card DOM is painted after the projected canvas below.
+            bool isAllyTarget = game.Ships.TryGetValue(game.You, out var meShip) && ship.Team == meShip.Team;
+            Color allyHealColor = new Color(0.275f, 1f, 0.62f, 1f);
             // Browser lead is projected independently of whether the selected ship is on-screen.
-            DrawTargetLead(frame, cam, scale, h);
+            DrawTargetLead(frame, cam, scale, h, isAllyTarget ? allyHealColor : Enemy);
             if (!TargetHudGeometry.TryBracket(ship.Hull, distance, point.z,
                 point.x / scale, h - point.y / scale, w, h, out double sz))
                 return;
             var p = new Vector2(point.x / scale, h - point.y / scale);
-            Color color = (ship.SnapshotFlags.Value & 512) != 0 ? TargetBright : Enemy;
+            Color color = isAllyTarget ? allyHealColor : ((ship.SnapshotFlags.Value & 512) != 0 ? TargetBright : Enemy);
             Corners(p, (float)sz, color);
             if (TargetHudGeometry.TryBars(ship.HudShield, ship.HudHp, ship.ShieldMax, ship.HpMax,
                 ship.HudLimitsKnown, out double shieldFill, out double hullFill))
@@ -1610,11 +1637,11 @@ namespace Qub3.UnityClient
                 Stroke(p + new Vector2(rr, 0), p + new Vector2(0, rr), tint, thickness);
                 Stroke(p + new Vector2(0, rr), p + new Vector2(-rr, 0), tint, thickness);
                 Stroke(p + new Vector2(-rr, 0), p + new Vector2(0, -rr), tint, thickness);
-                if (locked) Baseline(p.x, p.y - rr - 6, 130, "LOCKED", targetLocked);
+                if (locked) Baseline(p.x, p.y - rr - 6, 130, isAllyTarget ? "HEAL LOCK" : "LOCKED", targetLocked);
             }
         }
 
-        void DrawTargetLead(AdvisoryResult frame, Camera cam, float scale, float h)
+        void DrawTargetLead(AdvisoryResult frame, Camera cam, float scale, float h, Color ringColor)
         {
             if (!frame.LeadPosition.HasValue) return;
             var point = cam.WorldToScreenPoint(app.View.Relative(frame.LeadPosition.Value));
@@ -1622,8 +1649,8 @@ namespace Qub3.UnityClient
             if (point.z <= 0 || float.IsNaN(point.x) || float.IsNaN(point.y)
                 || float.IsInfinity(point.x) || float.IsInfinity(point.y)) return;
             var p = new Vector2(point.x / scale, h - point.y / scale);
-            Ring(p, 9f, Enemy, 32, 1.8f);
-            Disc(p.x, p.y, 1.8f, 1.8f, Enemy);
+            Ring(p, 9f, ringColor, 32, 1.8f);
+            Disc(p.x, p.y, 1.8f, 1.8f, ringColor);
         }
 
         int CardRowHeight(string value, GUIStyle style)
@@ -1843,7 +1870,7 @@ namespace Qub3.UnityClient
             ("[4] Vault", 3),
             ("[5] Exchange", 4),
             ("[6] Skills", 5),
-            ("[G] MMO", -1),
+            ("[V] PvP", -3),
             ("[M] Map", -2),
         };
 
@@ -1889,7 +1916,7 @@ namespace Qub3.UnityClient
                 var station = app.Services;
                 bool stationOpen = station != null && station.Open;
                 int stationTab = stationOpen ? station.CurrentTab : -1;
-                bool mmoOpen = app.MmoOpen;
+                bool pvpOpen = app.RankedPvpOpen;
                 bool mapOpen = app.StarMapOpen;
                 bool stationSupported = game.Station.Supported;
 
@@ -1903,7 +1930,7 @@ namespace Qub3.UnityClient
                     var item = DockQuickBarItems[i];
                     bool isActive = item.Page >= 0
                         ? (stationOpen && stationTab == item.Page)
-                        : (item.Page == -1 ? mmoOpen : mapOpen);
+                        : (item.Page == -3 ? pvpOpen : mapOpen);
                     bool enabled = item.Page < 0 || stationSupported;
 
                     bool prevEnabled = GUI.enabled;
@@ -1912,8 +1939,8 @@ namespace Qub3.UnityClient
                     {
                         if (item.Page >= 0)
                             app.OpenDockedStationPage(item.Page);
-                        else if (item.Page == -1)
-                            app.ToggleMmoFromDock();
+                        else if (item.Page == -3)
+                            app.ToggleRankedPvpFromDock();
                         else
                             app.ToggleStarMapFromDock();
                     }
@@ -2044,7 +2071,7 @@ namespace Qub3.UnityClient
             }
             if (game.LocalAlive)
             {
-                // Source G.cur is local input presentation, not a network-authority field.
+                // 80% QUB3 / Star Citizen virtual-joystick cursor + 20% War Thunder aim-circle & chase-ring blend.
                 FlightHudGeometry.Cursor(
                     w,
                     h,
@@ -2054,17 +2081,65 @@ namespace Qub3.UnityClient
                     out double py,
                     out double radius
                 );
-                Ring(new Vector2(cx, h * .5f), (float)radius, NativeUiTheme.WithAlpha(NativeUiTheme.AccentSoft, .26f), 96, 1.35f);
-                Ring(new Vector2((float)px, (float)py), 6.5f, Accent, 32, 1.7f);
-                Disc((float)px, (float)py, 1.5f, 1.5f, Accent);
-                var cursorLine = Accent;
-                cursorLine.a = .25f;
-                Stroke(
-                    new Vector2(cx, h * .5f),
-                    new Vector2((float)px, (float)py),
-                    cursorLine,
-                    1.6f
-                );
+                Vector2 center = new Vector2(cx, h * .5f);
+                Vector2 curPos = new Vector2((float)px, (float)py);
+                if (!wtChaseReady)
+                {
+                    wtChasePos = curPos;
+                    wtChaseReady = true;
+                }
+                else
+                {
+                    float chaseT = 1f - Mathf.Exp(-10f * Mathf.Clamp(Time.unscaledDeltaTime, 0.001f, 0.05f));
+                    wtChasePos = Vector2.Lerp(wtChasePos, curPos, chaseT);
+                }
+
+                // Outer virtual-joystick boundary ring + subtle center deadzone lock ring
+                Ring(center, (float)radius, NativeUiTheme.WithAlpha(NativeUiTheme.AccentSoft, .22f), 96, 1.25f);
+                float dzR = Mathf.Max(5.5f, (float)radius * 0.055f);
+                Ring(center, dzR, NativeUiTheme.WithAlpha(NativeUiTheme.AccentSoft, .24f), 28, 1.1f);
+
+                // Smoothly lagging War Thunder nose-chase ring (shows pull-into-turn inertia)
+                Vector2 toCur = curPos - center;
+                float dist = toCur.magnitude;
+                if (dist > dzR * 0.9f)
+                {
+                    Vector2 dir = toCur / dist;
+                    // Subtle tether from deadzone edge to aim circle edge
+                    float aimRingR = 11.5f;
+                    if (dist > dzR + aimRingR + 2f)
+                    {
+                        var cursorLine = Accent;
+                        cursorLine.a = .24f;
+                        Stroke(center + dir * dzR, curPos - dir * aimRingR, cursorLine, 1.35f);
+
+                        // Small War Thunder directional chevron mid-tether
+                        Vector2 mid = Vector2.Lerp(center + dir * dzR, curPos - dir * aimRingR, 0.62f);
+                        Vector2 perp = new Vector2(-dir.y, dir.x);
+                        var chevCol = NativeUiTheme.WithAlpha(Accent, .42f);
+                        Stroke(mid - dir * 4.5f + perp * 3.5f, mid, chevCol, 1.35f);
+                        Stroke(mid - dir * 4.5f - perp * 3.5f, mid, chevCol, 1.35f);
+                    }
+
+                    // Lagging chase ring (subtle translucent follower between bore & aim circle)
+                    if ((wtChasePos - curPos).magnitude > 2.5f)
+                        Ring(wtChasePos, 7.5f, NativeUiTheme.WithAlpha(NativeUiTheme.Ink, .30f), 24, 1.15f);
+                }
+
+                // War Thunder Aim Circle at cursor position with 4 crisp inward cardinal ticks + center pip
+                float wtR = dist > dzR ? 11.5f : 9.5f;
+                Color aimCol = NativeUiTheme.WithAlpha(Accent, dist > dzR ? .92f : .62f);
+                Ring(curPos, wtR, aimCol, 36, 1.6f);
+                float tickOut = wtR + 1.5f, tickIn = wtR - 3.2f;
+                Stroke(curPos + new Vector2(0, -tickOut), curPos + new Vector2(0, -tickIn), aimCol, 1.35f);
+                Stroke(curPos + new Vector2(0, tickOut), curPos + new Vector2(0, tickIn), aimCol, 1.35f);
+                Stroke(curPos + new Vector2(-tickOut, 0), curPos + new Vector2(-tickIn, 0), aimCol, 1.35f);
+                Stroke(curPos + new Vector2(tickOut, 0), curPos + new Vector2(tickIn, 0), aimCol, 1.35f);
+                Disc(curPos.x, curPos.y, 1.6f, 1.6f, aimCol);
+            }
+            else
+            {
+                wtChaseReady = false;
             }
             // Browser engineHUD: empty in ordinary Hub flight, but docking
             // guidance and engines-off remain visible. Do not draw a persistent

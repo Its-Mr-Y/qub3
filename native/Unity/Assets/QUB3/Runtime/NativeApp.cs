@@ -285,6 +285,29 @@ namespace Qub3.UnityClient
             ResetOverlayInput();
         }
 
+        public bool RankedPvpOpen => mmoPanel != null && mmoPanel.IsRankedPvpOpen;
+
+        public void ToggleRankedPvpFromDock()
+        {
+            if (mmoPanel == null || game == null || !game.Welcomed || !game.Playing || game.Fatal) return;
+            if (mmoPanel.IsRankedPvpOpen)
+            {
+                mmoPanel.Close();
+                ResetOverlayInput();
+                return;
+            }
+            if (dockedFreecam)
+            {
+                freecam.Stop();
+                dockedFreecam = false;
+            }
+            pilotGuide?.CloseAll();
+            stationUI?.Close();
+            starMap?.Close();
+            mmoPanel.OpenRankedPvp(game);
+            ResetOverlayInput();
+        }
+
         public void ToggleMmoFromDock()
         {
             if (mmoPanel == null || game == null || !game.Welcomed || !game.Playing || game.Fatal) return;
@@ -1057,7 +1080,7 @@ namespace Qub3.UnityClient
 
         static bool IsFreeFlightSector(string sector) =>
             sector == "hub" || sector == "haven" || sector == "abyss"
-            || sector == "drift" || sector == "foundry" || sector == "reach" || sector == "rim"
+            || sector == "quarry" || sector == "drift" || sector == "foundry" || sector == "reach" || sector == "rim"
             || sector == "crucible" || sector == "strike";
 
         static bool ContainsBox(FishingCatchCardLayout.Box box, double x, double y) =>
@@ -1540,7 +1563,9 @@ namespace Qub3.UnityClient
             if (!catalogAsset)
                 throw new InvalidOperationException("Missing sector catalog");
             var catalog = JObject.Parse(catalogAsset.text);
-            var look = catalog["sectors"]?[sector];
+            var look = catalog["sectors"]?[sector]
+                ?? (sector == "quarry" ? catalog["sectors"]?["haven"] : null)
+                ?? ((sector == "crucible" || sector == "strike") ? catalog["sectors"]?["rim"] : null);
             string panoramaName = (string)look?["panoramaResource"];
             if (
                 (string)catalog["format"] != "QUB3-original-sectors-1"
@@ -1627,7 +1652,7 @@ namespace Qub3.UnityClient
             freecam.Stop(); // a new spawn or world never inherits the prior camera
             dockedFreecam = dockedFreecamDismissed = false;
             // Original match entry selects tool only in Haven; not retained across world epochs.
-            toolMode = nativeMiningRequested && game.MiningSupported && game.Sector == "haven";
+            toolMode = nativeMiningRequested && game.MiningSupported && (game.Sector == "haven" || game.Sector == "quarry");
             fishingToolMode = nativeFishingRequested && game.FishingSupported && game.Sector == "haven";
             miningView?.Retire();
             // New matches may reuse spawn numbers; take host toggles from authoritative flight state.
@@ -2030,9 +2055,16 @@ namespace Qub3.UnityClient
                 menuAtFrameStart = true;
                 if (focused && !appPaused && (
                     (k?.escapeKey.wasPressedThisFrame ?? false)
-                    || (!mmoPanel.TextFocused && (k?.gKey.wasPressedThisFrame ?? false))))
+                    || (!mmoPanel.TextFocused && (k?.gKey.wasPressedThisFrame ?? false))
+                    || (!mmoPanel.TextFocused && mmoPanel.IsRankedPvpOpen && (k?.vKey.wasPressedThisFrame ?? false))))
                 {
                     mmoPanel.Close();
+                    ResetOverlayInput();
+                }
+                else if (focused && !appPaused && !mmoPanel.TextFocused && !mmoPanel.IsRankedPvpOpen
+                    && (k?.vKey.wasPressedThisFrame ?? false))
+                {
+                    mmoPanel.OpenRankedPvp(game);
                     ResetOverlayInput();
                 }
             }
@@ -2065,16 +2097,21 @@ namespace Qub3.UnityClient
                 && game.Playing
                 && !game.Fatal
                 && !accountNeedsNaming
-                && (k?.gKey.wasPressedThisFrame ?? false)
+                && ((k?.gKey.wasPressedThisFrame ?? false)
+                    || ((k?.vKey.wasPressedThisFrame ?? false) && !settings.Input.KeyOwnedByOtherAction("KeyV")))
             )
             {
+                bool openPvp = k?.vKey.wasPressedThisFrame ?? false;
                 if (dockedFreecam)
                 {
                     freecam.Stop();
                     dockedFreecam = false;
                 }
                 stationUI?.Close();
-                mmoPanel.SetOpen(true, game);
+                if (openPvp)
+                    mmoPanel.OpenRankedPvp(game);
+                else
+                    mmoPanel.SetOpen(true, game);
                 mmoOwned = true;
                 menuAtFrameStart = true;
                 ResetOverlayInput();
@@ -2841,6 +2878,7 @@ namespace Qub3.UnityClient
             }
             catch (Exception e)
             {
+                Debug.LogException(e);
                 FailHost("World presentation failed: " + e.Message);
                 ReleasePointerCapture();
                 return;
@@ -3553,44 +3591,59 @@ namespace Qub3.UnityClient
                     : (distance / 1000).ToString("F1", CultureInfo.InvariantCulture) + " km";
                 bool padHint = flightInput.PadActive;
                 string Hint(string action) => SourceControlLabels.Hud(settings.Input, action, padHint);
-                var panel = new Rect(12, Mathf.Max(12, Screen.height - 122),
-                    Mathf.Min(Screen.width - 24, 790), 112);
+                bool dockedBar = game.Docked || ship.Parked;
+                float panelW = Mathf.Min(Screen.width - 24, dockedBar ? 700f : 520f);
+                float panelH = 98f;
+                var panel = new Rect(14f, Mathf.Max(14f, Screen.height - panelH - 14f), panelW, panelH);
                 Panel(panel);
-                string freecamStatus = game.Docked
-                    ? "Docked at Hub"
-                    : ship.EngineOff
-                        ? "Coasting with engines off"
-                        : "Braking · " + Math.Round(ship.Velocity.Length).ToString("F0", CultureInfo.InvariantCulture) + " m/s";
-                string camDist = "Orbit distance: " + range + " · " + freecamStatus + ". The world keeps running.";
-                GUI.Label(new Rect(panel.x + 10, panel.y + 6, panel.width - 20, 26),
-                    camDist, NativeFonts.ForText(label, camDist));
-                string camHelp = game.Docked
-                    ? "Drag mouse / aim stick to orbit · Scroll zoom · Ctrl+Scroll FOV · F / Y station · "
-                        + Hint("gear") + " take off · " + Hint("freecam") + " camera"
-                    : "Drag mouse / aim stick to orbit · Scroll zoom · Ctrl+Scroll FOV · "
-                        + Hint("freecam") + " return to ship";
-                GUI.Label(new Rect(panel.x + 10, panel.y + 32, panel.width - 20, 38),
+                string headerText = dockedBar
+                    ? "DOCKED AT THE HUB  ·  ORBIT " + range
+                    : "ORBIT CAMERA  ·  " + range + "  ·  "
+                        + (ship.EngineOff ? "COASTING" : "BRAKING " + Math.Round(ship.Velocity.Length).ToString("F0", CultureInfo.InvariantCulture) + " m/s");
+                GUI.Label(new Rect(panel.x + 12f, panel.y + 8f, panel.width - 24f, 22f),
+                    headerText, NativeFonts.ForText(label, headerText));
+                string camHelp = dockedBar
+                    ? "Drag to orbit  ·  Scroll zoom  ·  " + Hint("gear") + " take off  ·  " + Hint("freecam") + " exit camera"
+                    : "Drag to orbit  ·  Scroll zoom  ·  Ctrl+Scroll FOV  ·  " + Hint("freecam") + " return to ship";
+                GUI.Label(new Rect(panel.x + 12f, panel.y + 30f, panel.width - 24f, 20f),
                     camHelp, NativeFonts.ForText(small, camHelp));
-                string camBtn = Hint("freecam") + " / MENU · FLIGHT DECK";
-                GUIStyle camBtnStyle = NativeFonts.ForText(button, camBtn);
-                float camBtnW = Mathf.Clamp(camBtnStyle.CalcSize(new GUIContent(camBtn)).x + 28f, 220f, panel.width - 20f);
-                if (GUI.Button(new Rect(panel.x + 10, panel.y + 72, camBtnW, 32), camBtn, camBtnStyle))
+
+                if (dockedBar)
                 {
-                    dockedFreecam = false;
-                    freecam.Stop(); menu = true; menuFocusRequested = true;
-                    ResetInput(); game.SkillEdges.Clear();
+                    float bx = panel.x + 12f;
+                    float by = panel.y + 56f;
+                    float bh = 32f;
+                    float gap = 8f;
+                    float btnW = Mathf.Floor((panel.width - 24f - gap * 4f) / 5f);
+                    void DockAction(string caption, Action onClick)
+                    {
+                        var st = NativeFonts.ForText(button, caption);
+                        if (GUI.Button(new Rect(bx, by, btnW, bh), caption, st))
+                        {
+                            dockedFreecam = false;
+                            freecam.Stop();
+                            ResetInput();
+                            game.SkillEdges.Clear();
+                            onClick();
+                        }
+                        bx += btnW + gap;
+                    }
+                    DockAction("FLIGHT DECK", () => { menu = true; menuFocusRequested = true; });
+                    DockAction("HANGAR", () => OpenStationPage(1));
+                    DockAction("WORKSHOP", () => OpenStationPage(2));
+                    DockAction("STATION", () => OpenStationPage(0));
+                    DockAction("COMMAND", () => { mmoPanel?.SetOpen(true, game); });
                 }
-                if (game.Docked && game.Station.Supported)
+                else
                 {
-                    string stnBtn = (padHint ? "Y" : "F") + " · STATION SERVICES";
-                    GUIStyle stnBtnStyle = NativeFonts.ForText(button, stnBtn);
-                    float stnBtnW = Mathf.Clamp(stnBtnStyle.CalcSize(new GUIContent(stnBtn)).x + 28f, 180f, panel.width - 30f - camBtnW);
-                    if (stnBtnW >= 140f && GUI.Button(new Rect(panel.x + 20f + camBtnW, panel.y + 72, stnBtnW, 32), stnBtn, stnBtnStyle))
+                    string camBtn = Hint("freecam") + " · RETURN TO SHIP";
+                    GUIStyle camBtnStyle = NativeFonts.ForText(button, camBtn);
+                    float camBtnW = Mathf.Clamp(camBtnStyle.CalcSize(new GUIContent(camBtn)).x + 28f, 180f, panel.width - 24f);
+                    if (GUI.Button(new Rect(panel.x + 12f, panel.y + 56f, camBtnW, 32f), camBtn, camBtnStyle))
                     {
                         dockedFreecam = false;
                         freecam.Stop();
                         ResetInput(); game.SkillEdges.Clear();
-                        stationUI?.ShowPage(0);
                     }
                 }
                 return;
@@ -4013,7 +4066,7 @@ namespace Qub3.UnityClient
                 if (pilotGuide != null)
                 {
                     GUILayout.BeginHorizontal();
-                    MenuNote("5-step interactive briefing · Flight, Gates, Gear & MMO");
+                    MenuNote("5-step interactive briefing · Flight, Gates, Gear & Galaxy");
                     MenuRowButton("pilot-guide", "Pilot Guide", NativeMenuSkin.Button, true, OpenPilotGuide, GUILayout.Width(120));
                     GUILayout.EndHorizontal();
                 }

@@ -27,6 +27,8 @@ namespace Qub3.TargetProposal
         public double? Slot0Range, Slot1Range;
         // Explicit original s.lockX: null = unknown. Supply 1 only if known original default.
         public double? LockX;
+        // True when the pilot has a healing weapon (e.g. medbeam) equipped and can target allies.
+        public bool AllowAllies;
     }
 
     public sealed class TargetPolicy
@@ -40,8 +42,8 @@ namespace Qub3.TargetProposal
         static double Clamp(double x, double lo, double hi) => x < lo ? lo : x > hi ? hi : x;
         public static bool Targetable(TargetActor a) => a != null && a.Alive == true
             && a.EngineOff == false && a.Cloaked == false;
-        static bool Selectable(TargetActor a, int team) => Targetable(a) && !a.Hidden
-            && a.Team.HasValue && a.Team.Value != team && a.PositionKnown;
+        static bool Selectable(TargetActor a, int team, bool allowAllies) => Targetable(a) && !a.Hidden
+            && a.Team.HasValue && (allowAllies || a.Team.Value != team) && a.PositionKnown;
         public void ResetLock() { LockTo = Locked = null; Elapsed = 0; LockInputsKnown = false; }
         public void Reset() { Selected = null; ResetLock(); }
 
@@ -55,7 +57,7 @@ namespace Qub3.TargetProposal
             double bs = 1e9, cur = 1e9;
             foreach (var e in ordered)
             {
-                if (!Selectable(e, self.Team)) continue;
+                if (!Selectable(e, self.Team, self.AllowAllies)) continue;
                 V3 d = e.Position - self.Position;
                 double dist = d.Length;
                 // Three divides by (dist || 1). Do not use V3.Unit's 1e-15 cutoff.
@@ -82,7 +84,7 @@ namespace Qub3.TargetProposal
                 && t.PositionKnown && t.Hull != null && self.Hull != null
                 && self.Slot0Range.HasValue && self.Slot1Range.HasValue && self.LockX.HasValue;
             bool ok = false;
-            if (known && !t.Hidden && Targetable(t) && self.Alive && t.Team.Value != self.Team && t.Flare == false)
+            if (known && !t.Hidden && Targetable(t) && self.Alive && (self.AllowAllies || t.Team.Value != self.Team) && t.Flare == false)
             {
                 V3 d = t.Position - self.Position;
                 double dist = d.Length;

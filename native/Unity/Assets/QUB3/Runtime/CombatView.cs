@@ -1032,6 +1032,50 @@ namespace Qub3.UnityClient
                     }
                 }
             }
+            // Remote players' live mining lasers (['mb', shipId, ex, ey, ez, hit]).
+            for (int i = 0; i < combat.MiningBeamCount; i++)
+            {
+                var mb = combat.GetMiningBeam(i);
+                if (!game.Ships.TryGetValue(mb.Id, out var ship) || ship.Hidden)
+                    continue;
+                var pose = ship.Pose(now);
+                if (pose == null || !pose.Alive)
+                    continue;
+                double fade = Math.Min(
+                    1,
+                    (CombatPresentation.MiningBeamLife - (now - mb.Born))
+                        / (CombatPresentation.MiningBeamLife * .35)
+                );
+                if (mb.Fresh)
+                {
+                    combat.ShownMiningBeam(i);
+                    if (mb.Hit)
+                        BeamImpact(mb.End, 1, false, 0xffd27a);
+                }
+                if (fade <= 0)
+                    continue;
+                V3 start = pose.P + pose.Q.Rotate(new V3(0, 0, -4.5));
+                Vector3 a = view.Relative(start),
+                    e = view.Relative(mb.End);
+                Vector3 delta = e - a;
+                if (delta.magnitude < .5f)
+                    continue;
+                float flicker = .86f + .14f * Mathf.Sin((float)(now * 48 + mb.Id * 3));
+                Add(
+                    KineticGroup,
+                    (a + e) * .5f,
+                    delta,
+                    new Vector3(.42f * flicker, .42f * flicker, delta.magnitude),
+                    (float)fade
+                );
+                Add(
+                    CoreGroup,
+                    (a + e) * .5f,
+                    delta,
+                    new Vector3(.15f, .15f, delta.magnitude),
+                    (float)fade
+                );
+            }
             // Optional graphics failure must never hide accepted remote effects or
             // invalidate a committed flight command.
             try { localFire?.Draw(game, visualPosition, now, view, this, effectsQuality); }

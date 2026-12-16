@@ -13,9 +13,9 @@ namespace Qub3.Native
 
         public static void DiscPosition(int i, double t, out double x, out double y, out double z)
         {
-            double angle = i * (Math.PI / 3.0) + t * 0.016;
-            double r = 1080.0 + 140.0 * Math.Sin(t * 0.042 + i * 1.0471975512);
-            y = 140.0 * Math.Sin(t * 0.036 + i * 2.0943951024);
+            double angle = i * (Math.PI / 3.0) + t * 0.0065;
+            double r = 1080.0 + 140.0 * Math.Sin(t * 0.017 + i * 1.0471975512);
+            y = 140.0 * Math.Sin(t * 0.015 + i * 2.0943951024);
             x = Math.Sin(angle) * r;
             z = Math.Cos(angle) * r;
         }

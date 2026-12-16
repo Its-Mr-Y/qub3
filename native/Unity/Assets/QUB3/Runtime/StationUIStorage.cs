@@ -10,12 +10,18 @@ namespace Qub3.UnityClient
     public sealed partial class StationUI
     {
         bool sellFish;
+        bool vaultGearRequested;
         string vaultSelected;
         FishBuyerPresentation fish;
         int fishRevision = -1;
 
         void VaultPage()
         {
+            if (game.GearState == null && !vaultGearRequested)
+            {
+                vaultGearRequested = true;
+                game.SendGear("snapshot");
+            }
             fishBuyer.Bind(Catalog, profile, game.Station.Revision, game.Session,
                 game.Generation, game.Docked, game.Session.Connected,
                 game.Station.PendingRequest || game.Station.PendingTrade,
@@ -52,6 +58,34 @@ namespace Qub3.UnityClient
                 string flavor = NativeItemFlavor.Examine(vaultSelected, (string)Catalog["CRAFT"]?[vaultSelected]?["fam"]);
                 if (flavor.Length > 0)
                     Text(Name(vaultSelected) + " · “" + flavor + "”", small);
+            }
+            Gap(14);
+            Text("Stored weapons & modules (Gear Vault)", h3);
+            Text("All unequipped base Hub/PvP weapons and looted gear modules are stored safely here.", note);
+            Gap(6);
+            var gearInv = game.GearState?["inventory"] as JArray;
+            if (gearInv == null || gearInv.Count == 0)
+            {
+                Text("No unequipped weapons or modules currently in your Gear Vault.", small);
+            }
+            else
+            {
+                for (int i = 0; i < gearInv.Count; i++)
+                {
+                    if (!(gearInv[i] is JObject gItem)) continue;
+                    string gId = (string)gItem["id"] ?? "";
+                    string gName = (string)gItem["name"] ?? "Gear";
+                    string gSlot = ((string)gItem["slot"] ?? "gear").ToUpperInvariant();
+                    bool isStarter = gItem["starter"]?.Type == JTokenType.Boolean && (bool)gItem["starter"];
+                    string gRar = isStarter ? "HUB / PVP BASE" : ((string)gItem["rarity"] ?? "common").ToUpperInvariant();
+                    GUILayout.BeginHorizontal(rowA);
+                    Text(gName + "  ·  " + gSlot + "  ·  " + gRar, bold);
+                    GUILayout.FlexibleSpace();
+                    if (!string.IsNullOrEmpty(gId) && Click("vault-equip:" + gId, "Equip", true, 96))
+                        game.SendGear("equip", new JObject { ["itemId"] = gId });
+                    GUILayout.EndHorizontal();
+                    Gap(4);
+                }
             }
             Gap(14);
             Text("Paints and salvage", h3);

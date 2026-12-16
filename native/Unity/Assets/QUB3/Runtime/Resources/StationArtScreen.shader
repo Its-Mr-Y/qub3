@@ -56,7 +56,12 @@ Shader "QUB3/StationArtScreen"
             {
                 fixed4 c = tex2D(_MainTex, i.uv);
                 float clipA = tex2D(_GUIClipTexture, i.clipUV).a;
-                return fixed4(c.rgb * c.a * i.color.rgb * i.color.a * clipA, 1);
+                // Key out baked dark-blue/slate backgrounds so module art matches every customizable UI theme.
+                float luma = dot(c.rgb, float3(0.299, 0.587, 0.114));
+                float blueBias = saturate((c.b - max(c.r, c.g)) * 2.2);
+                float bgMask = smoothstep(0.08 + blueBias * 0.16, 0.24 + blueBias * 0.14, luma);
+                float3 clean = max(0.0, c.rgb - float3(0.03, 0.06, 0.12) * (1.0 - bgMask));
+                return fixed4(clean * bgMask * c.a * i.color.rgb * i.color.a * clipA, 1);
             }
             ENDCG
         }

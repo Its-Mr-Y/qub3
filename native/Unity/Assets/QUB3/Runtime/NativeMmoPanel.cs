@@ -19,7 +19,7 @@ namespace Qub3.UnityClient
         public bool TextFocused { get; private set; }
 
         enum MmoPillar { Pilot, Activities, Endgame, Community }
-        enum MainTab { Gear, Healing, Quests, Shop, Guild, Contracts, Roles, Social, Warfront, Strikes, Market, Ladder }
+        enum MainTab { Gear, Healing, Quests, Shop, Guild, Contracts, Roles, Social, RankedPvp, Warfront, Strikes, Market, Ladder }
         enum GuildSubTab { Roster, Chat, Vault }
         enum ContractsSubTab { Faction, Hauling, Bounties }
 
@@ -27,7 +27,9 @@ namespace Qub3.UnityClient
         MainTab activeTab = MainTab.Gear;
         MainTab lastPilotTab = MainTab.Gear;
         MainTab lastActivitiesTab = MainTab.Quests;
-        MainTab lastEndgameTab = MainTab.Warfront;
+        MainTab lastEndgameTab = MainTab.RankedPvp;
+        bool rankedFormat5v5 = true;
+        string rankedMode = "any"; // "any" | "tdm" | "dom"
         MainTab lastCommunityTab = MainTab.Guild;
         GuildSubTab guildSubTab = GuildSubTab.Roster;
         ContractsSubTab contractsSubTab = ContractsSubTab.Faction;
@@ -138,6 +140,14 @@ namespace Qub3.UnityClient
         GUIStyle inputStyle;
         GUIStyle subBarStyle;
         GUIStyle tokenPillStyle;
+
+        public bool IsRankedPvpOpen => Open && activeTab == MainTab.RankedPvp;
+
+        public void OpenRankedPvp(Game game = null)
+        {
+            SelectTab(game, MainTab.RankedPvp);
+            SetOpen(true, game);
+        }
 
         public void SetOpen(bool open, Game game = null)
         {
@@ -429,7 +439,7 @@ namespace Qub3.UnityClient
 
             // Header bar with glowing left accent bar
             NativeMenuSkin.Fill(new Rect(panel.x + pad, y + 3f, 3.5f, 20f), NativeUiTheme.Accent);
-            GUI.Label(new Rect(panel.x + pad + 11f, y, 420f, 26f), "MMO COMMAND · GALACTIC NETWORK", headerStyle);
+            GUI.Label(new Rect(panel.x + pad + 11f, y, 420f, 26f), "GALACTIC COMMAND", headerStyle);
 
             int novaTokens = game.Quests != null ? game.Quests.NovaTokens : 0;
             Rect tokenPill = new Rect(panel.xMax - pad - 252f, y + 1f, 158f, 25f);
@@ -502,9 +512,10 @@ namespace Qub3.UnityClient
             }
             else if (activePillar == MmoPillar.Endgame)
             {
-                DrawSubPill(game, ref sx, pillY, 140f, pillH, pillGap, "WARFRONT", MainTab.Warfront);
-                DrawSubPill(game, ref sx, pillY, 160f, pillH, pillGap, "STRIKES & RAID", MainTab.Strikes);
-                DrawSubPill(game, ref sx, pillY, 130f, pillH, pillGap, "LADDER", MainTab.Ladder);
+                DrawSubPill(game, ref sx, pillY, 140f, pillH, pillGap, "RANKED PVP", MainTab.RankedPvp);
+                DrawSubPill(game, ref sx, pillY, 130f, pillH, pillGap, "WARFRONT", MainTab.Warfront);
+                DrawSubPill(game, ref sx, pillY, 155f, pillH, pillGap, "STRIKES & RAID", MainTab.Strikes);
+                DrawSubPill(game, ref sx, pillY, 115f, pillH, pillGap, "LADDER", MainTab.Ladder);
             }
             else
             {
@@ -559,6 +570,9 @@ namespace Qub3.UnityClient
                 case MainTab.Roles:
                     DrawRolesTab(game, content);
                     break;
+                case MainTab.RankedPvp:
+                    DrawRankedPvpTab(game, content);
+                    break;
                 case MainTab.Warfront:
                     DrawWarfrontTab(game, content);
                     break;
@@ -580,6 +594,117 @@ namespace Qub3.UnityClient
             {
                 GUI.skin = prevSkin;
                 GUI.matrix = prevMatrix;
+            }
+        }
+
+        void DrawRankedPvpTab(Game game, Rect area)
+        {
+            var m = game.Matches;
+            var prof = game.Station?.GuideProfile;
+            int rating = (int?)prof?["rating"] ?? 1000;
+            int wins = (int?)prof?["w"] ?? 0;
+            int losses = (int?)prof?["l"] ?? 0;
+            bool inQueue = m != null && m.Queued;
+            bool inArena = CompetitiveMatchState.Arena(game.Sector);
+            bool inLobby = !inArena && game.Sector != "tut";
+            bool follower = game.Social != null && game.Social.Code != null && !game.Social.Leader;
+
+            float y = area.y;
+            float w = area.width;
+
+            // Header / Competitive Summary Card
+            Rect headCard = new Rect(area.x, y, w, 92f);
+            GUI.Box(headCard, GUIContent.none, NativeMenuSkin.RoundedCard);
+            NativeMenuSkin.Fill(new Rect(headCard.x, headCard.y, 4f, headCard.height), NativeUiTheme.Accent);
+            GUI.Label(new Rect(headCard.x + 14f, headCard.y + 8f, w - 28f, 24f),
+                "RANKED PVP ARENA  ·  NORMALIZED COMPETITIVE LADDER",
+                NativeFonts.ForText(sectionStyle, "RANKED PVP ARENA"));
+            string statLine = "Rating: " + rating + "   ·   Record: " + wins + "W - " + losses + "L"
+                + (inQueue ? "   ·   SEARCHING (" + (m.QueueMode ?? "ranked").ToUpperInvariant() + ")" : "");
+            GUI.Label(new Rect(headCard.x + 14f, headCard.y + 34f, w - 28f, 22f),
+                statLine, NativeFonts.ForText(bodyStyle, statLine));
+            GUI.Label(new Rect(headCard.x + 14f, headCard.y + 58f, w - 28f, 22f),
+                "All 9 weapon families unlocked · Equalized ship stats (no gear tier advantage) · Pure pilot skill.",
+                NativeFonts.ForText(dimStyle, "All 9 weapon families"));
+            y += 104f;
+
+            // Format Card: 1v1 Duel vs 5v5 Squad
+            Rect fmtCard = new Rect(area.x, y, w, 96f);
+            GUI.Box(fmtCard, GUIContent.none, NativeMenuSkin.RoundedCard);
+            GUI.Label(new Rect(fmtCard.x + 14f, fmtCard.y + 10f, w - 28f, 22f),
+                "1. SELECT FORMAT", NativeFonts.ForText(sectionStyle, "1. SELECT FORMAT"));
+            float halfW = (w - 40f) * 0.5f;
+            if (GUI.Button(new Rect(fmtCard.x + 14f, fmtCard.y + 40f, halfW, 42f),
+                "1v1 DUEL  (Solo Ranked)", !rankedFormat5v5 ? accentBtnStyle : actionBtnStyle))
+                rankedFormat5v5 = false;
+            if (GUI.Button(new Rect(fmtCard.x + 26f + halfW, fmtCard.y + 40f, halfW, 42f),
+                "5v5 SQUAD  (Team Arena)", rankedFormat5v5 ? accentBtnStyle : actionBtnStyle))
+                rankedFormat5v5 = true;
+            y += 108f;
+
+            // Mode Card: Any Mode, TDM, Domination
+            Rect modeCard = new Rect(area.x, y, w, 96f);
+            GUI.Box(modeCard, GUIContent.none, NativeMenuSkin.RoundedCard);
+            GUI.Label(new Rect(modeCard.x + 14f, modeCard.y + 10f, w - 28f, 22f),
+                "2. SELECT GAME MODE", NativeFonts.ForText(sectionStyle, "2. SELECT GAME MODE"));
+            float thirdW = (w - 48f) / 3f;
+            if (GUI.Button(new Rect(modeCard.x + 14f, modeCard.y + 40f, thirdW, 42f),
+                "ANY MODE", rankedMode == "any" ? accentBtnStyle : actionBtnStyle))
+                rankedMode = "any";
+            if (GUI.Button(new Rect(modeCard.x + 24f + thirdW, modeCard.y + 40f, thirdW, 42f),
+                "TEAM DEATHMATCH (TDM)", rankedMode == "tdm" ? accentBtnStyle : actionBtnStyle))
+                rankedMode = "tdm";
+            if (GUI.Button(new Rect(modeCard.x + 34f + thirdW * 2f, modeCard.y + 40f, thirdW, 42f),
+                "DOMINATION", rankedMode == "dom" ? accentBtnStyle : actionBtnStyle))
+                rankedMode = "dom";
+            y += 108f;
+
+            // Queue / Action Card
+            Rect actCard = new Rect(area.x, y, w, 124f);
+            GUI.Box(actCard, GUIContent.none, NativeMenuSkin.RoundedCard);
+            string summary = rankedFormat5v5
+                ? "Selected: 5v5 Squad · " + (rankedMode == "any" ? "Any Mode (TDM / Domination)" : rankedMode == "tdm" ? "Team Deathmatch" : "Domination")
+                : "Selected: 1v1 Solo Duel · " + (rankedMode == "any" ? "Any Mode" : rankedMode == "tdm" ? "Deathmatch Duel" : "Domination Duel");
+            GUI.Label(new Rect(actCard.x + 14f, actCard.y + 12f, w - 28f, 22f),
+                summary, NativeFonts.ForText(bodyStyle, summary));
+
+            if (inQueue)
+            {
+                string qMsg = MatchLoadoutPreview.LobbyMessage(m.QueueMode, m.QueueCount, m.QueueSeconds);
+                GUI.Label(new Rect(actCard.x + 14f, actCard.y + 38f, w - 28f, 22f),
+                    qMsg, NativeFonts.ForText(dimStyle, qMsg));
+                if (GUI.Button(new Rect(actCard.x + 14f, actCard.y + 68f, 240f, 40f),
+                    "CANCEL QUEUE", dangerBtnStyle))
+                {
+                    game.MatchControl("cancel");
+                    ShowStatus("Left Ranked PvP queue.");
+                }
+            }
+            else
+            {
+                GUI.enabled = inLobby && !follower;
+                string qLabel = rankedFormat5v5 ? "QUEUE 5v5 RANKED" : "QUEUE 1v1 RANKED";
+                if (GUI.Button(new Rect(actCard.x + 14f, actCard.y + 48f, 250f, 44f), qLabel, accentBtnStyle))
+                {
+                    string wireMode = rankedFormat5v5 ? rankedMode : "solo";
+                    game.MatchControl("queue", wireMode);
+                    ShowStatus("Queued for " + (rankedFormat5v5 ? "5v5 " + rankedMode.ToUpperInvariant() : "1v1 Ranked Duel") + "!");
+                }
+                GUI.enabled = game.Sector == "hub" && !follower;
+                if (GUI.Button(new Rect(actCard.x + 278f, actCard.y + 48f, 250f, 44f),
+                    "PRACTICE VS BOTS", actionBtnStyle))
+                {
+                    game.MatchControl("practice", rankedMode == "dom" ? "dom" : "tdm");
+                    ShowStatus("Launching practice arena...");
+                }
+                GUI.enabled = true;
+                string hint = follower
+                    ? "Only your party leader can queue for Ranked PvP."
+                    : game.Sector != "hub"
+                        ? "You can queue from any open sector; return to The Hub for Practice vs Bots."
+                        : "Ready to queue — bots fill empty 5v5 seats if needed so lobbies never stall.";
+                GUI.Label(new Rect(actCard.x + 14f, actCard.y + 96f, w - 28f, 20f),
+                    hint, NativeFonts.ForText(dimStyle, hint));
             }
         }
 
@@ -676,7 +801,7 @@ namespace Qub3.UnityClient
             int invCount = inventory != null ? inventory.Count : 0;
             int bagCap = Math.Max(1, NumInt(gear, "bagCap", 40));
 
-            float attrCardH = 98f;
+            float attrCardH = 136f;
             float slotH = 106f;
             float bagCardH = 88f;
             float bagStride = 94f;
@@ -687,8 +812,8 @@ namespace Qub3.UnityClient
             gearScroll = GUI.BeginScrollView(scrollArea, gearScroll, new Rect(0f, 0f, viewW, totalH));
             float cy = 0f;
 
-            // Sleek rounded Pilot Build Attributes Card (ATK, DEF, DEX, AGI, MND + Build Archetype)
-            DrawPilotBuildAttributesCard(new Rect(0f, cy, viewW, attrCardH), mods);
+            // Sleek rounded Pilot Build Attributes Card (STR, DEF, DEX, AGI, MND + Stat Point Allocation)
+            DrawPilotBuildAttributesCard(game, prog, new Rect(0f, cy, viewW, attrCardH), mods);
             cy += attrCardH + 12f;
 
             // 4 Equipped Slots in a 2x2 grid
@@ -709,14 +834,14 @@ namespace Qub3.UnityClient
             }
             cy += 2f * (slotH + 8f) + 10f;
 
-            // Gear Bag (N / 40)
-            GUI.Label(new Rect(0f, cy, viewW, 22f), "GEAR BAG (" + invCount + " / " + bagCap + ")", sectionStyle);
+            // Gear Vault (unequipped weapons & modules)
+            GUI.Label(new Rect(0f, cy, viewW, 22f), "GEAR VAULT · UNEQUIPPED WEAPONS & MODULES (" + invCount + " / " + bagCap + ")", sectionStyle);
             cy += 26f;
 
             if (inventory == null || invCount == 0)
             {
                 DrawEmptyCard(new Rect(0f, cy, viewW, 56f),
-                    "Your Gear Bag is empty. Defeat pirates, mine rare veins, fish or complete contracts to earn tiered loot.");
+                    "Your Gear Vault is empty. Unequipped weapons, modules, and tiered drops are stored here.");
             }
             else
             {
@@ -733,20 +858,25 @@ namespace Qub3.UnityClient
             GUI.EndScrollView();
         }
 
-        static readonly (string Key, string Label, string Hex)[] RpgStatDefs =
+        static readonly (string Key, string AllocKey, string Label, string Hex)[] RpgStatDefs =
         {
-            ("atk", "ATK", "#ff5c7a"),
-            ("def", "DEF", "#3cf0ff"),
-            ("dex", "DEX", "#ffb85c"),
-            ("agi", "AGI", "#4cffb0"),
-            ("mnd", "MND", "#c98fff"),
+            ("atk", "str", "STR", "#ff5c7a"),
+            ("def", "def", "DEF", "#3cf0ff"),
+            ("dex", "dex", "DEX", "#ffb85c"),
+            ("agi", "agi", "AGI", "#4cffb0"),
+            ("mnd", "mnd", "MND", "#c98fff"),
         };
 
-        void DrawPilotBuildAttributesCard(Rect r, JObject mods)
+        void DrawPilotBuildAttributesCard(Game game, JObject prog, Rect r, JObject mods)
         {
             GUI.Box(r, GUIContent.none, NativeMenuSkin.RoundedCard);
 
             var statsObj = mods?["stats"] as JObject;
+            var pilotStatsObj = prog?["pilotStats"] as JObject;
+            int unspent = Math.Max(0, NumInt(prog, "unspentStatPoints", 0));
+            int spent = Math.Max(0, NumInt(prog, "spentStatPoints", 0));
+            int resetCost = Math.Max(0, NumInt(prog, "statResetCost", 500));
+
             string rawArch = Str(mods, "buildArchetype", "");
             if (string.IsNullOrWhiteSpace(rawArch)) rawArch = "BALANCED";
             string archUpper = rawArch.Trim().ToUpperInvariant();
@@ -759,12 +889,31 @@ namespace Qub3.UnityClient
             float iy = r.y + 8f;
 
             titleStyle.normal.textColor = NativeUiTheme.InkBright;
-            GUI.Label(new Rect(ix, iy, 240f, 22f), "PILOT BUILD ATTRIBUTES", titleStyle);
+            GUI.Label(new Rect(ix, iy, 230f, 22f), "PILOT BUILD ATTRIBUTES", titleStyle);
 
-            // Glowing Build Archetype badge
+            Color ptsCol = unspent > 0 ? NativeUiTheme.Gold : NativeUiTheme.InkDim;
+            string ptsText = unspent > 0 ? "UNSPENT: " + unspent + " PTS" : "ALL POINTS SPENT";
+            Rect ptsPill = new Rect(ix + 224f, iy, 148f, 22f);
+            DrawRect(ptsPill, NativeUiTheme.WithAlpha(ptsCol, unspent > 0 ? 0.22f : 0.10f));
+            DrawBorder(ptsPill, ptsCol, unspent > 0 ? 1.5f : 1f);
+            badgeStyle.normal.textColor = ptsCol;
+            GUI.Label(ptsPill, ptsText, badgeStyle);
+
+            float rightX = r.xMax - 14f;
+            if (spent > 0)
+            {
+                Rect resetBtn = new Rect(rightX - 118f, iy, 118f, 22f);
+                if (GUI.Button(resetBtn, "RESET (" + resetCost + " cr)", actionBtnStyle))
+                {
+                    game.SendProgressionOp("resetStats");
+                    ShowStatus("Resetting stat points (-" + resetCost + " cr)...");
+                }
+                rightX -= 126f;
+            }
+
             string badgeText = "BUILD: " + archUpper;
-            float badgeW = Mathf.Clamp(badgeText.Length * 8.5f + 26f, 130f, 240f);
-            Rect archPill = new Rect(r.xMax - 14f - badgeW, iy, badgeW, 22f);
+            float badgeW = Mathf.Clamp(badgeText.Length * 8.0f + 22f, 116f, 190f);
+            Rect archPill = new Rect(rightX - badgeW, iy, badgeW, 22f);
             DrawRect(archPill, NativeUiTheme.WithAlpha(archCol, 0.18f));
             DrawBorder(archPill, archCol, 1.5f);
             badgeStyle.normal.textColor = archCol;
@@ -772,7 +921,6 @@ namespace Qub3.UnityClient
 
             iy += 30f;
 
-            // 5 color-coded stat bars side-by-side
             int maxVal = 60;
             int[] values = new int[RpgStatDefs.Length];
             for (int i = 0; i < RpgStatDefs.Length; i++)
@@ -788,20 +936,19 @@ namespace Qub3.UnityClient
             {
                 var def = RpgStatDefs[i];
                 int val = values[i];
+                int allocVal = Math.Max(0, NumInt(pilotStatsObj, def.AllocKey, 0));
                 Color col = ParseHexOrDefault(def.Hex, NativeUiTheme.Secondary);
                 float bx = ix + i * (colW + gap);
 
-                // Stat label on left, exact point total on right
                 titleStyle.normal.textColor = col;
-                GUI.Label(new Rect(bx, iy, colW * 0.5f, 18f), def.Label, titleStyle);
+                GUI.Label(new Rect(bx, iy, colW * 0.45f, 18f), def.Label, titleStyle);
 
                 titleStyle.alignment = TextAnchor.MiddleRight;
                 titleStyle.normal.textColor = NativeUiTheme.InkBright;
-                GUI.Label(new Rect(bx + colW * 0.5f, iy, colW * 0.5f, 18f),
-                    val.ToString(CultureInfo.InvariantCulture) + " PT", titleStyle);
+                GUI.Label(new Rect(bx + colW * 0.45f, iy, colW * 0.55f, 18f),
+                    val.ToString(CultureInfo.InvariantCulture) + (allocVal > 0 ? " (+" + allocVal + ")" : ""), titleStyle);
                 titleStyle.alignment = TextAnchor.MiddleLeft;
 
-                // Track + color-coded fill bar
                 Rect track = new Rect(bx, iy + 22f, colW, 12f);
                 DrawRect(track, NativeUiTheme.CockpitTrack);
                 float ratio = maxVal > 0 ? Mathf.Clamp01((float)val / maxVal) : 0f;
@@ -810,11 +957,21 @@ namespace Qub3.UnityClient
                     DrawRect(new Rect(track.x + 1f, track.y + 1f, (track.width - 2f) * ratio, track.height - 2f), col);
                 }
                 DrawBorder(track, NativeUiTheme.WithAlpha(col, 0.55f), 1f);
+
+                bool prevEn = GUI.enabled;
+                GUI.enabled = unspent > 0;
+                Rect addBtn = new Rect(bx, iy + 40f, colW, 24f);
+                if (GUI.Button(addBtn, "+1 " + def.Label, unspent > 0 ? accentBtnStyle : actionBtnStyle))
+                {
+                    game.SendProgressionOp("alloc", new JObject { ["stat"] = def.AllocKey, ["amount"] = 1 });
+                    ShowStatus("Allocated +1 " + def.Label + "...");
+                }
+                GUI.enabled = prevEn;
             }
 
             dimStyle.normal.textColor = NativeUiTheme.InkDim;
             GUI.Label(new Rect(ix, r.yMax - 20f, iw, 16f),
-                "ATK Weapon Power  ·  DEF Hull & Shields  ·  DEX Crit & Vent  ·  AGI Speed & Boost  ·  MND Healing & Utility",
+                "STR Damage  ·  DEF Hull & Shield  ·  DEX Attack Speed & Vent  ·  AGI Speed & Boost  ·  MND Healing & Regen",
                 dimStyle);
         }
 
@@ -865,7 +1022,7 @@ namespace Qub3.UnityClient
                 GUI.Label(new Rect(r.x + 12f, r.y + 8f, r.width - 24f, 16f), slotLabel, dimStyle);
                 dimStyle.normal.textColor = NativeUiTheme.InkDim;
                 GUI.Label(new Rect(r.x + 12f, r.y + 34f, r.width - 24f, 36f),
-                    "Empty slot — equip an item from your Gear Bag below.", dimStyle);
+                    "Empty slot — equip an item from your Gear Vault below.", dimStyle);
                 return;
             }
 
@@ -912,6 +1069,7 @@ namespace Qub3.UnityClient
         void DrawBagItemCard(Game game, Rect r, JObject item, int pilotLevel)
         {
             bool oneOfOne = Bool(item, "oneOfOne");
+            bool isStarter = Bool(item, "starter") || Bool(item, "hubStandard");
             Color rarCol = GearRarityColor(item);
             DrawRect(r, NativeUiTheme.SurfaceCard);
             DrawBorder(r, rarCol, oneOfOne ? 1.5f : 1f);
@@ -920,7 +1078,7 @@ namespace Qub3.UnityClient
             string itemId = Str(item, "id");
             string itemName = (oneOfOne ? "★ " : "") + Str(item, "name", "Unnamed Gear");
             string slot = Str(item, "slot", "gear").ToUpperInvariant();
-            string rarity = Str(item, "rarity", oneOfOne ? "relic" : "common").ToUpperInvariant();
+            string rarity = isStarter ? "HUB BASE" : Str(item, "rarity", oneOfOne ? "relic" : "common").ToUpperInvariant();
             int minLv = Math.Max(1, NumInt(item, "minLevel", 1));
             double powerMult = NumDouble(item, "powerMult", 1.0);
             string pwrStr = "PWR " + Math.Round(powerMult * 100.0).ToString("0", CultureInfo.InvariantCulture) + "%";
@@ -969,8 +1127,8 @@ namespace Qub3.UnityClient
                 game.SendGear("equip", new JObject { ["itemId"] = itemId });
                 ShowStatus("Equipping " + itemName + "...");
             }
-            GUI.enabled = prevEnabled && !string.IsNullOrEmpty(itemId);
-            if (GUI.Button(new Rect(bx + 90f, by, 80f, 28f), "SALVAGE", dangerBtnStyle))
+            GUI.enabled = prevEnabled && !string.IsNullOrEmpty(itemId) && !isStarter;
+            if (GUI.Button(new Rect(bx + 90f, by, 80f, 28f), isStarter ? "BASE" : "SALVAGE", dangerBtnStyle))
             {
                 game.SendGear("salvage", new JObject { ["itemId"] = itemId });
                 ShowStatus("Salvaging " + itemName + "...");
@@ -1292,24 +1450,21 @@ namespace Qub3.UnityClient
         static Color GearRarityColor(JObject item)
         {
             if (item == null) return ParseHexOrDefault("#a3a3a3", NativeUiTheme.InkDim);
-            if (Bool(item, "oneOfOne")) return ParseHexOrDefault("#3cf0ff", NativeUiTheme.Secondary);
+            string rar = Str(item, "rarity").Trim().ToLowerInvariant();
+            if (Bool(item, "oneOfOne") || rar == "unique" || rar == "relic" || rar == "mythic")
+                return ParseHexOrDefault("#ff384c", NativeUiTheme.Danger);
+            if (rar == "legendary" || rar == "ascended")
+                return ParseHexOrDefault("#ff4db8", NativeUiTheme.Accent);
             string hex = Str(item, "color");
             if (!string.IsNullOrEmpty(hex))
                 return ParseHexOrDefault(hex, NativeUiTheme.Ink);
-            switch (Str(item, "rarity").Trim().ToLowerInvariant())
+            switch (rar)
             {
                 case "uncommon": return ParseHexOrDefault("#4ccb65", NativeUiTheme.Secondary);
                 case "rare": return ParseHexOrDefault("#549dff", NativeUiTheme.Secondary);
                 case "epic":
                 case "exotic":
                     return ParseHexOrDefault("#ffb85c", NativeUiTheme.Gold);
-                case "legendary":
-                case "ascended":
-                    return ParseHexOrDefault("#ff4db8", NativeUiTheme.Accent);
-                case "relic":
-                case "mythic":
-                case "unique":
-                    return ParseHexOrDefault("#3cf0ff", NativeUiTheme.Secondary);
                 default:
                     return ParseHexOrDefault("#a3a3a3", NativeUiTheme.InkDim);
             }
@@ -3384,12 +3539,6 @@ namespace Qub3.UnityClient
             titleStyle.normal.textColor = NativeUiTheme.InkBright;
             GUI.Label(new Rect(tx, ty, 380f, 20f), "THE CRUCIBLE · 2-TEAM AUTO-BALANCED WARFRONT", titleStyle);
 
-            if (GUI.Button(new Rect(topCard.xMax - 266f, ty - 1f, 166f, 24f),
-                inCrucible ? "IN THE CRUCIBLE" : "DEPLOY TO CRUCIBLE", accentBtnStyle))
-            {
-                game.SendWvw("enter");
-                ShowStatus("Deploying to The Crucible Warfront...");
-            }
             if (GUI.Button(new Rect(topCard.xMax - 94f, ty - 1f, 80f, 24f), "REFRESH", actionBtnStyle))
             {
                 game.SendWvw("snapshot");
@@ -4100,7 +4249,7 @@ namespace Qub3.UnityClient
             DrawBorder(head, NativeUiTheme.Gold, 1f);
             titleStyle.normal.textColor = NativeUiTheme.Gold;
             GUI.Label(new Rect(head.x + 12f, head.y, 360f, head.height),
-                "SEASONAL MMO LEADERBOARDS  ·  SEASON " + seasonKey, titleStyle);
+                "SEASONAL LEADERBOARDS  ·  SEASON " + seasonKey, titleStyle);
             if (GUI.Button(new Rect(head.xMax - 94f, head.y + 4f, 86f, 26f), "REFRESH", actionBtnStyle))
             {
                 game.SendMmoLeaderboardRequest();
@@ -4327,6 +4476,10 @@ namespace Qub3.UnityClient
                     activePillar = MmoPillar.Activities;
                     lastActivitiesTab = tab;
                     game.SendContract("snapshot");
+                    break;
+                case MainTab.RankedPvp:
+                    activePillar = MmoPillar.Endgame;
+                    lastEndgameTab = tab;
                     break;
                 case MainTab.Warfront:
                     activePillar = MmoPillar.Endgame;

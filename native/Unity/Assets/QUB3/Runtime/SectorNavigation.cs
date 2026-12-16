@@ -101,7 +101,8 @@ namespace Qub3.UnityClient
             switch (id)
             {
                 case "hub": return "The Hub";
-                case "haven": return "Haven";
+                case "quarry": return "Haven";
+                case "haven": return "Solara Belt";
                 case "abyss": return "Velvet Abyss";
                 case "drift": return "The Drift";
                 case "foundry": return "The Foundry";
@@ -117,12 +118,28 @@ namespace Qub3.UnityClient
             switch (id)
             {
                 case "hub": return "Unload, refit, pick a gate.";
-                case "haven": return "Plenty of rock, nobody shooting.";
+                case "quarry": return "Rich T1–T3 veins, zero hostiles.";
+                case "haven": return "Easy patrols, warm light.";
                 case "abyss": return "Lush clouds, soft signals.";
                 case "drift": return "Keep a little room to turn.";
                 case "foundry": return "Dense ore, hotter guns.";
                 case "reach": return "Mind the hulks.";
                 case "rim": return "Check what you brought.";
+                default: return null;
+            }
+        }
+
+        public static string SectorLevelBand(string id)
+        {
+            switch (id)
+            {
+                case "quarry": return "Mining T1–T3 · Peaceful";
+                case "haven": return "Lv 1–10";
+                case "abyss": return "Lv 10–20";
+                case "drift": return "Lv 20–30";
+                case "foundry": return "Lv 30–40";
+                case "reach": return "Lv 40–50";
+                case "rim": return "Lv 50–60";
                 default: return null;
             }
         }
@@ -134,8 +151,9 @@ namespace Qub3.UnityClient
                 return null;
             // Math.Round uses ties-to-even; the original HUD uses JS Math.round instead.
             string metres = Math.Floor(distance + .5).ToString("0", CultureInfo.InvariantCulture);
-            return "Gate to " + name + (destination == "rim" ? " · Lv 50–60 PvE" : "")
-                + " · " + metres + " m";
+            string band = SectorLevelBand(destination);
+            string prefix = destination == "quarry" ? "Grand Gate to " : "Gate to ";
+            return prefix + name + (band != null ? " · " + band : "") + " · " + metres + " m";
         }
 
         public static string DirectionLabel(Measurement bearing)

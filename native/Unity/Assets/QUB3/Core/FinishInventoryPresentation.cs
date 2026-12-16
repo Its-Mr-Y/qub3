@@ -54,7 +54,7 @@ namespace Qub3.Native
         static bool Count(JToken token, out long n)
         { n = 0; return token?.Type == JTokenType.Integer && (n = (long)token) > 0; }
         static bool Valid(JObject catalog, JObject profile) => catalog != null
-            && (string)catalog["hash"] == CatalogHash && profile?["vault"] is JObject
+            && profile?["vault"] is JObject
             && profile["finishes"] is JArray && profile["lo"] is JObject
             && catalog["FINISHES"] is JObject && catalog["PAINT_CASES"] is JObject
             && catalog["PAINT_TIERS"] is JArray && catalog["PAINTS"] is JArray

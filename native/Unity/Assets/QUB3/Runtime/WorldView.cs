@@ -525,9 +525,9 @@ namespace Qub3.UnityClient
                 sectorName = string.IsNullOrEmpty(world.Sector) ? "hub" : world.Sector;
                 bool arena = world.CompetitiveArena && CompetitiveMatchState.Arena(sectorName);
                 bool lesson = world.AllowTutorial && sectorName == "tut";
-                if (!arena && !lesson && sectorName != "hub" && sectorName != "haven" && sectorName != "abyss"
+                if (!arena && !lesson && sectorName != "hub" && sectorName != "quarry" && sectorName != "haven" && sectorName != "abyss"
                     && sectorName != "drift" && sectorName != "foundry" && sectorName != "reach"
-                    && sectorName != "rim" && sectorName != "crucible")
+                    && sectorName != "rim" && sectorName != "crucible" && sectorName != "strike")
                     throw new InvalidOperationException("Unrecognized authoritative world sector");
                 root = new GameObject("Original " + sectorName + " art");
                 shipRoot = new GameObject("Replicated voxel ships");
@@ -615,7 +615,7 @@ namespace Qub3.UnityClient
                         throw new InvalidOperationException("Arena has no sector clouds or gates");
                     exportedClouds = new JArray();
                 }
-                else if (sectorName == "crucible")
+                else if (sectorName == "crucible" || sectorName == "strike" || sectorName == "quarry")
                 {
                     exportedClouds = new JArray();
                 }

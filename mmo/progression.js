@@ -9,9 +9,13 @@
  */
 
 const MAX_LEVEL = 60;
+const STAT_POINTS_PER_LEVEL = 2;
+const STAT_RESET_COST = 500;
+const ALLOC_STAT_KEYS = Object.freeze(['str', 'dex', 'def', 'agi', 'mnd']);
 
 const SECTOR_LEVELS = Object.freeze({
   hub: Object.freeze({ min: 1, max: 60, band: 'All Levels' }),
+  quarry: Object.freeze({ min: 1, max: 60, band: 'Peaceful Mining (T1–T3)' }),
   haven: Object.freeze({ min: 1, max: 10, band: 'Lv 1–10' }),
   abyss: Object.freeze({ min: 10, max: 20, band: 'Lv 10–20' }),
   drift: Object.freeze({ min: 20, max: 30, band: 'Lv 20–30' }),
@@ -124,7 +128,59 @@ function ensureProgression(prof) {
   const rawXp = Number(prof.pilotXp);
   prof.pilotXp = Number.isFinite(rawXp) && rawXp > 0 ? Math.floor(rawXp) : 0;
   prof.pilotLevel = levelForXp(prof.pilotXp);
+  if (!prof.pilotStats || typeof prof.pilotStats !== 'object') {
+    prof.pilotStats = { str: 0, dex: 0, def: 0, agi: 0, mnd: 0 };
+  }
+  for (const k of ALLOC_STAT_KEYS) {
+    const v = Math.floor(Number(prof.pilotStats[k]) || 0);
+    prof.pilotStats[k] = v > 0 ? v : 0;
+  }
   return prof;
+}
+
+function statPointsSummary(prof) {
+  ensureProgression(prof);
+  const totalStatPoints = prof.pilotLevel * STAT_POINTS_PER_LEVEL;
+  let spentStatPoints = 0;
+  for (const k of ALLOC_STAT_KEYS) spentStatPoints += prof.pilotStats[k] || 0;
+  const unspentStatPoints = Math.max(0, totalStatPoints - spentStatPoints);
+  return {
+    pilotStats: { ...prof.pilotStats },
+    totalStatPoints,
+    spentStatPoints,
+    unspentStatPoints,
+    statResetCost: STAT_RESET_COST,
+  };
+}
+
+function allocateStatPoint(prof, statKey, amount = 1) {
+  ensureProgression(prof);
+  const key = statKey === 'atk' ? 'str' : String(statKey || '').toLowerCase();
+  if (!ALLOC_STAT_KEYS.includes(key)) {
+    return { ok: false, error: `Unknown stat: ${String(statKey)}` };
+  }
+  const n = Math.max(1, Math.min(20, Math.floor(Number(amount) || 1)));
+  const sum = statPointsSummary(prof);
+  if (sum.unspentStatPoints < n) {
+    return { ok: false, error: 'Not enough unspent stat points.' };
+  }
+  prof.pilotStats[key] += n;
+  return { ok: true, stat: key, amount: n, snapshot: progressionSnapshot(prof) };
+}
+
+function resetStatPoints(prof) {
+  ensureProgression(prof);
+  const sum = statPointsSummary(prof);
+  if (sum.spentStatPoints <= 0) {
+    return { ok: false, error: 'No stat points allocated to reset.' };
+  }
+  const cr = Number(prof.credits) || 0;
+  if (cr < STAT_RESET_COST) {
+    return { ok: false, error: `Stat reset costs ${STAT_RESET_COST} cr (you have ${cr} cr).` };
+  }
+  prof.credits = cr - STAT_RESET_COST;
+  for (const k of ALLOC_STAT_KEYS) prof.pilotStats[k] = 0;
+  return { ok: true, cost: STAT_RESET_COST, snapshot: progressionSnapshot(prof) };
 }
 
 /**
@@ -164,6 +220,7 @@ function progressionSnapshot(prof) {
       }
     : null;
 
+  const statSum = statPointsSummary(target);
   return {
     level,
     maxLevel: MAX_LEVEL,
@@ -173,6 +230,7 @@ function progressionSnapshot(prof) {
     pct,
     nextGate,
     unlockedTiers,
+    ...statSum,
   };
 }
 
@@ -201,11 +259,16 @@ function grantPilotXp(prof, amount, source = 'unknown') {
 
 module.exports = {
   MAX_LEVEL,
+  STAT_POINTS_PER_LEVEL,
+  STAT_RESET_COST,
+  ALLOC_STAT_KEYS,
   SECTOR_LEVELS,
   TIER_MIN_LEVEL,
   xpForLevel,
   levelForXp,
   ensureProgression,
+  allocateStatPoint,
+  resetStatPoints,
   grantPilotXp,
   progressionSnapshot,
 };

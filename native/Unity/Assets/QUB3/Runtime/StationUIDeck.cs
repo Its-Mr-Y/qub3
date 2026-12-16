@@ -170,19 +170,8 @@ namespace Qub3.UnityClient
             Gap(14);
         }
 
-        // Browser .menuchangelog from public/_head.html (live, December 11, 2026); shown first in the right column.
-        static readonly string[][] LatestUpdate =
-        {
-            new[] { "v26.1 · At the dock", "The camera follows the repair robot and the station music fades as you arrive and leave. Dock at the Hub for the Workshop, Hangar and Exchange." },
-            new[] { "v26.1 · Under boost", "Exhaust trails animate twice as fast while boosting. Holding boost and air brake together for more than 15 seconds overloads the engine and destroys your ship." },
-            new[] { "Ring docking", "Lower your gear, level out and approach the Hub ring below 12 m/s. Dock for a full hull repair, an itemized unloading receipt and access to station services." },
-            new[] { "Hub Exchange", "Trade with other pilots, fund a buy order or pin one to track the cargo you need on your next flight." },
-            new[] { "Flight and fishing", "All 16 player hulls fly 10% faster. Below 10 m/s, tap the opposite throttle to stop. Craft four kinds of bait to change what bites and how it handles." },
-            new[] { "Hangar finishes", "Collect 40 new paint colors, paint your landing gear and change fleet liveries at the dock. Each of the seven skills unlocks a livery at level 60." },
-            new[] { "Thruster trails", "Craft six exhaust colors at Engineering level 5. Six more trail effects are earned through achievements." },
-            new[] { "Black Rim wrecks", "Check the cargo warning before crossing. After a loss, your receipt shows what dropped into the wreck and what came home with the ship." },
-            new[] { "On the radio", "Listen for Docked at the station and Adrift out in flight." },
-        };
+        // Single source of truth for the Flight Deck 'Latest update' panel (MenuParity.Changelog).
+        static string[][] LatestUpdate => MenuParity.Changelog;
 
         GUIStyle listName, listText;
 
@@ -191,7 +180,7 @@ namespace Qub3.UnityClient
             listName ??= TextStyle(13, H(NativeUiTheme.Ink), NativeFonts.Face.ChakraSemiBold);
             listText ??= TextStyle(12, H(Mix(NativeUiTheme.InkDim, NativeUiTheme.Ink, 0.53f)), NativeFonts.Face.ChakraRegular);
             GUILayout.BeginVertical(box);
-            Text("DECEMBER 11, 2026", eyebrow);
+            Text(MenuParity.ChangelogDate, eyebrow);
             Text("Latest update", h3);
             Text("Dispatches from the Hub.", small);
             Gap(6);

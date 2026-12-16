@@ -89,9 +89,9 @@ namespace Qub3.Native
         }
         public static Course ReadCourse(JToken token, string sector, double bound)
         {
-            if (sector == "hub")
+            if (sector == "hub" || sector == "quarry" || sector == "crucible" || sector == "strike")
             {
-                if (token != null) throw new InvalidOperationException("Race course in Hub");
+                if (token != null) throw new InvalidOperationException("Race course in non-race sector");
                 return null;
             }
             int count = (sector == "haven" || sector == "abyss") ? 8

@@ -113,8 +113,12 @@ namespace Qub3.Native.FishingPolicy
   });
   public static readonly IReadOnlyDictionary<string,bool> SectorPve = new System.Collections.ObjectModel.ReadOnlyDictionary<string,bool>(new Dictionary<string,bool> {
    {"hub",false},
-   {"haven",false},
+   {"quarry",false},
+   {"haven",true},
+   {"abyss",true},
    {"drift",true},
+   {"foundry",true},
+   {"reach",true},
    {"rim",true}
   });
   public static readonly IReadOnlyDictionary<string,string> BaitNames = new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(new Dictionary<string,string> {

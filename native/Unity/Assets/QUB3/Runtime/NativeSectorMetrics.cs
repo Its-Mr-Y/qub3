@@ -134,7 +134,7 @@ namespace Qub3.UnityClient
         public bool MarkTransition(int generation, string matchId, string sector, long worldEpoch = -1)
         {
             if (!capturing || generation < 0 || generation < highestGeneration || worldEpoch < -1 || !Label(matchId, 96)
-                || !(sector == "hub" || sector == "haven" || sector == "abyss" || sector == "drift"
+                || !(sector == "hub" || sector == "quarry" || sector == "haven" || sector == "abyss" || sector == "drift"
                     || sector == "foundry" || sector == "reach" || sector == "rim"))
                 return false;
             // Game.WorldEpoch identifies each accepted world admission, even when MID is reused.

@@ -16,8 +16,8 @@ namespace Qub3.UnityClient
         const int MaxVisibleCards = 5;
         const int MaxScanBuffer = 32;
         const float StackX = 18f;
-        const float StackY = 96f;
-        const float CardWidth = 224f;
+        const float StackY = 210f;
+        const float CardWidth = 256f;
         const float HeaderHeight = 18f;
         const float CardHeight = 46f;
         const float CardGap = 6f;

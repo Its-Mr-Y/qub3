@@ -11,7 +11,8 @@ namespace Qub3.Native
             switch (mode)
             {
                 case "hub": return "Hanging out at the Hub";
-                case "haven": return "Mining in Haven";
+                case "quarry": return "Mining in Haven";
+                case "haven": return "Patrolling Solara Belt";
                 case "abyss": return "Drifting in Velvet Abyss";
                 case "drift": return "Hunting pirates in the Drift";
                 case "foundry": return "Smelting ore in The Foundry";
@@ -32,24 +33,28 @@ namespace Qub3.Native
                 case "foundry": return "Leave The Foundry";
                 case "reach": return "Leave Shattered Reach";
                 case "hub": return "Leave The Hub (your cargo is kept)";
-                case "haven": return "Leave Haven (your cargo is kept)";
+                case "quarry": return "Leave Haven (your cargo is kept)";
+                case "haven": return "Leave Solara Belt (your cargo is kept)";
                 default: return null;
             }
         }
 
         // Source #hud.safe / #hud.pvp classes: pve=false sectors are safe, rim is open PvP.
-        public static bool IsSafe(string sector) => sector == "hub" || sector == "haven";
+        public static bool IsSafe(string sector) => sector == "hub" || sector == "quarry";
         public static bool IsPvp(string sector) => sector == "crucible";
 
         public static string HudTag(string sector)
         {
             switch (sector)
             {
-                case "hub": case "haven": return "SAFE ZONE";
-                case "abyss": return "GENTLE PVE · ITEMS KEPT ON DEATH";
-                case "drift": case "foundry": return "PIRATES · ITEMS KEPT ON DEATH";
-                case "reach": return "ELITE PATROLS · ITEMS KEPT ON DEATH";
-                case "rim": return "PVE ENDGAME · LV 50–60 · ITEMS KEPT";
+                case "hub": return "SAFE STATION";
+                case "quarry": return "PEACEFUL MINING · T1–T3 ORES · NO ENEMIES";
+                case "haven": return "LV 1–10 · ITEMS KEPT ON DEATH";
+                case "abyss": return "LV 10–20 · ITEMS KEPT ON DEATH";
+                case "drift": return "LV 20–30 · ITEMS KEPT ON DEATH";
+                case "foundry": return "LV 30–40 · ITEMS KEPT ON DEATH";
+                case "reach": return "LV 40–50 · ITEMS KEPT ON DEATH";
+                case "rim": return "LV 50–60 · ENDGAME · ITEMS KEPT";
                 case "crucible": return "WARFRONT PVP · 2-TEAM AUTO-BALANCED";
                 default: return null;
             }

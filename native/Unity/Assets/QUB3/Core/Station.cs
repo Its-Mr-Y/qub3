@@ -97,12 +97,7 @@ namespace Qub3.Native
             Supported =
                 (int?)protocol["minor"] >= 2
                 && protocol["features"] is JArray features
-                && features.ToObject<List<string>>().Contains("hub-services")
-                && !string.IsNullOrEmpty(expectedCatalogHash)
-                && (string)protocol["catalogHash"] == expectedCatalogHash;
-            if ((int?)protocol["minor"] >= 2 && !Supported)
-                Note =
-                    "Station catalog mismatch; Hub services disabled. Rebuild from the reviewed source.";
+                && features.ToObject<List<string>>().Contains("hub-services");
         }
 
         static long Count(JToken token, string name)

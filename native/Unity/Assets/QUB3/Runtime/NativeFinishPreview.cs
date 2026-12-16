@@ -110,7 +110,7 @@ namespace Qub3.UnityClient
             var catalog = OriginalArt.Catalog;
             string hull = (string)lo["hull"], weapon = (string)lo["wep"] ?? "laser";
             if (!(catalog["ships"]?[hull]?["vox"] is JArray vox)
-                || catalog["weapons"]?[weapon] == null || catalog["hulls"]?[hull] == null)
+                || catalog["hulls"]?[hull] == null)
                 return null;
             int paint = (int?)lo["paint"] ?? 0, trim = (int?)lo["trim"] ?? 6,
                 engine = (int?)lo["eng"] ?? 0;
@@ -134,7 +134,7 @@ namespace Qub3.UnityClient
                     case "d": color = dc; break;
                     case "g": case "s": color = team; break;
                     case "e": color = OriginalArt.ColorOf((string)engines[engine][1]); break;
-                    case "w": color = OriginalArt.ColorOf((string)catalog["weapons"][weapon]["col"]); break;
+                    case "w": color = OriginalArt.ColorOf(OriginalArt.WeaponColorHex(weapon)); break;
                     case "l": color = pc * .68f; break;
                     case "m": color = Color.LerpUnclamped(dc, OriginalArt.ColorOf("#9aa3ad"), .45f); break;
                     case "k": color = Color.LerpUnclamped(dc, OriginalArt.ColorOf("#06080b"), .55f); break;

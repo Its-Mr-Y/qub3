@@ -289,8 +289,8 @@ namespace Qub3.UnityClient
                 // Shared materials & textures
                 var hullMat = MakeLitMaterial(0.56f, 0.44f);
                 var darkMat = MakeLitMaterial(0.72f, 0.34f);
-                var deckMat = MakeLitMaterial(0.14f, 0.86f);
-                var discTrimMat = MakeLitMaterial(0.22f, 0.78f);
+                var deckMat = MakeLitMaterial(0.04f, 0.96f, 0f);
+                var discTrimMat = MakeLitMaterial(0.12f, 0.88f, 0f);
                 var glowMat = new Material(OriginalArt.Glow) { color = Color.white };
                 ownedMaterials.Add(glowMat);
 
@@ -769,15 +769,9 @@ namespace Qub3.UnityClient
             {
                 var root = discRoots[i];
                 if (!root) continue;
-                double angle = i * (Math.PI / 3.0) + t * 0.016;
-                double r = 1080.0 + 140.0 * Math.Sin(t * 0.042 + i * 1.0471975512);
-                double y = 140.0 * Math.Sin(t * 0.036 + i * 2.0943951024);
-                // SOURCE coords: (Math.Sin(angle) * r, y, Math.Cos(angle) * r)
-                // Convert to Unity local coords via Src(x, y, z) => new Vector3(x, y, -z):
-                root.transform.localPosition = new Vector3(
-                    (float)(Math.Sin(angle) * r),
-                    (float)y,
-                    (float)(-Math.Cos(angle) * r));
+                Qub3.Native.CockpitDockGuidance.DiscPosition(i, t, out double x, out double y, out double z);
+                // Convert SOURCE coords to Unity local coords via Src(x, y, z) => new Vector3(x, y, -z):
+                root.transform.localPosition = new Vector3((float)x, (float)y, (float)(-z));
             }
         }
 
@@ -1163,12 +1157,13 @@ namespace Qub3.UnityClient
         // MESH & MATERIAL HELPERS
         // =====================================================================
 
-        Material MakeLitMaterial(float metal, float rough)
+        Material MakeLitMaterial(float metal, float rough, float grainScale = 1f)
         {
             var m = new Material(OriginalArt.Lit) { color = Color.white };
             m.SetFloat("_Standard", 1f);
             m.SetFloat("_Metalness", metal);
             m.SetFloat("_Roughness", rough);
+            m.SetFloat("_GrainScale", grainScale);
             ownedMaterials.Add(m);
             return m;
         }

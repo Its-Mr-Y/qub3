@@ -338,7 +338,7 @@ namespace Qub3.UnityClient
         void EquipPane(WorkshopRecipePlanner plan)
         {
             Text("Prepare your ship", h3);
-            Text("Crafted gear works in Haven, the Drift and Black Rim only. Arena and ranked use your Hangar loadout. Fitted items are at risk in Black Rim; storage is safe.", note);
+            Text("All pilots start with the standardized Hub/PvP base weapon set. Equip base weapons or crafted upgrades below — unequipped weapons and modules are stored in your Vault.", note);
             Gap(12);
             Mounts();
             Gap(14);
@@ -362,12 +362,14 @@ namespace Qub3.UnityClient
         void FitCard(WorkshopRecipePlanner plan, string slot, float width)
         {
             string current = (string)profile["fit"]?[slot];
+            bool isGunSlot = slot.StartsWith("gun", StringComparison.Ordinal);
+            string loWepKey = isGunSlot ? ((string)profile["lo"]?[slot == "gun1" ? "wep" : "wep2"] ?? "laser") : null;
             string fallback = slot == "tool" ? "Standard mining laser"
-                : slot.StartsWith("gun", StringComparison.Ordinal)
-                    ? "Hangar gun · " + ((string)Catalog["WEAPONS"]?[(string)profile["lo"]?[slot == "gun1" ? "wep" : "wep2"] ?? ""]?["name"] ?? "Pulse Laser")
+                : isGunSlot
+                    ? "Base · " + ((string)Catalog["WEAPONS"]?[loWepKey ?? ""]?["name"] ?? "Pulse Laser") + " (Hub/PvP)"
                     : "No module fitted";
             GUILayout.BeginVertical(fitCard, GUILayout.Width(width), GUILayout.ExpandHeight(true));
-            string kind = slot == "tool" ? "tool" : slot.StartsWith("gun", StringComparison.Ordinal) ? "gun" : slot;
+            string kind = slot == "tool" ? "tool" : isGunSlot ? "gun" : slot;
             string eyebrowText = slot == "tool" ? "TOOL" : slot == "util" ? "UTILITY" : slot == "mod" ? "MODULE"
                 : slot == "gun1" ? "PRIMARY GUN" : "SECONDARY GUN";
             string titleText = (current == null ? fallback : Name(current)) ?? "";
@@ -391,13 +393,37 @@ namespace Qub3.UnityClient
             }
             Gap(4);
             var options = new List<KeyValuePair<string, string>>();
-            if (current != null)
+            if (current != null && !isGunSlot)
                 options.Add(Pair("", fallback));
+            if (isGunSlot && Catalog["WEAPONS"] is JObject wepDefs)
+            {
+                foreach (var w in wepDefs.Properties())
+                {
+                    if (!Has(profile["owned"]?["wep"], w.Name)) continue;
+                    bool isCurrentBase = current == null && loWepKey == w.Name;
+                    if (isCurrentBase) continue;
+                    string wName = (string)w.Value?["name"] ?? w.Name;
+                    options.Add(Pair("base:" + w.Name, "Base · " + wName + " (Hub/PvP)"));
+                }
+            }
             foreach (var e in ((JObject)Catalog["CRAFT"]).Properties())
                 if (plan.FitsSlot(e.Name, slot) && Vault(e.Name) > 0)
                     options.Add(Pair(e.Name, Name(e.Name) + " ×" + Vault(e.Name)));
             Select("slot:" + slot, titleText, options,
-                key => Act("fit", "slot", slot, "item", key.Length == 0 ? null : key), width - 40, true,
+                key =>
+                {
+                    if (key.StartsWith("base:", StringComparison.Ordinal))
+                    {
+                        string wepId = key.Substring(5);
+                        if (current != null)
+                            Act("fit", "slot", slot, "item", null);
+                        ChangeLo(slot == "gun1" ? "wep" : "wep2", wepId);
+                    }
+                    else
+                    {
+                        Act("fit", "slot", slot, "item", key.Length == 0 ? null : key);
+                    }
+                }, width - 40, true,
                 key => key.Length == 0 ? "unfit" + slot : "fit" + slot + key);
             if (current != null)
             {
@@ -405,8 +431,9 @@ namespace Qub3.UnityClient
                 if (!string.IsNullOrEmpty(blurb))
                     Text(blurb, small);
             }
-            Text(current != null ? "Changing equipment returns the old item to your vault."
+            Text(current != null ? "Changing equipment returns the old item to your Vault."
                 : slot == "tool" ? "Mine with the standard laser, or fit a fishing rig."
+                : isGunSlot ? "Switch between all 9 base weapons above, or craft upgraded tiers in Workshop."
                 : "Craft an upgrade to fit this slot.", small);
             string category = slot == "tool" ? "tools" : slot.StartsWith("gun", StringComparison.Ordinal) ? "weapons" : "modules";
             if (Button("workshop:browse:" + slot, "Browse " + category + " →", btnText, true, false))

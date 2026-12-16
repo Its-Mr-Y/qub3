@@ -219,6 +219,7 @@ namespace Qub3.UnityClient
 
             switch (sector)
             {
+                case "quarry":
                 case "haven":
                     BuildHavenSolarisSpire(sectorRoot.transform);
                     break;

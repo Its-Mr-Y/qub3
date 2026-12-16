@@ -25,6 +25,11 @@ namespace Qub3.UnityClient
         GUIStyle metaStyle;
         GUIStyle boonStyle;
         GUIStyle hintStyle;
+        string lastAnnouncedEventKey;
+        string bannerTitle;
+        string bannerSub;
+        bool bannerIsBoss;
+        double bannerExpiresAt;
 
         void EnsureResources()
         {
@@ -180,6 +185,9 @@ namespace Qub3.UnityClient
                 y += DrawWorldEventCard(ev, x, y, cardW, nowMs) + 8f;
             }
 
+            // 1b. Prevalent Top-Center Dynamic Event / World Boss Pop-Up Banner
+            DrawDynamicEventPopupBanner(game, meta, ev);
+
             // 2. Active Timed Boons Strip
             var quests = game.Quests;
             if (quests != null && quests.ActiveBoons != null && quests.ActiveBoons.Count > 0)
@@ -189,6 +197,75 @@ namespace Qub3.UnityClient
 
             // 3. Subtle [G] Guild · Quests · Nova Shop hint pill
             DrawHintPill(game, x, y, cardW);
+        }
+
+        void DrawDynamicEventPopupBanner(Game game, JObject meta, JObject ev)
+        {
+            string key = null, title = null, sub = null;
+            bool isBoss = false;
+            if (meta != null && IsMetaEventActiveInSector(meta, game.Sector))
+            {
+                int stage = Int(meta, "stage", 1);
+                string name = Str(meta, "name", "Zone Meta-Event");
+                string stageName = Str(meta, "stageName", stage == 3 ? "World Boss" : "Stage " + stage);
+                key = "meta:" + game.Sector + ":" + name + ":" + stage;
+                isBoss = stage >= 3;
+                title = (isBoss ? "WORLD BOSS ACTIVE: " : "ZONE EVENT: ") + name.ToUpperInvariant();
+                sub = stageName + " — Follow the marker and contribute to earn Bronze / Silver / Gold loot!";
+            }
+            else if (ev != null && IsEventVisibleInSector(ev, game.Sector))
+            {
+                string evId = Str(ev, "id", Str(ev, "name", "event"));
+                string evName = Str(ev, "name", "Dynamic Event");
+                string evDesc = Str(ev, "description", Str(ev, "objective", "Join pilots in the sector to complete this event!"));
+                key = "ev:" + game.Sector + ":" + evId;
+                title = "DYNAMIC EVENT: " + evName.ToUpperInvariant();
+                sub = evDesc;
+            }
+
+            if (key != null && key != lastAnnouncedEventKey)
+            {
+                lastAnnouncedEventKey = key;
+                bannerTitle = title;
+                bannerSub = sub;
+                bannerIsBoss = isBoss;
+                bannerExpiresAt = Time.realtimeSinceStartupAsDouble + 7.5;
+            }
+
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (string.IsNullOrEmpty(bannerTitle) || now > bannerExpiresAt) return;
+
+            float rem = (float)(bannerExpiresAt - now);
+            float alpha = Mathf.Clamp01(rem < 1f ? rem : 1f);
+            float bw = Mathf.Clamp(Screen.width * 0.44f, 380f, 560f);
+            float bh = 62f;
+            float bx = (Screen.width - bw) * 0.5f;
+            float by = 54f;
+
+            Color accent = bannerIsBoss
+                ? new Color(1f, 0.25f, 0.34f, alpha)
+                : new Color(1f, 0.78f, 0.26f, alpha);
+            Color bg = new Color(0.04f, 0.06f, 0.12f, 0.90f * alpha);
+
+            Color prevCol = GUI.color;
+            GUI.color = bg;
+            GUI.DrawTexture(new Rect(bx, by, bw, bh), whiteTex);
+            GUI.color = accent;
+            GUI.DrawTexture(new Rect(bx, by, bw, 3f), whiteTex);
+            GUI.DrawTexture(new Rect(bx, by + bh - 2f, bw, 2f), whiteTex);
+            GUI.DrawTexture(new Rect(bx, by, 4f, bh), whiteTex);
+            GUI.DrawTexture(new Rect(bx + bw - 4f, by, 4f, bh), whiteTex);
+            GUI.color = prevCol;
+
+            titleStyle.alignment = TextAnchor.MiddleCenter;
+            titleStyle.normal.textColor = accent;
+            GUI.Label(new Rect(bx + 12f, by + 6f, bw - 24f, 24f), bannerTitle, titleStyle);
+            titleStyle.alignment = TextAnchor.MiddleLeft;
+
+            subStyle.alignment = TextAnchor.MiddleCenter;
+            subStyle.normal.textColor = new Color(0.92f, 0.96f, 1f, alpha);
+            GUI.Label(new Rect(bx + 14f, by + 30f, bw - 28f, 26f), bannerSub ?? "", subStyle);
+            subStyle.alignment = TextAnchor.MiddleLeft;
         }
 
         static bool IsMetaEventActiveInSector(JObject meta, string currentSector)

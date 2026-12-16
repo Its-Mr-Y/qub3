@@ -403,7 +403,8 @@ namespace Qub3.UnityClient
             switch (id)
             {
                 case "hub": return "The Hub";
-                case "haven": return "Haven";
+                case "quarry": return "Haven";
+                case "haven": return "Solara Belt";
                 case "abyss": return "Velvet Abyss";
                 case "drift": return "The Drift";
                 case "foundry": return "The Foundry";
