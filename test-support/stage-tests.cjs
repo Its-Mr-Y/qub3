@@ -5,18 +5,27 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const authFixture = 'tests/fixtures/site-stub-for-tests.js';
+// Only these established root-relative suites/helpers belong to this runner.
+// Direct tests/*.js and tests/*.cjs inputs are also supported. Native C# harness
+// directories keep their own layout and run independently from native-core CI;
+// flattening their tools would both break relative imports and collide by name.
+const rootRelativeGroups = new Set(['browser', 'fixtures', 'integration', 'performance', 'protocol', 'unit']);
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 function collectTests(repo) {
   const files = [];
   function visit(relative) {
+    if (fs.lstatSync(path.join(repo, relative)).isSymbolicLink())
+      throw Error('Test input must not be a symlink: ' + relative);
     for (const entry of fs.readdirSync(path.join(repo, relative), { withFileTypes: true })) {
       const source = path.posix.join(relative, entry.name);
       const filename = path.join(repo, source);
       if (fs.lstatSync(filename).isSymbolicLink()) throw Error('Test input must not be a symlink: ' + source);
       if (source === 'tests/legacy' || source === authFixture) continue;
-      if (entry.isDirectory()) visit(source);
-      else if (entry.isFile() && /\.(?:c?js)$/.test(entry.name)) {
+      if (entry.isDirectory()) {
+        if (relative === 'tests' && !rootRelativeGroups.has(entry.name)) continue;
+        visit(source);
+      } else if (entry.isFile() && /\.(?:c?js)$/.test(entry.name)) {
         files.push({ source, target: entry.name });
       }
     }

@@ -13,7 +13,7 @@ function between(start, end) {
   assert(b > a, end);
   return text.slice(a, b);
 }
-const off = between('  const off = m.ts - Date.now();', '  syncWhaleView(m.whale);');
+const off = between('  const off = m.ts - Date.now();', '\n');
 const smoothing = between('  if (N.off === null || off > N.off) N.off = off;', '  const wasLoadout =');
 const serverNow = between('function srvNow() {', 'function onTur(');
 const rt = between('  const rt = srvNow() - 130;', '  for (const s of G.ships) {');

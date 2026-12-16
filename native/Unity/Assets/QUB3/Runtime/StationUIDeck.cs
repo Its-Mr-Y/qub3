@@ -16,7 +16,7 @@ namespace Qub3.UnityClient
             string hullKey = (string)profile["lo"]?["hull"];
             string hullName = (!string.IsNullOrEmpty(hullKey) ? (string)Catalog["HULLS"]?[hullKey]?["name"] : null)
                 ?? Name(hullKey ?? "");
-            string activeBuff = (string)game.BioState?["buff"]?["name"];
+            string activeBuff = (string)(game.BioState?["buff"] as JObject)?["name"];
             string statusLine = "Pilot " + game.Callsign + " · " + hullName + " · Hull " + game.Hp
                 + " / Shield " + game.Shield + " · " + Number(profile["credits"]).ToString("N0") + " cr";
             if (!string.IsNullOrEmpty(activeBuff))

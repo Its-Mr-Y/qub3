@@ -122,11 +122,11 @@ function craftRarityWeights(engineeringLevel = 1) {
   const lv = Math.max(1, Math.min(60, Number(engineeringLevel) || 1));
   const t = (lv - 1) / 59; // 0.0 at Lv 1 -> 1.0 at Lv 60
   return [
-    ['common', 46 + (12 - 46) * t],      // 46% -> 12%
-    ['uncommon', 28 + (20 - 28) * t],    // 28% -> 20%
-    ['rare', 15 + (26 - 15) * t],        // 15% -> 26%
-    ['exotic', 8 + (24 - 8) * t],        //  8% -> 24%
-    ['legendary', 3 + (18 - 3) * t],     //  3% -> 18%
+    ['common', 46 + (12 - 46) * t], // 46% -> 12%
+    ['uncommon', 28 + (20 - 28) * t], // 28% -> 20%
+    ['rare', 15 + (26 - 15) * t], // 15% -> 26%
+    ['exotic', 8 + (24 - 8) * t], //  8% -> 24%
+    ['legendary', 3 + (18 - 3) * t], //  3% -> 18%
   ];
 }
 
@@ -805,12 +805,7 @@ function rollRarity(sectorId, source, pilotLevel, luckBonus, rng) {
       : r === 'legendary' && Object.prototype.hasOwnProperty.call(srcMult, 'ascended')
         ? srcMult.ascended
         : 1;
-    const baseW =
-      base[r] !== undefined
-        ? base[r]
-        : r === 'legendary'
-          ? Math.max(2, base.ascended || 2)
-          : 0;
+    const baseW = base[r] !== undefined ? base[r] : r === 'legendary' ? Math.max(2, base.ascended || 2) : 0;
     const w = Math.max(0, baseW * mult * tierLuckScale[r]);
     weights[r] = w;
     total += w;

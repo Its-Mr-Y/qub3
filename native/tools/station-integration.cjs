@@ -17,6 +17,11 @@ for (const e of fs.readdirSync(SOURCE, { withFileTypes: true }))
     fs.copyFileSync(path.join(SOURCE, e.name), path.join(stage, e.name));
 fs.mkdirSync(path.join(stage, 'public'));
 fs.copyFileSync(path.join(SOURCE, 'public', 'index.html'), path.join(stage, 'public', 'index.html'));
+// Server imports the public MMO source modules; stage code only, never persistent data.
+fs.cpSync(path.join(SOURCE, 'mmo'), path.join(stage, 'mmo'), {
+  recursive: true,
+  filter: file => fs.statSync(file).isDirectory() || /\.(?:c?js)$/.test(file),
+});
 fs.cpSync(path.join(SOURCE, 'test-support'), path.join(stage, 'test-support'), { recursive: true });
 fs.symlinkSync(
   path.join(SOURCE, 'node_modules'),
@@ -33,6 +38,7 @@ const data = path.join(root, 'data', 'qub3.json');
 const ledger = path.join(root, 'data', 'ledger.jsonl');
 const env = {
   ...isolatedEnvironment(process.env, root),
+  HOST: '127.0.0.1',
   QUB3_DATA: data,
   QUB3_LEDGER: ledger,
   QUB3_ALLOW_FRESH: '1',
@@ -73,7 +79,17 @@ async function start() {
   env.ADMIN_PORT = String(await port());
   base = 'http://127.0.0.1:' + env.PORT;
   log = '';
-  server = spawn(process.execPath, ['server.js'], { cwd: stage, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // Windows kill('SIGTERM') terminates Node without running its save handler.
+  // Use the fixture's private IPC channel to invoke the real shutdown path.
+  const windows = process.platform === 'win32';
+  const args = windows
+    ? ['-e', "require('./server.js'); process.once('disconnect', () => process.emit('SIGTERM'));"]
+    : ['server.js'];
+  server = spawn(process.execPath, args, {
+    cwd: stage,
+    env,
+    stdio: windows ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
+  });
   server.stdout.on('data', b => {
     log += b;
   });
@@ -86,10 +102,12 @@ async function stop() {
   for (const o of sockets) o.ws.terminate();
   if (server && server.exitCode === null) {
     const exited = new Promise(r => server.once('exit', r));
-    server.kill('SIGTERM');
+    if (server.connected) server.disconnect();
+    else server.kill('SIGTERM');
     const timer = setTimeout(() => server?.kill('SIGKILL'), 10000);
-    await exited;
+    const code = await exited;
     clearTimeout(timer);
+    assert.equal(code, 0, 'disposable station server must flush saves and shut down cleanly');
   }
   server = null;
 }
@@ -145,16 +163,38 @@ async function flyToDock(o) {
   await wait(() => o.messages.find(m => m.t === 'match'));
   await wait(() => o.messages.find(m => m.t === 'm'));
   let seq = 0;
-  const target = new T.Vector3(0, 20, 540),
-    deadline = Date.now() + 28000;
-  while (Date.now() < deadline) {
+  // The station now docks on six orbiting discs, not the retired static ring.
+  // Choose the closest physical deck, then follow shared authoritative orbit position/velocity.
+  const position = new T.Vector3(...[...o.messages].reverse().find(x => x.t === 'm').p);
+  const clock = () => (Date.now() % 86400000) / 1000;
+  let disc = 0,
+    closest = Infinity;
+  for (let i = 0; i < 6; i++) {
+    const d = S.hubDiscPos(i, clock());
+    const distance = position.distanceTo(new T.Vector3(d.x, d.y, d.z));
+    if (distance < closest) {
+      closest = distance;
+      disc = i;
+    }
+  }
+  const deadline = performance.now() + 60000;
+  let nextInput = performance.now();
+  while (performance.now() < deadline) {
     const m = [...o.messages].reverse().find(x => x.t === 'm');
     if (m.park > 0) return m;
+    const time = clock(),
+      deck = S.hubDiscPos(disc, time),
+      drift = S.hubDiscVel(disc, time);
+    // Fly to the same clear berth as the native protocol suite, above the deck
+    // and away from the central spire. The server still decides when to dock.
+    const outward = new T.Vector3(deck.x, 0, deck.z).normalize().multiplyScalar(100);
+    const target = new T.Vector3(deck.x, deck.y + 24, deck.z).add(outward);
     const velocity = target
       .clone()
       .sub(new T.Vector3(...m.p))
       .multiplyScalar(0.5)
-      .clampLength(0, 45)
+      .clampLength(0, 65)
+      .add(new T.Vector3(drift.x, drift.y, drift.z))
       .applyQuaternion(new T.Quaternion(...m.q).invert());
     const clamp = (v, low = -1) => Math.max(low, Math.min(1, v));
     o.send({
@@ -174,11 +214,14 @@ async function flyToDock(o) {
         ],
       ],
     });
-    await delay(17);
+    // A 17 ms Windows timer may sleep 31 ms. Pace at the authoritative step
+    // and allow at most one catch-up input following a slow timer.
+    nextInput = Math.max(nextInput + S.STEP * 1000, performance.now());
+    await delay(Math.max(1, nextInput - performance.now()));
   }
   const last = [...o.messages].reverse().find(x => x.t === 'm');
   assert.fail(
-    'Native physical approach must reach Hub parking ring: ' +
+    'Native physical approach must reach a moving Hub docking disc: ' +
       JSON.stringify({
         p: last.p,
         v: last.v,

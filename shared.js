@@ -2067,9 +2067,10 @@
   // sector arrival banners and map/codex text
   const SECTOR_TEXT = {
     'gravlab': {
-      'arrival': 'Gravity Test Range. Cut engines to coast. Practice mining and salvage grant no loot or XP.',
+      'arrival':
+        'Gravity Test Range. Dodge training drones and fly through the Meridian’s glowing hangar. No loot or XP.',
       'about':
-        'Practice only. No hostiles, loot or XP. Binary and clustered ore asteroids, a massive voxel planetoid, and drifting salvage. Thrust to escape; engines off to orbit. Return through the Hub gate.',
+        'Practice against drones or coast through the derelict Meridian. Mine a moonlet to shift its pull. Watch the planetoid’s gravity and use thrust to escape. No PvP, loot or XP. Return through the Hub gate.',
     },
     'haven': {
       'arrival': 'Solara Belt. Easy patrols, warm light.',
@@ -4952,14 +4953,14 @@
     gravlab: {
       name: 'Gravity Test Range',
       seed: 161216,
-      n: 6,
+      n: 40,
       size: 2600,
-      hulks: 0,
+      hulks: 1,
       rich: 1,
       gravity: true,
       gravityScale: 1,
       gravityLab: true,
-      pve: false,
+      pve: true,
       pvp: false,
       station: false,
       spool: 0,
@@ -5561,7 +5562,14 @@
   function gravityMass(a, gone = null, sector = '') {
     let m = a.gravityMass;
     if (!m || m.sector !== sector || m.vox !== a.vox) {
-      m = a.gravityMass = { sector, vox: a.vox, mass: 0, moment: new T.Vector3(), removed: new Set() };
+      m = a.gravityMass = {
+        sector,
+        vox: a.vox,
+        mass: 0,
+        moment: new T.Vector3(),
+        center: new T.Vector3(),
+        removed: new Set(),
+      };
       for (let vi = 0; vi < a.n; vi++) {
         const w = VOXEL_DENSITY[voxelMaterial(sector, a.id, vi, a.vox[vi * 4 + 3], a.hulk)];
         m.mass += w;
@@ -5577,7 +5585,7 @@
       if (gone) for (const vi of gone.keys()) gravityEdit(a, vi, true, sector);
       m.gone = gone;
     }
-    m.center = a.c.clone();
+    m.center.copy(a.c);
     if (m.mass > 0) m.center.addScaledVector(m.moment, AST_V / m.mass);
     return m;
   }
@@ -5605,11 +5613,17 @@
       if (!a.vox || !a.n) continue; // Structures are anchored, never point-mass sources.
       const m = gravityMass(a, goneOf(a, world.mined), world.sector);
       if (m.mass <= 0) continue;
-      const d = m.center.clone().sub(pos),
-        r2 = d.lengthSq();
+      // Keep the per-source loop allocation-free when many pilots and projectiles share the field.
+      const dx = m.center.x - pos.x,
+        dy = m.center.y - pos.y,
+        dz = m.center.z - pos.z,
+        r2 = dx * dx + dy * dy + dz * dz;
       if (r2 <= 1e-18) continue;
-      const soft = Math.max(GRAVITY.softening, a.r * GRAVITY.radiusSoftening);
-      out.addScaledVector(d, (GRAVITY.G * m.mass * scale) / ((r2 + soft * soft) * Math.sqrt(r2)));
+      const soft = Math.max(GRAVITY.softening, a.r * GRAVITY.radiusSoftening),
+        factor = (GRAVITY.G * m.mass * scale) / ((r2 + soft * soft) * Math.sqrt(r2));
+      out.x += dx * factor;
+      out.y += dy * factor;
+      out.z += dz * factor;
     }
     const length = out.length();
     if (length > maxAccel) out.multiplyScalar(maxAccel / length);
@@ -5633,10 +5647,10 @@
       p.addScaledVector(v, h);
       for (const a of world.rocks) {
         if (!a.vox || a.r <= 0) continue;
+        const surface = a.r + GRAVITY.debrisRadius;
+        if (p.distanceToSquared(a.c) >= surface * surface) continue;
         const d = p.clone().sub(a.c),
-          length = d.length(),
-          surface = a.r + GRAVITY.debrisRadius;
-        if (length >= surface) continue;
+          length = d.length();
         if (length < 1e-9) d.set(0, 1, 0);
         else d.multiplyScalar(1 / length);
         p.copy(a.c).addScaledVector(d, surface);
@@ -5647,8 +5661,7 @@
     }
   }
   function genGravityField() {
-    // Stable, non-overlapping anchored spheres: binary, cluster, and a 72 m
-    // radius planetoid (463k real mineable voxels, under the native cell cap).
+    // Retain the six original fixtures, including their cell order and IDs.
     const specs = [
         [-400, 0, -150, 10],
         [-180, 0, -150, 14],
@@ -5658,15 +5671,64 @@
         [420, 80, 220, 12],
       ],
       field = [];
-    for (const [x, y, z, r] of specs) {
+    // A tilted debris belt around the planetoid, well outside its close-orbit path.
+    const belt = [9, 4, 6, 13, 5, 8, 3, 10, 6, 15, 7, 5, 11, 3, 7, 4];
+    for (let i = 0; i < belt.length; i++) {
+      const t = (2 * Math.PI * i) / belt.length,
+        r = 340 + ((i * 47) % 75);
+      specs.push([
+        Math.round(r * Math.cos(t)),
+        Math.round(138 * Math.sin(t)),
+        600 + Math.round(r * Math.sin(t)),
+        belt[i],
+      ]);
+    }
+    // The negative-Z approach from the Hub stays clear. Keep a straight run
+    // through both the carrier's hangar and the bored moon on the other flank.
+    specs.push(
+      [680, -40, -495, 32, 'tunnel'],
+      [860, 25, -640, 7],
+      [808, -102, -545, 12],
+      [560, 70, -620, 5],
+      [485, 96, -525, 10],
+      [520, 56, -435, 3],
+      [430, -85, -320, 8],
+      [785, -175, -15, 21],
+      [905, -240, 165, 14],
+      [1050, -280, 245, 5],
+      [-1020, 18, -570, 13],
+      [-920, -60, -430, 5],
+      [-850, -165, -255, 8],
+      [-555, -210, -315, 3],
+      [-950, 325, -200, 9],
+      [-815, 230, 295, 24],
+      [-720, 335, 385, 6],
+      [-605, 350, 465, 10],
+    );
+    for (const [x, y, z, r, kind] of specs) {
       const list = [],
-        id = field.length;
+        id = field.length,
+        shape = kind || (id < 6 ? 'solid' : 'pocked');
       for (let X = -r; X <= r; X++)
         for (let Y = -r; Y <= r; Y++)
-          for (let Z = -r; Z <= r; Z++)
-            if (X * X + Y * Y + Z * Z <= r * r) list.push(X, Y, Z, id === 2 ? 0 : 2 + ((X + Y + Z) & 1));
+          for (let Z = -r; Z <= r; Z++) {
+            if (shape === 'solid') {
+              if (X * X + Y * Y + Z * Z <= r * r) list.push(X, Y, Z, id === 2 ? 0 : 2 + ((X + Y + Z) & 1));
+              continue;
+            }
+            // Vary aspect, tilt and facets. Cut impact scars through alternating
+            // ore seams so each well depends on which face the pilot mines.
+            const u = X + ((id % 5) - 2) * 0.15 * Y,
+              d2 = u * u + Y * Y * (1 + (id % 4) * 0.38) + Z * Z * (1 + (id % 3) * 0.45),
+              edge = (hsh3((X >> 2) + id, Y >> 2, Z >> 2) % 15) / 100;
+            if (d2 > r * r * (1 - edge)) continue;
+            if (shape === 'tunnel' && X * X + Y * Y <= 11 * 11) continue;
+            if ((u - r * 0.5) ** 2 + Y * Y + (Z + r * 0.5) ** 2 < (r * 0.32) ** 2) continue;
+            const seam = (X + 2 * Y + Z + id) & 15;
+            list.push(X, Y, Z, d2 < r * r * 0.34 ? 3 : seam < 2 ? 2 : seam < 5 ? 1 : 0);
+          }
       const { vox, idx } = packVox(list),
-        a = { id, c: new T.Vector3(x, y, z), vox, idx, n: vox.length / 4, tint: id % 4, r: 0, shape: 'solid' };
+        a = { id, c: new T.Vector3(x, y, z), vox, idx, n: vox.length / 4, tint: id % 4, r: 0, shape };
       astRadius(a, null);
       a.r0 = a.r;
       field.push(a);
@@ -5879,7 +5941,103 @@
   }
   // ---------- derelict capital ships: big hollow voxel hulls with breaches and bulkhead doors to hide in, and spots for loot containers
   // cube types: 0 hull plate, 1 dark trim, 2 lit window, 3 scorched, 4 dead engine glow
+  // Meridian sits broadside to the Hub approach. Author directly on the fine
+  // grid so collision, render geometry and the mass calculation share every cut.
+  function meridianHulk() {
+    const list = [],
+      c = new T.Vector3(-665, 95, -365),
+      L = 118,
+      hull = (x, y, z) => {
+        if (x < -86 || x > 116) return false;
+        const ay = Math.abs(y),
+          az = Math.abs(z),
+          taper = Math.max(0, Math.floor((x - 50) / 6));
+        if (Math.abs(x) <= 17 && ay <= 10) return false; // 52.5 × 31.5 m through-bay
+        if (x >= 72 && az <= 5) return false; // forked prow
+        if (ay > 15 - taper || az > 21 - Math.floor(taper / 2) || ay + az > 30 - taper) return false;
+        return true;
+      };
+    for (let x = -86; x <= 116; x++)
+      for (let y = -15; y <= 15; y++)
+        for (let z = -21; z <= 21; z++) {
+          if (!hull(x, y, z)) continue;
+          const ax = Math.abs(x),
+            ay = Math.abs(y),
+            az = Math.abs(z),
+            rib = x % 10 === 0;
+          if (
+            hull(x - 1, y, z) &&
+            hull(x + 1, y, z) &&
+            hull(x, y - 1, z) &&
+            hull(x, y + 1, z) &&
+            hull(x, y, z - 1) &&
+            hull(x, y, z + 1) &&
+            !(rib && (ay >= 12 || az >= 18))
+          )
+            continue;
+          // Lost starboard plating exposes the frames. Keep the bay mouth intact.
+          const scar = (x - 41) ** 2 + (y - 2) ** 2 + (z + 20) ** 2 + (hsh3(x, y, z) % 42);
+          if (scar < 185 && !rib) continue;
+          let t = 0;
+          if (scar < 255) t = rib ? 1 : 3;
+          else if (ax <= 19 && ay <= 12) t = az >= 20 || z % 10 === 0 ? 2 : 1;
+          else if (y === 6 && az >= 16 && x % 4 !== 0) t = 2;
+          else if (rib || ay <= 2 || az <= 2 || (x >= 60 && x <= 65)) t = 1;
+          list.push(x, y, z, t);
+        }
+    // Stepped island, glazed bridge wings, antennae and a broken aerial.
+    for (let y = 16; y <= 33; y++) {
+      const deck = y >= 26,
+        w = deck ? 15 : 11 - Math.floor((y - 16) / 2),
+        b = deck ? 19 - Math.abs(y - 29) : 7;
+      for (let x = -w; x <= w; x++)
+        for (let z = -b; z <= b; z++) {
+          if (Math.abs(z) < b && Math.abs(x) < w && y !== 26 && y !== 33) continue;
+          const glass = (y === 29 || y === 30) && x % 5 !== 0;
+          list.push(x - 39, y, z, glass ? 2 : y === 26 || y === 31 || x % 6 === 0 ? 1 : 0);
+        }
+    }
+    for (const [x, top] of [
+      [-52, 41],
+      [-47, 47],
+      [-45, 40],
+      [-28, 37],
+    ])
+      for (let y = 34; y <= top; y++) list.push(x, y, 0, y === top ? 4 : 1);
+    // Four fluted drives with recessed hot cores. One nacelle has torn away.
+    for (const z0 of [-23, 23])
+      for (const y0 of [-8, 8]) {
+        const broken = z0 < 0 && y0 > 0;
+        for (let x = -118; x <= -60; x++) {
+          const radius = x < -106 ? 7 : x < -98 ? 5 : x > -68 ? 6 : 8;
+          for (let y = -radius; y <= radius; y++)
+            for (let z = -radius; z <= radius; z++) {
+              const rr = y * y + z * z;
+              if (rr > radius * radius || (rr < (radius - 1.3) ** 2 && x !== -109 && x !== -60)) continue;
+              if (broken && x < -91 + (hsh3(x, y, z) % 7)) continue;
+              const t = broken && x < -84 ? 3 : x === -109 ? 4 : x < -98 || x % 9 === 0 ? 1 : 0;
+              list.push(x, y + y0, z + z0, t);
+            }
+        }
+      }
+    const { vox, idx } = packVox(list),
+      h = {
+        id: 1000,
+        hulk: true,
+        c,
+        vox,
+        idx,
+        n: vox.length / 4,
+        spots: [],
+        swap: true,
+        L,
+        ...hulkSeg(c, true, L, 32, 48),
+      };
+    h.r0 = astRadius(h, null);
+    return h;
+  }
   function genHulks(seed, cfg, field) {
+    if (cfg.gravityLab) return [meridianHulk()];
     const r = rng(seed ^ 0x5bd1e995),
       R = (a, b) => a + r() * (b - a),
       out = [],

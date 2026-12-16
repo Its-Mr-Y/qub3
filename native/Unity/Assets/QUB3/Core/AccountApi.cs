@@ -99,6 +99,14 @@ namespace Qub3.Native
             return Post("discord", body, true);
         }
 
+        internal Task<AccountResult> CompleteDiscord(string proof, bool linked, string user, string pass)
+        {
+            if (root.AbsoluteUri != ServerEndpoint.OfficialServer) throw new InvalidOperationException("Discord requires the official server.");
+            var body = new JObject { ["proof"] = proof, ["action"] = linked ? "login" : "link" };
+            if (!linked) { body["user"] = user; body["pass"] = pass; }
+            return Post("discord", body, true);
+        }
+
         public Task<AccountResult> Login(string user, string pass) =>
             Post("login", new JObject { ["user"] = user ?? "", ["pass"] = pass ?? "" }, true);
 

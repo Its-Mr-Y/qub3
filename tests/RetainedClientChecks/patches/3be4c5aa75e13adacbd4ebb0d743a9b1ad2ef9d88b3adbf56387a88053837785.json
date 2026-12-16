@@ -1,0 +1,7 @@
+[
+  {
+    "atLine": 188,
+    "before": "                        [\"clientVersion\"] = \"v32.5\",\n",
+    "after": "                        [\"clientVersion\"] = \"v32.4\",\n"
+  }
+]

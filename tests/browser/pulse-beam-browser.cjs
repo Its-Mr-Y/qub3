@@ -20,7 +20,6 @@ tokens.forEach(
       fitMoved: 1,
       lo: { hull: 'fighter', wep: 'laser', wep2: 'laser' },
       owned: { hull: ['fighter'] },
-      loc: { s: 'rim', p: [0, 1800, i ? 0 : 120] },
     }),
 );
 const db = path.join(out, 'players.json');
@@ -79,6 +78,8 @@ async function until(fn, label) {
       }),
     );
     await page.addInitScript(token => {
+      // Exercise real mouse firing without capturing the host pointer.
+      Element.prototype.requestPointerLock = () => {};
       localStorage.setItem('qub3_tok', JSON.stringify(token));
       localStorage.setItem(
         'qub3_me',
@@ -89,12 +90,15 @@ async function until(fn, label) {
       );
     }, tokens[0]);
     await page.goto('http://127.0.0.1:8370/play');
-    await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'rim', null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__q3?.P?.alive && __q3.G.sector === 'hub', null, { timeout: 60000 });
+    // Black Rim is PvE. Enter the real auto-balanced PvP warfront without changing combat rules.
+    await page.evaluate(() => __q3.send({ t: 'wvw', op: 'enter' }));
+    await page.waitForFunction(() => __q3.G.sector === 'crucible' && __q3.P.alive);
     peer = new WS('ws://127.0.0.1:8370/ws');
     peer.on('open', () => peer.send(JSON.stringify({ t: 'hello', token: tokens[1] })));
     peer.on('message', d => {
       const m = JSON.parse(d);
-      if (m.t === 'welcome') peer.send(JSON.stringify({ t: 'sector' }));
+      if (m.t === 'welcome') peer.send(JSON.stringify({ t: 'wvw', op: 'enter' }));
       if (m.t === 'match') info = { id: m.you, sp: m.ships.find(s => s.id === m.you).sp };
     });
     await until(() => info, 'peer');
@@ -144,6 +148,7 @@ async function until(fn, label) {
         target: { p: s.pos.toArray(), team: s.team, prot: s.prot },
       };
     }, info.id);
+    assert.notEqual(before.shooter.team, before.target.team, 'normal warfront entry assigns opposing teams');
     await page.mouse.move(640, 400);
     await page.mouse.down();
     await page.waitForFunction(() => __q3.BEAMS.has(__q3.P.id * 2));

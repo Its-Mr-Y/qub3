@@ -15,7 +15,7 @@ namespace Qub3.UnityClient.Editor
     // No network, reflection, source replacement, fixture regeneration or Editor setting persistence.
     public static class SectorLifecycleChecks
     {
-        static readonly string[] Sectors = { "hub", "haven", "drift", "rim" };
+        static readonly string[] Sectors = CurrentSectorResources.Names.ToArray();
         static readonly string[] GlobalColors =
         {
             "_Qub3SunColor", "_Qub3HemiSky", "_Qub3HemiGround", "_Qub3Ambient", "_Qub3Fog",
@@ -122,7 +122,7 @@ namespace Qub3.UnityClient.Editor
             {
                 VerifySources(Catalog);
                 VerifySources(References);
-                Panoramas = Sectors.Select(s => Resources.Load<Texture2D>("OriginalSectors/"
+                Panoramas = Sectors.Select(s => Resources.Load<Texture2D>(CurrentSectorResources.Root
                     + (string)Catalog["sectors"][s]["panoramaResource"])).ToArray();
                 Stars = Resources.Load<Texture2D>("OriginalArt/stars");
                 Require(Panoramas.All(t => t) && Stars, "imported original sky textures missing");
@@ -136,7 +136,7 @@ namespace Qub3.UnityClient.Editor
 
             static JObject Json(string name)
             {
-                var asset = Resources.Load<TextAsset>("OriginalSectors/" + name);
+                var asset = Resources.Load<TextAsset>(CurrentSectorResources.Root + name);
                 Require(asset, "missing original source export " + name);
                 return JObject.Parse(asset.text);
             }

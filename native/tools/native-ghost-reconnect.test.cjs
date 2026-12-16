@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
 const start = source.indexOf('    const g = this.ffa && this.ships.find(');
-const end = source.indexOf('    const s = this.addHuman(c, 0);', start);
+const end = source.indexOf('    const initTeam = Number.isInteger(teamOverride)', start);
 assert.ok(start >= 0 && end > start, 'real Match.enter ghost reclaim source must exist');
 const branch = source.slice(start, end);
 function reclaim(code, native) {

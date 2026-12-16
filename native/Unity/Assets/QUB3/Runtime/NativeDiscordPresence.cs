@@ -18,7 +18,7 @@ namespace Qub3.UnityClient
     public sealed class NativeDiscordPresence : MonoBehaviour
     {
         public Func<string> PresenceSource;
-        const string ClientId = "1582573579428434043";
+        public const string ApplicationId = "1582802308234743961";
         const int Handshake = 0, Frame = 1, Close = 2, Ping = 3, Pong = 4;
         float nextSample, nextAttempt;
         volatile string desired;
@@ -26,6 +26,7 @@ namespace Qub3.UnityClient
 
         void Update()
         {
+            if (Application.isBatchMode) { desired = null; return; }
             float now = Time.realtimeSinceStartup;
             if (now < nextSample) return;
             nextSample = now + .5f;
@@ -42,6 +43,7 @@ namespace Qub3.UnityClient
 
         void OnDisable() { desired = null; }
         void OnApplicationQuit() { desired = null; }
+        void OnDestroy() { desired = null; }
 
         // Every IPC operation stays off Unity's main thread, including connection
         // attempts when Discord is not running. Disconnects are retried by Update.
@@ -115,7 +117,7 @@ namespace Qub3.UnityClient
 
         async Task Session(Stream stream, int pid)
         {
-            Send(stream, Handshake, Encode(new JObject { ["v"] = 1, ["client_id"] = ClientId }));
+            Send(stream, Handshake, Encode(new JObject { ["v"] = 1, ["client_id"] = ApplicationId }));
             var clock = Stopwatch.StartNew();
             long started = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             long deadline = 5000, nextPublish = 0;
@@ -161,6 +163,7 @@ namespace Qub3.UnityClient
             JObject activity = label == null ? null : new JObject
             {
                 ["type"] = 0, ["details"] = "QUB3", ["state"] = label,
+                // Artwork is omitted until an asset exists on the dedicated QUB3 app.
                 ["timestamps"] = new JObject { ["start"] = started }
             };
             Send(stream, Frame, Encode(new JObject

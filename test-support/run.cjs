@@ -3,7 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   net = require('node:net'),
   crypto = require('node:crypto'),
-  { spawn } = require('node:child_process');
+  { spawn, spawnSync } = require('node:child_process');
 const { authFixture, stageTests } = require('./stage-tests.cjs');
 const repo = path.resolve(__dirname, '..'),
   runs = path.join(repo, '.test-runs');
@@ -53,14 +53,19 @@ const jobs = [
       'monitor.test.cjs',
       'progression.test.cjs',
       'hub-first-flight.test.cjs',
+      'quiet-deck-trace.test.cjs',
       'store.test.cjs',
       'native-contract.test.cjs',
+      'native-client-version.test.cjs',
+      'native-bio-menu.test.cjs',
+      'discord-presence.test.cjs',
       'native-overload.test.cjs',
       'native-ship-trial.test.cjs',
       'native-station-correlation.test.cjs',
       'native-drift-plot.test.cjs',
       'trading.test.cjs',
       'flight-qol.test.cjs',
+      'guidance.test.cjs',
       'engine-stealth.test.cjs',
       'pulse-beam.test.cjs',
       'balance-hitreg.test.cjs',
@@ -77,17 +82,17 @@ const jobs = [
   { name: 'startup', args: ['hub-startup-test.cjs'] },
   { name: 'leaderboards', args: ['leaderboards-test.cjs'] },
   { name: 'landing-gear', args: ['landing-gear-browser.cjs'] },
-  { name: 'quiet-flight', args: ['quiet-hub-browser.cjs'] },
+  { name: 'quiet-flight', args: ['quiet-hub-browser.cjs'], ports: [8116, 8117] },
   { name: 'music', args: ['music-playlist.test.cjs'], ports: [8126, 8127] },
   { name: 'monitor', args: ['monitor-browser.test.cjs'] },
   { name: 'hub-skybox', args: ['hub-skybox.test.cjs'], auth: true, debug: true, ports: [8400, 8401] },
   { name: 'production-client', args: ['production-smoke.cjs'] },
   { name: 'trading-protocol', args: ['test-runner.cjs', 'market'] },
   { name: 'rim-cargo', args: ['test-runner.cjs', 'rim'], ports: [8099, 8100] },
-  { name: 'fishing-protocol', args: ['test-runner.cjs', 'fish'] },
+  { name: 'fishing-protocol', args: ['test-runner.cjs', 'fish'], ports: [8099, 8100] },
   { name: 'fishing-rope', args: ['fishing-rope-protocol.cjs'], ports: [8274, 8275] },
   { name: 'mounted-ships', args: ['test-runner.cjs', 'mounts'], ports: [8099, 8100] },
-  { name: 'social', args: ['social.test.cjs'] },
+  { name: 'social', args: ['social.test.cjs'], ports: [8180, 8181] },
   { name: 'social-edge', args: ['social-edge.test.cjs'] },
   { name: 'living-world', args: ['living-world-browser.cjs'], debug: true, softwareTimeout: 600000 },
   { name: 'fishing-browser', args: ['browser-test.cjs'], debug: true },
@@ -173,8 +178,21 @@ const protectedFiles = [
   'package.json',
   'pnpm-lock.yaml',
 ];
+// Source-contract fixtures for opt-in Discord activity; never copy native build
+// outputs, caches or a whole developer checkout into a test server.
+const presenceSources = [
+  'native/Unity/Assets/QUB3/Runtime/NativeApp.cs',
+  'native/Unity/Assets/QUB3/Runtime/NativeApp.AccountScreen.cs',
+  'native/Unity/Assets/QUB3/Runtime/NativeDiscordPresence.cs',
+  'native/Unity/Assets/QUB3/Core/DiscordOAuth.cs',
+];
+protectedFiles.push(...presenceSources);
 protectedFiles.push(
   'test-support/run.cjs',
+  'test-support/browser-site.cjs',
+  'test-support/browser-site.test.cjs',
+  'test-support/process-tree.cjs',
+  'test-support/process-tree.test.cjs',
   'test-support/browser.cjs',
   'test-support/check-browser.cjs',
   'test-support/environment.cjs',
@@ -184,6 +202,7 @@ protectedFiles.push(
   authFixture,
 );
 const before = Object.fromEntries(protectedFiles.map(f => [f, hash(path.join(repo, f))]));
+let stopping = false;
 let active,
   results = [],
   testMap = [];
@@ -192,14 +211,24 @@ function stopTree() {
   try {
     if (process.platform === 'win32')
       spawn('taskkill', ['/PID', String(active.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
-    else process.kill(-active.pid, 'SIGKILL');
+    else {
+      const listing = spawnSync('ps', ['-eo', 'pid=,ppid='], { encoding: 'utf8', timeout: 5000 });
+      if (listing.status === 0)
+        for (const pid of require('./process-tree.cjs').descendants(listing.stdout, active.pid))
+          try {
+            process.kill(pid, 'SIGKILL');
+          } catch {}
+      process.kill(-active.pid, 'SIGKILL');
+    }
   } catch {}
 }
 process.on('SIGINT', () => {
+  stopping = true;
   stopTree();
   process.exitCode = 130;
 });
 process.on('SIGTERM', () => {
+  stopping = true;
   stopTree();
   process.exitCode = 143;
 });
@@ -281,6 +310,11 @@ async function execute(name, argv, timeout = 300000) {
         fs.copyFileSync(path.join(repo, ent.name), path.join(stage, ent.name));
     for (const sub of ['public', 'test-support', 'mmo'])
       fs.cpSync(path.join(repo, sub), path.join(stage, sub), { recursive: true });
+    for (const file of presenceSources) {
+      const target = path.join(stage, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.copyFileSync(path.join(repo, file), target, fs.constants.COPYFILE_EXCL);
+    }
     testMap = stageTests(repo, stage);
     fs.writeFileSync(path.join(dir, 'test-source-map.json'), JSON.stringify(testMap, null, 2));
     for (const job of chosen)
@@ -293,8 +327,54 @@ async function execute(name, argv, timeout = 300000) {
     );
     const stub = fs.readFileSync(path.join(repo, authFixture));
     for (const job of chosen) {
-      if (process.exitCode === 130 || process.exitCode === 143) break;
+      if (stopping) break;
       fs.writeFileSync(path.join(stage, 'site.js'), job.auth ? fs.readFileSync(path.join(repo, 'site.js')) : stub);
+      if (
+        [
+          'creature-browser',
+          'achievement-trails',
+          'startup',
+          'leaderboards',
+          'landing-gear',
+          'quiet-flight',
+          'music',
+          'monitor',
+          'hub-skybox',
+          'production-client',
+          'living-world',
+          'fishing-browser',
+          'chat-access',
+          'tester-liveries',
+          'cosmetics',
+          'onboarding',
+          'station',
+          'cockpit',
+          'engine-stealth',
+          'flight-qol',
+          'pulse-beam',
+          'controller-overlay',
+          'hub-first-flight',
+          'three-render',
+          'esc-menu',
+          'graphics-matrix',
+          'network-review',
+          'docking-review',
+          'cockpit-fov',
+          'performance',
+          'webgpu',
+          'webgpu-production',
+          'visuals',
+          'flight-shadows',
+          'visualfx',
+          'visualfx-load',
+          'visuals-production',
+          'onboarding-audit',
+        ].includes(job.name)
+      )
+        fs.appendFileSync(
+          path.join(stage, 'site.js'),
+          '\nrequire("./test-support/browser-site.cjs").mount(module.exports, __dirname);\n',
+        );
       if (
         !['unit', 'physics', 'world-routes'].includes(job.name) &&
         !(await execute('build-' + job.name, [

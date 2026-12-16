@@ -18,8 +18,21 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 for (const file of ['fishvox.js', 'shared.js', 'public/_fishart.js']) {
   let actual = sha(fs.readFileSync(path.join(root, file)));
   assert.equal(actual, catalog.source[file], file + ' source drift');
-  assert.equal(actual, fixture.source[file]);
+  if (file !== 'shared.js') assert.equal(actual, fixture.source[file]);
 }
+// Historical provenance is not rewritten to match a later whole shared module.
+assert.equal(
+  sha(fs.readFileSync(path.join(out, 'native/fixtures/creature-differential.json'))),
+  '65f117cda693d5dd8ce244fd632dea5d9a127e90a7d2556342652b3cd93b1880',
+  'immutable complete creature differential',
+);
+assert.equal(fixture.source['shared.js'], '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa');
+assert.ok(
+  [fixture.source['shared.js'], 'f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18'].includes(
+    catalog.source['shared.js'],
+  ),
+  'separately reviewed current creature source',
+);
 assert.deepEqual(catalog.counts, { fish: 36, junk: 9, total: 45 });
 assert.deepEqual(catalog.order, Object.keys(S.FISH));
 assert.equal(S.FISH_KEYS.length, 36);

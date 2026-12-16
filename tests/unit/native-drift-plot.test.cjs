@@ -14,7 +14,7 @@ const wsEnd = source.indexOf('function wsSend(ws, m) {', wsStart);
 const hs = source.indexOf('function handle(c, m) {');
 const he = source.indexOf("  if (m.t === 'mount') {", hs);
 const ss = source.indexOf('function send(c, o) {');
-const se = source.indexOf('  wsSend(c.ws', ss);
+const se = source.indexOf('  wsSend(', ss);
 assert.ok(dsStart > 0 && dsEnd > dsStart);
 assert.ok(wsStart > 0 && wsEnd > wsStart);
 assert.ok(hs > 0 && he > hs);

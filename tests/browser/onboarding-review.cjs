@@ -68,6 +68,8 @@ async function pageFor(token) {
   });
   await context.addInitScript(
     ({ token, graphics }) => {
+      // Exercise unlocked controls only; never capture the host pointer.
+      Element.prototype.requestPointerLock = () => Promise.reject(new Error('Pointer lock disabled in fixture'));
       if (token) localStorage.setItem('qub3_tok', JSON.stringify(token));
       localStorage.setItem('qub3_me', JSON.stringify({ set: graphics }));
     },

@@ -98,12 +98,60 @@ const BIO_SEEDS = {
 };
 
 const BIO_GASES = {
-  gas_ion: { id: 'gas_ion', name: 'Ion Vapor', tier: 1, reqLv: 1, xp: 10, sectors: ['quarry', 'haven'], seedDrop: 'seed_glowkelp' },
-  gas_velvet: { id: 'gas_velvet', name: 'Velvet Mist', tier: 2, reqLv: 8, xp: 20, sectors: ['abyss'], seedDrop: 'seed_starpepper' },
-  gas_amber: { id: 'gas_amber', name: 'Amber Plasma', tier: 3, reqLv: 18, xp: 36, sectors: ['drift'], seedDrop: 'seed_cryomoss' },
-  gas_slag: { id: 'gas_slag', name: 'Solar Gas', tier: 4, reqLv: 28, xp: 62, sectors: ['foundry'], seedDrop: 'seed_solbloom' },
-  gas_aether: { id: 'gas_aether', name: 'Aether Fume', tier: 5, reqLv: 40, xp: 105, sectors: ['reach'], seedDrop: 'seed_nebula_orchid' },
-  gas_void: { id: 'gas_void', name: 'Void Condensate', tier: 6, reqLv: 50, xp: 165, sectors: ['rim', 'crucible'], seedDrop: 'seed_voidspore' },
+  gas_ion: {
+    id: 'gas_ion',
+    name: 'Ion Vapor',
+    tier: 1,
+    reqLv: 1,
+    xp: 10,
+    sectors: ['quarry', 'haven'],
+    seedDrop: 'seed_glowkelp',
+  },
+  gas_velvet: {
+    id: 'gas_velvet',
+    name: 'Velvet Mist',
+    tier: 2,
+    reqLv: 8,
+    xp: 20,
+    sectors: ['abyss'],
+    seedDrop: 'seed_starpepper',
+  },
+  gas_amber: {
+    id: 'gas_amber',
+    name: 'Amber Plasma',
+    tier: 3,
+    reqLv: 18,
+    xp: 36,
+    sectors: ['drift'],
+    seedDrop: 'seed_cryomoss',
+  },
+  gas_slag: {
+    id: 'gas_slag',
+    name: 'Solar Gas',
+    tier: 4,
+    reqLv: 28,
+    xp: 62,
+    sectors: ['foundry'],
+    seedDrop: 'seed_solbloom',
+  },
+  gas_aether: {
+    id: 'gas_aether',
+    name: 'Aether Fume',
+    tier: 5,
+    reqLv: 40,
+    xp: 105,
+    sectors: ['reach'],
+    seedDrop: 'seed_nebula_orchid',
+  },
+  gas_void: {
+    id: 'gas_void',
+    name: 'Void Condensate',
+    tier: 6,
+    reqLv: 50,
+    xp: 165,
+    sectors: ['rim', 'crucible'],
+    seedDrop: 'seed_voidspore',
+  },
 };
 
 const SECTOR_GAS = {
@@ -152,7 +200,7 @@ const BIO_RECIPES = {
     yieldQty: 2,
     cost: { crop_starpepper: 2, gas_velvet: 2 },
     anyFish: 1,
-    buff: { stat: 'rof', mult: 1.10, durSec: 1800, label: '+10% Fire Rate & Heat Vent' },
+    buff: { stat: 'rof', mult: 1.1, durSec: 1800, label: '+10% Fire Rate & Heat Vent' },
     blurb: '+10% attack speed & faster heat vent for 30 min.',
   },
   food_cryo_broth: {
@@ -176,7 +224,7 @@ const BIO_RECIPES = {
     yieldQty: 2,
     cost: { crop_solbloom: 2, gas_slag: 2 },
     anyFish: 1,
-    buff: { stat: 'agi', mult: 1.10, durSec: 1800, label: '+10% Speed & Boost Regen' },
+    buff: { stat: 'agi', mult: 1.1, durSec: 1800, label: '+10% Speed & Boost Regen' },
     blurb: '+10% thrust speed & boost recovery for 30 min.',
   },
   food_orchid_tea: {
@@ -200,7 +248,7 @@ const BIO_RECIPES = {
     yieldQty: 2,
     cost: { crop_voidspore: 2, gas_void: 3, crop_nebula_orchid: 1 },
     anyFish: 2,
-    buff: { stat: 'all', mult: 1.10, durSec: 2700, label: '+10% All Combat Stats' },
+    buff: { stat: 'all', mult: 1.1, durSec: 2700, label: '+10% All Combat Stats' },
     blurb: '+10% damage, fire rate, hull/shield, speed & healing for 45 min.',
   },
 
@@ -478,9 +526,7 @@ function handleBioAction(c, m, ctx) {
     const botLv = S.levelOf(p.skills?.botany || 0);
     if (botLv < seed.reqLv) return reply(`Requires Botany Lv ${seed.reqLv} (you are Lv ${botLv}).`, false);
     const indices =
-      action === 'plantAll'
-        ? bio.plots.map((pl, i) => (pl ? -1 : i)).filter(i => i >= 0)
-        : [Number(m.idx)];
+      action === 'plantAll' ? bio.plots.map((pl, i) => (pl ? -1 : i)).filter(i => i >= 0) : [Number(m.idx)];
     let planted = 0;
     for (const idx of indices) {
       if (!Number.isInteger(idx) || idx < 0 || idx >= PLOT_COUNT) continue;
@@ -551,7 +597,7 @@ function handleBioAction(c, m, ctx) {
       p.vault[seed.crop] = (p.vault[seed.crop] || 0) + qty;
       gained[seed.cropName] = (gained[seed.cropName] || 0) + qty;
       // 60% chance (85% when fertilized) to recover a seed so botany sustains nicely!
-      if (Math.random() < (pl.fertilized ? 0.85 : 0.60)) {
+      if (Math.random() < (pl.fertilized ? 0.85 : 0.6)) {
         p.vault[seed.id] = (p.vault[seed.id] || 0) + 1;
         gained[seed.name] = (gained[seed.name] || 0) + 1;
       }
@@ -638,7 +684,8 @@ function handleBioAction(c, m, ctx) {
     if (!rec || rec.kind !== 'buff') return reply('Unknown pilot ration.', false);
     const inCargo = (p.cargo?.[rec.id] || 0) > 0;
     const inVault = (p.vault?.[rec.id] || 0) > 0;
-    if (!inCargo && !inVault) return reply(`No ${rec.name} in cargo or vault. Cook or buy some on the Exchange!`, false);
+    if (!inCargo && !inVault)
+      return reply(`No ${rec.name} in cargo or vault. Cook or buy some on the Exchange!`, false);
     if (inCargo) p.cargo[rec.id] -= 1;
     else p.vault[rec.id] -= 1;
     bio.buff = {
@@ -739,7 +786,7 @@ function handleBioAction(c, m, ctx) {
     if (used >= cap) {
       return reply('Cargo hold full! Return to the Hub ring to unload.', false);
     }
-    let qty = skimLv >= gas.reqLv ? 1 : (Math.random() < 0.65 ? 1 : 0);
+    let qty = skimLv >= gas.reqLv ? 1 : Math.random() < 0.65 ? 1 : 0;
     if (qty > 0 && skimLv >= gas.reqLv + 15 && Math.random() < 0.35) qty += 1;
     // Apply Fuel Scoop tier + rolled rarity bonus canister chance
     const scoopBonus = (scoopFx.bonus || 0) + (rarMult - 1);

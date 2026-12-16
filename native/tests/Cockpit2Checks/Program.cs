@@ -35,23 +35,26 @@ public static class Cockpit2Checks
             ["CRAFT"] = new JObject(),
             ["FISH_KEYS"] = new JArray(),
         };
-        // Docking guidance: ring is r 460..620; approach from far away, then climb/brake/gear/descend/align.
-        var far = CockpitDockGuidance.Compute(0, 20, 300, 0, 0, 0, 0, 0, false, false, false, true, false, "N", "X");
+        // Moving landing-disc guidance at a fixed clock; speed is relative to the deck.
+        CockpitDockGuidance.HubClockSeconds = 0;
+        CockpitDockGuidance.DiscPosition(0, 0, out double dx, out double dy, out double dz);
+        CockpitDockGuidance.DiscVelocity(0, 0, out double vx, out double vy, out double vz);
+        var far = CockpitDockGuidance.Compute(dx + 400, dy + 20, dz, vx, vy, vz, 0, 0, false, false, false, true, false, "N", "X");
         Eq("approach phase", far.Phase, "approach");
-        Eq("approach hint", far.Hint, "Approach any part of the ring");
+        Eq("approach hint", far.Hint, "Approach any floating landing disc");
         True("approach distance", far.Distance > 100);
         True("null when far and no cargo", CockpitDockGuidance.Compute(0, 20, 0, 0, 0, 0, 0, 0, false, false, false, false, false, "N", "X") == null);
-        var fast = CockpitDockGuidance.Compute(0, 20, 540, 0, 0, 30, 0, 0, false, false, false, true, false, "N", "X");
-        Eq("brake hint", fast.Hint, "X · Brake below 12 m/s");
-        var gear = CockpitDockGuidance.Compute(0, 20, 540, 0, 0, 3, 0, 0, false, false, false, true, false, "N", "X");
+        var fast = CockpitDockGuidance.Compute(dx + 100, dy + 20, dz, vx + 50, vy, vz, 0, 0, false, false, false, true, false, "N", "X");
+        Eq("brake hint", fast.Hint, "X · Brake below 45 m/s");
+        var gear = CockpitDockGuidance.Compute(dx + 100, dy + 20, dz, vx + 3, vy, vz, 0, 0, false, false, false, true, false, "N", "X");
         Eq("gear hint", gear.Hint, "N lower gear");
-        var high = CockpitDockGuidance.Compute(0, 60, 540, 0, 0, 3, 0, 0, true, false, false, true, true, "N", "X");
-        Eq("descend", high.Action, "Descend toward the ring");
-        var tilt = CockpitDockGuidance.Compute(0, 20, 540, 0, 0, 3, .5, 0, true, false, false, true, true, "N", "X");
+        var high = CockpitDockGuidance.Compute(dx + 100, dy + 60, dz, vx + 3, vy, vz, 0, 0, true, false, false, true, true, "N", "X");
+        Eq("descend", high.Action, "Descend toward the landing disc");
+        var tilt = CockpitDockGuidance.Compute(dx + 100, dy + 20, dz, vx + 3, vy, vz, .5, 0, true, false, false, true, true, "N", "X");
         Eq("align", tilt.Action, "Level the ship with the deck");
-        var ok = CockpitDockGuidance.Compute(0, 20, 540, 0, 0, 3, 0, 0, true, false, false, true, true, "N", "X");
-        Eq("settling", ok.Action, "Settling on the ring");
-        Eq("engine-off brake", CockpitDockGuidance.Compute(0, 20, 540, 0, 0, 30, 0, 0, false, true, false, true, false, "N", "X").Hint, "Start engines to brake");
+        var ok = CockpitDockGuidance.Compute(dx + 100, dy + 20, dz, vx + 3, vy, vz, 0, 0, true, false, false, true, true, "N", "X");
+        Eq("settling", ok.Action, "Settling on the landing disc");
+        Eq("engine-off brake", CockpitDockGuidance.Compute(dx + 100, dy + 20, dz, vx + 50, vy, vz, 0, 0, false, true, false, true, false, "N", "X").Hint, "Start engines to brake");
 
         // Sector screen, no data: no UNAVAILABLE placeholders in flight.
         var x = new CockpitExtras
@@ -62,7 +65,7 @@ public static class Cockpit2Checks
         };
         var flight = new CockpitFlightSample { Playing = true, Hub = false, Extras = x, Altitude = 61.2 };
         var r = CockpitReadoutModel.Build(null, flight, catalog);
-        Eq("sector", r.Sector, "HAVEN");
+        Eq("sector", r.Sector, "SOLARA BELT");
         Eq("tool", r.Tool, "WEAPONS");
         Eq("link", r.LinkLine, "LINK 42 ms  /  ESC MENU");
         True("three gates max", r.GateLines.Length == 3);
@@ -100,7 +103,7 @@ public static class Cockpit2Checks
         x.Dock = ok;
         r = CockpitReadoutModel.Build(null, flight, catalog);
         Eq("dock line", r.NavDockLine, "HUB RING / " + ok.Distance + " m");
-        Eq("dock landing", r.FlightBottom, "HUB RING · 3 m/s · Settling on the ring");
+        Eq("dock landing", r.FlightBottom, "HUB RING · 3 m/s · Settling on the landing disc");
         Eq("hub name", r.Sector, "THE HUB");
         x.Dock = null; x.RouteStep = 2; x.RouteDistance = 900; x.RouteLabel = "Follow the outer approach";
         r = CockpitReadoutModel.Build(null, flight, catalog);

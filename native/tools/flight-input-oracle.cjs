@@ -11,12 +11,8 @@ const hashes = [
   'dd6c110fd2f79f1bdf31c054ef5260d6e5fb17d4d4954b068d0505d6c0cbda31',
   '7788879635121674a217fc6fcf5298be6b06864a286bff7e09efbd22b041da9a',
 ];
-const src = files.map((f, i) => {
-  let s = fs.readFileSync(path.join(root, f), 'utf8');
-  if (crypto.createHash('sha256').update(s).digest('hex') !== hashes[i])
-    throw Error('Pinned browser content hash mismatch ' + f);
-  return s;
-});
+const { current, admit, hash, receipt } = require('./source-admission.cjs');
+const src = files.map((f, i) => admit(root, f, hashes[i]).toString());
 const [a, b, c] = src;
 function cut(s, x, y) {
   const i = s.indexOf(x),
@@ -31,6 +27,14 @@ const padPoll = cut(c, '  const ax = gp.axes,', '  if (PAD.b.some(x => x) || lx 
 const frameAim = cut(c, "  if (G.state === 'match' && P && PAD.active", "  if (G.state === 'match' && P) update(dt);");
 const act = cut(c, 'function act(a) {', 'const padEdge =');
 const ctl = cut(b, 'const THROTTLE_STOP_HOLD_MS = 250;', 'function pickTarget(s) {');
+if (current) {
+  const review = receipt.playerCtlReview;
+  if (
+    hash(ctl) !== review.currentSha256 ||
+    hash(ctl.replace(review.currentBrake, review.historicalBrake)) !== review.historicalSha256
+  )
+    throw Error('playerCtl changed beyond reviewed boost+brake delta');
+}
 const cursor = cut(b, 'function cursorR() {', 'const THROTTLE_STOP_HOLD_MS');
 const mouse = cut(c, "addEventListener('mousemove', e => {", "document.addEventListener('pointerlockchange',");
 const lock = cut(c, "document.addEventListener('pointerlockchange', () => {", "addEventListener('keydown', e => {");
@@ -280,10 +284,97 @@ for (const r of cases) {
 }
 if (negative.second < 100 || negative.sign < 100 || negative.global < 30 || negative.pointer < 2)
   throw Error('negative controls insufficient: ' + JSON.stringify(negative));
+if (process.argv.includes('--current-fixture') && !current)
+  throw Error('--current-fixture requires an explicit reviewed current source receipt');
 const output = path.join(__dirname, '../fixtures/flight-input.tsv');
 const text = cases.map(r => r.join('\t')).join('\n') + '\n';
+
+// Node 24 on Windows can round one saturated gamepad cursor coordinate differently.
+// Require the complete observed byte stream as well as a proof that both encodings
+// are the adjacent doubles bracketing the exact projection. Never rewrite either.
+function verifiedCursorRounding(differences) {
+  if (!current || differences.length !== 1) return false;
+  const { row, column, historical, current: observed } = differences[0];
+  if (row !== 'random-509' || column !== 52) return false;
+  if (hash(text) !== '0025e5d990aaa5e16c0f54bac2329f8598b1438b373da8e0914744baf317b523') return false;
+
+  // Here the right stick is unswapped, magnitude > .84, deadzone .35,
+  // sensitivity 2. The cursor hits the 360 px cap, so the radial response
+  // cancels and the exact X coordinate is 360*x/sqrt(x*x+y*y).
+  const input = cases.find(r => r[0] === row);
+  const x = BigInt(input[21] * 2 ** 31);
+  const y = BigInt(input[22] * 2 ** 31);
+  const norm2 = x * x + y * y;
+  // rnd()*2-1 is an exact multiple of 2^-31. At |X| in [128,256),
+  // binary64 spacing is 2^-45. Compare squared magnitudes with integers.
+  const lo = BigInt(-Number(observed) * 2 ** 45);
+  const hi = BigInt(-Number(historical) * 2 ** 45);
+  const target2 = (360n * x * (1n << 45n)) ** 2n;
+  return hi === lo + 1n && lo * lo * norm2 < target2 && target2 < hi * hi * norm2;
+}
+
 if (!process.argv.includes('--write')) {
-  if (fs.readFileSync(output, 'utf8') !== text) throw Error('frozen fixture drift');
+  let frozen = fs.readFileSync(output, 'utf8');
+  if (current) {
+    if (hash(frozen) !== '3f9102398b0c1d8035f67131e120c044f3a555371844781a13444105a5582436')
+      throw Error('Immutable historical flight-input fixture changed');
+    // Separate versioned current contract: keep the historical fixture byte-for-byte.
+    // Only its single reviewed brake+boost output differs in the versioned fixture.
+    const rows = frozen
+      .trimEnd()
+      .split('\n')
+      .map(row => row.split('\t'));
+    const row = rows.find(row => row[0] === 'OR-buttons');
+    if (!row || row[50] !== '0' || row[51] !== '1' || row[57] !== '0')
+      throw Error('historical brake/boost control changed');
+    row[50] = '1';
+    frozen = rows.map(row => row.join('\t')).join('\n') + '\n';
+    if (process.argv.includes('--current-fixture')) {
+      const versioned = fs.readFileSync(path.join(__dirname, '../fixtures/flight-input-v325.tsv'), 'utf8');
+      if (versioned !== frozen)
+        throw Error('Current flight-input fixture differs beyond reviewed OR-buttons boost cell');
+      frozen = versioned;
+    }
+
+    const actual = cases.find(row => row[0] === 'OR-buttons');
+    if (actual[50] !== 1 || actual[51] !== 1 || actual[57] !== 0)
+      throw Error('current boost+brake must preserve both requests and zero throttle');
+    const review = receipt.playerCtlReview;
+    const oldPolicy = vm.runInNewContext(
+      script.replace(review.currentBrake, review.historicalBrake),
+      {},
+      { timeout: 5000 },
+    );
+    oldPolicy.reset();
+    const mutant = Array.from(oldPolicy.go(actual.slice(2, 44)));
+    if (mutant[6] !== 0 || mutant[7] !== 1 || mutant[13] !== 0)
+      throw Error('brake-cancels-boost negative control did not fail current contract');
+  }
+  if (frozen !== text) {
+    const expected = frozen
+      .trimEnd()
+      .split('\n')
+      .map(row => row.split('\t'));
+    const actual = text
+      .trimEnd()
+      .split('\n')
+      .map(row => row.split('\t'));
+    const differences = [];
+    for (let i = 0; i < Math.max(expected.length, actual.length); i++) {
+      for (let j = 0; j < Math.max(expected[i]?.length || 0, actual[i]?.length || 0); j++) {
+        if (expected[i]?.[j] !== actual[i]?.[j])
+          differences.push({ row: actual[i]?.[0], column: j, historical: expected[i]?.[j], current: actual[i]?.[j] });
+      }
+    }
+    if (!verifiedCursorRounding(differences))
+      throw Error(
+        'frozen flight-input fixture drift: ' +
+          differences.length +
+          ' cells; ' +
+          JSON.stringify(differences.slice(0, 12)),
+      );
+    console.log('Verified adjacent binary64 rounding of random-509 cursor X (column 52)');
+  }
 } else fs.writeFileSync(output, text);
 console.log(
   `Executed browser source ${cases.length} rows; controls ${JSON.stringify(negative)}; SHA256=${crypto.createHash('sha256').update(text).digest('hex')}`,

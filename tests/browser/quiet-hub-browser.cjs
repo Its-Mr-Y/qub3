@@ -3,6 +3,10 @@ const fs = require('fs'),
   assert = require('node:assert/strict'),
   { spawn } = require('child_process');
 const { launchBrowser, browserExecutable, fixtureGraphics } = require('./test-support/browser.cjs');
+const { ringPoint } = require('./dock-pilot.cjs');
+const S = require('./shared.js')(require('three'));
+const { checkParkedSteps } = require('./quiet-deck-checks.cjs');
+const crypto = require('node:crypto');
 const out = path.resolve(__dirname, '../test-results'),
   db = path.join(out, 'quiet-hub.json'),
   tokens = ['a'.repeat(48), 'b'.repeat(48)];
@@ -36,7 +40,10 @@ fs.writeFileSync(
     bans: {},
   }),
 );
-const server = spawn(process.execPath, ['server.js'], {
+const tracedSteps = new Map();
+let tracedSource = null;
+const server = spawn(process.execPath, ['--require', path.join(__dirname, 'quiet-deck-trace.cjs'), 'server.js'], {
+  stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   cwd: __dirname,
   windowsHide: true,
   env: {
@@ -49,12 +56,20 @@ const server = spawn(process.execPath, ['server.js'], {
     QUB3_ACCOUNTS: 'off',
     STUB_OPEN: '1',
     QUB3_TEST: '1',
+    QUB3_QUIET_DECK_TRACE: '1',
     PIRATES: '0',
     RIM_HUNTERS: '0',
   },
 });
 let log = '',
   browser;
+server.on('message', sample => {
+  if (sample.type === 'quiet-deck-source') tracedSource = sample.sourceSha256;
+  if (sample.type === 'quiet-deck-step') {
+    tracedSteps.set(`${sample.id}:${sample.sp}:${sample.ack}`, sample);
+    if (tracedSteps.size > 32768) tracedSteps.delete(tracedSteps.keys().next().value);
+  }
+});
 server.stdout.on('data', d => (log += d));
 server.stderr.on('data', d => (log += d));
 const sleep = ms => new Promise(r => setTimeout(r, ms)),
@@ -71,14 +86,21 @@ async function untilState(page, predicate) {
 async function pilot(token) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('pageerror', e => errors.push(e.stack));
+  let snapshotTime = 0;
   page.on('websocket', ws =>
     ws.on('framereceived', ({ payload }) => {
       const m = JSON.parse(payload);
-      if (m.t === 'm') authoritative.set(page, m);
+      if (m.t === 's') snapshotTime = m.ts;
+      if (m.t === 'm') {
+        const state = { ...m, timestamp: snapshotTime };
+        authoritative.set(page, state);
+      }
     }),
   );
   await page.addInitScript(
     ({ token: t, graphics }) => {
+      // Exercise unlocked controls only; never capture the host pointer.
+      Element.prototype.requestPointerLock = () => Promise.reject(new Error('Pointer lock disabled in fixture'));
       localStorage.setItem('qub3_tok', JSON.stringify(t));
       localStorage.setItem(
         'qub3_me',
@@ -195,32 +217,68 @@ async function tp(page, p) {
   );
   assert.ok(Math.hypot(...later.p.map((v, i) => v - coast.p[i])) > 60);
   console.log('PASS real client/server engine-off flight preserves velocity while covering distance');
-  await tp(a, [0, 24, 540]);
-  await tp(b, [0, 24, 600]);
+  await tp(a, ringPoint(0));
+  await tp(b, ringPoint(Math.PI / 6));
+  // The observer must ride the same moving deck, rather than drifting out of audio range.
+  await b.keyboard.press('n');
+  await b.waitForFunction(() => !!__q3.P.park);
   const aid = await a.evaluate(() => __q3.P.id);
   await b.waitForFunction(id => __q3.nearbyEngines.has(id), aid);
   await a.keyboard.press('n');
   await a.keyboard.press('y');
-  await a.waitForFunction(() => __q3.P.engineOff && __q3.P.park > 0 && __q3.P.vel.length() < 0.1);
+  await a.waitForFunction(
+    () =>
+      __q3.P.engineOff &&
+      __q3.P.park > 0 &&
+      __q3.P.vel.distanceTo(new THREE.Vector3(...Object.values(QUB3.hubDiscVel(0)))) < 0.5,
+  );
   await b.waitForFunction(id => __q3.G.byId.get(id)?.engineOff && !__q3.nearbyEngines.has(id), aid);
   await a.waitForFunction(() => __q3.me.vault.ferrite === 10 && __q3.me.cargo.ferrite === 0);
   await a.waitForFunction(() => __q3.ENG.g.gain.value < 0.001);
   assert.equal(await a.evaluate(() => __q3.P.mesh.userData.eng.visible), false);
   assert.equal(await b.evaluate(id => __q3.G.byId.get(id).mesh.userData.eng.visible, aid), false);
-  await a.waitForFunction(() => Math.abs(__q3.P.pos.y - QUB3.landingHeight(__q3.P.lo)) < 0.1);
-  const p = await a.evaluate(() => __q3.P.pos.toArray());
+  const parkedBefore = await untilState(a, m => m.eo && m.park > 0);
   await a.keyboard.down('w');
   await a.keyboard.down('Shift');
-  const landedStep = await a.evaluate(() => __q3.N.seq);
-  await a.waitForFunction(step => __q3.N.seq >= step + 36, landedStep);
+  const parkedAfter = await untilState(a, m => m.eo && m.park > 0 && m.ack >= parkedBefore.ack + 36);
   await a.keyboard.up('w');
   await a.keyboard.up('Shift');
-  assert.ok(await a.evaluate(p => __q3.P.pos.distanceTo(new THREE.Vector3(...p)) < 0.5, p));
+  assert.equal(
+    tracedSource,
+    crypto
+      .createHash('sha256')
+      .update(fs.readFileSync(path.join(__dirname, 'shared.js')))
+      .digest('hex'),
+    'Observe the exact staged shared physics source',
+  );
+  // Snapshot time is not the clock of the last processed input. During an idle
+  // snapshot the ack may repeat; during a batch several real steps share a clock.
+  // Match each ack to its exact server S.fly output, never infer time from acks.
+  for (let n = 0; n < 200 && !tracedSteps.has(`${aid}:${parkedAfter.sp}:${parkedAfter.ack}`); n++) await sleep(10);
+  const steps = [];
+  for (let ack = parkedBefore.ack; ack <= parkedAfter.ack; ack++) {
+    const step = tracedSteps.get(`${aid}:${parkedBefore.sp}:${ack}`);
+    assert.ok(step, 'Every acknowledged parked physics step must be observed: ' + ack);
+    steps.push(step);
+  }
+  const motionEvidence = checkParkedSteps(S, steps, parkedBefore, parkedAfter, aid);
+  motionEvidence.sameMillisecondSteps = steps.filter(
+    (step, i) => i && step.deckClock === steps[i - 1].deckClock,
+  ).length;
+  motionEvidence.simulatedElapsedMs = (steps.length - 1) * S.STEP * 1000;
+  motionEvidence.snapshotClockDeltaMs = [parkedBefore, parkedAfter].map(state => ({
+    ack: state.ack,
+    snapshot: state.timestamp,
+    flight: tracedSteps.get(`${aid}:${state.sp}:${state.ack}`).deckClock,
+    delta: state.timestamp - tracedSteps.get(`${aid}:${state.sp}:${state.ack}`).deckClock,
+  }));
+  console.log('Exact parked clock/ack evidence', JSON.stringify(motionEvidence));
   console.log(
     'PASS authoritative shutdown, silent local/remote engines, dark exhaust, stable landing and cargo unload',
   );
   await a.evaluate(() => {
-    __q3.view = { p: [55, 23, 620], at: [0, 5, 540] };
+    const p = __q3.P.pos;
+    __q3.view = { p: [p.x + 55, p.y + 23, p.z + 80], at: p.toArray() };
   });
   await sleep(300);
   await a.screenshot({ path: path.join(out, 'grand-hub-landed.png') });
@@ -229,8 +287,11 @@ async function tp(page, p) {
   });
   await a.keyboard.press('y');
   await a.waitForFunction(() => !__q3.P.engineOff && !!__q3.P.park);
+  const beforeTakeoff = await untilState(a, m => !m.eo && !!m.park);
   await a.keyboard.press('n');
-  await a.waitForFunction(() => !__q3.P.engineOff && !__q3.P.park && __q3.P.pos.y > QUB3.landingHeight(__q3.P.lo) + 8);
+  const afterTakeoff = await untilState(a, m => !m.eo && !m.park && !m.gd && m.ack > beforeTakeoff.ack);
+  // Launch raises the current settled position, not an idealized stationary deck.
+  assert.ok(afterTakeoff.p[1] - beforeTakeoff.p[1] > 6, 'authoritative launch lifts clear of its berth');
   await b.waitForFunction(id => __q3.nearbyEngines.has(id), aid);
   await a.keyboard.down('w');
   // The client samples held keys once per simulated step (60 Hz).

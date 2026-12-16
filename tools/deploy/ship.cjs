@@ -6,7 +6,8 @@ const path = require('node:path');
 const { isIPv4 } = require('node:net');
 const { read, run } = require('./common.cjs');
 const { validateArchive } = require('./archive.cjs');
-const { requireGreenMain } = require('./github.cjs');
+const { requireReleaseCI } = require('./provenance.cjs');
+const { requireCleanMain } = require('./package.cjs');
 function transport(target, command = run) {
   if (!/^[a-zA-Z0-9_-]+$/.test(target.sshAlias)) throw Error('Use a configured SSH alias');
   const container = target.containerId;
@@ -49,7 +50,14 @@ async function main() {
   for (const key of ['config', 'state'])
     if (!/^\/[a-zA-Z0-9_./-]+$/.test(target[key]) || target[key].split('/').includes('..'))
       throw Error('Unsafe remote path: ' + key);
-  await requireGreenMain(m.commit);
+  const repo = path.resolve(__dirname, '../..');
+  if (
+    requireCleanMain(repo, { remote: target.sourceRemote || 'origin', fetchGit: target.fetchGit || 'git' }) !== m.commit
+  )
+    throw Error('Bundle must match current source main');
+  const proof = await requireReleaseCI(repo, m.commit);
+  if (proof.ciCommit !== m.ciCommit || proof.verificationHash !== m.verificationHash)
+    throw Error('Bundle provenance differs from current public CI');
   if (mode === 'apply' && approved !== m.commit) throw Error('Apply requires the approved exact commit SHA');
   const remote = '/var/tmp/qub3-' + m.commit;
   const connection = transport(target);

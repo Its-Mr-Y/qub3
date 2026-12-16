@@ -1,0 +1,856 @@
+{
+  "schema": 1,
+  "retainedVersion": "v32.4",
+  "retainedPublicSource": "4fadd40bd52ce15eeb4f60dd75a695a61dbef94f",
+  "candidateVersion": "v32.5",
+  "candidateSource": "41331fbc",
+  "core": [
+    {
+      "name": "AccountApi.cs",
+      "retainedSha256": "a7e06958637abd8104c5d05c284caf941b62f87d65996ce2a280691efd1f6da6",
+      "currentSha256": "4b95089ae62ac57fd04a4797dfbdfa3821c851f9701a6f7ac5940820246c2082",
+      "patchSha256": "e6b6fe91722b5c37bf50f491af4fd63d208c6e10a5ed64e598decc364e9ed5a4"
+    },
+    {
+      "name": "AimLeadModel.cs",
+      "retainedSha256": "0dd913ec0f624fa42eeccbc0c847dc302ec0fc992724c8a91ce5fad467bd512d",
+      "currentSha256": "0dd913ec0f624fa42eeccbc0c847dc302ec0fc992724c8a91ce5fad467bd512d"
+    },
+    {
+      "name": "ArenaPresentation.cs",
+      "retainedSha256": "4223f941b6cbce648141fa1aad03de7cce3e00536039b8d8ebd5b2873cb04eb6",
+      "currentSha256": "4223f941b6cbce648141fa1aad03de7cce3e00536039b8d8ebd5b2873cb04eb6"
+    },
+    {
+      "name": "ArenaTurretPresentation.cs",
+      "retainedSha256": "1ee580c8443e9379a81fa00a279c1f3943ccf08dd8a9935d2dde8fa0e625df3e",
+      "currentSha256": "1ee580c8443e9379a81fa00a279c1f3943ccf08dd8a9935d2dde8fa0e625df3e"
+    },
+    {
+      "name": "CockpitGuidance.cs",
+      "retainedSha256": "a30a7ad938ad13aa04cfac306736fb2ba227fc5396e4028f34d334403f0d8e5c",
+      "currentSha256": "a30a7ad938ad13aa04cfac306736fb2ba227fc5396e4028f34d334403f0d8e5c"
+    },
+    {
+      "name": "CollectionEntryPresentation.cs",
+      "retainedSha256": "5b28e1c26ab7635d6f5fde530073d12e8d99309598ddfeb2038a84adc52ecaa7",
+      "currentSha256": "5b28e1c26ab7635d6f5fde530073d12e8d99309598ddfeb2038a84adc52ecaa7"
+    },
+    {
+      "name": "CombatClock.cs",
+      "retainedSha256": "58d2a3e04d5ca0454b12b4e59557399ff6363f12e7518a0079ac26c6b00f442e",
+      "currentSha256": "58d2a3e04d5ca0454b12b4e59557399ff6363f12e7518a0079ac26c6b00f442e"
+    },
+    {
+      "name": "CombatImpactSound.cs",
+      "retainedSha256": "343dd337f1251f8f45493bd37768aac5aa999a6dcf38e855796dec54f3f9f126",
+      "currentSha256": "343dd337f1251f8f45493bd37768aac5aa999a6dcf38e855796dec54f3f9f126"
+    },
+    {
+      "name": "CombatPresentation.cs",
+      "retainedSha256": "c29121ce3b5df6680486b0c16b6a8cadaa2e016d878761707d3012efc4eea71d",
+      "currentSha256": "c29121ce3b5df6680486b0c16b6a8cadaa2e016d878761707d3012efc4eea71d"
+    },
+    {
+      "name": "CombatSfxDsp.cs",
+      "retainedSha256": "d7bbff09645a0556093a64d8c53601c618eb4087e2026e24f9223da19f4a3b3e",
+      "currentSha256": "d7bbff09645a0556093a64d8c53601c618eb4087e2026e24f9223da19f4a3b3e"
+    },
+    {
+      "name": "CompetitiveMatchState.cs",
+      "retainedSha256": "a33707f277019281798589c4c2508b4ea05f1b1a4cf38f77af2eabac27d6bd5e",
+      "currentSha256": "a33707f277019281798589c4c2508b4ea05f1b1a4cf38f77af2eabac27d6bd5e"
+    },
+    {
+      "name": "ContextControlLegend.cs",
+      "retainedSha256": "5a161a7526d5073109a5efa502fa37e7a21abe2f6bca049a5a1c89261ae4c22e",
+      "currentSha256": "5a161a7526d5073109a5efa502fa37e7a21abe2f6bca049a5a1c89261ae4c22e"
+    },
+    {
+      "name": "ControllerCommandMap.cs",
+      "retainedSha256": "a93bdda9c97a6ecbe209e215d6aca6941b7798f1256a27154b1a1acb9ff1f7a9",
+      "currentSha256": "a93bdda9c97a6ecbe209e215d6aca6941b7798f1256a27154b1a1acb9ff1f7a9"
+    },
+    {
+      "name": "DamageCameraShake.cs",
+      "retainedSha256": "04bc6b432b7a64f77ef17f29c10b63ee0f160dd23a9e33851ae54dbb23ca5482",
+      "currentSha256": "04bc6b432b7a64f77ef17f29c10b63ee0f160dd23a9e33851ae54dbb23ca5482"
+    },
+    {
+      "name": "DamageNumberPresentation.cs",
+      "retainedSha256": "dccd3e522ba29cf54b07673130230bb0f0e7708c83754df55bf917a9f0fbbe81",
+      "currentSha256": "dccd3e522ba29cf54b07673130230bb0f0e7708c83754df55bf917a9f0fbbe81"
+    },
+    {
+      "name": "DeathPresentation.cs",
+      "retainedSha256": "05b5dd7e3784aede5ca98b5b27de5b663c05b65108b0b6220251f289878b1970",
+      "currentSha256": "05b5dd7e3784aede5ca98b5b27de5b663c05b65108b0b6220251f289878b1970"
+    },
+    {
+      "name": "DeathSpectatorCameraPolicy.cs",
+      "retainedSha256": "9883c2bea092c20c6c85f4b1179966bfebf5faeeb481b087f749c8230c8a0608",
+      "currentSha256": "9883c2bea092c20c6c85f4b1179966bfebf5faeeb481b087f749c8230c8a0608"
+    },
+    {
+      "name": "DuelPresentation.cs",
+      "retainedSha256": "9e9e70ecb0907276067152d0495b59e48d6ae7f4b2ee019c7060b1430ac0ae7f",
+      "currentSha256": "9e9e70ecb0907276067152d0495b59e48d6ae7f4b2ee019c7060b1430ac0ae7f"
+    },
+    {
+      "name": "EnvironmentReflectionPolicy.cs",
+      "retainedSha256": "e8b4c0dd67f16f49550170a37cd17e150acd7167c4517dbe8bcb3400ae85e910",
+      "currentSha256": "e8b4c0dd67f16f49550170a37cd17e150acd7167c4517dbe8bcb3400ae85e910"
+    },
+    {
+      "name": "ExchangeFilters.cs",
+      "retainedSha256": "1b3120ea45e843989af22c1a53cef9f536e7667d7b662d145e4fa44fa72a532d",
+      "currentSha256": "1b3120ea45e843989af22c1a53cef9f536e7667d7b662d145e4fa44fa72a532d"
+    },
+    {
+      "name": "ExchangeOrderGoal.cs",
+      "retainedSha256": "d1b206b3e7f22abd5c0166bd36166aceeeaa0c74b0ec1d2c29392abfb728edac",
+      "currentSha256": "d1b206b3e7f22abd5c0166bd36166aceeeaa0c74b0ec1d2c29392abfb728edac"
+    },
+    {
+      "name": "FinishInventoryPresentation.cs",
+      "retainedSha256": "90bc99a0fba889be0b7ef70e12ced154e2145f236275137835be5b28cfa05644",
+      "currentSha256": "90bc99a0fba889be0b7ef70e12ced154e2145f236275137835be5b28cfa05644"
+    },
+    {
+      "name": "FireInput.cs",
+      "retainedSha256": "cf419951fbeb758115203b8fef788ec5bdc47f9c3b56e5a4ef7bd76952aa0f4b",
+      "currentSha256": "cf419951fbeb758115203b8fef788ec5bdc47f9c3b56e5a4ef7bd76952aa0f4b"
+    },
+    {
+      "name": "FirstOutingGuide.cs",
+      "retainedSha256": "7e2a160d74dfda5843b4ccdfa5083ed7db71bbe49b9d75c241e7152dfb061f3c",
+      "currentSha256": "7e2a160d74dfda5843b4ccdfa5083ed7db71bbe49b9d75c241e7152dfb061f3c"
+    },
+    {
+      "name": "FirstOutingRoute.cs",
+      "retainedSha256": "bd4d027388191ed514ea184a062e65739ec827c24781595f7eed1c6900c3bce5",
+      "currentSha256": "bd4d027388191ed514ea184a062e65739ec827c24781595f7eed1c6900c3bce5"
+    },
+    {
+      "name": "FishBuyerPresentation.cs",
+      "retainedSha256": "9aea1475a0bba69b8f6364b2cc3a9ca80a4f24c27c1a3ad706e79d22a785c93a",
+      "currentSha256": "9aea1475a0bba69b8f6364b2cc3a9ca80a4f24c27c1a3ad706e79d22a785c93a"
+    },
+    {
+      "name": "FishingCatalog.cs",
+      "retainedSha256": "733935a0231a704c4c7fd8287558ca2c698bdb7e3edb5e0b6aa6c7d99ebcbc17",
+      "currentSha256": "733935a0231a704c4c7fd8287558ca2c698bdb7e3edb5e0b6aa6c7d99ebcbc17"
+    },
+    {
+      "name": "FishingDrawSubmissionReceipt.cs",
+      "retainedSha256": "97ce9c74f038f6995bc72a4b4c0aa8b6af3fc98b6e740d1c1fb7981e900a8466",
+      "currentSha256": "97ce9c74f038f6995bc72a4b4c0aa8b6af3fc98b6e740d1c1fb7981e900a8466"
+    },
+    {
+      "name": "FishingEventParticlePolicy.cs",
+      "retainedSha256": "2f63a54a7c073ef05c786b5376a4e7f3fec1b7ed90bbb2eea497a8b9a88132f7",
+      "currentSha256": "2f63a54a7c073ef05c786b5376a4e7f3fec1b7ed90bbb2eea497a8b9a88132f7"
+    },
+    {
+      "name": "FishingMountCatalog.g.cs",
+      "retainedSha256": "968da4db67a93f36ec99db115bf5a9729693bb06bca884f3db3a7830acfbcfcc",
+      "currentSha256": "968da4db67a93f36ec99db115bf5a9729693bb06bca884f3db3a7830acfbcfcc"
+    },
+    {
+      "name": "FishingPhasePolicy.cs",
+      "retainedSha256": "d7723064e1a21712f9641afb193701d565823e29389d27b5152afcd5baac55cb",
+      "currentSha256": "d7723064e1a21712f9641afb193701d565823e29389d27b5152afcd5baac55cb"
+    },
+    {
+      "name": "FishingProfileFacts.cs",
+      "retainedSha256": "3283648f1af15acf1bebe82f13d7e3c4d7385b5c3a8bc3d0990091dc25f9e60c",
+      "currentSha256": "3283648f1af15acf1bebe82f13d7e3c4d7385b5c3a8bc3d0990091dc25f9e60c"
+    },
+    {
+      "name": "FittedPresentation.cs",
+      "retainedSha256": "43cfed38fa8d91c4835830d72354369088bb1f5b13bce7beed2b372d6e02f430",
+      "currentSha256": "43cfed38fa8d91c4835830d72354369088bb1f5b13bce7beed2b372d6e02f430"
+    },
+    {
+      "name": "Flight.cs",
+      "retainedSha256": "c93c1b0ab56e003f0c9fed077e36060abd973ad6decb751d068ecafd8d29c581",
+      "currentSha256": "c93c1b0ab56e003f0c9fed077e36060abd973ad6decb751d068ecafd8d29c581"
+    },
+    {
+      "name": "FlightHudGeometry.cs",
+      "retainedSha256": "e002fa9b9718d8fb7c2ba9c5deadd46893a0620842d02cd8d67050af0b62f411",
+      "currentSha256": "e002fa9b9718d8fb7c2ba9c5deadd46893a0620842d02cd8d67050af0b62f411"
+    },
+    {
+      "name": "FlightManifestPresentation.cs",
+      "retainedSha256": "b0234a12b00c7675b1047cad861eea7a781769ed3162becb9d37a20d27d56f3e",
+      "currentSha256": "b0234a12b00c7675b1047cad861eea7a781769ed3162becb9d37a20d27d56f3e"
+    },
+    {
+      "name": "FlightSkillState.cs",
+      "retainedSha256": "96774b2f2f822e92a29df1f75fc92ae76cb7a99c6236f333de782a6d97896c84",
+      "currentSha256": "96774b2f2f822e92a29df1f75fc92ae76cb7a99c6236f333de782a6d97896c84"
+    },
+    {
+      "name": "Game.cs",
+      "retainedSha256": "279dd0947b97568ca8ce926c4e286e646ba8e266122a696e79a91d008c48f453",
+      "currentSha256": "279dd0947b97568ca8ce926c4e286e646ba8e266122a696e79a91d008c48f453"
+    },
+    {
+      "name": "HangarRankedStatistics.cs",
+      "retainedSha256": "625f7812f177e0d4440c7f469f543c076653dff99f8da8f0137cfa2d6f5e6d4e",
+      "currentSha256": "625f7812f177e0d4440c7f469f543c076653dff99f8da8f0137cfa2d6f5e6d4e"
+    },
+    {
+      "name": "HangarTabs.cs",
+      "retainedSha256": "ce0876497124a18aa1190e18c2456a0c9688ffb42d6af5d1c6824b6c74b92c13",
+      "currentSha256": "ce0876497124a18aa1190e18c2456a0c9688ffb42d6af5d1c6824b6c74b92c13"
+    },
+    {
+      "name": "HookedCreature.cs",
+      "retainedSha256": "f5ed7cedffd5308d944344e255cebfb04ecf2ad28e11c6111b86ee1a977bb4ff",
+      "currentSha256": "f5ed7cedffd5308d944344e255cebfb04ecf2ad28e11c6111b86ee1a977bb4ff"
+    },
+    {
+      "name": "HookedCreatureCatalog.cs",
+      "retainedSha256": "413b04248847314ef2be376c96be00aed06992c24d3c62a038fc6db2c7c8e203",
+      "currentSha256": "413b04248847314ef2be376c96be00aed06992c24d3c62a038fc6db2c7c8e203"
+    },
+    {
+      "name": "HookedCreatureUnityPose.cs",
+      "retainedSha256": "010f821b03b31fb2ec2115a78ba70796987a00ef226aefd8bd7cd214ce6c3f6f",
+      "currentSha256": "010f821b03b31fb2ec2115a78ba70796987a00ef226aefd8bd7cd214ce6c3f6f"
+    },
+    {
+      "name": "HudReadout.cs",
+      "retainedSha256": "65990a0ada32376e4b07f675e006315f0c2aee4b3cc54c24662c33c377a634ff",
+      "currentSha256": "2d89b3656b899d5583fadf757479ea1981c120d3682033df6246d2d3c0fc8a6d",
+      "patchSha256": "00564700ca84c692446c201285d821de075fc68b512863556d8c2e60ab762dba"
+    },
+    {
+      "name": "HudWorldMarks.cs",
+      "retainedSha256": "6d1c7faa56e250ec6a09a200f1daef459855c5d054c3d9cebb1bb114b25ad137",
+      "currentSha256": "6d1c7faa56e250ec6a09a200f1daef459855c5d054c3d9cebb1bb114b25ad137"
+    },
+    {
+      "name": "HullComparisonPresentation.cs",
+      "retainedSha256": "35d870e28da985fd0a47fc5982396569d0da837a193465fed408592697400b45",
+      "currentSha256": "35d870e28da985fd0a47fc5982396569d0da837a193465fed408592697400b45"
+    },
+    {
+      "name": "HumanLeaderboardClient.cs",
+      "retainedSha256": "22671f5b89c59ae7e4768c3ddf4c0aa267eb0bf53eaebcdc9011b41018f258cf",
+      "currentSha256": "22671f5b89c59ae7e4768c3ddf4c0aa267eb0bf53eaebcdc9011b41018f258cf"
+    },
+    {
+      "name": "HumanLeaderboardSnapshot.cs",
+      "retainedSha256": "827bc8e6817090485b090b9d49b7a0eb2ed27bb48cbb9e1b3ee833ad2536ec61",
+      "currentSha256": "827bc8e6817090485b090b9d49b7a0eb2ed27bb48cbb9e1b3ee833ad2536ec61"
+    },
+    {
+      "name": "IFishingRopeScene.cs",
+      "retainedSha256": "1b5088004977d6b132afd5f96c1446e3de6392b1facb1548d34386e2293d9119",
+      "currentSha256": "1b5088004977d6b132afd5f96c1446e3de6392b1facb1548d34386e2293d9119"
+    },
+    {
+      "name": "KnownRopePresentation.cs",
+      "retainedSha256": "75ad129f662f265a566b0c1146ca2f170eac28521a0c8c785e92041b9bc8e5fe",
+      "currentSha256": "75ad129f662f265a566b0c1146ca2f170eac28521a0c8c785e92041b9bc8e5fe"
+    },
+    {
+      "name": "KnownTargetCombatFacts.cs",
+      "retainedSha256": "c51dba1db9539adec379bd1a1dbdbbb411373165f85d876de5571394d43c2234",
+      "currentSha256": "c51dba1db9539adec379bd1a1dbdbbb411373165f85d876de5571394d43c2234"
+    },
+    {
+      "name": "LiveryShowroomState.cs",
+      "retainedSha256": "cafee064cfb182d111b38e30582a7b20270de1c2a43c39218b2d8b05e24061a7",
+      "currentSha256": "cafee064cfb182d111b38e30582a7b20270de1c2a43c39218b2d8b05e24061a7"
+    },
+    {
+      "name": "LobbyFleetPresentation.cs",
+      "retainedSha256": "613601e27ad13fc660fa71c3a421ae3cf767ffabfb441c97d283efad98f72d1d",
+      "currentSha256": "613601e27ad13fc660fa71c3a421ae3cf767ffabfb441c97d283efad98f72d1d"
+    },
+    {
+      "name": "LocalFirePresentation.cs",
+      "retainedSha256": "40ed2cd90dd396b0bd4775d138d09effc88977c1f58f06b18ffd69a4fc4875cd",
+      "currentSha256": "40ed2cd90dd396b0bd4775d138d09effc88977c1f58f06b18ffd69a4fc4875cd"
+    },
+    {
+      "name": "MatchLeaveConfirm.cs",
+      "retainedSha256": "d6ffbd4ccd10364fd55707dad8f9bc983d65a99c5909fd7870e2dcb3749eeeb8",
+      "currentSha256": "d6ffbd4ccd10364fd55707dad8f9bc983d65a99c5909fd7870e2dcb3749eeeb8"
+    },
+    {
+      "name": "MatchLoadoutPreview.cs",
+      "retainedSha256": "027270dcbd17c9fea3a5eecbf2301670d3c48ecf18065bbe1f896c47588e9481",
+      "currentSha256": "027270dcbd17c9fea3a5eecbf2301670d3c48ecf18065bbe1f896c47588e9481"
+    },
+    {
+      "name": "MatchResultActions.cs",
+      "retainedSha256": "e154f1b84719a14b6f2001e535d7e09bbf1674fbbc4e36e92dd8dba17aa35c6c",
+      "currentSha256": "e154f1b84719a14b6f2001e535d7e09bbf1674fbbc4e36e92dd8dba17aa35c6c"
+    },
+    {
+      "name": "MatchScoreLayout.cs",
+      "retainedSha256": "920835cf5e02d3035be8a8434b03263d4464c343f8f9b890407cf02564ecb1aa",
+      "currentSha256": "920835cf5e02d3035be8a8434b03263d4464c343f8f9b890407cf02564ecb1aa"
+    },
+    {
+      "name": "MathD.cs",
+      "retainedSha256": "04cf4fa7b12872d51c501a76b25add7441aa8942cb33d4afd268e166581e43b7",
+      "currentSha256": "04cf4fa7b12872d51c501a76b25add7441aa8942cb33d4afd268e166581e43b7"
+    },
+    {
+      "name": "MenuDevNotesJson.cs",
+      "retainedSha256": "1a2a6329bea609cdd45569e6bf96d4d7902e9db70be26f5808e8eff89a10dde0",
+      "currentSha256": "1a2a6329bea609cdd45569e6bf96d4d7902e9db70be26f5808e8eff89a10dde0"
+    },
+    {
+      "name": "MenuPadRepeat.cs",
+      "retainedSha256": "fc3a88f2cab95d985e9d5c70c169bc8209124e4a3e2b91203b0afd9f84e79a31",
+      "currentSha256": "fc3a88f2cab95d985e9d5c70c169bc8209124e4a3e2b91203b0afd9f84e79a31"
+    },
+    {
+      "name": "MenuParity.cs",
+      "retainedSha256": "da4b6517a2ec1eb53a18563a6ac89ecaec2bddc1226aaae85f1374b3a33c8d2f",
+      "currentSha256": "37b7a26ebe9eed5a3c0f4cd16a75cc1a4197da80220b8ff24e57e5a9de315949",
+      "patchSha256": "26327212ee40f6057bf04592f3f7d83696efebd9a559d40199ced1d97d7f6a9f"
+    },
+    {
+      "name": "MiningHarvestAudioCatalog.cs",
+      "retainedSha256": "2645c5579ddfd519e41c4141cdc0caf33d9f1edd2e584d91bf38f669faaa7a19",
+      "currentSha256": "2645c5579ddfd519e41c4141cdc0caf33d9f1edd2e584d91bf38f669faaa7a19"
+    },
+    {
+      "name": "MiningHarvestFeedback.cs",
+      "retainedSha256": "584d6fda3daea0f0cce08c2c13e02c721b828706bc87a6bf5e247838f8902b95",
+      "currentSha256": "584d6fda3daea0f0cce08c2c13e02c721b828706bc87a6bf5e247838f8902b95"
+    },
+    {
+      "name": "MiningLevelBanner.cs",
+      "retainedSha256": "16977812970300186a75a256690a8c87c84116a7cbc749fcfbf14f5a66f9e4cd",
+      "currentSha256": "16977812970300186a75a256690a8c87c84116a7cbc749fcfbf14f5a66f9e4cd"
+    },
+    {
+      "name": "MiningSmokeAdmission.cs",
+      "retainedSha256": "4a1b167d8568abd791b8d45608e49bb4a1f237b14b14209abf2709e0e583a50d",
+      "currentSha256": "4a1b167d8568abd791b8d45608e49bb4a1f237b14b14209abf2709e0e583a50d"
+    },
+    {
+      "name": "MusicSelector.cs",
+      "retainedSha256": "38c2bb219e6c8b4d12dfe490679f9358162f3cb2fb305bec42c20c85d5d34733",
+      "currentSha256": "38c2bb219e6c8b4d12dfe490679f9358162f3cb2fb305bec42c20c85d5d34733"
+    },
+    {
+      "name": "NativeFeedbackApi.cs",
+      "retainedSha256": "ce44cdcee3711def20d67f9ccf3616d8f13eaf3ae9ec22ae5279734f3d832594",
+      "currentSha256": "ce44cdcee3711def20d67f9ccf3616d8f13eaf3ae9ec22ae5279734f3d832594"
+    },
+    {
+      "name": "NativeFeedbackDraft.cs",
+      "retainedSha256": "00263c3d1aab1a86ceb51513b357fe6b9d9b898ac6dcd995d6d563140e140b41",
+      "currentSha256": "00263c3d1aab1a86ceb51513b357fe6b9d9b898ac6dcd995d6d563140e140b41"
+    },
+    {
+      "name": "NativeFeedbackNavigation.cs",
+      "retainedSha256": "212ccb0a87259c1acb9f67460c4c24c3c7851e04563af174b0ae60da600c740a",
+      "currentSha256": "212ccb0a87259c1acb9f67460c4c24c3c7851e04563af174b0ae60da600c740a"
+    },
+    {
+      "name": "NativeFishingScene.cs",
+      "retainedSha256": "62916a959ab3bb5671c7886bc648fb8c7166b48c57fbb797ddace14ecc26b99b",
+      "currentSha256": "62916a959ab3bb5671c7886bc648fb8c7166b48c57fbb797ddace14ecc26b99b"
+    },
+    {
+      "name": "NativeFishingSceneCache.cs",
+      "retainedSha256": "191febb876a519aaa70427efcfe76a4046b112e46588632edc936811ee997bcc",
+      "currentSha256": "191febb876a519aaa70427efcfe76a4046b112e46588632edc936811ee997bcc"
+    },
+    {
+      "name": "NativeFishingState.cs",
+      "retainedSha256": "cfd2c64de4447e66becc8921a358fb8dc81dd25f6311f7b6171d6cd1b066b2ca",
+      "currentSha256": "cfd2c64de4447e66becc8921a358fb8dc81dd25f6311f7b6171d6cd1b066b2ca"
+    },
+    {
+      "name": "NativeFreecamSmokeGuard.cs",
+      "retainedSha256": "5336958e7a123856d578b9953332f8f849237273dbee1cb80102685de9dba44c",
+      "currentSha256": "5336958e7a123856d578b9953332f8f849237273dbee1cb80102685de9dba44c"
+    },
+    {
+      "name": "NativeGuildState.cs",
+      "retainedSha256": "cb9cb3733ea02e23d842ab0eefef131c6092ce269277ece95fe65c6a2331af62",
+      "currentSha256": "cb9cb3733ea02e23d842ab0eefef131c6092ce269277ece95fe65c6a2331af62"
+    },
+    {
+      "name": "NativeInputOptions.cs",
+      "retainedSha256": "4d58fa24170ece87c3b2a0c3f6868dcedeffa1a54fcec5856bad5c3181091325",
+      "currentSha256": "4d58fa24170ece87c3b2a0c3f6868dcedeffa1a54fcec5856bad5c3181091325"
+    },
+    {
+      "name": "NativeMiningApproachPlanner.cs",
+      "retainedSha256": "9070bfcca270a453ad2c77877799f3465afe8ff392d38801ccb04c6fc956aab6",
+      "currentSha256": "9070bfcca270a453ad2c77877799f3465afe8ff392d38801ccb04c6fc956aab6"
+    },
+    {
+      "name": "NativeQuestState.cs",
+      "retainedSha256": "f62604687a60681b0012ad219aefc1f6c4551954f333049971b345d1a9e28adc",
+      "currentSha256": "f62604687a60681b0012ad219aefc1f6c4551954f333049971b345d1a9e28adc"
+    },
+    {
+      "name": "NativeSalvage.cs",
+      "retainedSha256": "c33bcbe5f957c261ff610aeff90dab04e691bac843860aaefdf25e9f64820448",
+      "currentSha256": "c33bcbe5f957c261ff610aeff90dab04e691bac843860aaefdf25e9f64820448"
+    },
+    {
+      "name": "NativeSecureSignIn.cs",
+      "retainedSha256": "ca3bc553a1a9297c09cd5fc347d9022f28ce149f6907ee0a6cef99c1096690a1",
+      "currentSha256": "ca3bc553a1a9297c09cd5fc347d9022f28ce149f6907ee0a6cef99c1096690a1"
+    },
+    {
+      "name": "NativeSocial.cs",
+      "retainedSha256": "389541d4cdf3a767c9f1a262bff90c508c38c499b891b4e31b6cf0c7363f788d",
+      "currentSha256": "389541d4cdf3a767c9f1a262bff90c508c38c499b891b4e31b6cf0c7363f788d"
+    },
+    {
+      "name": "NativeSocialAim.cs",
+      "retainedSha256": "892a381e943b3f843940659d0a55942ae9da86bb6f2819b6dba77a4001a16911",
+      "currentSha256": "892a381e943b3f843940659d0a55942ae9da86bb6f2819b6dba77a4001a16911"
+    },
+    {
+      "name": "NativeTutorialLesson.cs",
+      "retainedSha256": "ef337a55db60e03b7e70c1a06e1f5fee3903118dc7a59ba83810e3fde5f00f6d",
+      "currentSha256": "ef337a55db60e03b7e70c1a06e1f5fee3903118dc7a59ba83810e3fde5f00f6d"
+    },
+    {
+      "name": "NativeTutorialPrompts.cs",
+      "retainedSha256": "0914661a0de08d41f5f82c7a13945160dcdcdb7360a5c7310ec203464fb36a1a",
+      "currentSha256": "0914661a0de08d41f5f82c7a13945160dcdcdb7360a5c7310ec203464fb36a1a"
+    },
+    {
+      "name": "NativeTutorialSmokeGuard.cs",
+      "retainedSha256": "246e00e8b35d762059764311371ca63cf7d24b5a98f3e147cb60720dfd0cbb06",
+      "currentSha256": "246e00e8b35d762059764311371ca63cf7d24b5a98f3e147cb60720dfd0cbb06"
+    },
+    {
+      "name": "NearbyEngineAudioPolicy.cs",
+      "retainedSha256": "b923d6a6902ad7db55c6e8c3e5ccf4ad01393369b833b73ec3b6cc556d065254",
+      "currentSha256": "b923d6a6902ad7db55c6e8c3e5ccf4ad01393369b833b73ec3b6cc556d065254"
+    },
+    {
+      "name": "NetLinkPresentation.cs",
+      "retainedSha256": "d325b1eba3052b8e61edcf1533cdcfcc521736fa4f32d1bff0dad0dc8e5839be",
+      "currentSha256": "d325b1eba3052b8e61edcf1533cdcfcc521736fa4f32d1bff0dad0dc8e5839be"
+    },
+    {
+      "name": "NpcCapitalGlowRules.cs",
+      "retainedSha256": "c94e5b92925e173e94220d3743b7169374816a79ade2e171aee86134cd9b28b9",
+      "currentSha256": "c94e5b92925e173e94220d3743b7169374816a79ade2e171aee86134cd9b28b9"
+    },
+    {
+      "name": "NpcDamageCuts.cs",
+      "retainedSha256": "951aa8408bc06df569f8a715e94472bf57510da34fdb8ef4eb782601a44ac35b",
+      "currentSha256": "951aa8408bc06df569f8a715e94472bf57510da34fdb8ef4eb782601a44ac35b"
+    },
+    {
+      "name": "OriginalFinishSurfacePolicy.cs",
+      "retainedSha256": "8ac17b17c0287ac30e4f6750f71fc4771c05122c76903fd4bd22352af2ed9582",
+      "currentSha256": "8ac17b17c0287ac30e4f6750f71fc4771c05122c76903fd4bd22352af2ed9582"
+    },
+    {
+      "name": "OriginalVoxelCavity.cs",
+      "retainedSha256": "614079c62322d880147d4b7bdf8bed80d5204005b0a424909a76caca8e2c7eb9",
+      "currentSha256": "614079c62322d880147d4b7bdf8bed80d5204005b0a424909a76caca8e2c7eb9"
+    },
+    {
+      "name": "OwnBeamWorldClip.cs",
+      "retainedSha256": "86b15525eafec701142eea062a4b9c587105e86cd020ec03d21e120661150e2e",
+      "currentSha256": "86b15525eafec701142eea062a4b9c587105e86cd020ec03d21e120661150e2e"
+    },
+    {
+      "name": "OwnGunSourceCatalog.cs",
+      "retainedSha256": "95f29e605395b181fe0f700ef35f4baf9934cd5fcbd976aa2e02790a4419ca9d",
+      "currentSha256": "95f29e605395b181fe0f700ef35f4baf9934cd5fcbd976aa2e02790a4419ca9d"
+    },
+    {
+      "name": "OwnGunVisualState.cs",
+      "retainedSha256": "69181a3371a43bdbaf1c4bf2287ee8e02f38c24f78f4d499ed3044c60b6fcb1f",
+      "currentSha256": "69181a3371a43bdbaf1c4bf2287ee8e02f38c24f78f4d499ed3044c60b6fcb1f"
+    },
+    {
+      "name": "PeachTrailPath.cs",
+      "retainedSha256": "f1dc5d29c47db2acffa011ddc79856a3d99fe86c123aad8ba3fc039d31887cbc",
+      "currentSha256": "f1dc5d29c47db2acffa011ddc79856a3d99fe86c123aad8ba3fc039d31887cbc"
+    },
+    {
+      "name": "PhysicalReleaseGate.cs",
+      "retainedSha256": "9d33c3a6d6dfa7ad8005b8972361b222b69e565b0b10fa3a020e0f478be587c9",
+      "currentSha256": "9d33c3a6d6dfa7ad8005b8972361b222b69e565b0b10fa3a020e0f478be587c9"
+    },
+    {
+      "name": "PilotCareerPresentation.cs",
+      "retainedSha256": "a30a3dfcabf4c51079cdf45d15e537ff66fd096dbf2f3dc7d154d1b79e8e4230",
+      "currentSha256": "a30a3dfcabf4c51079cdf45d15e537ff66fd096dbf2f3dc7d154d1b79e8e4230"
+    },
+    {
+      "name": "ProjectLicensePresentation.cs",
+      "retainedSha256": "8c997af4e985c5287e099469cec26e338d94a21d189ade9f68a651535c9a2b8b",
+      "currentSha256": "8c997af4e985c5287e099469cec26e338d94a21d189ade9f68a651535c9a2b8b"
+    },
+    {
+      "name": "ProposedBrowserTargetFacts.cs",
+      "retainedSha256": "22acd7abba43cfd5df5b22118b9fa6e047f2ab73d449b7b309db5e247dcc5afc",
+      "currentSha256": "22acd7abba43cfd5df5b22118b9fa6e047f2ab73d449b7b309db5e247dcc5afc"
+    },
+    {
+      "name": "ProposedFishingCollisionScene.cs",
+      "retainedSha256": "43f810fd58a27816d5bf613c15816d4f1dfd7657c84c6352a21bc7afca3311ca",
+      "currentSha256": "43f810fd58a27816d5bf613c15816d4f1dfd7657c84c6352a21bc7afca3311ca"
+    },
+    {
+      "name": "ProposedFishingRopeRouter.cs",
+      "retainedSha256": "1024b8be2c0b4779bc2242ab7727786f35bafe25082e770174b9529cd02d977b",
+      "currentSha256": "1024b8be2c0b4779bc2242ab7727786f35bafe25082e770174b9529cd02d977b"
+    },
+    {
+      "name": "ProposedFishingWorldRockBridge.cs",
+      "retainedSha256": "d1c9d745340aceabf1400476099f427711c2af55e82ec6f4c3b403d0a94cfe46",
+      "currentSha256": "d1c9d745340aceabf1400476099f427711c2af55e82ec6f4c3b403d0a94cfe46"
+    },
+    {
+      "name": "ProposedMiningFrameAdapter.cs",
+      "retainedSha256": "aa9c323457f242b426a9ec613e03546e91400c347c3768bc101edb19639f41a3",
+      "currentSha256": "aa9c323457f242b426a9ec613e03546e91400c347c3768bc101edb19639f41a3"
+    },
+    {
+      "name": "ProposedMiningPresentation.cs",
+      "retainedSha256": "ae8da4fcf55554426c9624246de3d31bf35e23c174bfcdb484c184b3bfca1701",
+      "currentSha256": "ae8da4fcf55554426c9624246de3d31bf35e23c174bfcdb484c184b3bfca1701"
+    },
+    {
+      "name": "ProposedMiningRay.cs",
+      "retainedSha256": "7846e7efd1ca6198711f16f885305bcbd77ae58d24d95d9310e300c9adf855c3",
+      "currentSha256": "7846e7efd1ca6198711f16f885305bcbd77ae58d24d95d9310e300c9adf855c3"
+    },
+    {
+      "name": "ProposedMiningWorldBridge.cs",
+      "retainedSha256": "a59d809931bde7a96d2add1e85473e06dfc0a384cf3350a7befa0e66424fa705",
+      "currentSha256": "a59d809931bde7a96d2add1e85473e06dfc0a384cf3350a7befa0e66424fa705"
+    },
+    {
+      "name": "ProposedPublishedFishingWorldBridge.cs",
+      "retainedSha256": "4e8c784246f2fafff459dfb506e1afcc47405e84015e3a50652f7d021a42cecc",
+      "currentSha256": "4e8c784246f2fafff459dfb506e1afcc47405e84015e3a50652f7d021a42cecc"
+    },
+    {
+      "name": "ProposedTargetAdapter.cs",
+      "retainedSha256": "3e5a4ca82034be5bf0a8fa27bd1fa7e1ec872e3fbe8b1a2bc227da842ca1e404",
+      "currentSha256": "3e5a4ca82034be5bf0a8fa27bd1fa7e1ec872e3fbe8b1a2bc227da842ca1e404"
+    },
+    {
+      "name": "ProposedTargetCombatFacts.cs",
+      "retainedSha256": "c6be92b3cfa4d554d508334e0dfeb6e82e8bcfaa1b642ee70f745de169e59123",
+      "currentSha256": "c6be92b3cfa4d554d508334e0dfeb6e82e8bcfaa1b642ee70f745de169e59123"
+    },
+    {
+      "name": "RemoteMotionSampler.cs",
+      "retainedSha256": "d8ef9e586b1883e4b198c85b9797f9a0a82c0e840501c0ec9d7fcfdd5ae094c2",
+      "currentSha256": "d8ef9e586b1883e4b198c85b9797f9a0a82c0e840501c0ec9d7fcfdd5ae094c2"
+    },
+    {
+      "name": "RigPreparationPresentation.cs",
+      "retainedSha256": "a38553e77392a0cded1d1807aca606207fd7dcf9ee806556c2c6689496e7f45b",
+      "currentSha256": "a38553e77392a0cded1d1807aca606207fd7dcf9ee806556c2c6689496e7f45b"
+    },
+    {
+      "name": "RimLossReceipt.cs",
+      "retainedSha256": "ec9e2ed939f59fa7964ef2e2b5b695f1ee5ec04a7e452f891d2c04ca773948c2",
+      "currentSha256": "ec9e2ed939f59fa7964ef2e2b5b695f1ee5ec04a7e452f891d2c04ca773948c2"
+    },
+    {
+      "name": "ScopedSourceArrival.cs",
+      "retainedSha256": "6734abd4deccfa72907f6d8e97910d44db28ffb7cbba628d7be7df297f74c675",
+      "currentSha256": "6734abd4deccfa72907f6d8e97910d44db28ffb7cbba628d7be7df297f74c675"
+    },
+    {
+      "name": "ScopedSourceNotices.cs",
+      "retainedSha256": "41e6e5eeda0329a06dbdb71b1397d22868016c29681db1b7ef8267fb112794d4",
+      "currentSha256": "41e6e5eeda0329a06dbdb71b1397d22868016c29681db1b7ef8267fb112794d4"
+    },
+    {
+      "name": "SectorEdgeWarning.cs",
+      "retainedSha256": "3598c675accea288d00c96f9fe489f065f8a1efe331c0ea887391a7bcc878e70",
+      "currentSha256": "3598c675accea288d00c96f9fe489f065f8a1efe331c0ea887391a7bcc878e70"
+    },
+    {
+      "name": "SectorNotices.cs",
+      "retainedSha256": "0342e32a856297feb1b18200c2c455a6bfd76595fe8dc040ccb0081c24c35efb",
+      "currentSha256": "6c8a79c3fbf0f1ce125118116aeb3eec13184fba9e3a458c4d86eee05dd5d88f",
+      "patchSha256": "936fbf98b8c794393ef1a98184b68513e0acf39246e242a247e86f7f019dc611"
+    },
+    {
+      "name": "SectorScoreTally.cs",
+      "retainedSha256": "2ffed6af45ff794d3c81757321793b531f9ac8bbf3409fd1b448c38b311b7009",
+      "currentSha256": "2ffed6af45ff794d3c81757321793b531f9ac8bbf3409fd1b448c38b311b7009"
+    },
+    {
+      "name": "SectorVoxelEdits.cs",
+      "retainedSha256": "44a7fb849b7dc24f437a43275f25374ef408d720c8eddc92df5f95c901dee025",
+      "currentSha256": "44a7fb849b7dc24f437a43275f25374ef408d720c8eddc92df5f95c901dee025"
+    },
+    {
+      "name": "SectorWorldBudget.cs",
+      "retainedSha256": "d840f0ea66434e4155155aae978c8091e98d00b57c666e38756064d7b4a77b62",
+      "currentSha256": "d840f0ea66434e4155155aae978c8091e98d00b57c666e38756064d7b4a77b62"
+    },
+    {
+      "name": "Session.Accounts.cs",
+      "retainedSha256": "ec0779160b89e4a59302271726e65cf2a3cea5e908e9f2197845f89ed1ce9063",
+      "currentSha256": "ec0779160b89e4a59302271726e65cf2a3cea5e908e9f2197845f89ed1ce9063"
+    },
+    {
+      "name": "Session.cs",
+      "retainedSha256": "0f8acf0f536d9aa2d40069ec48068b6ca085f5859d690a6ed0a3f53c726fee20",
+      "currentSha256": "352b36ad917cb3c5cd7ddf2b88f92cd65ccab204b3abeb07925902c094e17472",
+      "patchSha256": "3be4c5aa75e13adacbd4ebb0d743a9b1ad2ef9d88b3adbf56387a88053837785"
+    },
+    {
+      "name": "ShipLiveryCoordinates.cs",
+      "retainedSha256": "6c29697bcae72462202f2e3f74803514840d21db692405fa5f73e357243aa328",
+      "currentSha256": "6c29697bcae72462202f2e3f74803514840d21db692405fa5f73e357243aa328"
+    },
+    {
+      "name": "ShipShieldPulse.cs",
+      "retainedSha256": "ccdcd7b7cbdc33312ef7d516ad0a07c69d7297e95c1800f17cad7dd64ef31fde",
+      "currentSha256": "ccdcd7b7cbdc33312ef7d516ad0a07c69d7297e95c1800f17cad7dd64ef31fde"
+    },
+    {
+      "name": "ShipVideoEffects.cs",
+      "retainedSha256": "18902ae16cdcb093dababe1304435d37bcf2297ed18cbfeb873d822bbf3c19f5",
+      "currentSha256": "18902ae16cdcb093dababe1304435d37bcf2297ed18cbfeb873d822bbf3c19f5"
+    },
+    {
+      "name": "ShotContacts.cs",
+      "retainedSha256": "7bdf3cf9c616468e940d2b276d4c6dc928614eebbeb55990c713ca513ee7fc51",
+      "currentSha256": "7bdf3cf9c616468e940d2b276d4c6dc928614eebbeb55990c713ca513ee7fc51"
+    },
+    {
+      "name": "SkillBurstPresentation.cs",
+      "retainedSha256": "77907a9c5e5aaec0a593b75b0bf6c95512e6f89bf4efab5c4a39f530953f41b8",
+      "currentSha256": "77907a9c5e5aaec0a593b75b0bf6c95512e6f89bf4efab5c4a39f530953f41b8"
+    },
+    {
+      "name": "SkillPresentation.cs",
+      "retainedSha256": "def0c50c0d1fc863f31a3b2f94179bf41f8a2a9e3cab6d67d4c9c9e10df9727f",
+      "currentSha256": "def0c50c0d1fc863f31a3b2f94179bf41f8a2a9e3cab6d67d4c9c9e10df9727f"
+    },
+    {
+      "name": "SkillProgressDetails.cs",
+      "retainedSha256": "f0d5eeff6adc0ed253cf05a7b0fd8488a7b09c7bf80de6e78f22ee829144f32e",
+      "currentSha256": "f0d5eeff6adc0ed253cf05a7b0fd8488a7b09c7bf80de6e78f22ee829144f32e"
+    },
+    {
+      "name": "SkillRemoteEvents.cs",
+      "retainedSha256": "8e5995af82a0aeb59ca92d332fd0a0b233f7b840194d4700f7ca9a3169513c3e",
+      "currentSha256": "8e5995af82a0aeb59ca92d332fd0a0b233f7b840194d4700f7ca9a3169513c3e"
+    },
+    {
+      "name": "SkillRequestEdges.cs",
+      "retainedSha256": "003498682f8ba6d5460894c7cefe7e111288410ffc4f58193e228072189f9220",
+      "currentSha256": "003498682f8ba6d5460894c7cefe7e111288410ffc4f58193e228072189f9220"
+    },
+    {
+      "name": "SourceArrivalMessage.cs",
+      "retainedSha256": "042c0f65438f03f780ce7a101387464dbaf029f2c67a8a3eba3981869380aa0d",
+      "currentSha256": "042c0f65438f03f780ce7a101387464dbaf029f2c67a8a3eba3981869380aa0d"
+    },
+    {
+      "name": "SourceCenterDeathIntent.cs",
+      "retainedSha256": "d4533393cd2042aad061ae1cf10a8900cf4229727f4bbbd3c4640a23b777f3fc",
+      "currentSha256": "d4533393cd2042aad061ae1cf10a8900cf4229727f4bbbd3c4640a23b777f3fc"
+    },
+    {
+      "name": "SourceCombatCatalog.cs",
+      "retainedSha256": "0eb378f738d1e7a0d43abfdd8b6e9092020e90ed0d6fec811fba069b72648b5d",
+      "currentSha256": "0eb378f738d1e7a0d43abfdd8b6e9092020e90ed0d6fec811fba069b72648b5d"
+    },
+    {
+      "name": "SourceControlLabels.cs",
+      "retainedSha256": "2ceb5e2e49f6508381bdd658dc6f39c399cf9388b781c23c303ea2383f01ed03",
+      "currentSha256": "2ceb5e2e49f6508381bdd658dc6f39c399cf9388b781c23c303ea2383f01ed03"
+    },
+    {
+      "name": "SourceDeathParticlePolicy.cs",
+      "retainedSha256": "a5ba6e3e3ab83a56b9d378c7306e542ee8c8d95a396b6bf484acfbff130c95ed",
+      "currentSha256": "a5ba6e3e3ab83a56b9d378c7306e542ee8c8d95a396b6bf484acfbff130c95ed"
+    },
+    {
+      "name": "SourceFishingAudioCatalog.cs",
+      "retainedSha256": "863f7f503e0ea88e7923e5e2a50af781f09a5a84cb12920b52a383fdd06266f7",
+      "currentSha256": "863f7f503e0ea88e7923e5e2a50af781f09a5a84cb12920b52a383fdd06266f7"
+    },
+    {
+      "name": "SourceFishingAudioEdges.cs",
+      "retainedSha256": "8975bf4fdda8a192661ed0505d9f5e965bcf8f5379385cc030ac144ebfc8d45b",
+      "currentSha256": "8975bf4fdda8a192661ed0505d9f5e965bcf8f5379385cc030ac144ebfc8d45b"
+    },
+    {
+      "name": "SourceFreecam.cs",
+      "retainedSha256": "355701d80f003823439688cb22fbdef6de504dea3a7b32a74515a1fda46c84fd",
+      "currentSha256": "355701d80f003823439688cb22fbdef6de504dea3a7b32a74515a1fda46c84fd"
+    },
+    {
+      "name": "SourceHaptics.cs",
+      "retainedSha256": "4889d31e28e20f5023b10669515b394fae43202b54fd23686cff46c0a159d05e",
+      "currentSha256": "4889d31e28e20f5023b10669515b394fae43202b54fd23686cff46c0a159d05e"
+    },
+    {
+      "name": "SourceMiningCatalog.cs",
+      "retainedSha256": "f9b668ab293365210c24b6f688ba4b341039281978346886dc3966007f095770",
+      "currentSha256": "f9b668ab293365210c24b6f688ba4b341039281978346886dc3966007f095770"
+    },
+    {
+      "name": "SourceNoticeAudioCatalog.cs",
+      "retainedSha256": "d4a1b5a2683905e2e5521a80d68e0d13fda5f7e1456e4a2856ec52f2bdfd9e5d",
+      "currentSha256": "d4a1b5a2683905e2e5521a80d68e0d13fda5f7e1456e4a2856ec52f2bdfd9e5d"
+    },
+    {
+      "name": "SourceNoticeLayout.cs",
+      "retainedSha256": "0fab080cd3b3e26d5c10bc1dbaeb4b4004c31ceba4cbf3ab10b64de1180110fc",
+      "currentSha256": "0fab080cd3b3e26d5c10bc1dbaeb4b4004c31ceba4cbf3ab10b64de1180110fc"
+    },
+    {
+      "name": "SourceNoticeState.cs",
+      "retainedSha256": "00b0e1a1eb268c352e59ad44cbf06d21b7d03de1149d4c1b7f6d0a75dc2094c0",
+      "currentSha256": "00b0e1a1eb268c352e59ad44cbf06d21b7d03de1149d4c1b7f6d0a75dc2094c0"
+    },
+    {
+      "name": "SourceProjectileVisualPolicy.cs",
+      "retainedSha256": "857584d6d7d5ff270dab504a997947687ebb7f724def7a0dfe65f0c56a4c4993",
+      "currentSha256": "857584d6d7d5ff270dab504a997947687ebb7f724def7a0dfe65f0c56a4c4993"
+    },
+    {
+      "name": "SourceRace.cs",
+      "retainedSha256": "8993ce76ed5593b4f6fcf8b0b2f9815ab94d5801b4e5bc79a3b5562450c4df30",
+      "currentSha256": "8993ce76ed5593b4f6fcf8b0b2f9815ab94d5801b4e5bc79a3b5562450c4df30"
+    },
+    {
+      "name": "SourceSkillAudioCatalog.cs",
+      "retainedSha256": "495d008e28c5ae9369f710f3dac98b5c32db5b70694bdc2bd49c537ec8cef496",
+      "currentSha256": "495d008e28c5ae9369f710f3dac98b5c32db5b70694bdc2bd49c537ec8cef496"
+    },
+    {
+      "name": "SourceStatusParticlePolicy.cs",
+      "retainedSha256": "a1d5792f8ce2fd7d7106fdabcf9eb94cf3c5d5b2dd471600b8be2d449d3256cb",
+      "currentSha256": "a1d5792f8ce2fd7d7106fdabcf9eb94cf3c5d5b2dd471600b8be2d449d3256cb"
+    },
+    {
+      "name": "SpawnProtectionPresentation.cs",
+      "retainedSha256": "367b8db1915a6ef288923494e5c566b9af0de851656ca418ef1ff3c93d45b076",
+      "currentSha256": "367b8db1915a6ef288923494e5c566b9af0de851656ca418ef1ff3c93d45b076"
+    },
+    {
+      "name": "Station.cs",
+      "retainedSha256": "d3cb2be04b27c83d57f6bfa07dab38c38de85e1262642caaf6d5f4101819b212",
+      "currentSha256": "d3cb2be04b27c83d57f6bfa07dab38c38de85e1262642caaf6d5f4101819b212"
+    },
+    {
+      "name": "SteamHello.cs",
+      "retainedSha256": "c1b68c07f139b6f9e1ee5e27747c884f83998270259d327436ddf732bed98502",
+      "currentSha256": "c1b68c07f139b6f9e1ee5e27747c884f83998270259d327436ddf732bed98502"
+    },
+    {
+      "name": "SteamPresence.cs",
+      "retainedSha256": "c20ba3e8a01a2e21cf27b111924556b43dcb50f0279c0c9f82189537740f721f",
+      "currentSha256": "c20ba3e8a01a2e21cf27b111924556b43dcb50f0279c0c9f82189537740f721f"
+    },
+    {
+      "name": "TargetHudGeometry.cs",
+      "retainedSha256": "60bf9e0ae020819b3ebcc7428221cd985651368bdca2a75cc96924a4ab5d0c6e",
+      "currentSha256": "60bf9e0ae020819b3ebcc7428221cd985651368bdca2a75cc96924a4ab5d0c6e"
+    },
+    {
+      "name": "TargetPolicy.cs",
+      "retainedSha256": "e6eb5434dda952489857ba698212904f7e0b063c3c0f2d2ab234ae571cea7b3e",
+      "currentSha256": "e6eb5434dda952489857ba698212904f7e0b063c3c0f2d2ab234ae571cea7b3e"
+    },
+    {
+      "name": "ThreatHud.cs",
+      "retainedSha256": "0650d0cdd2fca1cd64f6dcb8daca091b9d930dca4a3a692a85f75e77d805d6df",
+      "currentSha256": "0650d0cdd2fca1cd64f6dcb8daca091b9d930dca4a3a692a85f75e77d805d6df"
+    },
+    {
+      "name": "ThrottleInput.cs",
+      "retainedSha256": "5346f7323af0b86675f967438607e731969571975a99024c9dbc61021f457772",
+      "currentSha256": "5346f7323af0b86675f967438607e731969571975a99024c9dbc61021f457772"
+    },
+    {
+      "name": "UtilityObjectPresentation.cs",
+      "retainedSha256": "93a2640e747ad477e3c228cc810e670c45dc1ad5169fa2d45f098b0cefdaa60b",
+      "currentSha256": "93a2640e747ad477e3c228cc810e670c45dc1ad5169fa2d45f098b0cefdaa60b"
+    },
+    {
+      "name": "VerifiedFitCatalog.cs",
+      "retainedSha256": "56b706050ab6f83dcda9de5f4692852d6105fce5ea6d774aa604b3eab4cd2470",
+      "currentSha256": "56b706050ab6f83dcda9de5f4692852d6105fce5ea6d774aa604b3eab4cd2470"
+    },
+    {
+      "name": "VoxelGravity.cs",
+      "retainedSha256": "1eeedc93d2468bb16aa0807536556c8d32d0143ba3f8b97fe4c3fa4f97dee54f",
+      "currentSha256": "1eeedc93d2468bb16aa0807536556c8d32d0143ba3f8b97fe4c3fa4f97dee54f"
+    },
+    {
+      "name": "WeaponContactPresentation.cs",
+      "retainedSha256": "ddc98cd879e2fd826d65ffdba8fa2792d0fc11cf6fb0b8fd6a1c08ef2d8ea307",
+      "currentSha256": "ddc98cd879e2fd826d65ffdba8fa2792d0fc11cf6fb0b8fd6a1c08ef2d8ea307"
+    },
+    {
+      "name": "WeaponHeatPresentation.cs",
+      "retainedSha256": "2d82194939fced60ca54ed73bc594a013bb6f7b2e55c9de4d99c1ff953d21c6c",
+      "currentSha256": "2d82194939fced60ca54ed73bc594a013bb6f7b2e55c9de4d99c1ff953d21c6c"
+    },
+    {
+      "name": "WeaponReadout.cs",
+      "retainedSha256": "b3c70843237f5d8f54038b44403efcde2bca916e1fe85670a768ed4edaec0987",
+      "currentSha256": "b3c70843237f5d8f54038b44403efcde2bca916e1fe85670a768ed4edaec0987"
+    },
+    {
+      "name": "WheelBurst.cs",
+      "retainedSha256": "1001843c55caf163d27ecc3a4609cd525cfdaaf5ce567b0065b3e417326bdcd4",
+      "currentSha256": "1001843c55caf163d27ecc3a4609cd525cfdaaf5ce567b0065b3e417326bdcd4"
+    },
+    {
+      "name": "WorkshopRecipePlanner.cs",
+      "retainedSha256": "22a9b392676a920f591eee82dfb988acab3d1ccf90a5c9a3b8aa28a3fe2bbd06",
+      "currentSha256": "22a9b392676a920f591eee82dfb988acab3d1ccf90a5c9a3b8aa28a3fe2bbd06"
+    },
+    {
+      "name": "World.cs",
+      "retainedSha256": "563273b4d03f18e861fab8edd2c9d09256639e17a228b5329edc086a9f18e67a",
+      "currentSha256": "563273b4d03f18e861fab8edd2c9d09256639e17a228b5329edc086a9f18e67a"
+    }
+  ],
+  "menuLookups": [
+    {
+      "source": "native/Unity/Assets/QUB3/Runtime/NativeApp.FlightDeck.cs",
+      "sourceSha256": "45aff33010582e4dec8fc0287ec44e4e4194ffd9dbc1a50dbac534153a9b7806",
+      "statement": "string activeBuffName = (string)game.BioState?[\"buff\"]?[\"name\"];",
+      "statementSha256": "508f60ecb4026ba926ccdceed8a90ac0caa8573340f996ff5ef35613b0442215",
+      "variable": "activeBuffName"
+    },
+    {
+      "source": "native/Unity/Assets/QUB3/Runtime/StationUIDeck.cs",
+      "sourceSha256": "7ffa98d056b7bfcc1331f421ea9dba3d72ec3e2e5065320fcbb0c60d0b98fc12",
+      "statement": "string activeBuff = (string)game.BioState?[\"buff\"]?[\"name\"];",
+      "statementSha256": "2e12ea866a68c6ace1a344553e7c268eee0d94f1cb9a122fc9c63b13d64777fc",
+      "variable": "activeBuff"
+    }
+  ],
+  "currentOnly": [
+    {
+      "name": "DiscordOAuth.cs",
+      "sha256": "4e5e2cc73565ca3950d8533e219bddd462edfa9f20230c3c03bb134f380c9f6b"
+    }
+  ]
+}

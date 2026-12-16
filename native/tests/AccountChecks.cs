@@ -99,18 +99,17 @@ internal static class AccountChecks
                         null,
                         "Wrong username or password."
                     );
-                    await Refusal(
-                        () => session.SignUp("testerone", "password-123", "Pilot One", "wrong"),
-                        403,
-                        "invite",
-                        "That tester password isn't right."
-                    );
-                    await Refusal(
-                        () => session.SignUp("testerone", "password-123", "Pilot One", ""),
-                        403,
-                        "invite",
-                        "Enter your tester password to make an account."
-                    );
+                    // accounts.js admits open registration. Optional invalid invites must not
+                    // carry a tester pilot; account cookies still belong to the created identity.
+                    foreach (var invite in new[] { "wrong", "" })
+                    {
+                        var user = invite == "" ? "openwithout" : "openinvalid";
+                        var open = await session.SignUp(user, "password-123", "Open Pilot", invite);
+                        Check(open.User == user && open.Named && !open.Carried, "open signup identity");
+                        Check((await session.Accounts.Me()).User == user, "open signup cookie");
+                        await session.Accounts.Logout();
+                        Check((await session.Accounts.Me()).User == null, "open logout clears cookie");
+                    }
                     await Refusal(
                         () => session.SignUp("x", "password-123", "Pilot One", "fixture-invite"),
                         400,

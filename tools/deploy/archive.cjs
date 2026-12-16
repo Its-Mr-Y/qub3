@@ -1,6 +1,6 @@
 'use strict';
 const fs = require('node:fs');
-const { read, run, sha, allowed, TOP } = require('./common.cjs');
+const { read, run, sha, allowed, TOP, validateManifest } = require('./common.cjs');
 function validateArchive(archive, requireReady = false) {
   const m = read(archive + '.json');
   if (
@@ -17,6 +17,7 @@ function validateArchive(archive, requireReady = false) {
     if (!allowed(file) || !/^[a-f0-9]{64}$/.test(hash)) throw Error('Invalid archive manifest');
   for (const file of [...TOP, 'public/index.html', 'public/_client.js'])
     if (!m.files[file]) throw Error('Missing runtime file: ' + file);
+  validateManifest(m);
   const names = run('tar', ['-tzf', archive]).split(/\r?\n/);
   const seen = new Set();
   let releaseName;
@@ -49,6 +50,8 @@ function validateArchive(archive, requireReady = false) {
     const receipt = read(archive + '.ci.json');
     if (
       receipt.commit !== m.commit ||
+      receipt.ciCommit !== m.ciCommit ||
+      receipt.verificationHash !== m.verificationHash ||
       receipt.archiveSha256 !== archiveSha256 ||
       receipt.conclusion !== 'success' ||
       receipt.smokePassed !== true

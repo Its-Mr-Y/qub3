@@ -1,0 +1,7 @@
+[
+  {
+    "atLine": 98,
+    "before": "            return Post(\"discord\", body, true);\n        }\n\n        internal Task<AccountResult> CompleteDiscord(string proof, bool linked, string user, string pass)\n        {\n            if (root.AbsoluteUri != ServerEndpoint.OfficialServer) throw new InvalidOperationException(\"Discord requires the official server.\");\n            var body = new JObject { [\"proof\"] = proof, [\"action\"] = linked ? \"login\" : \"link\" };\n            if (!linked) { body[\"user\"] = user; body[\"pass\"] = pass; }\n",
+    "after": ""
+  }
+]

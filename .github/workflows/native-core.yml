@@ -8,6 +8,9 @@ jobs:
   parity:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    env:
+      # Named current receipts retain the frozen historical guards and fixtures.
+      QUB3_ORACLE_SOURCE: current-v32.5-3
     strategy:
       fail-fast: false
       matrix:
@@ -23,40 +26,61 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: pnpm install --frozen-lockfile
-      - run: node native/tools/export-original-audio.cjs --verify
+      - name: Ration snapshots, full menu bodies, Escape and Resume
+        run: |
+          node tests/RationMenuChecks/run.cjs
+          node --test tests/RationMenuChecks/portability.test.cjs
+      - name: Retained v32.4 full Core compatibility without Git history
+        run: |
+          node tests/RetainedClientChecks/run.cjs
+          node --test tests/RetainedClientChecks/portability.test.cjs
+      - name: Strict soundtrack packaging and unchanged media identities
+        run: |
+          dotnet run --project tests/AudioImportChecks/AudioImportChecks.csproj
+          node --test tests/AudioImportChecks/source-guards.test.cjs
+      - run: node native/tools/export-original-audio.cjs --current --verify
       - run: node native/tools/export-cockpit.cjs --verify
       - run: node --test native/tools/cockpit.test.cjs
-      - run: node native/tools/cockpit-readouts.cjs
+      - run: node native/tools/cockpit-readouts.cjs --current --native-self-test
       - run: node native/tools/export-creatures.cjs . . --verify
       - run: node native/tools/test-creatures.cjs . .
       - run: node native/tools/test-creature-negatives.cjs . .
       - run: node native/tools/account-carry.test.cjs
-      - run: node native/tools/verify-station-recording.cjs
+      - run: node native/tools/verify-station-recording.cjs native/fixtures/recorded-station-v325-3.json
+      - run: node --test native/tools/station-recording.test.cjs
       - run: node native/tools/throttle-oracle.cjs --verify
-      - run: node native/tools/flight-input-oracle.cjs
+      - run: node native/tools/flight-input-oracle.cjs --current-fixture
       - run: node native/tools/wheel-input-oracle.cjs
       - run: node native/tools/wheel-burst-oracle.cjs
       - run: dotnet build native/tests/NativeChecks.csproj -t:Rebuild
-      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --flight-input native/fixtures/flight-input.tsv
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --current-flight-input native/fixtures/flight-input-v325.tsv
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --wheel-input native/fixtures/wheel-input.tsv
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --wheel-bursts native/fixtures/wheel-bursts.tsv
+      - name: Current source proofs and historical preservation controls
+        run: |
+          node --test native/tools/art-current-proof.test.cjs native/tools/source-admission.test.cjs native/tools/sector-reference-current.test.cjs native/tools/current-flight-input.test.cjs tests/FitChecks/tools/fit-catalog.test.cjs
+          node --test native/tools/current-sector-consumers.test.cjs
+          dotnet run --project native/tests/CurrentSectorResourceChecks/CurrentSectorResourceChecks.csproj -- "${{ github.workspace }}"
+          node native/tools/export-sector-art.cjs --current --verify
+          node native/tools/verify-unity-metadata.cjs
+          node --test native/tools/verify-sector-build.test.cjs native/tools/verify-unity-metadata.test.cjs
       - run: node native/tools/export-service-catalog.cjs --verify
       - run: node native/tools/station-integration.cjs
-      - run: node native/tools/verify-fixtures.cjs
-      - run: node native/tools/verify-original-art.cjs
-      - run: node native/tools/export-landing-gear.cjs --verify
+      - run: node native/tools/verify-fixtures.cjs --current
+      - run: node native/tools/verify-original-art.cjs --current
+      - run: node native/tools/export-landing-gear.cjs --current --verify
       - run: node --test native/tools/summarize-profile.test.cjs native/tools/native-source-contract.test.cjs native/tools/native-spawn.test.cjs
       - run: node test-support/run.cjs --suite=native-protocol
-      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/movement.json
-      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/docking.json
-      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --parity native/fixtures/reverse-limit.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --current-parity native/fixtures/movement-v325.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --current-parity native/fixtures/docking-v325.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --current-parity native/fixtures/reverse-limit-v325.json
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --input native/fixtures/throttle.tsv
-      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station-recorded native/fixtures/recorded-station-current.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station-recorded native/fixtures/recorded-station-v325-3.json
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --adversarial
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --recorded native/fixtures/recorded-session.json
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --hud
-      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --cockpit-readouts native/fixtures/cockpit-readouts.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --cockpit-readouts native/fixtures/cockpit-readouts-current-v325.json
       - run: dotnet build native/tests/AccountChecks.csproj -t:Rebuild
       - run: dotnet native/tests/bin/Debug/net8.0/AccountChecks.dll node "${{ github.workspace }}"
       - run: dotnet build native/tests/AccountNegativeChecks.csproj -t:Rebuild
@@ -71,13 +95,13 @@ jobs:
       - run: dotnet build native/tests/AliveChecks.csproj -t:Rebuild
       - run: dotnet native/tests/bin/Debug/net8.0/AliveChecks.dll native/fixtures/recorded-session.json
       - run: node --test native/tools/native-ghost-reconnect.test.cjs native/tools/native-ghost-finite.test.cjs
-      - run: node native/tools/verify-sector-parity.cjs
-      - run: node native/tools/verify-sector-mesh-reference.cjs
-      - run: node native/tools/verify-sector-actor-reference.cjs
+      - run: node native/tools/verify-sector-parity.cjs --current --self-test
+      - run: node native/tools/verify-sector-mesh-reference.cjs --current
+      - run: node native/tools/verify-sector-actor-reference.cjs --current
       - run: dotnet build native/tests/SectorMovementChecks/SectorMovementChecks.csproj -t:Rebuild
-      - run: dotnet native/tests/SectorMovementChecks/bin/Debug/net8.0/SectorMovementChecks.dll "${{ github.workspace }}"
+      - run: dotnet native/tests/SectorMovementChecks/bin/Debug/net8.0/SectorMovementChecks.dll "${{ github.workspace }}" --current
       - run: dotnet build native/tests/SectorCollisionChecks/SectorCollisionChecks.csproj -t:Rebuild
-      - run: dotnet native/tests/SectorCollisionChecks/bin/Debug/net8.0/SectorCollisionChecks.dll "${{ github.workspace }}"
+      - run: dotnet native/tests/SectorCollisionChecks/bin/Debug/net8.0/SectorCollisionChecks.dll "${{ github.workspace }}" --current
       - run: dotnet build native/tests/SectorWorldAdversarialChecks/SectorWorldAdversarialChecks.csproj -t:Rebuild
       - run: dotnet native/tests/SectorWorldAdversarialChecks/bin/Debug/net8.0/SectorWorldAdversarialChecks.dll native/fixtures/recorded-session.json
       - run: node native/tools/actor-oracle.cjs
@@ -86,23 +110,27 @@ jobs:
       - run: dotnet native/tests/ActorMetadataChecks/bin/Debug/net8.0/ActorMetadataChecks.dll native/fixtures/actor-browser-cases.json
       - run: node --test native/tools/combat-input.test.cjs
       - run: node --test native/tools/skill-hull-fixture.test.cjs
-      - run: node tests/CombatChecks/tools/pins.cjs
+      - name: Current combat admission with frozen historical guard controls
+        run: |
+          node --test tests/CombatChecks/tools/current-gate.test.cjs
+          node tests/CombatChecks/tools/current-gate.cjs
       - run: node tests/CombatChecks/tools/oracle.cjs
       - run: node tests/CombatChecks/tools/geometry.cjs
       - run: node tests/CombatChecks/tools/clock-oracle.cjs
       - run: node --test tests/CombatChecks/tools/death-browser.cjs
       - run: dotnet build tests/CombatChecks/CombatChecks.csproj -t:Rebuild
       - run: dotnet tests/CombatChecks/bin/net8.0/CombatChecks.dll
-      - run: node tests/CombatChecks/tools/pins.cjs
+      - name: Recheck complete current combat proof after native execution
+        run: node tests/CombatChecks/tools/current-gate.cjs
       - name: Skill request admission and accepted presentation (actual Core)
         run: |
           dotnet build tests/SkillChecks/SkillChecks.csproj -t:Rebuild
           dotnet tests/SkillChecks/bin/Debug/net8.0/SkillChecks.dll
-      - name: Skill-aware flight against immutable browser applyCmd
+      - name: Skill-aware flight against executed current browser applyCmd; prior inputs preserved
         run: |
-          node tests/SkillFlightChecks/tools/skill-flight-oracle.cjs
+          node tests/SkillFlightChecks/tools/current-skill-flight-oracle.cjs --verify
           dotnet build tests/SkillFlightChecks/SkillFlightChecks.csproj -t:Rebuild
-          dotnet tests/SkillFlightChecks/bin/Debug/net8.0/SkillFlightChecks.dll native/fixtures/skill-flight.json
+          dotnet tests/SkillFlightChecks/bin/Debug/net8.0/SkillFlightChecks.dll native/fixtures/skill-flight-v325.json
       - name: Actual authoritative profile fit ingress and source catalog
         run: |
           node tests/FitChecks/tools/fit-profile-oracle.cjs

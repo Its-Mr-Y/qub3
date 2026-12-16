@@ -116,7 +116,7 @@ class HudChecks
         game.Sector = "drift";
         Eq(HudReadout.From(game).Navigation, "THE DRIFT", "accepted Drift label");
         game.Sector = "haven";
-        Eq(HudReadout.From(game).Navigation, "HAVEN", "accepted Haven label");
+        Eq(HudReadout.From(game).Navigation, "SOLARA BELT", "accepted haven ID uses shared SECTORS.haven name");
         game.Sector = "unsupported";
         Eq(
             HudReadout.From(game).Navigation,

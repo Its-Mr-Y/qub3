@@ -18,11 +18,14 @@ Local offline verification used an external cache-only configuration, not a
 repository config or requirement for a developer-specific package cache.
 
 The default executable fails if the old own-spawn mismatch returns. Its controlled
-100 scenarios cover minors2/3/4/5, twelve steering seeds each, higher own self-spawn
+104 scenarios cover minors2/3/4/5, twelve steering seeds each, higher own self-spawn
 admission, stale/duplicate events, ordinary replay/ACK/input serialization,
 remote identity preservation, dead-input refusal, metadata without resurrection,
 respawn readiness, world replacement/admission, old generations, missing actor,
-reset/re-add, and nine typed registration-corruption controls. String actor ids
+reset/re-add, and nine typed registration-corruption controls. An accepted spawn
+preserves readiness in an already playing world; a spawn in a newly loading match
+cannot grant input before both the world download and subsequent accepted self
+state. These are current Core behavior checks, not an invented respawn pause. String actor ids
 remain fatal on minors3–5 under the existing native strict parser; default1.2
 retains its legacy string-id parse without promoting it to typed provenance.
 String spawn registration

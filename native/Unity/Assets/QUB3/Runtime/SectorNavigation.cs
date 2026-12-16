@@ -118,7 +118,7 @@ namespace Qub3.UnityClient
         {
             switch (id)
             {
-                case "gravlab": return "Coast past a rock. Mine one side to shift the pull.";
+                case "gravlab": return "Training drones ahead. Fly through Meridian’s lit bay.";
                 case "hub": return "Unload, refit, pick a gate.";
                 case "quarry": return "Rich T1–T3 veins, zero hostiles.";
                 case "haven": return "Easy patrols, warm light.";

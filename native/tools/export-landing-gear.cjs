@@ -9,6 +9,11 @@ const root = path.resolve(__dirname, '../..'),
   T = require('three'),
   S = require('../../shared.js')(T),
   read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const current = process.argv.includes('--current');
+if (current) {
+  assert.ok(process.argv.includes('--verify'), 'current landing-gear verification cannot overwrite historical exports');
+  require('./art-current-proof.cjs').admit(root);
+}
 T.ColorManagement.enabled = false;
 function section(text, a, b) {
   const start = text.indexOf(a),
@@ -54,7 +59,19 @@ for (let paint = -1; paint < S.PAINTS.length; paint++)
 const dest = path.join(root, 'native/Unity/Assets/Resources/OriginalArt/landing-gear.json');
 const text = JSON.stringify(data);
 if (process.argv.includes('--verify')) {
-  assert.equal(read(path.relative(root, dest)), text, 'landing gear source/data drift; review before re-export');
+  if (current) {
+    const retained = JSON.parse(read(path.relative(root, dest)));
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(data.cases)),
+      retained.cases,
+      'current gear geometry differs from immutable export',
+    );
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(data.materials)),
+      retained.materials,
+      'current gear materials differ from immutable export',
+    );
+  } else assert.equal(read(path.relative(root, dest)), text, 'landing gear source/data drift; review before re-export');
   console.log(
     'PASS original browser gear geometry: ' +
       Object.keys(data.cases).length +

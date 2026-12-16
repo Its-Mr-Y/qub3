@@ -106,6 +106,8 @@ const check = (ok, message) => {
   });
   await context.addInitScript(
     ({ token, graphics }) => {
+      // Exercise unlocked controls only; never capture the host pointer.
+      Element.prototype.requestPointerLock = () => Promise.reject(new Error('Pointer lock disabled in fixture'));
       localStorage.setItem('qub3_tok', JSON.stringify(token));
       localStorage.setItem('qub3_me', JSON.stringify({ set: graphics }));
     },
@@ -171,37 +173,16 @@ const check = (ok, message) => {
     stationMusic.currentTime = 12;
   });
   await page.waitForFunction(() => !stationMusic.seeking && stationMusic.currentTime === 12);
-  // Use the rendered flight camera for both measurements and the mechanic screenshot.
-  function repairShot() {
-    const { cam, scene, COCK, P } = __q3;
-    const bot = scene.getObjectByName('Dock mechanic');
-    const arc = scene.getObjectByName('Welding arc');
-    const inFrame = p => {
-      p.project(cam);
-      return Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.9 && p.z > -1 && p.z < 1;
-    };
-    return {
-      robot: bot.visible && inFrame(bot.localToWorld(new THREE.Vector3(0, 1, 0))),
-      welding: arc.visible && inFrame(arc.getWorldPosition(new THREE.Vector3())),
-      cockpit: COCK.visible,
-      ship: P.mesh.visible,
-      position: cam.position.toArray(),
-    };
-  }
+  // Keep the rendered flight camera active while checking docking and departure.
   const receipt = page.locator('#dock-receipt');
   check(await receipt.isHidden(), 'No receipt before docking');
   await page.evaluate(() => {
     __q3.me.set.cockpit = true;
   });
   await require('./dock-pilot.cjs').parkBrowser(page, Math.PI / 16);
-  await page.waitForFunction(() => {
-    const bot = __q3.scene.getObjectByName('Dock mechanic');
-    return bot.visible && bot.position.y > 0.1 && !__q3.scene.getObjectByName('Welding arc').visible;
-  });
-  const approachShot = await page.evaluate(repairShot);
   check(
-    approachShot.robot && approachShot.ship && !approachShot.cockpit,
-    'Repair camera follows the mechanic out of its hatch',
+    await page.evaluate(() => !__q3.scene.getObjectByName('Dock mechanic').visible),
+    'Moving decks do not spawn the retired ring mechanic or seize its repair camera',
   );
   await page.waitForFunction(() => stationMusic.loop && stationMusic.src.endsWith('/music/docked.mp3'));
   check(await page.evaluate(() => stationMusic.paused && stationMusic.volume === 0), 'Docking respects music mute');
@@ -235,21 +216,22 @@ const check = (ok, message) => {
     'Docked repeats while parked',
   );
   await receipt.waitFor();
-  await page.waitForFunction(
-    () =>
-      __q3.scene.getObjectByName('Welding arc')?.visible &&
-      __q3.scene.getObjectByName('Dock mechanic')?.visible &&
-      __q3.scene.getObjectByName('Dock mechanic').position.y > 0,
-  );
-  const weldShot = await page.evaluate(repairShot);
   check(
-    weldShot.robot && weldShot.welding && weldShot.ship && !weldShot.cockpit,
-    'Repair camera frames the mechanic and weld on a full-health ship',
-  );
-  const cameraTravel = Math.hypot(...weldShot.position.map((v, i) => v - approachShot.position[i]));
-  check(
-    cameraTravel > 15 && (await page.evaluate(() => __q3.me.set.cockpit)),
-    'Camera travels with the mechanic and preserves the cockpit preference',
+    await page.evaluate(() => {
+      const effectivelyVisible = object => {
+        for (let o = object; o; o = o.parent) if (!o.visible) return false;
+        return !!object;
+      };
+      return (
+        !__q3.scene.getObjectByName('Dock mechanic').visible &&
+        !effectivelyVisible(__q3.scene.getObjectByName('Welding arc')) &&
+        __q3.me.set.cockpit &&
+        __q3.COCK.visible &&
+        !__q3.P.mesh.visible &&
+        __q3.cam.position.toArray().every(Number.isFinite)
+      );
+    }),
+    'Docked UI keeps cockpit preference and a finite camera without the retired weld animation',
   );
   check(
     (await dockServices.locator('small:visible').count()) === 0 &&
@@ -334,14 +316,36 @@ const check = (ok, message) => {
     await page.locator('[data-cfilter="' + category + '"]').click();
     check(
       (await page.locator('#stcraft .equipmentart img').count()) === count,
-      'Every ' + category + ' card has artwork',
+      'All illustrated ' + category + ' families load their artwork',
     );
     await page.waitForFunction(() =>
       [...document.querySelectorAll('#stcraft .equipmentart img')].every(img => img.complete && img.naturalWidth > 0),
     );
     check(
-      (await page.locator('#stcraft .itemdrawing:visible').count()) === 0,
-      category + ' artwork replaces placeholder drawings',
+      (await page.locator('#stcraft .hasart .itemdrawing:visible').count()) === 0,
+      category + ' image artwork replaces its vector fallback',
+    );
+    // STATION_ART covers the original four gun families. The five newer guns
+    // intentionally use stationGlyph('gun'); require each fallback, not missing art.
+    const glyphFamilies = await page.locator('#stcraft .craftcard').evaluateAll(cards =>
+      cards
+        .filter(card => !card.querySelector('.hasart'))
+        .map(card => {
+          const drawing = card.querySelector('.itemdrawing');
+          return {
+            family: card.querySelector('[data-ctier]')?.dataset.ctier,
+            visible: !!drawing && getComputedStyle(drawing).display !== 'none',
+            svg: !!drawing?.querySelector('svg path'),
+          };
+        }),
+    );
+    assert.deepEqual(
+      glyphFamilies.map(x => x.family).sort(),
+      category === 'weapons' ? ['aemit', 'mbeam', 'pmort', 'rgat', 'sflak'] : [],
+    );
+    check(
+      glyphFamilies.every(x => x.visible && x.svg),
+      category + ' non-image families retain visible vector art',
     );
     const selectors = await page.locator('#stcraft [data-ctier]').evaluateAll(nodes => nodes.map(e => e.dataset.ctier));
     for (const family of selectors) {
@@ -720,8 +724,8 @@ const check = (ok, message) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => {
     dockVolumes.length = 0;
-    __q3.send({ t: 'tp', p: [0, 180, 850] });
   });
+  await require('./dock-pilot.cjs').departBrowser(page);
   await page.locator('#menu.on').waitFor();
   await page.waitForFunction(
     () =>
@@ -741,11 +745,11 @@ const check = (ok, message) => {
   );
   check(
     (await page.locator('#station').isHidden()) && !(await page.evaluate(() => __q3.G.postBook)),
-    'Leaving the ring closes the Workshop and clears market data',
+    'Leaving the moving deck closes the Workshop and clears market data',
   );
   check(await receipt.isHidden(), 'Departing clears the docking receipt');
   await page.waitForFunction(() => __q3.COCK.visible && !__q3.P.mesh.visible);
-  check(true, 'Leaving the ring restores cockpit view');
+  check(true, 'Leaving the moving deck restores cockpit view');
   await page.waitForFunction(() =>
     /Ferrite plate aboard · 0\/3/.test(document.querySelector('#goal-progress').textContent),
   );
@@ -759,7 +763,10 @@ const check = (ok, message) => {
   });
   check(await page.evaluate(() => __q3.G.freecam), 'Freecam active before second docking');
   await require('./dock-pilot.cjs').parkBrowser(page, Math.PI / 16);
-  check(await page.evaluate(() => !__q3.G.freecam), 'New docking confirmation takes Freecam back to the mechanic');
+  check(
+    await page.evaluate(() => !__q3.G.freecam),
+    'New docking confirmation returns Freecam to the selected flight camera',
+  );
   await page.evaluate(() => __q3.show('menu'));
   check(
     (await receipt.isHidden()) && (await page.evaluate(() => __q3.me.skills.hauling)) === landedXp,
@@ -778,19 +785,24 @@ const check = (ok, message) => {
   await page.locator('#stationfly').click();
   await page.waitForFunction(() => !document.querySelector('#station').classList.contains('on'));
   check(true, 'Return to flight closes the station');
-  await page.waitForFunction(() => __q3.scene.getObjectByName('Welding arc').visible);
-  const repeatShot = await page.evaluate(repairShot);
+  await page.waitForFunction(() => !__q3.COCK.visible && __q3.P.mesh.visible);
   check(
-    repeatShot.robot && repeatShot.welding && repeatShot.ship && !repeatShot.cockpit,
-    'Second docking frames the weld with an empty hold and chase view selected',
+    await page.evaluate(
+      () =>
+        !__q3.scene.getObjectByName('Dock mechanic').visible &&
+        !__q3.G.freecam &&
+        !__q3.me.set.cockpit &&
+        __q3.cam.position.toArray().every(Number.isFinite),
+    ),
+    'Second docking keeps chase view with an empty hold and no retired repair camera',
   );
-  await page.screenshot({ path: path.join(out, 'dock-mechanic.png') });
+  await page.screenshot({ path: path.join(out, 'dock-chase-view.png') });
   await page.keyboard.press('n');
   await page.waitForFunction(() => !__q3.G.confirmedDock && !__q3.P.engineOff);
   await page.waitForFunction(() => !__q3.scene.getObjectByName('Dock mechanic').visible);
   check(
     await page.evaluate(() => !__q3.COCK.visible && __q3.P.mesh.visible && !__q3.me.set.cockpit),
-    'Gear release retracts the mechanic and restores chase view',
+    'Gear release keeps the retired mechanic hidden and preserves chase view',
   );
   await page.evaluate(() => __q3.show('hangar'));
   check(await page.locator('#hangar').isHidden(), 'Hull changes lock again on departure');

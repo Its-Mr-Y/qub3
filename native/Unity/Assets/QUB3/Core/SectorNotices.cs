@@ -10,7 +10,7 @@ namespace Qub3.Native
         {
             switch (mode)
             {
-                case "gravlab": return "Testing voxel gravity";
+                case "gravlab": return "In Gravity Test Range";
                 case "hub": return "Hanging out at the Hub";
                 case "quarry": return "Mining in Haven";
                 case "haven": return "Patrolling Solara Belt";
@@ -42,14 +42,14 @@ namespace Qub3.Native
         }
 
         // The PvE frontier has hostiles. Only the Crucible pits pilots against one another.
-        public static bool IsSafe(string sector) => sector == "hub" || sector == "quarry" || sector == "gravlab";
+        public static bool IsSafe(string sector) => sector == "hub" || sector == "quarry";
         public static bool IsPvp(string sector) => sector == "crucible";
 
         public static string HudTag(string sector)
         {
             switch (sector)
             {
-                case "gravlab": return "GRAVITY TEST · NO HOSTILES";
+                case "gravlab": return "GRAVITY TEST · PVE DRONES · NO XP";
                 case "hub": return "SAFE STATION";
                 case "quarry": return "PEACEFUL MINING · T1–T3 ORES · NO ENEMIES";
                 case "haven": return "LV 1–10 · ITEMS KEPT ON DEATH";

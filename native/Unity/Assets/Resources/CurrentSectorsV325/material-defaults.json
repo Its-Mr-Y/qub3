@@ -1,0 +1,50 @@
+{
+  "format": "QUB3-current-material-defaults-v325",
+  "behavior": "Three SpriteMaterial ignores undefined color and retains default white; no invented sector color",
+  "sectors": {
+    "hub": {
+      "undefinedColorWarnings": 0,
+      "effectiveColor": null
+    },
+    "gravlab": {
+      "undefinedColorWarnings": 0,
+      "effectiveColor": null
+    },
+    "haven": {
+      "undefinedColorWarnings": 0,
+      "effectiveColor": "74b6b0"
+    },
+    "quarry": {
+      "undefinedColorWarnings": 0,
+      "effectiveColor": "74b6b0"
+    },
+    "abyss": {
+      "undefinedColorWarnings": 288,
+      "effectiveColor": "ffffff"
+    },
+    "drift": {
+      "undefinedColorWarnings": 0,
+      "effectiveColor": "b69c70"
+    },
+    "foundry": {
+      "undefinedColorWarnings": 288,
+      "effectiveColor": "ffffff"
+    },
+    "reach": {
+      "undefinedColorWarnings": 288,
+      "effectiveColor": "ffffff"
+    },
+    "rim": {
+      "undefinedColorWarnings": 0,
+      "effectiveColor": "a56f9e"
+    },
+    "crucible": {
+      "undefinedColorWarnings": 288,
+      "effectiveColor": "ffffff"
+    },
+    "strike": {
+      "undefinedColorWarnings": 288,
+      "effectiveColor": "ffffff"
+    }
+  }
+}

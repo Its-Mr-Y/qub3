@@ -8,6 +8,8 @@ const {
   TOP,
   PROTECTED,
   MONITOR_FILTER,
+  LEGACY_MONITOR_HASH,
+  monitorUpgradeAllowed,
   sha,
   write,
   read,
@@ -73,7 +75,12 @@ function fixture() {
   write(path.join(c.data, 'testers.json'), { tester: 'preserved' });
   const m = { commit: 'a'.repeat(40), build: 'b'.repeat(10), files: {} };
   for (const f of [...TOP, 'public/index.html', 'public/_client.js', 'public/new.png']) {
-    const bytes = f === 'public/index.html' ? `const BUILD='${m.build}'; const ALLOW_WEBGPU = false;` : 'new ' + f;
+    const bytes =
+      f === 'public/index.html'
+        ? `const BUILD='${m.build}'; const ALLOW_WEBGPU = false;`
+        : f === 'public/monitor-app.js'
+          ? MONITOR_FILTER + '; // new dashboard'
+          : 'new ' + f;
     const dest = path.join(c.stage, f);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, bytes);
@@ -81,7 +88,7 @@ function fixture() {
     if (f !== 'public/new.png') {
       const old = path.join(c.root, f);
       fs.mkdirSync(path.dirname(old), { recursive: true });
-      fs.writeFileSync(old, 'old ' + f);
+      fs.writeFileSync(old, f === 'public/monitor-app.js' ? MONITOR_FILTER + '; // old dashboard' : 'old ' + f);
     }
   }
   write(path.join(c.stage, 'release.json'), m);
@@ -545,5 +552,116 @@ test('a process replacement during verification triggers code recovery', async (
     assert.equal(fs.readFileSync(path.join(f.c.root, 'server.js'), 'utf8'), 'old server.js');
   } finally {
     f.cleanup();
+  }
+});
+
+test('only the measured legacy dashboard is eligible for the filter repair', () => {
+  assert.equal(monitorUpgradeAllowed(LEGACY_MONITOR_HASH, false), true);
+  assert.equal(monitorUpgradeAllowed('a'.repeat(64), false), false);
+  assert.equal(monitorUpgradeAllowed('a'.repeat(64), true), true);
+});
+test('every new staged dashboard must retain the registered-tester filter', () => {
+  const f = fixture();
+  try {
+    const file = path.join(f.c.stage, 'public/monitor-app.js');
+    fs.writeFileSync(file, 'filter removed');
+    f.m.files['public/monitor-app.js'] = sha('filter removed');
+    write(path.join(f.c.stage, 'release.json'), f.m);
+    assert.throws(() => manifest(f.c.stage), /Staged tester filter/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('unrecognized missing-filter dashboards fail real preflight even one digest bit from the legacy pin', async () => {
+  // This checks the pin's exactness, not the provenance of the original measured host bytes.
+  for (let i = 0; i < LEGACY_MONITOR_HASH.length; i++) {
+    const changed =
+      LEGACY_MONITOR_HASH.slice(0, i) +
+      (parseInt(LEGACY_MONITOR_HASH[i], 16) ^ 1).toString(16) +
+      LEGACY_MONITOR_HASH.slice(i + 1);
+    assert.equal(monitorUpgradeAllowed(changed, false), false);
+  }
+  for (const bytes of [
+    'filter removed',
+    'registered legacy dashboard',
+    MONITOR_FILTER.replace('registered', 'online'),
+  ]) {
+    const f = fixture();
+    try {
+      fs.writeFileSync(path.join(f.c.root, 'public/monitor-app.js'), bytes);
+      await assert.rejects(inventory(f.c, f.a), /tester filter/);
+      assert.deepEqual(f.events, []);
+      assert.equal(
+        fs.readdirSync(f.dir).some(p => p.includes('.bak-pre-')),
+        false,
+      );
+    } finally {
+      f.cleanup();
+    }
+  }
+});
+
+test('loss of an existing pilot or account during flush prevents any candidate installation', async () => {
+  for (const key of ['players', 'accounts']) {
+    const f = fixture();
+    try {
+      const stop = f.a.stop;
+      f.a.stop = async () => {
+        await stop();
+        const db = read(path.join(f.c.data, 'qub3.json'));
+        db[key] = {};
+        write(path.join(f.c.data, 'qub3.json'), db);
+      };
+      await assert.rejects(
+        apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a),
+        new RegExp('Missing ' + key + ' entry'),
+      );
+      assert.equal(fs.readFileSync(path.join(f.c.root, 'server.js'), 'utf8'), 'old server.js');
+      assert.equal(fs.existsSync(path.join(f.c.root, 'public/new.png')), false);
+      const backup = path.join(
+        f.dir,
+        fs.readdirSync(f.dir).find(p => p.startsWith('live.bak-pre-')),
+      );
+      assert.equal(fs.existsSync(path.join(backup, 'data-flushed')), false);
+      assert.equal(read(path.join(backup, 'receipt.json')).dataRestored, false);
+    } finally {
+      f.cleanup();
+    }
+  }
+});
+
+test('post-start registry or identity loss triggers code-only rollback without restoring older data', async () => {
+  for (const key of ['players', 'accounts', 'testers']) {
+    const f = fixture();
+    try {
+      let changed;
+      f.a.verify = async () => {
+        const db = read(path.join(f.c.data, 'qub3.json'));
+        if (key !== 'testers') db[key] = {};
+        else write(path.join(f.c.data, 'testers.json'), { newer: 'do not overwrite' });
+        db.newer = 'must survive recovery';
+        write(path.join(f.c.data, 'qub3.json'), db);
+        changed = fs.readFileSync(path.join(f.c.data, 'qub3.json'));
+      };
+      await assert.rejects(
+        apply(f.c, await inventory(f.c, f.a), f.m.commit, f.a),
+        /Missing .* entry|Tester registry changed/,
+      );
+      assert.equal(fs.readFileSync(path.join(f.c.root, 'server.js'), 'utf8'), 'old server.js');
+      assert.deepEqual(fs.readFileSync(path.join(f.c.data, 'qub3.json')), changed);
+      if (key === 'testers') assert.deepEqual(read(path.join(f.c.data, 'testers.json')), { newer: 'do not overwrite' });
+      const backup = path.join(
+        f.dir,
+        fs.readdirSync(f.dir).find(p => p.startsWith('live.bak-pre-')),
+      );
+      const receipt = read(path.join(backup, 'receipt.json'));
+      assert.equal(receipt.passed, false);
+      assert.equal(receipt.codeRollback, 'completed');
+      assert.equal(receipt.dataRestored, false);
+      assert.equal(read(path.join(backup, 'data-flushed/qub3.json')).players.pilot.credits, 7);
+    } finally {
+      f.cleanup();
+    }
   }
 });

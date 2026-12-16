@@ -237,7 +237,13 @@ class Test
         Eq(s.VisualQuality, NativeVisualQuality.High);
         s.Adjust(14, 1);
         Eq(s.VisualQuality, NativeVisualQuality.Ultra);
+        s.Adjust(14, 1);
+        Eq(s.VisualQuality, NativeVisualQuality.Cinematic);
+        s.Save(m);
+        Eq(NativeSettings.Load(m).VisualQuality, NativeVisualQuality.Cinematic);
         s.Adjust(14, 999);
+        Eq(s.VisualQuality, NativeVisualQuality.Cinematic);
+        s.Adjust(14, -1);
         Eq(s.VisualQuality, NativeVisualQuality.Ultra);
         s.Adjust(15, -1);
         Eq(s.VisualAtmosphere, false);
@@ -265,12 +271,12 @@ class Test
         Eq(s.EnhancedGraphics, false);
         s.Save(m);
         Eq(NativeSettings.Load(m).EnhancedGraphics, false);
-        Eq(m.Data.Count, 22);
+        Eq(m.Data.Count, 27);
         Eq(m.Data[NativeSettings.VisualPrefix + "reducedCameraMotion"], "0");
         Eq(m.Data[NativeSettings.VisualPrefix + "renderScale"], "1");
         Eq(m.Data[NativeSettings.VisualPrefix + "combat"], "1");
-        string[] allowed = { "fullscreen", "vsync", "frameCap", "fov", "cockpit", "enhancedGraphics", "vibration", "quality" };
-        string[] visualAllowed = { "bloom", "shadows", "atmosphere", "materials", "detail", "combat", "renderScale", "reducedCameraMotion", "dynRes" };
+        string[] allowed = { "fullscreen", "windowMode", "vsync", "frameCap", "fov", "cockpit", "enhancedGraphics", "vibration", "quality" };
+        string[] visualAllowed = { "bloom", "shadows", "atmosphere", "materials", "detail", "combat", "renderScale", "reducedCameraMotion", "dynRes", "ssr", "ssao", "godRays", "lensFx" };
         string[] audioAllowed = { "master", "music", "eng", "sfx", "bgMute" };
         foreach (var key in m.Data.Keys)
         {
@@ -286,6 +292,20 @@ class Test
                 ) < 0
             )
                 throw new Exception("unknown preference key: " + key);
+        }
+        // The current settings expose four separate visual effects, not one quality umbrella.
+        // Exercise both values and reload each preference rather than only accepting its key.
+        foreach (bool enabled in new[] { false, true })
+        {
+            s.VisualSsr = s.VisualSsao = s.VisualGodRays = s.VisualLensFx = enabled;
+            s.Save(m);
+            var effects = NativeSettings.Load(m);
+            Eq(effects.VisualSsr, enabled);
+            Eq(effects.VisualSsao, enabled);
+            Eq(effects.VisualGodRays, enabled);
+            Eq(effects.VisualLensFx, enabled);
+            foreach (string effect in new[] { "ssr", "ssao", "godRays", "lensFx" })
+                Eq(m.Data[NativeSettings.VisualPrefix + effect], enabled ? "1" : "0");
         }
         s.VisualQuality = (NativeVisualQuality)(-50);
         s.Save(m);

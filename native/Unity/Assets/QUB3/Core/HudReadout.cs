@@ -17,7 +17,8 @@ namespace Qub3.Native
             Navigation,
             Engine,
             Gear,
-            Gravity;
+            Gravity,
+            CarrierApproach;
         public double ShieldFill,
             HullFill,
             BoostFill,
@@ -81,6 +82,22 @@ namespace Qub3.Native
             return "GRAV " + g.ToString("0.00", CultureInfo.InvariantCulture) + " g · " + direction;
         }
 
+        // At the same distance where the projected marker clears, retain a small
+        // instrument label instead. Never put text over the through-hangar.
+        public static string CarrierApproachLabel(World world, string sector, V3 position)
+        {
+            if (sector != "gravlab" || world == null || !world.Ready) return null;
+            foreach (var body in world.Bodies)
+            {
+                if (body.SourceKind != "hulk") continue;
+                double distance = (body.Position - position).Length;
+                return !double.IsNaN(distance) && !double.IsInfinity(distance)
+                    && distance <= body.Radius + 95
+                    ? "MERIDIAN · " + TargetHudGeometry.DistanceLabel(distance) + " m" : null;
+            }
+            return null;
+        }
+
         public static HudReadout From(Game game)
         {
             if (game == null || !game.Playing)
@@ -111,6 +128,7 @@ namespace Qub3.Native
                 Heading = HeadingDegrees(s.Rotation),
                 Engine = s.EngineOff ? "ENGINES OFF" : "ENGINES ON",
                 Gravity = game.World.GravityEnabled ? GravityLabel(s) : null,
+                CarrierApproach = CarrierApproachLabel(game.World, game.Sector, s.Position),
                 Gear =
                     !game.DockingSupported ? "GEAR UNAVAILABLE"
                     : game.Docked ? "DOCKED"

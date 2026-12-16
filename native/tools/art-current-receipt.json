@@ -1,0 +1,16 @@
+{
+  "version": "v32.5",
+  "source": {
+    "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18",
+    "public/_partA.js": "33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030",
+    "public/_world.js": "6b5058af87050e5427bae6a28c143505e172b31b8a4ba5043ad12b14f98b3325",
+    "public/_garden.js": "67d46fc53d8b365f1a79bbfa28073297f98d6d20b14b4f6f8a7bf7bbcede9d74",
+    "native/tools/export-original-art.cjs": "6d0e6471bb3f16446e841ade3c74329700501b40effba74a2290c527cfe7cded"
+  },
+  "retained": {
+    "native/Unity/Assets/Resources/OriginalArt/manifest.json": "ac3167b00a95858981a1296d6e9821d5dfbff5b18a6c82c3d5825818527c8bff",
+    "native/Unity/Assets/Resources/OriginalArt/catalog.json": "5b86291687308c33abd005a12a7ccdfe4de9f102fc6237f27cc745177f08ccc0",
+    "native/Unity/Assets/Resources/OriginalArt/landing-gear.json": "ef6df387721ffd004d64d738bf3ac9c68ad0eaa096c3d7ee4247d95fd044d77d",
+    "native/Unity/Assets/QUB3/Editor/VisualReference.json": "58866d5261681e6f7d0ac4bab248967890d8fb25e5ed7f338e80931ccdd86437"
+  }
+}

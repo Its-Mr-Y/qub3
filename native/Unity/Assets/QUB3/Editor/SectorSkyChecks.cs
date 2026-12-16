@@ -83,6 +83,17 @@ namespace Qub3.UnityClient.Editor
             string lit = File.ReadAllText(Path.Combine(root, "native/Unity/Assets/Resources/Shaders/VoxelLit.shader"));
             Require(lit.Contains("float fog=1-exp(-.00052*.00052*i.depth*i.depth)"),
                 "original exponential-squared fog density missing");
+            // Independently read the complete browser fallback, not the exported catalog.
+            var fallback = Regex.Match(source, @"v = looks\[name\] \|\| \{ fog: 0x(?<fog>[a-f0-9]+), sun: 0x(?<sun>[a-f0-9]+), i: (?<i>[0-9.]+) \}");
+            Require(fallback.Success && source.Contains("selectPanorama(PANORAMAS[name] || PANORAMAS.hub);"),
+                "current source panorama/light fallback changed");
+            foreach (string name in CurrentSectorResources.Names)
+                if (!entries.ContainsKey(name)) entries.Add(name, new JObject {
+                    ["file"] = entries["hub"]["file"].DeepClone(),
+                    ["fog"] = fallback.Groups["fog"].Value, ["sun"] = fallback.Groups["sun"].Value,
+                    ["intensity"] = float.Parse(fallback.Groups["i"].Value, CultureInfo.InvariantCulture),
+                });
+            Require(entries.Count == 11, "current sector sky coverage");
             return entries;
         }
 
@@ -124,9 +135,9 @@ namespace Qub3.UnityClient.Editor
             var source = ReadSource(root, out JObject constants);
             var textures = new List<Texture2D>();
             foreach (var entry in source.Values)
-                textures.Add(Import("Assets/Resources/OriginalSectors/" + (string)entry["file"]));
+                textures.Add(Import("Assets/Resources/CurrentSectorsV325/" + (string)entry["file"]));
             textures.Add(Import("Assets/Resources/OriginalArt/stars.png"));
-            foreach (string sector in source.Keys)
+            foreach (string sector in new[] { "hub", "haven", "drift", "rim" })
                 Import("Assets/Resources/OriginalArt/" + sector + "-sky.jpg");
             Require(!SectorSkyImport.IsSkyTexture("Assets/Resources/OriginalSectors/not-a-sky.jpg")
                 && !SectorSkyImport.IsSkyTexture("Assets/Other/hub-sky.jpg")
@@ -149,7 +160,7 @@ namespace Qub3.UnityClient.Editor
                     Require(sky.Sector == pair.Key && sky.SkyMaterial == uniqueMaterial,
                         "sector switch replaced owned material or lost identity");
                     string file = (string)pair.Value["file"];
-                    string resource = "OriginalSectors/" + Path.GetFileNameWithoutExtension(file);
+                    string resource = CurrentSectorResources.Path(Path.GetFileNameWithoutExtension(file));
                     Require(sky.SkyMaterial.GetTexture("_MainTex") == Resources.Load<Texture2D>(resource),
                         "actual component selected wrong source panorama: " + pair.Key);
                     Equal(Shader.GetGlobalColor("_Qub3Fog"), Hex((string)pair.Value["fog"]), "fog " + pair.Key);
@@ -240,7 +251,7 @@ namespace Qub3.UnityClient.Editor
                 report["source"] = "public/_partA.js (read directly; no generated golden refresh)";
                 report["sectors"] = new JArray(source.Keys);
                 report["checks"] = "source look/mapping; imports; rotation/rebase; invalid identity; 4 rebuilds; out-of-order and external ownership";
-                Debug.Log("PASS sector sky: four source looks/imports, star clock, rebase and global/resource ownership");
+                Debug.Log("PASS sector sky: eleven current source looks/imports, star clock, rebase and global/resource ownership");
             }
             catch (Exception error)
             {

@@ -3,20 +3,13 @@ const fs = require('fs');
 const vm = require('vm');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 const C = process.env.C || path.resolve(__dirname, '../../..');
+const { admit } = require('../../../native/tools/source-admission.cjs');
 for (const [name, sha] of Object.entries({
   'shared.js': '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa',
   'public/_client.js': 'be66a7f0329675db58060c17a810684ff9f2b1ea7f36320dee4f9257648e11e5',
 }))
-  assert.equal(
-    crypto
-      .createHash('sha256')
-      .update(fs.readFileSync(path.join(C, name)))
-      .digest('hex'),
-    sha,
-    name + ' original source changed; review before deliberate recording',
-  );
+  admit(C, name, sha);
 const T = require(C + '/node_modules/three');
 const S = require(C + '/shared.js')(T);
 // Compile the original browser function verbatim; replay=true skips VFX but runs
@@ -168,12 +161,33 @@ run('fighter', 'no-skill-dock', { mask: 0, hub: true, gearDown: true, pos: [520,
 run('interceptor', 'all-slots', { mask: 28, steps: 4 });
 const fixture = path.join(C, 'native/fixtures/skill-flight.json');
 if (process.argv.includes('--write')) fs.writeFileSync(fixture, JSON.stringify(rows) + '\n');
-else
+else {
+  const expected = JSON.parse(fs.readFileSync(fixture, 'utf8'));
+  // Report the first concrete difference without replacing or re-recording goldens.
+  function firstDifference(a, b, key = '') {
+    if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object')
+      return Object.is(a, b) ? null : { key, historical: a, current: b };
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const d = firstDifference(a[k], b[k], key + '/' + k);
+      if (d) return d;
+    }
+    return null;
+  }
+  const delta = firstDifference(expected, rows);
+  const changedScenarios = rows
+    .filter((row, i) => JSON.stringify(row) !== JSON.stringify(expected[i]))
+    .map(row => row.id);
+  assert.equal(
+    delta,
+    null,
+    'frozen skill-flight drift; changed scenarios ' + JSON.stringify(changedScenarios) + ': ' + JSON.stringify(delta),
+  );
   assert.deepEqual(
     JSON.parse(fs.readFileSync(fixture, 'utf8')),
     rows,
     'Original skill-flight oracle changed; do not auto-refresh',
   );
+}
 console.log(
   `${rows.length} original-source golden scenarios; ${rows.reduce((a, r) => a + r.commands.length, 0)} frames`,
 );

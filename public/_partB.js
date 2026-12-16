@@ -1694,7 +1694,7 @@ function startMatch(m) {
             : 'Leave match'
     : SC.pvp
       ? 'Log off in Black Rim (your ship stays in space for 60 s)'
-      : SC.pve
+      : SC.pve && !SC.gravityLab
         ? 'Leave the Drift'
         : `Leave ${SC.name} (your cargo is kept)`;
   if (G.mode === 'dom') buildBeacons();
@@ -6021,7 +6021,7 @@ function firstOuting() {
       text:
         me.project && !me.project.done
           ? 'Open Your first ship license below. Pin a project, try a flight style, and earn your choice of Interceptor or Frigate.'
-          : 'Haven is safe. The Drift has pirates but keeps your items on death. Black Rim has open PvP. Your cargo drops on death and you keep your fitted modules.',
+          : 'Mine in Haven or start in Solara Belt (Lv 1–10). The Drift has pirates. Black Rim has Hunters (Lv 50–60 PvE). You keep your cargo on death.',
       done: true,
     };
   if (rig)

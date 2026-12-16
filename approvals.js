@@ -315,7 +315,7 @@ function buildAdminSignupEmail(item, totalSignups) {
 
 function buildPlayerInviteEmail(item) {
   const joinUrl = `${BASE_URL}/join/${encodeURIComponent(item.joinToken)}`;
-  const winUrl = `${BASE_URL}/download/QUB3-Launcher-Windows.zip`;
+  const winUrl = `${BASE_URL}/download/QUB3-Launcher.exe`;
   const macUrl = `${BASE_URL}/download/QUB3-Launcher-macOS.zip`;
   const subject = `You're in! Welcome to the QUB3 Playtest`;
   const text = [
@@ -660,7 +660,7 @@ function renderJoinPage(res, token) {
       res,
       404,
       'QUB3 · Invite Link Invalid',
-      `<div class="wrap"><div class="eyebrow">QUB3 PLAYTEST</div><h1>Invite link expired or already used</h1><p>If you already created your account, download the launcher on <a href="/" style="color:#3cf0ff;">qub3.dev</a> and sign in! Otherwise ask Yanni for a fresh invite.</p></div>`,
+      `<div class="wrap"><div class="eyebrow">QUB3 PLAYTEST</div><h1>Invite link expired or already used</h1><p>If you already have an account, <a href="/download" style="color:#3cf0ff;">download the launcher</a> and sign in. You can also <a href="/login#signup" style="color:#3cf0ff;">create an account</a> without an invite.</p></div>`,
     );
   }
   if (item.joinExpiresAt && Date.now() > item.joinExpiresAt) {
@@ -668,7 +668,7 @@ function renderJoinPage(res, token) {
       res,
       410,
       'QUB3 · Invite Link Expired',
-      `<div class="wrap"><div class="eyebrow">QUB3 PLAYTEST</div><h1>This invite link has expired</h1><p>Reply to your invite email and Yanni can click Resend Invite to send you a fresh 7-day link.</p></div>`,
+      `<div class="wrap"><div class="eyebrow">QUB3 PLAYTEST</div><h1>This invite link has expired</h1><p>You can <a href="/login#signup" style="color:#3cf0ff;">create an account</a> without an invite or <a href="/download" style="color:#3cf0ff;">download the launcher</a> if you already have one.</p></div>`,
     );
   }
   const body = `<div class="wrap">
@@ -692,7 +692,7 @@ function renderJoinPage(res, token) {
       <div class="msg msg-ok" id="doneText"></div>
       <p>Download the QUB3 Launcher below, then open it and sign in with the username and password you just created:</p>
       <div class="row" style="margin-top:14px;">
-        <a href="/download/QUB3-Launcher-Windows.zip" class="btn btn-cyan">Download Launcher (Windows)</a>
+        <a href="/download/QUB3-Launcher.exe" class="btn btn-cyan">Download Launcher (Windows)</a>
         <a href="/download/QUB3-Launcher-macOS.zip" class="btn btn-ghost">Download Launcher (macOS)</a>
       </div>
     </div>
@@ -885,7 +885,7 @@ function route(req, res, u) {
           ok: true,
           account: resAcc.account,
           downloads: {
-            windows: `${BASE_URL}/download/QUB3-Launcher-Windows.zip`,
+            windows: `${BASE_URL}/download/QUB3-Launcher.exe`,
             macos: `${BASE_URL}/download/QUB3-Launcher-macOS.zip`,
           },
         },

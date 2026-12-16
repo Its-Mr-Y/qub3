@@ -100,19 +100,7 @@ namespace Qub3.UnityClient
             if (sector == "tut")
                 return new JObject { ["panoramaResource"] = "stars", ["panoramaFile"] = "stars.jpg",
                     ["fog"] = "0a0e1c", ["sun"] = "ffe4c4", ["sunIntensity"] = 1.15 };
-            if (sector != "hub" && sector != "quarry" && sector != "haven" && sector != "abyss" && sector != "drift"
-                && sector != "foundry" && sector != "reach" && sector != "rim" && sector != "crucible" && sector != "strike" && sector != "gravlab")
-                throw new ArgumentException("Unknown explicit sector identity", nameof(sector));
-            var catalog = Resources.Load<TextAsset>("OriginalSectors/catalog");
-            if (!catalog)
-                throw new InvalidOperationException("Missing original sector catalog");
-            var root = JObject.Parse(catalog.text);
-            if ((string)root["format"] != "QUB3-original-sectors-1")
-                throw new InvalidOperationException("Unsupported original sector catalog");
-            return root["sectors"]?[sector] as JObject
-                ?? (sector == "crucible" || sector == "strike" || sector == "gravlab" ? root["sectors"]?["rim"] as JObject : null)
-                ?? (sector == "quarry" ? root["sectors"]?["haven"] as JObject : null)
-                ?? throw new InvalidOperationException("Missing original sector look: " + sector);
+            return CurrentSectorResources.Sector(CurrentSectorResources.LoadCatalog(), sector);
         }
 
         static Color SourceColor(string hex)
@@ -143,7 +131,7 @@ namespace Qub3.UnityClient
                 || resource.IndexOf('\\') >= 0 || file != resource + ".jpg")
                 throw new InvalidOperationException("Invalid source panorama resource: " + sector);
             var panorama = Resources.Load<Texture2D>(sector == "tut"
-                ? "OriginalArt/stars" : "OriginalSectors/" + resource);
+                ? "OriginalArt/stars" : CurrentSectorResources.Path(resource));
             var stars = Resources.Load<Texture2D>("OriginalArt/stars");
             var shader = Shader.Find("QUB3/OriginalSky");
             if (!panorama || !stars || !shader)

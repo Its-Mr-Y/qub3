@@ -141,7 +141,10 @@ for (const r of ['common', 'uncommon', 'rare', 'exotic', 'legendary']) {
 const highLv1 = cLv1.rare + cLv1.exotic + cLv1.legendary;
 const highLv60 = cLv60.rare + cLv60.exotic + cLv60.legendary;
 assert(highLv60 > highLv1 * 2.1, `Expected Lv 60 Rare+ (${highLv60}) >> Lv 1 Rare+ (${highLv1})`);
-assert(cLv60.legendary > cLv1.legendary * 4, `Expected Lv 60 Legendary (${cLv60.legendary}) >> Lv 1 (${cLv1.legendary})`);
+assert(
+  cLv60.legendary > cLv1.legendary * 4,
+  `Expected Lv 60 Legendary (${cLv60.legendary}) >> Lv 1 (${cLv1.legendary})`,
+);
 console.log(`✓ 3. Monte Carlo crafts verified — Lv1:`, cLv1, 'Lv60:', cLv60);
 
 // ── 4. Live Nebula Skimming requires fitted Fuel Scoop & scales with tier + rarity ──
@@ -222,9 +225,18 @@ function runSkims(toolId, rarity, trials = 800) {
 const mk1Common = runSkims('scoop1', 'common', 800);
 const mk1Leg = runSkims('scoop1', 'legendary', 800);
 const mk5Leg = runSkims('scoop5', 'legendary', 800);
-assert(mk1Leg.avgGas > mk1Common.avgGas * 1.25, `Mk I Legendary yield (${mk1Leg.avgGas}) must beat Common (${mk1Common.avgGas})`);
-assert(mk5Leg.avgGas > mk1Leg.avgGas * 1.35, `Mk V Legendary yield (${mk5Leg.avgGas}) must beat Mk I Legendary (${mk1Leg.avgGas})`);
-assert(mk5Leg.seedRate > mk1Common.seedRate * 2.0, `Mk V Legendary seed rate (${mk5Leg.seedRate}) must beat Mk I Common (${mk1Common.seedRate})`);
+assert(
+  mk1Leg.avgGas > mk1Common.avgGas * 1.25,
+  `Mk I Legendary yield (${mk1Leg.avgGas}) must beat Common (${mk1Common.avgGas})`,
+);
+assert(
+  mk5Leg.avgGas > mk1Leg.avgGas * 1.35,
+  `Mk V Legendary yield (${mk5Leg.avgGas}) must beat Mk I Legendary (${mk1Leg.avgGas})`,
+);
+assert(
+  mk5Leg.seedRate > mk1Common.seedRate * 2.0,
+  `Mk V Legendary seed rate (${mk5Leg.seedRate}) must beat Mk I Common (${mk1Common.seedRate})`,
+);
 console.log('✓ 4c. Skim yield & seed scaling verified:', { mk1Common, mk1Leg, mk5Leg });
 
 // 4d. Equipped Utility Gear Scoop rarity ALSO upgrades skim summary & cooldown
@@ -249,7 +261,18 @@ console.log('✓ 4d. Equipped Gear Vault Fuel Scoop rarity integration verified'
 {
   const p = makeProfile({
     fit: { tool: 'scoop1', util: 'cargo5', mod: null, gun1: null, gun2: null },
-    skills: { mining: 0, salvage: 0, engineering: 0, hauling: S.XP_AT[45], hacking: 0, piloting: 0, fishing: 0, botany: 0, skimming: 0, cooking: 0 },
+    skills: {
+      mining: 0,
+      salvage: 0,
+      engineering: 0,
+      hauling: S.XP_AT[45],
+      hacking: 0,
+      piloting: 0,
+      fishing: 0,
+      botany: 0,
+      skimming: 0,
+      cooking: 0,
+    },
   });
   const baseCap = S.cargoCap('fighter', 0, {}, {});
   const realCap = S.cargoCap('fighter', p.skills.hauling, p.fit, {});

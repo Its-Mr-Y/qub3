@@ -31,7 +31,7 @@ async function verifyBundle(archive, repo) {
     const m = manifest(source);
     // These host-owned files are deliberately absent from the install archive.
     // Supply committed copies only inside this disposable local smoke fixture.
-    for (const file of ['site.js', 'testers.js']) {
+    for (const file of ['site.js', 'testers.js', 'public/soon.html']) {
       fs.writeFileSync(path.join(source, file), run('git', ['show', `${m.commit}:${file}`], { cwd: repo }));
     }
     fs.symlinkSync(path.join(repo, 'node_modules'), link, 'junction');

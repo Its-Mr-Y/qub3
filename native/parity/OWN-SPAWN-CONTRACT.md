@@ -43,8 +43,13 @@ match/re-entry lifecycle, not a weaker scope condition.
 No life, health, pose, ACK, pending/replay/input batch, Step/Pump/Flush, transport,
 authority, readiness, weapon/skill/death, tether ordering or remote-spawn policy
 is changed. Accepted `m` while dead still does not revive the local actor. A new
-own `sp` still pauses Playing until subsequent accepted self state. Target id
-remains zero. No target, mining, fishing, tool32 or capability is enabled.
+own `sp` preserves `Playing` when the match already has an admitted ready world
+and accepted self state; it does not insert a new respawn pause. In a newly
+loading match, `Playing` remains false: a spawn may restore the alive fact, but
+cannot admit prediction or serialized input. An `m` received before world
+completion cannot grant readiness, and world completion alone still cannot do
+so. Only subsequent accepted self state in the ready world resumes ordinary
+input. Target id remains zero. No target, mining, fishing, tool32 or capability is enabled.
 
 ## Verification and remaining gates
 
@@ -52,6 +57,10 @@ See [OwnSpawnChecks](../../tests/OwnSpawnChecks/README.md). Its new default suit
 requires aligned identities and fails on the old native code. It includes
 controlled world readiness, accepted/stale/duplicate events, ACKs, ordinary input,
 death, re-add, generation, exact registration references and unknown provenance.
+The current 104 scenarios additionally check ready-world respawn preservation
+and loading-world spawn/input negatives for minors 2/3/4/5. They require no
+prediction or emitted input before both world completion and accepted self state;
+the first ordinary command after admission must advance and serialize.
 The source oracle executes pinned original browser functions with genuine Three
 math and inert UI/art hooks; it is not an actual browser or whole-game oracle.
 

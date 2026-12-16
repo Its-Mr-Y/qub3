@@ -76,23 +76,66 @@ test('global duplicate GUID across unrelated asset types and empty scan fail clo
     assert.deepEqual(result.findings, [{ kind: 'duplicate-guid', paths: [A, B] }]);
     assert.equal(result.checked, 2);
   }));
-test('commit mode is explicit and immutable; broken bb versus repaired defc', () => {
-  assert.throws(() => parse(['--commit', sha]), /explicit --repo/);
-  assert.throws(() => scan(sourceRoot, 'not-a-sha'), /full lowercase 40-hex/);
-  const good = scan(sourceRoot, sha),
-    old = scan(sourceRoot, bad);
-  assert.deepEqual(
-    { mode: good.mode, commit: good.commit, checked: good.checked, ok: good.ok },
-    { mode: 'commit', commit: sha, checked: 391, ok: true },
-  );
-  assert.equal(old.mode, 'commit');
-  assert.equal(old.commit, bad);
-  assert.equal(old.checked, 391);
-  assert.equal(old.ok, false);
-  assert.deepEqual(old.findings, [
-    { kind: 'invalid-guid', paths: ['native/Unity/Assets/QUB3/Runtime/FishingCatchCardLayout.cs.meta'] },
-  ]);
-});
+const catchCard = 'native/Unity/Assets/QUB3/Runtime/FishingCatchCardLayout.cs.meta';
+function checkCommit(repo, commit, repaired) {
+  assert.deepEqual(scan(repo, commit), {
+    schema: 'qub3-unity-metadata-v1',
+    mode: 'commit',
+    commit,
+    checked: 391,
+    ok: repaired,
+    findings: repaired ? [] : [{ kind: 'invalid-guid', paths: [catchCard] }],
+  });
+}
+test('commit mode is explicit and immutable; broken bb versus repaired defc', () =>
+  sandbox(dir => {
+    assert.throws(() => parse(['--commit', sha]), /explicit --repo/);
+    assert.throws(() => scan(sourceRoot, 'not-a-sha'), /full lowercase 40-hex/);
+
+    // Always test real Git objects, even in a shallow public checkout. Only
+    // the unrelated 390 entries are synthetic. The two catch-card blobs
+    // below are byte-identical to the broken and repaired historical files.
+    const git = (args, input) => cp.execFileSync('git', ['-C', dir, ...args], { input, encoding: 'utf8' }).trim();
+    git(['init', '--quiet', '--object-format=sha1']);
+    const change = (file, bytes) => `M 100644 inline ${file}\ndata ${bytes.length}\n${bytes}\n`;
+    const commit = name =>
+      `commit refs/heads/${name}\ncommitter Fixture <fixture@example.invalid> 1700000000 +0000\ndata ${name.length}\n${name}\n`;
+    let stream = commit('broken');
+    for (let i = 1; i <= 390; i++)
+      stream += change(`native/Unity/Assets/Synthetic/${i}.cs.meta`, meta(i.toString(16).padStart(32, '0')));
+    stream += change(catchCard, meta('f38772a433af4aeabbbfc258051af74cf'));
+    stream += '\n' + commit('repaired') + 'from refs/heads/broken\n';
+    stream += change(catchCard, meta('bd8d312f9bc7de914edf59dca7f02734'));
+    git(['fast-import', '--quiet'], stream + '\ndone\n');
+    // Deliberately disagree with both commits in the working tree.
+    put(dir, catchCard, 'not metadata\n');
+    for (const [name, blob, repaired] of [
+      ['broken', '57a1a6f3446e301feaa50e7b980ac3985583df09', false],
+      ['repaired', 'd23069b88144f0516f0c6d80ba1cbd72686054f8', true],
+    ]) {
+      const id = git(['rev-parse', '--verify', 'refs/heads/' + name]);
+      assert.equal(git(['rev-parse', id + ':' + catchCard]), blob);
+      checkCommit(dir, id, repaired);
+    }
+    assert.equal(fs.readFileSync(path.join(dir, catchCard), 'utf8'), 'not metadata\n');
+
+    // Additionally enforce each original private commit whenever present.
+    const historical = [bad, sha];
+    const types = cp
+      .execFileSync('git', ['-C', sourceRoot, 'cat-file', '--batch-check=%(objecttype)'], {
+        input: historical.join('\n') + '\n',
+        encoding: 'utf8',
+        env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+      })
+      .trim()
+      .split(/\r?\n/);
+    assert.equal(types.length, historical.length);
+    for (const [i, id] of historical.entries()) {
+      if (types[i] === id + ' missing') continue;
+      assert.equal(types[i], 'commit');
+      checkCommit(sourceRoot, id, id === sha);
+    }
+  }));
 test('linked Assets root cannot pass by scanning valid metadata outside the repository', () =>
   sandbox(dir => {
     const repo = path.join(dir, 'repo'),

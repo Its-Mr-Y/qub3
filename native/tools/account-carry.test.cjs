@@ -84,22 +84,26 @@ const server = http.createServer((req, res) => {
     assert.equal(profiles.get(token(1)), original, 'carry retains the existing profile object');
     assert.equal(original.credits, 99, 'carry retains progression');
     assert.equal(profiles.get(token(4)).credits, 99, 'owned pilot unchanged');
+    // Registration is open in accounts.js: an invite is optional, not an access gate.
+    // Neither a missing nor an unrecognised invite may claim an existing tester's pilot.
+    for (const invite of ['', 'invalid']) {
+      const user = invite ? 'invalid_gate' : 'missing_gate';
+      const before = created;
+      const r = await request('signup', { user, pass: 'synthetic-password-123', name: 'New Name', invite });
+      assert.equal(r.status, 200, 'open registration: ' + user);
+      assert.equal(r.json.carried, false, 'open registration cannot inherit tester history');
+      assert.equal(created, before + 1, 'open registration creates one new pilot');
+      const a = DB.accounts[DB.users[user]];
+      assert.equal(a.tester, 'open', 'unrecognised invite does not grant tester identity');
+      assert.equal(a.pilot, token(100 + created));
+    }
+    const beforeDuplicate = created;
     assert.equal(
-      (await request('signup', { user: 'missing_gate', pass: 'synthetic-password-123', name: 'New Name', invite: '' }))
-        .status,
-      403,
+      (await request('signup', { user: 'missing_gate', pass: 'synthetic-password-123', name: 'New Name' })).status,
+      409,
+      'duplicate username still rejected without an invite',
     );
-    assert.equal(
-      (
-        await request('signup', {
-          user: 'invalid_gate',
-          pass: 'synthetic-password-123',
-          name: 'New Name',
-          invite: 'invalid',
-        })
-      ).status,
-      403,
-    );
+    assert.equal(created, beforeDuplicate, 'duplicate registration creates no pilot');
     assert.equal((await request('forgot', {})).status, 404, 'no public forgot endpoint');
     assert.equal(
       (
@@ -112,7 +116,7 @@ const server = http.createServer((req, res) => {
       403,
     );
     console.log(
-      'PASS actual accounts.js synthetic single-pilot carry; ambiguous/owned/empty no carry; cookie, gate, forgot, Origin guards',
+      'PASS actual accounts.js synthetic single-pilot carry; ambiguous/owned/empty no carry; cookie, open registration, duplicate, forgot, Origin guards',
     );
   } finally {
     await new Promise(resolve => server.close(resolve));

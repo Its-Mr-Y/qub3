@@ -9,7 +9,7 @@ static class P
     static KeyValuePair<string, bool> I(string t, bool d) => new KeyValuePair<string, bool>(t, d);
     static int Main()
     {
-        { bool whale = false; foreach (var e in MenuParity.Changelog) if (e[0].Contains("Whale")) whale = true; Eq(whale, false, "no whale tip"); Eq(MenuParity.Changelog[0][0].StartsWith("v32.4 · ", StringComparison.Ordinal), true, "live changelog head"); }
+        { bool whale = false; foreach (var e in MenuParity.Changelog) if (e[0].Contains("Whale")) whale = true; Eq(whale, false, "no whale tip"); Eq(MenuParity.Changelog[0][0].StartsWith("v32.5 · ", StringComparison.Ordinal), true, "live changelog head"); }
         Eq(MenuParity.LeaveLabel("rim", null, false, false), "Leave Black Rim (your cargo is kept)", "rim");
         Eq(MenuParity.LeaveLabel("drift", null, false, false), "Leave the Drift", "drift");
         Eq(MenuParity.LeaveLabel("tdm", "tdm", false, false), "Leave match", "arena");

@@ -559,11 +559,12 @@ namespace Qub3.UnityClient
                     if (body.Kind != "voxels" || body.SourceKind == "asteroid")
                         continue;
                     var cells = new List<OriginalArt.Cell>();
+                    bool meridian = sectorName == "gravlab" && body.SourceKind == "hulk";
                     var pal = new[]
                     {
-                        new Color(.42f, .45f, .5f),
-                        new Color(.2f, .22f, .26f),
-                        new Color(1, .82f, .45f),
+                        meridian ? new Color(.65f, .72f, .78f) : new Color(.42f, .45f, .5f),
+                        meridian ? new Color(.10f, .15f, .23f) : new Color(.2f, .22f, .26f),
+                        meridian ? new Color(.30f, .95f, 1f) : new Color(1, .82f, .45f),
                         new Color(.17f, .14f, .12f),
                         new Color(.9f, .32f, .14f),
                     };
@@ -587,7 +588,7 @@ namespace Qub3.UnityClient
                         );
                     }
                     var hulk = OriginalArt.Voxels(
-                        "Original derelict " + body.Id,
+                        meridian ? "Meridian · derelict carrier" : "Original derelict " + body.Id,
                         cells,
                         (float)world.VoxelSize,
                         Vector3.zero,
@@ -614,15 +615,10 @@ namespace Qub3.UnityClient
                         throw new InvalidOperationException("Arena has no sector clouds or gates");
                     exportedClouds = new JArray();
                 }
-                else if (sectorName == "crucible" || sectorName == "strike" || sectorName == "gravlab")
-                {
-                    exportedClouds = new JArray();
-                }
                 else
                 {
-                    var cloudAsset = Resources.Load<TextAsset>("OriginalSectors/clouds");
-                    if (!cloudAsset) throw new InvalidOperationException("Missing source cloud layout");
-                    exportedClouds = JObject.Parse(cloudAsset.text)[sectorName] as JArray;
+                    var catalog = CurrentSectorResources.LoadCatalog();
+                    exportedClouds = CurrentSectorResources.LoadClouds(catalog, sectorName);
                     ValidateClouds(world.Clouds, exportedClouds, sectorName);
                 }
                 cloudView = new SectorClouds();
@@ -694,22 +690,8 @@ namespace Qub3.UnityClient
             }
         }
 
-        static void ValidateClouds(JArray actual, JArray source, string sector)
-        {
-            int count = sector == "hub" ? 0 : 16;
-            if (actual == null || source == null || actual.Count != count || source.Count != count)
-                throw new InvalidOperationException("Authoritative clouds differ from original source sector");
-            for (int i = 0; i < count; i++)
-            {
-                var wire = (JObject)actual[i];
-                var art = (JObject)source[i];
-                if ((int)wire["id"] != (int)art["id"]
-                    || (string)wire["kind"] != "gas"
-                    || (FlightState.Vector(wire["p"]) - FlightState.Vector(art["center"])).Length > .001
-                    || Math.Abs((double)wire["r"] - (double)art["radius"]) > .001)
-                    throw new InvalidOperationException("Server cloud layout/source mismatch");
-            }
-        }
+        static void ValidateClouds(JArray actual, JArray source, string sector) =>
+            CurrentSectorResources.ValidateClouds(CurrentSectorResources.LoadCatalog(), sector, actual, source);
 
         void OnVoxelChanged(int fieldId, int cellIndex, bool removed) =>
             sectorView?.VoxelChanged(fieldId);

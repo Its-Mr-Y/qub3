@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 namespace Qub3.UnityClient.Editor
 {
     // Coordinator-only Edit-mode entry point. Does not launch a player/server or refresh fixtures.
-    // First run: node native/tools/export-sector-art.cjs --verify (executes original JS offline).
+    // First run: node native/tools/export-sector-art.cjs --current --verify (executes original JS offline).
     public static class SectorCloudChecks
     {
         static void Require(bool condition, string message)
@@ -117,10 +117,12 @@ namespace Qub3.UnityClient.Editor
             Require(!Application.isPlaying, "run these checks in Edit mode");
             Require(QualitySettings.activeColorSpace == ColorSpace.Gamma,
                 "faithful unmanaged shader acceptance requires the pinned built-in Gamma project");
-            var catalogAsset = Resources.Load<TextAsset>("OriginalSectors/catalog");
-            var cloudAsset = Resources.Load<TextAsset>("OriginalSectors/clouds");
+            var catalogAsset = Resources.Load<TextAsset>(CurrentSectorResources.Path("catalog"));
+            var cloudAsset = Resources.Load<TextAsset>(CurrentSectorResources.Path("clouds"));
             Require(catalogAsset && cloudAsset, "missing canonical source-executed exports");
-            SourceReceipt(JObject.Parse(catalogAsset.text));
+            var catalog = JObject.Parse(catalogAsset.text);
+            CurrentSectorResources.ValidateCatalog(catalog);
+            SourceReceipt(catalog);
             var canonical = JObject.Parse(cloudAsset.text);
             var shader = Shader.Find("QUB3/SectorCloud");
             Require(shader && !ShaderUtil.ShaderHasError(shader), "missing/erroring cloud shader");
@@ -133,9 +135,9 @@ namespace Qub3.UnityClient.Editor
             var unrelated = new Material(shader);
             try
             {
-                foreach (string sector in new[] { "hub", "haven", "drift", "rim", "hub" })
+                foreach (string sector in CurrentSectorResources.Names)
                 {
-                    var groups = (JArray)canonical[sector];
+                    var groups = CurrentSectorResources.Clouds(catalog, canonical, sector);
                     clouds.Build(parent.transform, groups);
                     Compare(clouds, groups, 0, 0, 0);
                     clouds.Rebase(1440.125, -22.25, 3000.5);

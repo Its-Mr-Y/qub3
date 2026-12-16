@@ -2104,7 +2104,7 @@ class Match {
               : null,
       };
       this.conts = [];
-      if (cfg.pve) {
+      if (cfg.pve && !cfg.gravityLab) {
         for (const h of this.hulks)
           for (const sp of h.spots)
             if (Math.random() < 0.6)
@@ -2219,6 +2219,22 @@ class Match {
     );
   }
   initTraffic() {
+    if (this.cfg.gravityLab) {
+      // A fixed pair in the clear approach lane. Reuse the same actors on each
+      // respawn, so there is no pirate population growth as pilots come and go.
+      for (const [name, x, z] of [
+        ['Alpha', 95, -1160],
+        ['Beta', -190, -910],
+      ]) {
+        const b = this.addBot({ name: '[Lv 1] Practice ' + name, rating: 420 }, 1, 'fighter');
+        S.setLoadout(b, { ...b.lo, wep: 'laser', wep2: 'laser', shd: 'adaptive' });
+        b.rangeHome = new T.Vector3(x, 80, z);
+        b.skill = 0.15;
+        b.fb = { dmg: 0.25, mine: S.MINE_T };
+        b.st = { ...b.st, hp: Math.round(b.st.hp * 0.65), sh: Math.round(b.st.sh * 0.5) };
+        this.spawn(b, true);
+      }
+    }
     if (this.sector === 'hub') {
       // Keep QCS Wayfarer patrolling the Hub ring; omit small civilian shuttles so every small ship in the Hub is a real player.
       this.addWorld('guardian', 'QCS Wayfarer', 0);
@@ -2627,7 +2643,7 @@ class Match {
       up: s.up,
       mount: s.mount,
       cargoUnits: s.mount ? s.cargoUnits : undefined,
-      st: s.mount ? { hp: s.st.hp, sh: s.st.sh } : undefined,
+      st: s.mount || s.rangeHome ? { hp: s.st.hp, sh: s.st.sh } : undefined,
       human: !!(s.decoy && s.owner ? s.owner.human : s.human),
       rating: s.rating,
       alive: s.alive,
@@ -2761,7 +2777,9 @@ class Match {
           ? resume
             ? { p: resume, look: [0, 0, 0], spread: 0.01 }
             : S.sectorSpot(this.sector, s.via)
-          : this.botSpot()
+          : s.rangeHome
+            ? { p: s.rangeHome.toArray(), look: this.gates[0].p.toArray(), spread: 8, stationary: true }
+            : this.botSpot()
         : null,
     );
     if (this.tut) {
@@ -2981,14 +2999,14 @@ class Match {
     const w = S.gunFire(s, dir, slot, rand || Math.random, _mo, _mv);
     if (!w) return;
     if (s.capital) _mo.copy(s.pos).addScaledVector(dir, s.r + 2);
+    // Beams follow the submitted muzzle ray, matching retained native/browser prediction.
+    // Applying projectile convergence here bends only the authoritative ray and invalidates hits.
+    if (w.beam) return this.beamTick(s, dir, slot, w, off, sq);
     // Converge wing-mounted weapon fire onto the aim line (at locked/selected target range or 250m default)
     // so left/right wing mounts hit dead-center on the crosshair/lead pip instead of firing parallel off-center.
     const aimTgt = s.lk && s.lk.alive ? s.lk : s.tgt && s.tgt.alive ? s.tgt : null;
     const convD = aimTgt ? S.clamp(s.pos.distanceTo(aimTgt.pos), 30, 800) : 250;
-    const cdir = s.capital
-      ? dir.clone()
-      : s.pos.clone().addScaledVector(dir, convD).sub(_mo).normalize();
-    if (w.beam) return this.beamTick(s, cdir, slot, w, off, sq);
+    const cdir = s.capital ? dir.clone() : s.pos.clone().addScaledVector(dir, convD).sub(_mo).normalize();
     const dmul = this.dmulOf(s, slot);
     const pellets = w.pellets > 1 ? w.pellets : 1;
     const vels = [];
@@ -3145,7 +3163,7 @@ class Match {
           }
         }
 
-        if (s.human && s.human.prof) {
+        if (s.human && s.human.prof && !this.cfg?.gravityLab) {
           const hRes = grantHealingXp(s.human.prof, 8);
           awardPilotXp(s.human, 4, 'healing');
           if (hRes.leveledUp) {
@@ -3161,33 +3179,10 @@ class Match {
         return;
       }
     }
-    const h = S.beamShips(o, d, L, this.ships, s.team, s, at ? x => posAt(x, at, _tA) : null);
-    let tgt = h.s;
-    L = h.t;
-    if (tgt && tgt.capital) {
-      const capPos = (at ? posAt(tgt, at, _tA) : null) || tgt.pos;
-      const ct = capitalRayHit(tgt, capPos, o, d, L, 2);
-      if (ct < Infinity) {
-        L = ct;
-      } else {
-        // Ray passed through the broadphase sphere without touching any capital hull box; re-check non-capital ships.
-        const fullL = S.beamWorld(o, d, range, this.rocks, this.mined);
-        const h2 = S.beamShips(
-          o,
-          d,
-          fullL,
-          this.ships.filter(x => !x.capital),
-          s.team,
-          s,
-          at ? x => posAt(x, at, _tA) : null,
-        );
-        tgt = h2.s;
-        L = h2.t;
-      }
-    }
     // Resolve the nearest surface before applying any damage. A full-length ray
     // must not inherit the projectile helpers' first-array-entry ordering.
-    let obstacle = null;
+    let obstacle = null,
+      tgt = null;
     const damageObjects = !this.sector || this.cfg.pve;
     for (const item of this.objs || []) {
       if (item.team === s.team || item.hp <= 0) continue;
@@ -3213,6 +3208,22 @@ class Match {
           tgt = null;
         }
       }
+    // Keep the world/object/turret limit while refining each ship. A capital's
+    // sphere entry is only broadphase, not a bound on its compound hull entry.
+    // Compare actual surfaces for every ship so gaps and overlapping spheres
+    // cannot hide a nearer ordinary ship or a second capital.
+    for (const ship of this.ships) {
+      if (ship === s || !ship.alive || ship.team === s.team) continue;
+      const pos = at ? posAt(ship, at, _tA) : ship.pos;
+      if (!pos) continue;
+      let t = S.beamSphere(o, d, pos, ship.r, L);
+      if (ship.capital && t < L) t = capitalRayHit(ship, pos, o, d, L, 2);
+      if (t < L) {
+        L = t;
+        tgt = ship;
+        obstacle = null;
+      }
+    }
     const packet = S.packet(s.lo, this.dmulOf(s, slot), slot);
     if (obstacle) {
       _be.copy(o).addScaledVector(d, L);
@@ -3572,6 +3583,7 @@ class Match {
   fishCast(s, dir, rig) {
     const p = DB.players[s.tok];
     if (!p) return;
+    if (this.cfg.gravityLab) return this.note(s, 'Fishing is unavailable on the practice range.');
     if (this.sector === 'hub') return this.note(s, 'Fishing lines stay stowed in the Hub. Take a gate out to cast.');
     s.peachOffer = null;
     rig = S.baitedRig(rig, p.bait?.item);
@@ -3935,8 +3947,20 @@ class Match {
       on = valid && !late ? S.hackEval(h.pz, clicks) : [];
     if (this.cfg.gravityLab) {
       // Reusable practice wreck. Evaluate the same puzzle without granting loot or progress.
-      if (c) send(c, { t: 'hkr', ok: on.length > 0, got: {}, lost: {}, late, nodes: on.length,
-        of: h.pz.nodes.length, full: false, sxp: 0, xp: 0, lvl: 0 });
+      if (c)
+        send(c, {
+          t: 'hkr',
+          ok: on.length > 0,
+          got: {},
+          lost: {},
+          late,
+          nodes: on.length,
+          of: h.pz.nodes.length,
+          full: false,
+          sxp: 0,
+          xp: 0,
+          lvl: 0,
+        });
       this.note(s, on.length ? 'Practice hack complete. No loot or XP.' : 'Practice hack failed. Try again.');
       return;
     }
@@ -4067,6 +4091,25 @@ class Match {
         return { p: [p.x, p.y, p.z], look: [0, 0, 0], spread: 4 };
     }
     return { p: [0, -200, 0], look: [0, 0, 0], spread: 30 };
+  }
+  rangeSafe(s) {
+    return s.pos.distanceToSquared(this.gates[0].p) < 320 ** 2;
+  }
+  rangeThink(b, dt) {
+    // Use normal gravity, obstacle avoidance and aim error. Break contact on
+    // retreat rather than pursuing a pilot to the exit or across the sector.
+    const hunting = b.prot <= 0 && b.pos.distanceToSquared(b.rangeHome) < 180 ** 2 && !this.rangeSafe(b);
+    const ships = this.ships.filter(
+      s =>
+        s.team === b.team ||
+        (hunting && s.prot <= 0 && !this.rangeSafe(s) && s.pos.distanceToSquared(b.rangeHome) < 390 ** 2),
+    );
+    if (b.tgt && !ships.includes(b.tgt)) b.tgt = null;
+    const c = S.botThink(b, dt, { ...this.M, ships, obj: () => b.rangeHome });
+    b.thr = Math.min(b.thr, 0.32);
+    c.boost = c.fire2 = false;
+    c.sk = c.strafe = c.lift = 0;
+    return c;
   }
   // pirates roam the rocks near pilots (the Drift is big; empty space far from anyone is wasted)
   patrol(b) {
@@ -4537,7 +4580,7 @@ class Match {
     }
     // pirates: about 6 in the sector, one fewer per pilot present (at least 3)
     // Black Rim: about 6 hunters, one fewer per pilot present (at least 2)
-    if (this.cfg.pve && !this.cfg.instancedArena) {
+    if (this.cfg.pve && !this.cfg.instancedArena && !this.cfg.gravityLab) {
       const want =
           this.ffa || this.sector === 'rim'
             ? RIM_HUNTERS >= 0
@@ -5178,6 +5221,8 @@ class Match {
   damage(s, pkt, src, slot) {
     if (this.tut && s.human) return;
     if (this.sector && !this.cfg.pve) return;
+    // Include stray shots already in flight when a pilot returns to the gate.
+    if (this.cfg?.gravityLab && (src?.team === s.team || (src?.rangeHome && this.rangeSafe(s)))) return;
     if (s.decoy) {
       if (
         s.alive &&
@@ -5360,6 +5405,12 @@ class Match {
       const event = ['k', k ? k.id : 0, s.id, ...v3(s.pos), ...v3(s.vel), s.lastSlot || 0];
       if (cause) event.push(cause);
       this.ev.push(event);
+      // Keep kill feedback local to this encounter, with no wreck, drops,
+      // bounty, contract progress, pilot XP or skill XP for practice targets.
+      if (s.rangeHome) {
+        s.respawn = 12;
+        return;
+      }
       if (s.tok && k && (k.pirate || k.hunter)) {
         k.barkAt = -99;
         this.bark(k, 'kill', s);
@@ -5650,7 +5701,7 @@ class Match {
     this.M.t = this.t;
     for (const s of this.ships) if (s.alive) (s.pp || (s.pp = new T.Vector3())).copy(s.pos);
     // Keep a separate start position: recall resets pp, but hauling must reject the whole teleport tick.
-    if (this.sector)
+    if (this.sector && !this.cfg.gravityLab)
       for (const s of this.ships) {
         if (s.human && s.alive) (s.haulPos || (s.haulPos = new T.Vector3())).copy(s.pos);
         else s.haulPos = null;
@@ -5676,6 +5727,13 @@ class Match {
       if (!s.alive) {
         s.respawn -= dt;
         if (s.respawn <= 0 && !this.end) {
+          if (
+            s.rangeHome &&
+            this.ships.some(p => p.human && p.alive && p.pos.distanceToSquared(s.rangeHome) < 90 ** 2)
+          ) {
+            s.respawn = 1;
+            continue;
+          }
           if (s.homeDead) out.push(s);
           else this.spawn(s);
         }
@@ -5689,7 +5747,12 @@ class Match {
         if (s.ghost <= 0) out.push(s);
       } else if (s.decoy) continue;
       if (!s.human) {
-        const c = this.cd > 0 || (this.tut && s.passive) ? ZERO : S.botThink(s, dt, this.M);
+        const c =
+          this.cd > 0 || (this.tut && s.passive)
+            ? ZERO
+            : s.rangeHome
+              ? this.rangeThink(s, dt)
+              : S.botThink(s, dt, this.M);
         if (c.sk) for (let i = 0; i < 3; i++) if (c.sk & (1 << i)) this.skill(s, i);
         S.fly(s, dt, c, this);
         s.lastC = c;
@@ -5742,7 +5805,7 @@ class Match {
             s.activeTime = (s.activeTime || 0) + STEP;
           s.thr = c[6];
           // Measure only this input's free flight. Warps, collision corrections and docking move the ship separately.
-          const flying = this.sector && !s.park;
+          const flying = this.sector && !this.cfg.gravityLab && !s.park;
           if (flying) _flightStart.copy(s.pos);
           const odActive = !!(s.overdriveUntil && this.t < s.overdriveUntil);
           const prevBoostE = s.boostE;
@@ -6584,7 +6647,10 @@ function send(c, o) {
     (o.t === 'hk' || o.t === 'hkr') && NATIVE.salvage(c.native) && c.match && c.ship
       ? NATIVE.salvageReceipt(c.native, c.match, c.ship, o)
       : o;
-  wsSend(c.ws, JSON.stringify(NATIVE.racePublication(c.native, c.match, c.ship, scoped)));
+  wsSend(
+    c.ws,
+    JSON.stringify(NATIVE.bioPublication(c.native, NATIVE.racePublication(c.native, c.match, c.ship, scoped))),
+  );
 }
 const num = x => typeof x === 'number' && isFinite(x);
 const vec = (a, n) => Array.isArray(a) && a.length === n && a.every(num);
@@ -6694,8 +6760,17 @@ async function hello(c, m) {
         if (vm && vm[1]) requiredVer = vm[1].trim();
       } catch (_) {}
     }
+    // Keep the last published Mac client admitted for this reviewed Windows-only
+    // release. An explicit operator version override remains exact and wins.
+    let retainedMacVersion = '';
+    if (!process.env.QUB3_MIN_CLIENT_VERSION && requiredVer === 'v32.5') {
+      try {
+        const mac = fs.readFileSync('/opt/qub3/downloads/mac-latest.yml', 'utf8');
+        retainedMacVersion = mac.match(/^version:\s*(\S+)/m)?.[1]?.trim() || '';
+      } catch (_) {}
+    }
     const clientVer = typeof m.clientVersion === 'string' ? m.clientVersion.trim() : '';
-    if (requiredVer && /^v\d+/.test(requiredVer) && clientVer !== requiredVer) {
+    if (!NATIVE.clientVersionAllowed(clientVer, requiredVer, retainedMacVersion)) {
       return refuse(
         c,
         `A new QUB3 update (${requiredVer}) is available! Please close the game and relaunch via the QUB3 Launcher to update.`,

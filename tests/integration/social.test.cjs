@@ -210,9 +210,12 @@ const pass = s => console.log('PASS ' + s);
   pass('trial loadout never enters ownership, saved loadout or Hub; forged gear rejected');
   const craft = await pilot(9);
   await hub(craft);
-  craft.send({ t: 'tp', p: [0, 25, 540], q: [0, 0, 0, 1] });
-  await until(() => craft.last.m && Math.abs(craft.last.m.p[2] - 540) < 1, 'over the ring');
-  craft.send({ t: 'in', sp: craft.last.m.sp, c: [[craft.last.m.ack + 1, 0, 0, 0, 0, 0, 0, false, 384]] });
+  await require('./dock-pilot.cjs').parkProtocol(async (message, accepted) => {
+    const at = craft.msgs.length;
+    craft.send(message);
+    await until(() => craft.msgs.slice(at).some(accepted), 'moving-deck docking');
+    return craft.msgs.slice(at).find(accepted);
+  });
   await until(() => craft.last.cg?.project.count.fish === 3, 'fish banking');
   craft.send({ t: 'refine', r: 'plate', n: 2 });
   await until(() => craft.last.cg.vault.plate === 2, 'plates');

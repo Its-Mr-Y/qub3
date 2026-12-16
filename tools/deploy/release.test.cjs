@@ -70,7 +70,7 @@ test('release checks refuse files through symlinked directories', async t => {
   assert.equal((await readRelease(dir)).changedFiles, 1);
   fs.unlinkSync(path.join(dir, 'public'));
 });
-test('main gate rejects missing credentials, stale main, non-main CI and latest failed/pending runs', async () => {
+test('main gate supports public read-only verification and rejects stale main, non-main CI and latest failed/pending runs', async () => {
   const commit = 'a'.repeat(40);
   const good = { status: 'completed', conclusion: 'success', head_sha: commit, head_branch: 'main', event: 'push' };
   const request =
@@ -80,7 +80,7 @@ test('main gate rejects missing credentials, stale main, non-main CI and latest 
       json: async () =>
         url.endsWith('git/ref/heads/main') ? { object: { sha: main } } : { workflow_runs: [run, good] },
     });
-  await assert.rejects(requireGreenMain(commit, '', request(good)), /GITHUB_TOKEN/);
+  assert.deepEqual(await requireGreenMain(commit, '', request(good)), good);
   await assert.rejects(requireGreenMain(commit, 'fixture', request(good, 'b'.repeat(40))), /current main/);
   for (const bad of [
     { conclusion: 'failure' },
@@ -163,6 +163,31 @@ test('shipping requires exact archive members, matching manifests and a successf
   pack();
   assert.throws(() => validateArchive(archive), /Unexpected archive/);
   fs.unlinkSync(path.join(source, 'public/extra.js'));
+  // Independent source/CI identities must be bound to the exact readiness receipt.
+  m.ciCommit = 'd'.repeat(40);
+  m.verificationHash = 'e'.repeat(64);
+  write(path.join(source, 'release.json'), m);
+  pack();
+  const withProof = validateArchive(archive);
+  const receipt = {
+    commit: m.commit,
+    ciCommit: m.ciCommit,
+    verificationHash: m.verificationHash,
+    archiveSha256: withProof.archiveSha256,
+    conclusion: 'success',
+    smokePassed: true,
+  };
+  write(archive + '.ci.json', receipt);
+  assert.equal(validateArchive(archive, true).ciCommit, m.ciCommit);
+  for (const field of ['commit', 'ciCommit', 'verificationHash', 'archiveSha256', 'conclusion', 'smokePassed']) {
+    const wrong = typeof receipt[field] === 'boolean' ? false : '0'.repeat(String(receipt[field]).length);
+    write(archive + '.ci.json', { ...receipt, [field]: wrong });
+    assert.throws(() => validateArchive(archive, true), /receipt/, 'substituted ' + field);
+  }
+  for (const field of ['ciCommit', 'verificationHash']) {
+    write(archive + '.ci.json', { ...receipt, [field]: undefined });
+    assert.throws(() => validateArchive(archive, true), /receipt/);
+  }
   fs.unlinkSync(path.join(source, 'server.js'));
   pack();
   assert.throws(() => validateArchive(archive), /Missing archive/);

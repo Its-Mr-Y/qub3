@@ -1,15 +1,18 @@
 'use strict';
 const API = 'https://api.github.com/repos/Its-Mr-Y/qub3/';
-async function requireGreenMain(commit, token = process.env.GITHUB_TOKEN, request = fetch) {
-  if (!token) throw Error('GITHUB_TOKEN with contents/Actions read access is required');
-  const get = async suffix => {
+function githubGet(token = process.env.GITHUB_TOKEN, request = fetch) {
+  return async suffix => {
     const r = await request(API + suffix, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(30000),
     });
     if (!r.ok) throw Error('GitHub verification failed: ' + r.status);
     return r.json();
   };
+}
+async function requireGreenMain(commit, token = process.env.GITHUB_TOKEN, request = fetch) {
+  if (!/^[a-f0-9]{40}$/.test(commit)) throw Error('Invalid CI commit');
+  const get = githubGet(token, request);
   if ((await get('git/ref/heads/main')).object?.sha !== commit)
     throw Error('Release must match current main; rebuild after new merges');
   const latest = (await get(`actions/workflows/ci.yml/runs?head_sha=${commit}&event=push&per_page=100`))
@@ -24,4 +27,4 @@ async function requireGreenMain(commit, token = process.env.GITHUB_TOKEN, reques
     throw Error('Latest main CI for this commit has not passed');
   return latest;
 }
-module.exports = { requireGreenMain };
+module.exports = { requireGreenMain, githubGet };

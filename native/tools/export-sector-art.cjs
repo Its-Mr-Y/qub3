@@ -7,9 +7,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
-const output = path.join(root, 'native/Unity/Assets/Resources/OriginalSectors');
-const pins = Object.freeze({
-  'shared.js': '95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394',
+const currentMode = process.argv.includes('--current');
+const output = path.join(root, 'native/Unity/Assets/Resources', currentMode ? 'CurrentSectorsV325' : 'OriginalSectors');
+const historicalPins = Object.freeze({
+  'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
   'public/_partA.js': 'e94fe8a350be3ab041044852af38ee84f3281b5a852ca736148e5600891e7290',
   'public/media/qub3-skybox-1-starless-d0aab598.jpg':
     '642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4',
@@ -19,16 +20,23 @@ const pins = Object.freeze({
   'public/media/qub3-skybox-5-starless-5722bc71.jpg':
     '39697fceb76ae49de02e3ef675710dcc15d56377bfec2e788456d6bd47d1ed2d',
 });
+// Separately versioned current source receipt. verify-sector-parity.cjs audits
+// real Three/AST semantics independently; this exporter cannot bless drift.
+// Retained original resources and all historical/media pins remain immutable.
+const currentPins = Object.freeze({
+  ...historicalPins,
+  'shared.js': 'f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18',
+  'public/_partA.js': '33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030',
+});
+let pins;
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 function requirePinned() {
-  for (const [file, hash] of Object.entries(pins)) {
-    if (!fs.existsSync(path.join(root, file)) || sha(fs.readFileSync(path.join(root, file))) !== hash)
-      throw Error(
-        'Reviewed source/media changed or missing: ' +
-          file +
-          '; review source and re-pin deliberately, not from --export',
-      );
-  }
+  pins = [historicalPins, currentPins].find(receipt =>
+    Object.entries(receipt).every(
+      ([file, hash]) => fs.existsSync(path.join(root, file)) && sha(fs.readFileSync(path.join(root, file))) === hash,
+    ),
+  );
+  if (!pins) throw Error('Reviewed source/media changed or missing; no complete historical/current receipt');
 }
 function section(text, start, end) {
   const i = text.indexOf(start),
@@ -45,14 +53,43 @@ function vec(v) {
 function sampled(body, cell, indices) {
   return indices.map(i => ({ index: i, voxel: Array.from(body.vox.subarray(i * 4, i * 4 + 4)), color: cell(body, i) }));
 }
+function retainHistorical() {
+  const file = path.join(root, 'native/fixtures/sector-art-historical-receipt.json');
+  if (sha(fs.readFileSync(file)) !== '4830159984c89ebd606814b70830c80ce1dd31dcb32e098af22104259b780546')
+    throw Error('Retained historical sector receipt drift');
+  for (const [name, hash] of Object.entries(JSON.parse(fs.readFileSync(file)).resources))
+    if (sha(fs.readFileSync(path.join(root, 'native/Unity/Assets/Resources/OriginalSectors', name))) !== hash)
+      throw Error('Retained historical sector resource drift: ' + name);
+}
 function generate() {
   const T = require(path.join(root, 'node_modules/three'));
   T.ColorManagement.enabled = false;
   const S = require(path.join(root, 'shared.js'))(T);
   const source = fs.readFileSync(path.join(root, 'public/_partA.js'), 'utf8');
   const hsh = section(source, 'const hsh =', '\n');
+  const defaults = {};
+  let buildingSector;
+  // Three deliberately leaves SpriteMaterial.color at white for undefined input.
+  // Normalize *only* that diagnosed case, record each use, and prove the library
+  // default. The independent verifier executes the original warning-producing path.
+  const BrowserT = {
+    ...T,
+    SpriteMaterial: class extends T.SpriteMaterial {
+      constructor(parameters) {
+        const missing = parameters.color === undefined;
+        const normalized = { ...parameters };
+        if (missing) delete normalized.color;
+        super(normalized);
+        if (missing) {
+          if (!buildingSector || this.color.r !== 1 || this.color.g !== 1 || this.color.b !== 1)
+            throw Error('Unexpected material default');
+          defaults[buildingSector].undefinedColorWarnings++;
+        }
+      }
+    },
+  };
   const ctx = vm.createContext({
-    T,
+    T: currentMode ? BrowserT : T,
     S,
     scene: {
       fog: {
@@ -93,7 +130,7 @@ function generate() {
   );
   const out = new Map();
   const catalog = {
-    format: 'QUB3-original-sectors-1',
+    format: currentMode ? 'QUB3-current-sectors-v325' : 'QUB3-original-sectors-1',
     sourceSha256: pins,
     voxelMeters: S.AST_V,
     coarseVoxelMeters: S.AST_C,
@@ -111,6 +148,7 @@ function generate() {
     if (!pins['public/media/' + look.panoramaFile]) throw Error('Unexpected panorama ' + name);
     catalog.sectors[name] = {
       name: cfg.name,
+      ...(currentMode ? { pvp: !!cfg.pvp, cloudCount: null } : {}),
       seed: cfg.seed,
       fieldCount: cfg.n,
       hulkCount: cfg.hulks,
@@ -130,7 +168,7 @@ function generate() {
     gateReferences = {};
   for (const [label, to] of [
     ['normal', 'haven'],
-    ['red', 'rim'],
+    ['red', currentMode ? 'crucible' : 'rim'],
   ]) {
     ctx.gt = { to };
     const cells = execute('{ ' + gateCode + ' this.generatedGate = {body:gb,glow:gg,occupied:gs.size}; }');
@@ -170,10 +208,17 @@ function generate() {
   );
   const clouds = {};
   for (const name of Object.keys(S.SECTORS)) {
+    buildingSector = name;
+    defaults[name] = { undefinedColorWarnings: 0, effectiveColor: null };
     ctx.buildGasClouds(name);
     const groups = ctx.G.clouds;
+    if (currentMode) catalog.sectors[name].cloudCount = groups.length;
     const sprites = ctx.getGasGroup().children;
     if (sprites.length !== groups.length * 18) throw Error('Gas puff count mismatch ' + name);
+    if (sprites.length) {
+      defaults[name].effectiveColor = sprites[0].material.color.getHexString();
+      if (currentMode) catalog.sectors[name].gasColor = defaults[name].effectiveColor;
+    }
     clouds[name] = groups.map((c, i) => ({
       id: c.id,
       center: vec(c.c),
@@ -187,7 +232,17 @@ function generate() {
     }));
   }
   out.set('clouds.json', json(clouds, true));
-  for (const name of ['haven', 'drift', 'rim']) catalog.sectors[name].gasColor = hex(ctx.gasColors[name]);
+  if (!currentMode)
+    for (const name of ['haven', 'drift', 'rim']) catalog.sectors[name].gasColor = hex(ctx.gasColors[name]);
+  if (currentMode)
+    out.set(
+      'material-defaults.json',
+      json({
+        format: 'QUB3-current-material-defaults-v325',
+        behavior: 'Three SpriteMaterial ignores undefined color and retains default white; no invented sector color',
+        sectors: defaults,
+      }),
+    );
   // Independent, source-executed field/hulk references. Do not bake full voxel meshes: live world wire carries cells.
   execute(
     section(source, 'const ORE_GLOW =', '// Near rocks draw fine meshes') +
@@ -253,15 +308,26 @@ function generate() {
   return out;
 }
 function main() {
-  const arg = process.argv.slice(2);
+  const arg = process.argv.slice(2).filter(a => a !== '--current');
   if (arg.length > 1 || (arg.length && arg[0] !== '--verify' && arg[0] !== '--export'))
-    throw Error('Usage: node native/tools/export-sector-art.cjs [--verify|--export]');
+    throw Error('Usage: node native/tools/export-sector-art.cjs [--current] [--verify|--export]');
   requirePinned();
+  if (currentMode) retainHistorical();
+  if (arg[0] === '--export' && pins === currentPins && !currentMode)
+    throw Error(
+      'Retained OriginalSectors cannot be refreshed; use --current to export versioned CurrentSectorsV325 resources',
+    );
   const files = generate();
   if (arg[0] === '--export') {
     fs.mkdirSync(output, { recursive: true });
     for (const [name, data] of files) fs.writeFileSync(path.join(output, name), data);
-    console.log('Exported reviewed sector data and original panorama bytes (' + files.size + ' resources).');
+    console.log(
+      'Exported ' +
+        (currentMode ? 'current v325' : 'historical') +
+        ' sector data and pinned panorama bytes (' +
+        files.size +
+        ' resources).',
+    );
   } else {
     for (const [name, expected] of files) {
       const file = path.join(output, name);
@@ -269,8 +335,13 @@ function main() {
         throw Error('Missing/changed exported resource: ' + name + '. --verify never regenerates goldens');
     }
     for (const name of fs.readdirSync(output))
-      if (!files.has(name) && !name.endsWith('.meta')) throw Error('Unreviewed OriginalSectors resource: ' + name);
-    console.log('PASS reviewed source/media and ' + files.size + ' original sector resources');
+      if (!files.has(name) && !name.endsWith('.meta')) throw Error('Unreviewed sector resource: ' + name);
+    console.log(
+      'PASS reviewed source/media and ' +
+        files.size +
+        (currentMode ? ' current v325' : ' historical') +
+        ' sector resources',
+    );
   }
 }
 try {

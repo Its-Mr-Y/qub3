@@ -12,8 +12,8 @@ namespace Qub3.UnityClient.Editor
     // Explicit coordinator entry point; does not launch an Editor/player on its own.
     public static class SectorArtChecks
     {
-        private const string Folder = "Assets/Resources/OriginalSectors/";
-        private static readonly string[] Names = { "hub", "haven", "abyss", "drift", "foundry", "reach", "rim" };
+        private const string Folder = "Assets/Resources/CurrentSectorsV325/";
+        private static readonly IReadOnlyList<string> Names = CurrentSectorResources.Names;
         private static readonly int[,] Normals =
         {
             { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 },
@@ -31,7 +31,7 @@ namespace Qub3.UnityClient.Editor
 
         private static JObject LoadJson(string resource)
         {
-            var asset = Resources.Load<TextAsset>("OriginalSectors/" + resource);
+            var asset = Resources.Load<TextAsset>(CurrentSectorResources.Path(resource));
             if (!asset)
                 throw new InvalidDataException("Missing sector resource: " + resource);
             return JObject.Parse(asset.text);
@@ -91,16 +91,17 @@ namespace Qub3.UnityClient.Editor
         public static void Run()
         {
             var catalog = LoadJson("catalog");
+            CurrentSectorResources.ValidateCatalog(catalog);
             var cloudData = LoadJson("clouds");
             var gateData = LoadJson("gate");
             var refs = LoadJson("references");
-            Require((string)catalog["format"] == "QUB3-original-sectors-1", "catalog format");
+            Require((string)catalog["format"] == CurrentSectorResources.Format, "catalog format");
             Require((double)catalog["voxelMeters"] == 1.5 && (double)catalog["gateTriggerMeters"] == 42,
                 "voxel size and server-only gate trigger");
             Require((int)gateData["radiusGridUnits"] == 26 && (double)gateData["tubeGridUnits"] == 3.2,
                 "gate visual shape");
             var sectors = (JObject)catalog["sectors"];
-            Require(sectors.Count == Names.Length, "sector count");
+            Require(sectors.Count == Names.Count, "sector count");
             int totalClouds = 0;
             foreach (var name in Names)
             {
@@ -114,7 +115,7 @@ namespace Qub3.UnityClient.Editor
                     "original panorama bytes " + name);
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
                 var imported = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-                var loaded = Resources.Load<Texture2D>("OriginalSectors/" + resource);
+                var loaded = Resources.Load<Texture2D>(CurrentSectorResources.Path(resource));
                 Require(importer != null && imported && loaded, "texture import/load " + name);
                 Require(importer.sRGBTexture == false && importer.textureType == TextureImporterType.Default
                     && importer.textureShape == TextureImporterShape.Texture2D &&
@@ -124,7 +125,7 @@ namespace Qub3.UnityClient.Editor
                 Require(imported == loaded && loaded.width == 4096 && loaded.height == 2458,
                     "full-resolution source panorama import " + name);
                 var groups = (JArray)cloudData[name];
-                Require(groups != null && groups.Count == (name == "hub" ? 0 : 16), "gas cloud count " + name);
+                Require(groups != null && groups.Count == (int)s["cloudCount"], "gas cloud count " + name);
                 foreach (var cloud in groups)
                 {
                     Require(((JArray)cloud["puffs"]).Count == 18 && (double)cloud["radius"] >= 220 &&
@@ -148,12 +149,12 @@ namespace Qub3.UnityClient.Editor
                 foreach (var type in new[] { "body", "glow" })
                     Require(CountFaces((JArray)v[type], occupied, r, type) == (int)r[type + "Vertices"],
                         label + " source-executed gate mesh vertex count " + type);
-                // Source warning color belongs to the Rim destination, not the starting sector.
+                // The red variant is selected by destination PvP metadata (Crucible, not PvE Rim).
                 Require(Math.Abs((double)v["glow"][0][3] - (label == "red" ? 1 : 0.35)) < 1e-6,
                     label + " warning gate color");
             }
-            Require(totalClouds == 96, "source gas count");
-            Debug.Log("PASS original sectors: 7 sectors, unmanaged JPEG imports, 96 clouds, two source voxel gate meshes");
+            Require(totalClouds == 144, "current source gas count");
+            Debug.Log("PASS current sectors: 11 sectors, unmanaged JPEG imports, 144 clouds, two source voxel gate meshes");
         }
     }
 }

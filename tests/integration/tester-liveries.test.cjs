@@ -146,13 +146,15 @@ test('verified launch, feedback, flight, persistence and the closed earning wind
     });
     let output = '';
     for (const stream of [child.stdout, child.stderr]) stream.on('data', d => (output += d));
+    // Cold CI runners can take more than five seconds to construct the world.
+    // Give only startup the same readiness budget as the release health probe.
     await until(async () => {
-      if (child.exitCode !== null) throw Error(output);
+      if (child.exitCode !== null || child.signalCode !== null) throw Error(output);
       return fetch(base + '/api/health').then(
-        r => r.ok,
+        async r => r.ok && (await r.text()) === 'ok',
         () => false,
       );
-    });
+    }, 30000);
   }
   async function connect(id, ticket) {
     const ws = new WebSocket(base.replace('http:', 'ws:') + '/ws', { headers: { cookie: cookies[id] } });

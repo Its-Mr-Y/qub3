@@ -9,10 +9,13 @@ const root = path.resolve(__dirname, '../..'),
   reference = JSON.parse(fs.readFileSync(path.join(root, 'native/Unity/Assets/QUB3/Editor/VisualReference.json'))),
   catalog = JSON.parse(fs.readFileSync(path.join(art, 'catalog.json'))),
   sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
-for (const [file, hash] of Object.entries(manifest.sourceHashes)) {
-  assert.equal(sha(fs.readFileSync(path.join(root, file))), hash, 'Original art source drift: ' + file);
-  assert.equal(reference.sourceHashes[file], hash, 'Visual reference source drift: ' + file);
-}
+const current = process.argv.includes('--current');
+if (current) require('./art-current-proof.cjs').verify(root);
+else
+  for (const [file, hash] of Object.entries(manifest.sourceHashes)) {
+    assert.equal(sha(fs.readFileSync(path.join(root, file))), hash, 'Original art source drift: ' + file);
+    assert.equal(reference.sourceHashes[file], hash, 'Visual reference source drift: ' + file);
+  }
 for (const [model, entry] of Object.entries(manifest.models)) {
   const bytes = fs.readFileSync(path.join(art, model + '.bytes'));
   assert.equal(bytes.length, entry.bytes);
@@ -40,5 +43,7 @@ for (const hull of Object.keys(catalog.hulls)) {
   assert.equal(reference.cases.filter(c => c.lo.hull === hull && c.lo.skin).length, 6);
 }
 console.log(
-  'PASS original art source/binary hashes, 16 hulls, 78 paints, 9 engines, 6 skins, 11 animated Hub nodes, 251 source-derived appearance cases',
+  current
+    ? 'PASS retained art binary hashes, 16 hulls, 78 paints, 9 engines, 6 skins; legacy Hub resources preserved, not current-Hub presentation evidence'
+    : 'PASS original art source/binary hashes, 16 hulls, 78 paints, 9 engines, 6 skins, 11 animated Hub nodes, 251 source-derived appearance cases',
 );

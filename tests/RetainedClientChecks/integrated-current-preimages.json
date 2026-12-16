@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "reviewedCandidate": "c7865ae0",
+  "reviewedLabelCommits": [
+    "edcf03e0",
+    "ee4a7311"
+  ],
+  "baseManifestSha256": "fb810403a4130fbebe35bb4c750c8086de41d286aeb76991067be9d6c5a0e013",
+  "preimages": [
+    {
+      "name": "VerifiedFitCatalog.cs",
+      "integratedSha256": "5936500e6244bf74304e15770f180da052df981e6e29dbe3706113e0f2933482",
+      "baseCurrentSha256": "56b706050ab6f83dcda9de5f4692852d6105fce5ea6d774aa604b3eab4cd2470",
+      "retainedSha256": "56b706050ab6f83dcda9de5f4692852d6105fce5ea6d774aa604b3eab4cd2470",
+      "reverseDeltaSha256": "ebf965efcba0f4863359e302fc2c47710bdc08d72942d67a61f2121a775abb16",
+      "addedDisplayLabels": [
+        {
+          "id": "sflak1",
+          "name": "Scatter Flak Mk I",
+          "slot": "gun"
+        },
+        {
+          "id": "sflak2",
+          "name": "Scatter Flak Mk II",
+          "slot": "gun"
+        },
+        {
+          "id": "sflak3",
+          "name": "Scatter Flak Mk III",
+          "slot": "gun"
+        },
+        {
+          "id": "sflak4",
+          "name": "Scatter Flak Mk IV",
+          "slot": "gun"
+        },
+        {
+          "id": "sflak5",
+          "name": "Scatter Flak Mk V",
+          "slot": "gun"
+        },
+        {
+          "id": "pmort1",
+          "name": "Plasma Mortar Mk I",
+          "slot": "gun"
+        },
+        {
+          "id": "pmort2",
+          "name": "Plasma Mortar Mk II",
+          "slot": "gun"
+        },
+        {
+          "id": "pmort3",
+          "name": "Plasma Mortar Mk III",
+          "slot": "gun"
+        },
+        {
+          "id": "pmort4",
+          "name": "Plasma Mortar Mk IV",
+          "slot": "gun"
+        },
+        {
+          "id": "pmort5",
+          "name": "Plasma Mortar Mk V",
+          "slot": "gun"
+        },
+        {
+          "id": "aemit1",
+          "name": "Arc Emitter Mk I",
+          "slot": "gun"
+        },
+        {
+          "id": "aemit2",
+          "name": "Arc Emitter Mk II",
+          "slot": "gun"
+        },
+        {
+          "id": "aemit3",
+          "name": "Arc Emitter Mk III",
+          "slot": "gun"
+        },
+        {
+          "id": "aemit4",
+          "name": "Arc Emitter Mk IV",
+          "slot": "gun"
+        },
+        {
+          "id": "aemit5",
+          "name": "Arc Emitter Mk V",
+          "slot": "gun"
+        },
+        {
+          "id": "rgat1",
+          "name": "Rotary Gatling Mk I",
+          "slot": "gun"
+        },
+        {
+          "id": "rgat2",
+          "name": "Rotary Gatling Mk II",
+          "slot": "gun"
+        },
+        {
+          "id": "rgat3",
+          "name": "Rotary Gatling Mk III",
+          "slot": "gun"
+        },
+        {
+          "id": "rgat4",
+          "name": "Rotary Gatling Mk IV",
+          "slot": "gun"
+        },
+        {
+          "id": "rgat5",
+          "name": "Rotary Gatling Mk V",
+          "slot": "gun"
+        },
+        {
+          "id": "mbeam1",
+          "name": "Nanite Repair Beam Mk I",
+          "slot": "gun"
+        },
+        {
+          "id": "mbeam2",
+          "name": "Nanite Repair Beam Mk II",
+          "slot": "gun"
+        },
+        {
+          "id": "mbeam3",
+          "name": "Nanite Repair Beam Mk III",
+          "slot": "gun"
+        },
+        {
+          "id": "mbeam4",
+          "name": "Nanite Repair Beam Mk IV",
+          "slot": "gun"
+        },
+        {
+          "id": "mbeam5",
+          "name": "Nanite Repair Beam Mk V",
+          "slot": "gun"
+        }
+      ]
+    }
+  ]
+}

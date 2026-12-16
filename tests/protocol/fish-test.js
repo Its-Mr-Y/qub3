@@ -123,6 +123,7 @@ function pilot(name, tok) {
         if (m.t === 'm') {
           P.ack = m.ack;
           P.park = m.park;
+          P.engineOff = m.eo;
           P.pos = new T.Vector3(...m.p);
           P.q = new T.Quaternion(...m.q);
           P.sp = m.sp;
@@ -152,8 +153,10 @@ function pilot(name, tok) {
     // Keep hook/reel edges close to server time even if timer scheduling drifts.
     if (P.seq - P.ack >= 6) return;
     const c = [++P.seq, 0, 0, 0, 0, 0, S.THR_MIN, false];
-    if (P.docking) c.push(384);
-    else if (P.aim) {
+    if (P.docking) {
+      c[6] = 0;
+      c.push(256);
+    } else if (P.aim) {
       const d = P.aim.clone().sub(P.pos).normalize(),
         loc = d.clone().applyQuaternion(P.q.clone().invert());
       c[1] = S.clamp(-loc.x * 4, -1, 1);
@@ -202,8 +205,8 @@ const facing = P => {
   await until(() => A.mode && A.cg, 4000);
   ok(A.mode === 'hub', 'A is at the Hub');
   A.docking = true;
-  A.ws.send(JSON.stringify({ t: 'tp', p: [0, 20, 540], q: [0, 0, 0, 1] }));
-  ok(await until(() => A.park, 3000), 'A is docked before using the Workshop');
+  A.ws.send(JSON.stringify({ t: 'tp', p: require('./dock-pilot.cjs').ringPoint(Math.PI / 16), q: [0, 0, 0, 1] }));
+  ok(await until(() => A.park && !A.engineOff, 3000), 'A is docked on the moving deck before using the Workshop');
   A.ws.send(JSON.stringify({ t: 'craft', item: 'rig1' }));
   ok(await until(() => A.cg && A.cg.vault.rig1 === 1, 3000), 'A crafts a Fishing Rig Mk I at the current recipe cost');
   A.ws.send(JSON.stringify({ t: 'fit', slot: 'tool', item: 'rig1' }));

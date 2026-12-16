@@ -15,20 +15,39 @@ const vm = require('node:vm');
 const { parsers } = require('prettier/plugins/babel');
 
 const ROOT = path.resolve(__dirname, '../..');
-const DEFAULT_RESOURCES = path.join(ROOT, 'native/Unity/Assets/Resources/OriginalSectors');
+const currentMode = process.argv.includes('--current');
+const DEFAULT_RESOURCES = path.join(
+  ROOT,
+  'native/Unity/Assets/Resources',
+  currentMode ? 'CurrentSectorsV325' : 'OriginalSectors',
+);
 // Reviewed source receipt for accepted base 9ac3bf9. Do not derive these pins from
 // catalog.json: changing both source and an export must not silently bless drift.
-const SOURCE_PINS = Object.freeze({
-  'shared.js': '95505362c1e81178f359cc1455f408dbc4e3a5f56da74e086bb2f058b6c0c394',
+const HISTORICAL_SOURCE_PINS = Object.freeze({
+  'shared.js': '0fd147a7c933166d288da229da20e8e6a5711a8fdfb0612052fcc338f4e416fd',
   'public/_partA.js': 'cc485f4a25172857217afe51dfe6128cb166851c00c098d5e9b97967c9223ece',
 });
+// Current source is admitted separately, never by reading the export's headers.
+// Independent execution below must prove every versioned artifact; a source
+// receipt alone never blesses missing sectors, changed geometry or material defaults.
+const CURRENT_SOURCE_PINS = Object.freeze({
+  'shared.js': 'f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18',
+  'public/_partA.js': '33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030',
+});
+let SOURCE_PINS;
 const SKY_PINS = Object.freeze({
   'qub3-skybox-1-starless-d0aab598.jpg': '642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4',
   'qub3-skybox-3-unsmooth-315aa31f.jpg': 'd2532edb7d2ffd0019ac0cbe639bc142ad7d2af520507f84bb9696ec345f33f7',
   'qub3-skybox-4-b9d05f58.jpg': '6e8099b127ddc34ce76bbadaa3d78d43daeefc4b75e35097afccf0869c069e3f',
   'qub3-skybox-5-starless-5722bc71.jpg': '39697fceb76ae49de02e3ef675710dcc15d56377bfec2e788456d6bd47d1ed2d',
 });
-const JSON_FILES = ['catalog.json', 'clouds.json', 'gate.json', 'references.json'];
+const JSON_FILES = [
+  'catalog.json',
+  'clouds.json',
+  'gate.json',
+  'references.json',
+  ...(currentMode ? ['material-defaults.json'] : []),
+];
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 // Cross-VM prototypes are not relevant to JSON parity, but numeric values are exact.
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -37,9 +56,17 @@ const keys = (object, names, label) => same(Object.keys(object).sort(), [...name
 const vector = v => [v.x, v.y, v.z];
 const hex = n => n.toString(16).padStart(6, '0');
 
-function originalOracle() {
-  for (const [name, pin] of Object.entries(SOURCE_PINS))
-    assert.equal(sha(fs.readFileSync(path.join(ROOT, name))), pin, 'Reviewed original source drift: ' + name);
+function originalOracle(resources) {
+  const actual = Object.fromEntries(
+    Object.keys(HISTORICAL_SOURCE_PINS).map(name => [name, sha(fs.readFileSync(path.join(ROOT, name)))]),
+  );
+  SOURCE_PINS = [HISTORICAL_SOURCE_PINS, CURRENT_SOURCE_PINS].find(receipt =>
+    Object.entries(receipt).every(([name, pin]) => actual[name] === pin),
+  );
+  if (!SOURCE_PINS) {
+    const name = Object.keys(actual).find(name => actual[name] !== CURRENT_SOURCE_PINS[name]);
+    throw Error('Reviewed original source drift: ' + name);
+  }
   for (const [name, pin] of Object.entries(SKY_PINS))
     assert.equal(
       sha(fs.readFileSync(path.join(ROOT, 'public/media', name))),
@@ -68,6 +95,10 @@ function originalOracle() {
   const T = require('three');
   T.ColorManagement.enabled = false;
   const S = require(path.join(ROOT, 'shared.js'))(T);
+  // Fail before constructing thousands of puffs when current world coverage is
+  // genuinely missing. Source admission does not bless an incomplete art receipt.
+  const received = JSON.parse(fs.readFileSync(path.join(resources, 'catalog.json'), 'utf8'));
+  keys(received.sectors, Object.keys(S.SECTORS), 'Catalog sectors (current source coverage)');
   const scene = new T.Scene();
   scene.fog = new T.Fog(0, 0, 10000);
   const sun = new T.DirectionalLight();
@@ -139,7 +170,7 @@ function originalOracle() {
   const gates = {};
   for (const [variant, to] of [
     ['normal', 'haven'],
-    ['red', 'rim'],
+    ['red', currentMode ? 'crucible' : 'rim'],
   ]) {
     context.auditDestination = to;
     run(
@@ -154,10 +185,66 @@ function originalOracle() {
     assert.equal(meshes.length, 2, 'Original gate real Three meshes');
     gates[variant] = { calls, meshes };
   }
-  const sectors = {};
+  if (currentMode) {
+    // Audit every real destination, not just two representatives. In today's game
+    // Rim is PvE/cyan; Crucible is PvP/red. Never encode redness from sector names.
+    assert.equal(S.SECTORS.rim.pvp, false, 'Accepted Rim is PvE');
+    assert.equal(S.SECTORS.crucible.pvp, true, 'Accepted Crucible is PvP');
+    for (const [name, cfg] of Object.entries(S.SECTORS)) {
+      context.auditDestination = name;
+      run(
+        'gateCalls = []; havenGroup = new T.Group(); { const cfg = {gates:[{to:auditDestination,p:[0,0,0]}]};' +
+          text(gateLoops[0]) +
+          ' } this.auditGate = {calls:gateCalls,group:havenGroup};',
+      );
+      const actual = context.auditGate,
+        expected = gates[cfg.pvp ? 'red' : 'normal'];
+      assert.equal(actual.calls.length, 2, name + ' actual gate mesh count');
+      for (let i = 0; i < 2; i++) {
+        same(plain(actual.calls[i].cells), expected.calls[i].cells, name + ' actual destination gate cells/colors');
+        for (const key of ['position', 'normal', 'color'])
+          assert.deepEqual(
+            Array.from(actual.group.children[0].children[i].geometry.attributes[key].array),
+            Array.from(expected.meshes[i].geometry.attributes[key].array),
+            name + ' real gate ' + key,
+          );
+      }
+    }
+  }
+  const sectors = {},
+    materialDefaults = {};
+
   for (const name of Object.keys(S.SECTORS)) {
     const look = api.look(name);
-    const { centers, sprites } = api.clouds(name);
+    const warnings = [];
+    const priorWarn = console.warn;
+    let built;
+    try {
+      if (currentMode) console.warn = (...args) => warnings.push(args);
+      built = api.clouds(name); // unchanged source, real Three, no exporter shim
+    } finally {
+      console.warn = priorWarn;
+    }
+    const { centers, sprites } = built;
+    if (currentMode) {
+      const expectedWarnings = api.palettes.gas[name] === undefined ? sprites.length : 0;
+      assert.equal(warnings.length, expectedWarnings, name + ' diagnosed material warnings');
+      assert.ok(
+        warnings.every(
+          args => args.length === 1 && args[0] === "THREE.Material: parameter 'color' has value of undefined.",
+        ),
+        name + ' no unrelated material warning may be ignored',
+      );
+      if (expectedWarnings)
+        assert.ok(
+          sprites.every(p => p.material.color.getHex() === 0xffffff),
+          name + ' real Three default is white',
+        );
+      materialDefaults[name] = {
+        undefinedColorWarnings: warnings.length,
+        effectiveColor: sprites.length ? sprites[0].material.color.getHexString() : null,
+      };
+    }
     assert.equal(sprites.length, centers.length * 18, 'Original cloud18puffs: ' + name);
     const clouds = centers.map((c, i) => ({
       id: c.id,
@@ -173,7 +260,7 @@ function originalOracle() {
     const data = api.data(name);
     sectors[name] = { look, clouds, data, hulkCells: data.hulks.map(h => api.hulk(h)) };
   }
-  return { S, api, gates, sectors };
+  return { S, api, gates, sectors, materialDefaults };
 }
 
 function verify(resources, oracle) {
@@ -210,7 +297,17 @@ function verify(resources, oracle) {
     ],
     'Catalog',
   );
-  assert.equal(catalog.format, 'QUB3-original-sectors-1', 'Catalog format');
+  assert.equal(catalog.format, currentMode ? 'QUB3-current-sectors-v325' : 'QUB3-original-sectors-1', 'Catalog format');
+  if (currentMode)
+    same(
+      load('material-defaults.json'),
+      {
+        format: 'QUB3-current-material-defaults-v325',
+        behavior: 'Three SpriteMaterial ignores undefined color and retains default white; no invented sector color',
+        sectors: oracle.materialDefaults,
+      },
+      'Diagnosed material defaults',
+    );
   assert.equal(catalog.voxelMeters, oracle.S.AST_V, 'Fine voxel meters');
   assert.equal(catalog.coarseVoxelMeters, oracle.S.AST_C, 'Coarse voxel meters');
   assert.equal(catalog.gateTriggerMeters, oracle.S.GATE_R, 'Gate trigger meters');
@@ -229,6 +326,7 @@ function verify(resources, oracle) {
       entry,
       [
         'name',
+        ...(currentMode ? ['pvp', 'cloudCount'] : []),
         'seed',
         'fieldCount',
         'hulkCount',
@@ -244,6 +342,7 @@ function verify(resources, oracle) {
     );
     for (const [key, value] of Object.entries({
       name: cfg.name,
+      ...(currentMode ? { pvp: !!cfg.pvp, cloudCount: expected.clouds.length } : {}),
       seed: cfg.seed,
       fieldCount: cfg.n,
       hulkCount: cfg.hulks,
@@ -252,7 +351,11 @@ function verify(resources, oracle) {
       sunIntensity: expected.look.intensity,
       panoramaFile: expected.look.file,
       panoramaResource: expected.look.file.replace(/\.jpg$/, ''),
-      gasColor: name === 'hub' ? null : hex(oracle.api.palettes.gas[name]),
+      gasColor: currentMode
+        ? oracle.materialDefaults[name].effectiveColor
+        : name === 'hub'
+          ? null
+          : hex(oracle.api.palettes.gas[name]),
     }))
       same(entry[key], value, name + ' ' + key);
     same(
@@ -551,7 +654,7 @@ function selfTest(resources, oracle) {
       'gate red destination',
       'catalog.json',
       v => {
-        v.sectors.hub.gates[2].red = false;
+        v.sectors.hub.gates[2].red = !v.sectors.hub.gates[2].red;
       },
       'hub gates',
     );
@@ -731,6 +834,56 @@ function selfTest(resources, oracle) {
       },
       'Ore source palette',
     );
+    if (currentMode) {
+      mutation(
+        'destination PvP field',
+        'catalog.json',
+        v => {
+          v.sectors.rim.pvp = true;
+        },
+        'rim pvp',
+      );
+      mutation(
+        'current cloud count field',
+        'catalog.json',
+        v => {
+          v.sectors.crucible.cloudCount = 0;
+        },
+        'crucible cloudCount',
+      );
+      mutation(
+        'current sector coverage',
+        'catalog.json',
+        v => {
+          delete v.sectors.gravlab;
+        },
+        'Catalog sectors',
+      );
+      mutation(
+        'PvE Rim gate',
+        'catalog.json',
+        v => {
+          v.sectors.hub.gates.find(g => g.to === 'rim').red = true;
+        },
+        'hub gates',
+      );
+      mutation(
+        'material fallback receipt',
+        'material-defaults.json',
+        v => {
+          v.sectors.abyss.undefinedColorWarnings--;
+        },
+        'Diagnosed material defaults',
+      );
+      mutation(
+        'material fallback color',
+        'clouds.json',
+        v => {
+          v.crucible[0].puffs[0].color[0] = 0.9;
+        },
+        'crucible cloud18puffs',
+      );
+    }
     const extra = path.join(temporary, 'unreviewed.json');
     fs.writeFileSync(extra, '{}');
     assert.throws(() => verify(temporary, oracle), /Resource filenames/, 'Reject extra resource');
@@ -779,11 +932,15 @@ function sourceNegativeControls(resources) {
           ...process.env,
           NODE_PATH: [path.join(ROOT, 'node_modules'), process.env.NODE_PATH].filter(Boolean).join(path.delimiter),
         };
-        const child = spawnSync(process.execPath, [script, '--resources', resources], {
-          env,
-          encoding: 'utf8',
-          timeout: 30000,
-        });
+        const child = spawnSync(
+          process.execPath,
+          [script, ...(currentMode ? ['--current'] : []), '--resources', resources],
+          {
+            env,
+            encoding: 'utf8',
+            timeout: 30000,
+          },
+        );
         assert.ifError(child.error);
         assert.equal(child.status, 1, 'Source negative must exit 1: ' + file);
         assert.ok(
@@ -804,16 +961,37 @@ function main(args) {
   let resources = DEFAULT_RESOURCES,
     controls = false;
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--self-test' && !controls) controls = true;
+    if (args[i] === '--current' && currentMode) continue;
+    else if (args[i] === '--self-test' && !controls) controls = true;
     else if (args[i] === '--resources' && args[i + 1] && !args[i + 1].startsWith('--'))
       resources = path.resolve(args[++i]);
-    else throw Error('Usage: node native/tools/verify-sector-parity.cjs [--resources DIR] [--self-test]');
+    else throw Error('Usage: node native/tools/verify-sector-parity.cjs [--current] [--resources DIR] [--self-test]');
   }
-  const oracle = originalOracle();
+  const oracle = originalOracle(resources);
+  if (currentMode) {
+    const receipt = path.join(ROOT, 'native/fixtures/sector-art-historical-receipt.json');
+    assert.equal(
+      sha(fs.readFileSync(receipt)),
+      '4830159984c89ebd606814b70830c80ce1dd31dcb32e098af22104259b780546',
+      'Retained historical receipt',
+    );
+    for (const [name, pin] of Object.entries(JSON.parse(fs.readFileSync(receipt)).resources))
+      assert.equal(
+        sha(fs.readFileSync(path.join(ROOT, 'native/Unity/Assets/Resources/OriginalSectors', name))),
+        pin,
+        'Retained historical resource ' + name,
+      );
+  }
   verify(resources, oracle);
   console.log(
     'PASS independent executed-source sector parity: source/media provenance, 4 skies/fog/lights, complete gate cells/triangles/colors, cloud18puffs, seeded field/hulk counts/hashes/samples',
   );
+  if (currentMode)
+    console.log(
+      'PASS 11 real destination gate loops (Rim PvE/cyan, Crucible PvP/red); ' +
+        Object.values(oracle.materialDefaults).reduce((n, v) => n + v.undefinedColorWarnings, 0) +
+        ' source material warnings diagnosed and matched to real Three default-white sprites',
+    );
   if (controls) selfTest(resources, oracle);
 }
 

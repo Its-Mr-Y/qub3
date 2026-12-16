@@ -1,3 +1,7 @@
+if (process.argv.includes('--current')) {
+  require('./verify-current-fixtures.cjs');
+  return;
+}
 const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto'),

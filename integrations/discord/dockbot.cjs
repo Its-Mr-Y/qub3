@@ -10,13 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const {
-  Client,
-  GatewayIntentBits,
-  ActivityType,
-  EmbedBuilder,
-  PermissionsBitField,
-} = require('discord.js');
+const { Client, GatewayIntentBits, ActivityType, EmbedBuilder, PermissionsBitField } = require('discord.js');
 
 const BOT_TOKEN = (process.env.DISCORD_BOT_TOKEN || '').trim();
 const GUILD_ID = (process.env.DISCORD_GUILD_ID || '').trim();
@@ -266,11 +260,7 @@ function buildStatusEmbed(t, avatarUrl) {
   const launcherVer = t.win.launcherVersion ? `v${t.win.launcherVersion}` : '';
   const macVer = t.mac.version || 'n/a';
   const uptimeText = t.online && t.svc.startedUnix ? `Since <t:${t.svc.startedUnix}:R>` : 'Offline';
-  const statusBadge = t.online
-    ? '🟢 Online'
-    : t.svc.active
-      ? '🟡 Degraded (health probe failed)'
-      : '🔴 Offline';
+  const statusBadge = t.online ? '🟢 Online' : t.svc.active ? '🟡 Degraded (health probe failed)' : '🔴 Offline';
 
   const eb = new EmbedBuilder()
     .setTitle('🛰️ QUB3 Live Server Status')
@@ -293,7 +283,8 @@ function buildStatusEmbed(t, avatarUrl) {
       { name: 'Server Build', value: `\`${t.serverBuild}\` (\`${t.serverCommit}\`)`, inline: true },
       {
         name: 'Launcher & Source',
-        value: '[Download QUB3 Launcher (qub3.dev)](https://qub3.dev) • [GitHub Repository](https://github.com/Its-Mr-Y/qub3)',
+        value:
+          '[Download QUB3 Launcher (qub3.dev)](https://qub3.dev) • [GitHub Repository](https://github.com/Its-Mr-Y/qub3)',
         inline: false,
       },
     )
@@ -514,13 +505,17 @@ client.on('guildMemberAdd', async member => {
 function privateCode(user) {
   return new Promise((resolve, reject) => {
     const socket = require('node:net').createConnection(
-      process.env.QUB3_DISCORD_SOCKET || '/run/qub3-auth/dockbot.sock');
+      process.env.QUB3_DISCORD_SOCKET || '/run/qub3-auth/dockbot.sock',
+    );
     let code = '';
     socket.setTimeout(3500, () => socket.destroy(new Error('Timeout')));
     socket.on('connect', () => socket.write(JSON.stringify({ id: user.id, name: user.username }) + '\n'));
-    socket.on('data', bytes => { code += bytes; if (code.length > 16) socket.destroy(new Error('Invalid reply')); });
+    socket.on('data', bytes => {
+      code += bytes;
+      if (code.length > 16) socket.destroy(new Error('Invalid reply'));
+    });
     socket.on('error', reject);
-    socket.on('end', () => /^[A-F0-9]{16}$/.test(code) ? resolve(code) : reject(new Error('No code')));
+    socket.on('end', () => (/^[A-F0-9]{16}$/.test(code) ? resolve(code) : reject(new Error('No code'))));
   });
 }
 
@@ -536,11 +531,17 @@ client.on('interactionCreate', async interaction => {
       let content;
       try {
         const code = await privateCode(interaction.user);
-        content = '**Your private QUB3 sign-in code**\n\n`' + code + '`\n\n' +
+        content =
+          '**Your private QUB3 sign-in code**\n\n`' +
+          code +
+          '`\n\n' +
           'Choose **Sign in with Discord** in the launcher. First time? Choose **Link account** and enter your Discord username **' +
-          interaction.user.username + '** with your QUB3 login in the game.\n' +
+          interaction.user.username +
+          '** with your QUB3 login in the game.\n' +
           'This code works once for 3 minutes. Only enter it in QUB3. Never share it, even with staff. Never send a password to Discord.';
-      } catch { content = 'Sign-in codes are temporarily unavailable. Your normal QUB3 login still works.'; }
+      } catch {
+        content = 'Sign-in codes are temporarily unavailable. Your normal QUB3 login still works.';
+      }
       await interaction.editReply({ content, allowedMentions: { parse: [] } }).catch(() => {});
       return;
     }
@@ -558,12 +559,17 @@ client.on('interactionCreate', async interaction => {
       const win = parseSimpleYaml(WIN_YML);
       const mac = parseSimpleYaml(MAC_YML);
       if (entries.length === 0) {
-        await interaction.editReply('*bzzt!* No patch logs found in my memory core yet — check <#1582469848175214642>!');
+        await interaction.editReply(
+          '*bzzt!* No patch logs found in my memory core yet — check <#1582469848175214642>!',
+        );
         return;
       }
       const embeds = entries.slice(0, count).map(e => buildPatchEmbed(e.title, e.body, e.date, win, mac));
       await interaction.editReply({
-        content: count === 1 ? '*beep-boop!* Here is the latest QUB3 patch off the dock:' : `*beep-boop!* Here are the last ${embeds.length} QUB3 patches:`,
+        content:
+          count === 1
+            ? '*beep-boop!* Here is the latest QUB3 patch off the dock:'
+            : `*beep-boop!* Here are the last ${embeds.length} QUB3 patches:`,
         embeds,
       });
       return;
@@ -604,7 +610,11 @@ client.on('interactionCreate', async interaction => {
           { name: 'Plasma Welder', value: '🔥 2,400 K (Nominal)', inline: true },
           { name: 'Holo-Scanner', value: '💠 Tracking `#patch-notes` (30s)', inline: true },
           { name: 'Bot Uptime', value: `Online <t:${BOOT_TIME}:R>`, inline: true },
-          { name: 'Grand Hub Server', value: t.online ? `🟢 Online (${t.pilots} active)` : '🔴 Maintenance', inline: true },
+          {
+            name: 'Grand Hub Server',
+            value: t.online ? `🟢 Online (${t.pilots} active)` : '🔴 Maintenance',
+            inline: true,
+          },
           { name: 'Latest Build', value: `\`${t.win.version || 'unknown'}\``, inline: true },
           { name: 'Deck Mascot', value: `<:crumbpod:${EMOJI_CRUMBPOD}> Crumbpod Approved`, inline: true },
         )
@@ -615,9 +625,13 @@ client.on('interactionCreate', async interaction => {
   } catch (err) {
     log('interaction error:', err.message);
     if (interaction.deferred || interaction.replied) {
-      await interaction.editReply('*bzzt!* Hit a stray weld spark — try that command again in a second!').catch(() => {});
+      await interaction
+        .editReply('*bzzt!* Hit a stray weld spark — try that command again in a second!')
+        .catch(() => {});
     } else {
-      await interaction.reply({ content: '*bzzt!* Hit a stray weld spark — try that command again!', ephemeral: true }).catch(() => {});
+      await interaction
+        .reply({ content: '*bzzt!* Hit a stray weld spark — try that command again!', ephemeral: true })
+        .catch(() => {});
     }
   }
 });

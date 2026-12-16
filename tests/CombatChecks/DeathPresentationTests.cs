@@ -49,7 +49,10 @@ static class DeathPresentationTests
             d.Show && !d.Alive && !d.HasCountdown && d.Killer == "Target",
             "own kill without invented timer"
         );
-        Eq(d.Detail, "by Target · waiting for server countdown", "waiting for server");
+        Eq(d.Detail, "by Target · respawning…", "no countdown uses current respawning wording");
+        d.Expire(104.9);
+        Check(d.Show && !d.HasCountdown && d.Seconds == 0,
+            "elapsed presentation time never invents a countdown or revives");
         d.Kill(8, 7, "Target", "You", null, 105);
         Check(d.Feed.Count == 5, "duplicate own kill");
         d.Snapshot(7, false, 5.01, 0, 0, 104);
@@ -78,6 +81,7 @@ static class DeathPresentationTests
             d.Show && !d.HasCountdown && d.Feed.Count == 0 && d.Epoch == 5,
             "initial dead next match"
         );
+        Eq(d.Detail, "respawning…", "initial dead has no invented countdown");
         d.Snapshot(7, false, 1.2, 0, 0, 113);
         Eq(d.Detail, "respawn in 2", "initial dead countdown");
         d.Kill(8, 7, "Target", "You", "whale", 112);

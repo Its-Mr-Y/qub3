@@ -52,7 +52,7 @@ test('command id validation', () => {
 const hs = source.indexOf('function handle(c, m) {'),
   he = source.indexOf('function handleCommand(c, m) {'),
   ss = source.indexOf('function send(c, o) {'),
-  se = source.indexOf('  wsSend(c.ws', ss);
+  se = source.indexOf('  wsSend(', ss);
 assert.ok(hs > 0 && he > hs && ss > 0 && se > ss);
 const out = [];
 let inner = () => {};

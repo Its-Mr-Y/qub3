@@ -74,24 +74,27 @@ test('the closest obstruction wins regardless of array order and corners remain 
   assert.ok(corner.toArray().every(Number.isFinite));
   assert.ok(corner.x < 0 || corner.y < 0);
 });
-test('Hub hook sweeps follow the spindle, ring, halo and gantries at their physical surfaces', () => {
+test('Hub hook sweeps respect cube edges and moving disc surfaces, leaving the hollow centre clear', () => {
   const hub = S.hubBodies();
-  for (const [a, b] of [
-    [v(80, 910, 0), v(220, 910, 0)],
-    [v(260, -12, 0), v(320, -12, 0)],
-    [v(12, -38, 580), v(12, -38, 625)],
-  ]) {
-    assert.deepEqual(S.fishMove(a, b, hub), b);
-    assert.equal(S.fishLineBlocked(a, b, hub), false);
-  }
-  for (const [a, b] of [
-    [v(180, 910, 0), v(0, 910, 0)],
-    [v(550, 70, 0), v(550, -60, 0)],
-    [v(330, 575, 0), v(330, 525, 0)],
-    [v(0, -38, 580), v(0, -38, 625)],
-  ]) {
-    assert.ok(S.fishMove(a, b, hub).distanceTo(b) > 1);
-    assert.equal(S.fishLineBlocked(a, b, hub), true);
+  for (const time of [0, 120, 350, 1200]) {
+    S.syncHubDiscs(hub, time);
+    const d = S.hubDiscPos(0, time);
+    for (const [a, b] of [
+      [v(-200, 0, 0), v(200, 0, 0)],
+      [v(0, 0, -600), v(0, 0, 600)],
+      [v(d.x + 220, d.y + 50, d.z), v(d.x + 220, d.y - 50, d.z)],
+    ]) {
+      assert.deepEqual(S.fishMove(a, b, hub), b);
+      assert.equal(S.fishLineBlocked(a, b, hub), false);
+    }
+    for (const [a, b] of [
+      [v(200, 425, 425), v(600, 425, 425)],
+      [v(d.x + 100, d.y + 70, d.z), v(d.x + 100, d.y - 60, d.z)],
+      [v(d.x - 60, d.y + 42, d.z), v(d.x + 60, d.y + 42, d.z)],
+    ]) {
+      assert.ok(S.fishMove(a, b, hub).distanceTo(b) > 1);
+      assert.equal(S.fishLineBlocked(a, b, hub), true);
+    }
   }
 });
 function world(sec = 'haven', full = false) {
@@ -124,6 +127,14 @@ function world(sec = 'haven', full = false) {
     S,
     T,
     Math: Math0,
+    pidOf: tok => tok,
+    questEngine: { activeModifiers: () => ({}), resolvePilot: () => ({ rareBaitCharges: 0 }) },
+    worldEventDirector: { getSectorModifiers: () => ({}) },
+    computeGearModifiers: () => ({}),
+    getPilotGuildBuffs: () => ({}),
+    mmoRecordActivity() {},
+    awardPilotXp() {},
+    tryAwardLootDrop() {},
     MILESTONES: require('./milestones.js'),
     DB: { players: { test: p } },
     send: (_, m) => messages.push(m),
@@ -143,6 +154,7 @@ function world(sec = 'haven', full = false) {
     ev: [],
     t: 0,
     note: (_, msg) => messages.push({ msg }),
+    fleetAuraFor: () => ({}),
     cargo() {},
   });
   const step = (seconds, move = 0) => {

@@ -292,6 +292,10 @@ function buildDockMechanic(hub, mats, put) {
     const docked = dockedAtHub();
     if (docked && (!bot.visible || returning)) {
       const candidates = ports.filter(p => Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > P.r + 3);
+      if (!candidates.length) {
+        bot.visible = false;
+        return; // Current moving docks have no legacy mechanic hatches.
+      }
       const next = candidates.reduce((a, b) => (a.distanceToSquared(P.pos) < b.distanceToSquared(P.pos) ? a : b));
       if (port !== next || !bot.visible) {
         if (lastOpen) slideHatch(hatchIndex, 0);
@@ -422,12 +426,15 @@ function buildLivingHub() {
   }
   const shape = new T.Shape();
   shape.absarc(0, 0, S.HUB_DOCK.outer, 0, Math.PI * 2, false);
-  const hole = new T.Path();
-  hole.absarc(0, 0, S.HUB_DOCK.inner, 0, Math.PI * 2, true);
-  shape.holes.push(hole);
+  // A solid landing disc has no inner contour; Earcut rejects a zero-radius hole.
+  if (S.HUB_DOCK.inner > 0) {
+    const hole = new T.Path();
+    hole.absarc(0, 0, S.HUB_DOCK.inner, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+  }
   const deck = mesh(new T.ExtrudeGeometry(shape, { depth: 24, bevelEnabled: false, curveSegments: 128 }), mats.deck);
   deck.rotation.x = Math.PI / 2;
-  for (const r of [S.HUB_DOCK.inner, S.HUB_DOCK.outer]) {
+  for (const r of [S.HUB_DOCK.inner, S.HUB_DOCK.outer].filter(r => r > 0)) {
     torus(r, 3, 1, mats.gold);
     torus(r, 0.8, 5, mats.light);
   }
@@ -458,7 +465,8 @@ function buildLivingHub() {
     put(Math.sin(a) * 540, -16, Math.cos(a) * 540, 3, 12, 154, 'dark', a, hub);
   }
   dockMechanic = buildDockMechanic(hub, mats, put);
-  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, part.style, 0, hub);
+  const partMaterials = { cube: 'hull', disc: 'deck', spire: 'gold', pylon: 'dark' };
+  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, partMaterials[part.style] || part.style, 0, hub);
   for (const { mat, parent, items } of Object.values(buckets)) {
     const im = new T.InstancedMesh(box, mat, items.length),
       obj = new T.Object3D();

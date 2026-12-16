@@ -10,6 +10,24 @@ const src = path.resolve(process.argv[2] || '.'),
 const verify = process.argv.includes('--verify');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const read = file => fs.readFileSync(path.join(src, file));
+// Original differential stays immutable. The current catalog receipt is separate;
+// test-creatures.cjs independently parses every binary float, bound and palette.
+const historicalSource = Object.freeze({
+  'fishvox.js': '2908add361a564b122c06fa2a9599f3941e72702417280a91b7b06582dce979d',
+  'shared.js': '5226c7ee24f0055999e4fc8ecaf188d3974025b475e134e772d730df615c05aa',
+  'public/_fishart.js': '774c76b0a2bb1dc82a7c369a33aa764114ab832577859132c9b21c3e88173702',
+});
+const currentSource = Object.freeze({
+  ...historicalSource,
+  'shared.js': 'f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18',
+});
+const source = Object.fromEntries(Object.keys(historicalSource).map(file => [file, sha(read(file))]));
+if (
+  ![historicalSource, currentSource].some(receipt =>
+    Object.entries(receipt).every(([file, hash]) => source[file] === hash),
+  )
+)
+  throw Error('Reviewed creature source drift');
 const V = require(path.join(src, 'fishvox.js'));
 const T = require(path.join(src, 'node_modules/three'));
 const S = require(path.join(src, 'shared.js'))(T);
@@ -25,11 +43,8 @@ if (
   throw Error('Catalogue changed: review every source model and update the explicit 45/36 guards');
 const base = path.join(out, 'native/Unity/Assets/Resources/OriginalCreatures');
 const fixture = path.join(out, 'native/fixtures/creature-differential.json');
-const source = Object.fromEntries(
-  ['fishvox.js', 'shared.js', 'public/_fishart.js'].map(file => [file, sha(read(file))]),
-);
 const catalogue = { format: 1, source, counts: { fish: 36, junk: 9, total: keys.length }, order: keys, models: {} };
-const differential = { format: 1, source, models: {} };
+const differential = { format: 1, source: historicalSource, models: {} };
 function serialize(k, d) {
   const groups = Object.entries(d.groups).filter(([, g]) => g.positions.length);
   const chunks = [];
@@ -106,6 +121,11 @@ for (const k of keys) {
     fs.writeFileSync(path.join(base, name), asset);
   }
 }
+if (
+  sha(Buffer.from(JSON.stringify(differential, null, 2) + '\n')) !==
+  '65f117cda693d5dd8ce244fd632dea5d9a127e90a7d2556342652b3cd93b1880'
+)
+  throw Error('Immutable creature differential semantics changed');
 for (const [file, data] of [
   [path.join(base, 'catalog.json'), catalogue],
   [fixture, differential],
