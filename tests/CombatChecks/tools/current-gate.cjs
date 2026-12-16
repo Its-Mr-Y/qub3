@@ -57,9 +57,8 @@ function run(root) {
     node(['tests/CombatChecks/tools/geometry.cjs']);
     node(['tests/CombatChecks/tools/clock-oracle.cjs']);
     node(['tests/CombatAudioChecks/tools/combat-audio-source-oracle.cjs']);
-    // This seeded practice fixture sends Date.now() command timestamps while
-    // stepping simulation faster than real time. Keep unrelated C# compiler load
-    // out of its process schedule; its original body and assertions stay exact.
+    // Run the practice fixture once in isolation. Its input timestamps and
+    // snapshot history share the simulation clock, independent of CPU load.
     node(['--test', 'mmo/test-gravlab-bots.cjs']);
     node([
       '--test',

@@ -252,7 +252,21 @@ fi
 BTN_LABEL="Update & Play"
 [ "${GAME_PRESENT}" -eq 0 ] && BTN_LABEL="Download & Play"
 
-if ! /usr/bin/osascript -e "display dialog \"${PROMPT_MSG}\" buttons {\"Cancel\", \"${BTN_LABEL}\"} default button \"${BTN_LABEL}\" with title \"QUB3 Launcher\"" >/dev/null 2>&1; then
+# Newer feeds may include a one-line summary. Keep the original prompt for older feeds.
+SUMMARY="$(yaml_val summary)"
+if [ -n "$SUMMARY" ]; then
+  PROMPT_MSG="$(printf "%s\n\nWhat's new\n%s" "$PROMPT_MSG" "$SUMMARY")"
+fi
+
+# Pass release text as data, never as AppleScript source.
+if ! /usr/bin/osascript - "$PROMPT_MSG" "$BTN_LABEL" >/dev/null 2>&1 <<'APPLESCRIPT'
+on run argv
+  set promptText to item 1 of argv
+  set actionLabel to item 2 of argv
+  display dialog promptText buttons {"Cancel", actionLabel} default button actionLabel cancel button "Cancel" with title "QUB3 Launcher"
+end run
+APPLESCRIPT
+then
   exit 0
 fi
 

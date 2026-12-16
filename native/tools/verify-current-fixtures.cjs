@@ -57,7 +57,12 @@ for (const args of [
   ['native/tools/current-sector-movement-oracle.cjs', '--verify'],
   ['native/tools/current-sector-collision-oracle.cjs', '--verify', '--negative-controls'],
   ['tests/SkillFlightChecks/tools/current-skill-flight-oracle.cjs', '--verify'],
-  ['native/tools/verify-station-recording.cjs', 'native/fixtures/recorded-station-v325.json'],
+  [
+    'native/tools/verify-station-recording.cjs',
+    !process.env.QUB3_ORACLE_SOURCE || process.env.QUB3_ORACLE_SOURCE === 'current-v32.5-3'
+      ? 'native/fixtures/recorded-station-v325-3.json'
+      : 'native/fixtures/recorded-station-v325.json',
+  ],
 ]) {
   const run = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
   assert.equal(run.status, 0, args.join(' '));

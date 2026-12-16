@@ -46,7 +46,8 @@ jobs:
       - run: node native/tools/test-creatures.cjs . .
       - run: node native/tools/test-creature-negatives.cjs . .
       - run: node native/tools/account-carry.test.cjs
-      - run: node native/tools/verify-station-recording.cjs native/fixtures/recorded-station-v325.json
+      - run: node native/tools/verify-station-recording.cjs native/fixtures/recorded-station-v325-3.json
+      - run: node --test native/tools/station-recording.test.cjs
       - run: node native/tools/throttle-oracle.cjs --verify
       - run: node native/tools/flight-input-oracle.cjs --current-fixture
       - run: node native/tools/wheel-input-oracle.cjs
@@ -74,7 +75,7 @@ jobs:
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --current-parity native/fixtures/docking-v325.json
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --current-parity native/fixtures/reverse-limit-v325.json
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --input native/fixtures/throttle.tsv
-      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station-recorded native/fixtures/recorded-station-v325.json
+      - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station-recorded native/fixtures/recorded-station-v325-3.json
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --station
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --adversarial
       - run: dotnet native/tests/bin/Debug/net8.0/NativeChecks.dll --recorded native/fixtures/recorded-session.json

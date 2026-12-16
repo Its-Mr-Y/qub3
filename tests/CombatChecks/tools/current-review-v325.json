@@ -1,6 +1,16 @@
 {
   "schema": 1,
-  "name": "combat-current-v325-1",
+  "name": "combat-current-v325-2",
+  "previousReview": {
+    "name": "combat-current-v325-1",
+    "sha256": "2611d6603111188ab079960650fe0bdf931e5e237bfd42ff542674ed9f53ee1d",
+    "commit": "b58953210ebb609ce7f92165aa688200adda2328",
+    "change": "Advance the isolated range clock by one server tick per input and verify wire timestamps. The gate comment follows the new fixture. Existing kill limit, combat and reward checks remain intact.",
+    "priorHashes": {
+      "mmo/test-gravlab-bots.cjs": "b5ef2c2baf4d18201697b0c5bb07fe4c6dc7f42cad780b4bcbe37b57a2578f24",
+      "tests/CombatChecks/tools/current-gate.cjs": "1f915924e87bf9c0ec59a5660bf055dd6aa343d3406911c0eb720084ab8bb76f"
+    }
+  },
   "sourceCommit": "f96085160d70b6b3e15787c4442917b56b6c64e3",
   "retainedReleasedCommit": "4fadd40bd52ce15eeb4f60dd75a695a61dbef94f",
   "historicalPinsSha256": "cd851d6245a112e48d9af29d1160d750d2812f28f9ecc8610e4279fef88866cc",
@@ -949,7 +959,7 @@
     "mmo/quests.js": "8f92206c7801da000e26df103bbb8018083a87235582fcc3c8d4493606523d83",
     "mmo/roles.js": "65f3edd53428713843035561dac5be275008573a524336158d1df6d3af0433f6",
     "mmo/social-hub.js": "c7b398ce7fd1f658498b6f7efc0a05244915d1d49f135fa29ef97cf734bda99f",
-    "mmo/test-gravlab-bots.cjs": "b5ef2c2baf4d18201697b0c5bb07fe4c6dc7f42cad780b4bcbe37b57a2578f24",
+    "mmo/test-gravlab-bots.cjs": "952d4e7a96d5d89c615c28002656bfe4a23a118b074723c190a8e6552fc85d2a",
     "mmo/test-voxel-gravity.cjs": "6c9a6df97ebc2123c0416f42b7be92fee45d147ec3a98d06f053288f51623370",
     "mmo/world-events.js": "1ed7a110baf7436e09a120d5b116fce2442f58eafacb7ca052be1a9f180a2d2d",
     "mmo/wvw.js": "5fbcd0675acaece480ae7203b177b0096ad60479fc607d30ee15692247b626bc",
@@ -1017,7 +1027,7 @@
     "tests/CombatChecks/session-fixture.json": "14c4826067df3847eba1e2b0beb5314447dbfc48956a247739a512ebac31706b",
     "tests/CombatChecks/tools/clock-oracle.cjs": "a2a912ed552769b7d81ced188c8eba567197230a8feb2ef3d2aa93d644ce1f45",
     "tests/CombatChecks/tools/current-fragment-proofs.cjs": "c4560735cbc7d578d5cf9f1f09fc2da03e02a998b84d0aa46096012d48bccce1",
-    "tests/CombatChecks/tools/current-gate.cjs": "1f915924e87bf9c0ec59a5660bf055dd6aa343d3406911c0eb720084ab8bb76f",
+    "tests/CombatChecks/tools/current-gate.cjs": "2d2c32516a268e399a2cbcda285cc54a315bf6eead119890fc3be78174863936",
     "tests/CombatChecks/tools/current-gate.test.cjs": "c3ee36787549b09f3ea3bd2f485caa821607d82f6d42db4064715d5bfb5b2dc0",
     "tests/CombatChecks/tools/current-receipt.cjs": "f813b327e76edf2d67d1a4bf93cbe8e6a39b42479b76d0f63621d3b95d9e8d59",
     "tests/CombatChecks/tools/death-browser.cjs": "e60c6f531696db0f4be53320d5f79f2f76392dc52d024d79020f5e836ac4fcdf",

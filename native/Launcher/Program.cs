@@ -329,6 +329,7 @@ namespace Qub3.Launcher
             catch { res.ServerOnline = false; }
 
             // 2. Native client update manifest
+            string releasedAt = null;
             try
             {
                 using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
@@ -339,6 +340,7 @@ namespace Qub3.Launcher
                         string yml = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                         var d = ParseSimpleYml(yml);
                         d.TryGetValue("version", out res.RemoteVersion);
+                        d.TryGetValue("releasedAt", out releasedAt);
                         d.TryGetValue("commit", out res.RemoteCommit);
                         d.TryGetValue("file", out res.RemoteFile);
                         d.TryGetValue("sha256", out res.RemoteSha256);
@@ -387,25 +389,7 @@ namespace Qub3.Launcher
                 res.ManifestError = "Update check failed: " + ex.Message;
             }
 
-            // 3. Build news feed (prepend Unity port release highlights + live launcher-news.yml)
-            var unityGroup = new NewsGroup { DateLabel = "DECEMBER 14, 2026" };
-            unityGroup.Entries.Add(new NewsEntry
-            {
-                Title = "QUB3 Native Unity Engine is live",
-                Body = "QUB3 now runs natively on Windows with Ultra RTX lighting, 4K shadows, 3440x1440 ultrawide fullscreen auto-detect, first-person 3D cockpit panels, and custom UI themes."
-            });
-            if (!string.IsNullOrWhiteSpace(res.RemoteNotes))
-            {
-                string compact = Regex.Replace(res.RemoteNotes.Replace("\r\n", "\n").Trim(), @"\n\s*-\s*", "  ·  ");
-                compact = Regex.Replace(compact, @"^-\s*", "");
-                unityGroup.Entries.Add(new NewsEntry
-                {
-                    Title = "Latest patch (" + (res.RemoteVersion ?? res.RemoteCommit ?? "current") + ")",
-                    Body = compact
-                });
-            }
-            res.News.Add(unityGroup);
-
+            // 3. Show the same newest-first timeline as the website and Dockbot.
             try
             {
                 using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8)))
@@ -419,6 +403,24 @@ namespace Qub3.Launcher
                 }
             }
             catch { }
+
+            // During publication the manifest can arrive before the shared timeline.
+            bool hasCurrent = false;
+            if (!string.IsNullOrEmpty(res.RemoteVersion) && res.News.Count > 0)
+                foreach (NewsEntry entry in res.News[0].Entries)
+                    if (entry.Title.StartsWith(res.RemoteVersion + " ", StringComparison.OrdinalIgnoreCase))
+                        hasCurrent = true;
+            if (!hasCurrent && !string.IsNullOrWhiteSpace(res.RemoteNotes))
+            {
+                var latest = new NewsGroup { DateLabel = releasedAt != null && releasedAt.Length >= 10
+                    ? FormatDateLabel(releasedAt.Substring(0, 10)) : "LATEST UPDATE" };
+                latest.Entries.Add(new NewsEntry
+                {
+                    Title = "Latest patch (" + (res.RemoteVersion ?? res.RemoteCommit ?? "current") + ")",
+                    Body = Regex.Replace(res.RemoteNotes.Trim(), @"(^|\r?\n)\s*-\s*", "$1")
+                });
+                res.News.Insert(0, latest);
+            }
 
             return res;
         }

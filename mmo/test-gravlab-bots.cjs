@@ -51,6 +51,12 @@ test('gravity range publishes, engages, protects the gate and recycles reward-fr
 function exercise() {
   const assert = require('node:assert/strict');
   Math.random = S.rng(324);
+  // The authority timestamps snapshots and rewinds hits with Date.now(). This
+  // child runs faster than real time, so advance that clock once per server
+  // tick. An input queued below reaches the server one full tick later.
+  const epoch = Date.UTC(2026, 0, 1);
+  let ticks = 0;
+  Date.now = () => epoch + Math.round(ticks * TICK * 1000);
   const lab = new Match([], { mode: 'gravlab' });
   const native = NATIVE.negotiate({ name: 'qub3-native', major: 1, minor: 13 }, true).protocol;
   const messages = [];
@@ -81,14 +87,24 @@ function exercise() {
   const bots = lab.ships.filter(s => !s.human);
   const [a] = bots;
   assert(bots.every(s => s.skill <= 0.2 && lab.dmulOf(s, 0) <= 0.25 && s.st.hp < me.st.hp));
+  const step = () => {
+    ticks++;
+    lab.step(TICK);
+  };
   const advance = seconds => {
-    for (let i = 0; i < seconds * 30; i++) lab.step(TICK);
+    for (let i = 0; i < Math.round(seconds / TICK); i++) step();
   };
   const entrance = me.pos.clone();
   advance(12);
   assert(me.prot <= 0 && lab.rangeSafe(me));
   assert(!events().some(e => e[0] === 'bz' || e[0] === 'f'), 'no firing into entry area');
-  const snap = messages.find(m => m.t === 's');
+  const snapshots = messages.filter(m => m.t === 's');
+  const snap = snapshots[0];
+  assert.equal(snapshots.at(-1).ts, epoch + 12000, 'wire history follows elapsed simulation time');
+  assert(
+    snapshots.every((s, i) => !i || s.ts > snapshots[i - 1].ts),
+    'distinct history samples for rewind',
+  );
   for (const b of bots) {
     const limits = snap.s.find(row => row[0] === b.id).at(-1);
     assert.deepEqual(limits, { hp: b.st.hp, sh: b.st.sh, visualHp: b.st.hp });
@@ -126,7 +142,7 @@ function exercise() {
     const aim = a.pos.clone().sub(me.pos).normalize();
     me.q.setFromUnitVectors(new T.Vector3(0, 0, -1), aim);
     me.inQ.push([seq, 0, 0, 0, 0, 0, 0, 0, 1, Date.now(), ...aim.toArray(), ...aim.toArray()]);
-    lab.step(TICK);
+    step();
   }
   assert(!a.alive && me.ack > 0);
   assert(events().some(e => e[0] === 'k' && e[1] === me.id && e[2] === a.id));
