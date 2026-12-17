@@ -78,6 +78,7 @@ const jobs = [
   },
   { name: 'native-protocol', args: ['native-protocol.test.cjs'], auth: true, ports: [] },
   { name: 'save-safety', args: ['--test', 'safety-fixes.test.cjs'], ports: [] },
+  { name: 'direct-salvage', args: ['--test', 'direct-salvage.test.cjs'], auth: true, ports: [] },
   { name: 'creature-art', args: ['--test', 'fishvox.test.cjs'] },
   { name: 'creature-browser', args: ['creature-browser.cjs'], debug: true, ports: [8300, 8301] },
   { name: 'physics', args: ['quiet-hub.test.cjs'] },

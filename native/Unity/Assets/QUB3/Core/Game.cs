@@ -1713,10 +1713,7 @@ namespace Qub3.Native
                         if (m["plots"] is JArray)
                         {
                             if (!(m["species"] is JArray) && BioState?["species"] is JArray guide)
-                            {
-                                guide.Remove();
-                                m["species"] = guide;
-                            }
+                                m["species"] = guide.DeepClone(); // The prior snapshot still owns this array.
                             if (!(m["galley"] is JArray) && BioState?["galley"] is JArray book)
                             {
                                 m["galley"] = book;

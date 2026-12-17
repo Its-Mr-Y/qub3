@@ -5752,9 +5752,9 @@ class Match {
         } else if (k && k.tok && DB.players[k.tok]) {
           // Direct salvage pickup so every NPC kill always drops loot even without a hackable canister.
           const kp = DB.players[k.tok];
-          const cap = S.hullCap(kp.hull, kp.fit);
-          let room = Math.max(0, cap - S.used(kp.cargo));
-          const gotParts = [];
+          let room = Math.max(0, S.cargoCap(k.lo.hull, kp.skills.hauling, kp.fit, k.mount) - cargoUsed(kp));
+          const got = {},
+            salvage = { items: it, fieldItems };
           let bonusCr = 0;
           for (const [key, qty] of Object.entries(it)) {
             if (!qty || qty <= 0) continue;
@@ -5762,18 +5762,24 @@ class Match {
             if (take > 0) {
               kp.cargo[key] = (kp.cargo[key] || 0) + take;
               room -= take;
-              gotParts.push(`${take} ${S.NAMES2[key] || key}`);
-            } else {
-              bonusCr += Math.max(2, Math.round((S.VALUE[key] || 4) * 0.35 * qty));
+              got[key] = take;
+              // Like a wreck pickup, only the fresh share of retained cargo counts toward delivery milestones.
+              MILESTONES.collect(kp, this.sector, 'salvage', key, MILESTONES.takeWreckField(salvage, key, take));
             }
+            const overflow = qty - take;
+            if (overflow > 0) bonusCr += Math.max(2, Math.round((S.VALUE[key] || 4) * 0.35 * overflow));
           }
           if (bonusCr > 0) kp.credits = (kp.credits || 0) + bonusCr;
+          const kept = Object.keys(got).length > 0;
+          if (kept || bonusCr > 0)
+            ledger(k.tok, 'pickup', { from: 'npc', cargo: got, ...(bonusCr > 0 ? { cr: bonusCr } : {}) });
           if (k.human) {
             this.cargo(k);
             if (bonusCr > 0) send(k.human, { t: 'prof', prof: pubProf(kp) });
-            if (gotParts.length || bonusCr > 0) {
-              const summary = [...gotParts, ...(bonusCr > 0 ? [`+${bonusCr} cr`] : [])].join(', ');
-              this.note(k, `Salvage recovered: ${summary}.`);
+            if (kept || bonusCr > 0) {
+              const parts = Object.entries(got).map(([key, qty]) => `${qty} ${itemName(key)}`);
+              if (bonusCr > 0) parts.push(`+${bonusCr} cr`);
+              this.note(k, `Salvage recovered: ${parts.join(', ')}.`);
             }
           }
         }
@@ -5824,7 +5830,7 @@ class Match {
               if (npcDrop) this.spawnLootDrop(s.pos, npcDrop, k.tok, true);
             }
           }
-          save();
+          save(k.tok); // a credited ghost can leave the sector before the delayed write
         }
       }
       // Player bounty settlement on PvP kills

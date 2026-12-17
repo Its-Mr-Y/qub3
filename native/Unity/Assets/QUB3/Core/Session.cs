@@ -191,7 +191,7 @@ namespace Qub3.Native
                     {
                         ["t"] = "hello",
                         ["workshopSeq"] = true,
-                        ["clientVersion"] = "v33.3",
+                        ["clientVersion"] = "v33.4",
                         ["protocol"] = new JObject
                         {
                             ["name"] = "qub3-native",
