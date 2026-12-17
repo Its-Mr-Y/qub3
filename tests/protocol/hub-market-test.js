@@ -267,12 +267,13 @@ async function market(c, packet, ok = true) {
   return { reply, cg: frames.at(-1) };
 }
 async function quote(c) {
-  // Stay below the real 12-quote/s cap even in the malformed-request loop.
-  if (c.quotedAt) await sleep(Math.max(0, c.quotedAt + 100 - Date.now()));
-  c.quotedAt = Date.now();
+  // The server caps quotes per real second. Pace from the previous reply with
+  // a monotonic clock so slow responses cannot bunch requests at its limit.
+  if (c.lastQuoteReplyAt !== undefined) await sleep(Math.max(0, c.lastQuoteReplyAt + 200 - performance.now()));
   const {
     reply: { offer: q, last },
   } = await market(c, { t: 'dockQuote' });
+  c.lastQuoteReplyAt = performance.now();
   if (c.p.last) assert.deepEqual(last, c.p.last);
   else assert.ok(!last);
   assert.match(q.id, /^[\da-f-]{36}$/i);
