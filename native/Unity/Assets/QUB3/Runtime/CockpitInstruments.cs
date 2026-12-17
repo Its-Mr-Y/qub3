@@ -679,7 +679,7 @@ namespace Qub3.UnityClient
                     if (!(token is JObject g) || g["to"]?.Type != JTokenType.String
                         || !(g["p"] is JArray a) || a.Count != 3)
                         continue;
-                    var at = new V3((double)a[0], (double)a[1], (double)a[2]);
+                    var at = world.GatePosition((string)g["to"], new V3((double)a[0], (double)a[1], (double)a[2]));
                     // The Hub has more gates than the panel's three lines. Show the
                     // nearest three so the test gate can move into view on approach.
                     double distance = (at - s.Position).Length;

@@ -495,7 +495,8 @@ namespace Qub3.UnityClient
                 if (compact) DrawSectorList(mapRect, currentSector);
                 else DrawStarMapCanvas(game, mapRect, currentSector, playerCounts, worldEvents, metaEvents, route);
 
-                float detailsHeight = Mathf.Max(536f, sideRect.height);
+                bool gardenLocator = ShowGardenLocator(game.World, selectedSectorId);
+                float detailsHeight = Mathf.Max(gardenLocator ? 636f : 536f, sideRect.height);
                 float scrollWidth = detailsHeight > sideRect.height ? 20f : 0f;
                 var content = new Rect(0, 0, sideRect.width - scrollWidth, detailsHeight);
                 detailsScroll = GUI.BeginScrollView(sideRect, detailsScroll, content);
@@ -808,6 +809,30 @@ namespace Qub3.UnityClient
             return x + w + 18f;
         }
 
+        static bool ShowGardenLocator(World world, string selected) => world != null && world.Ready
+            && world.HasGateOrbit && (selected == "hub" || selected == "greenhouse");
+
+        // Top-down Hub-local inset, not a change to the inter-sector topology.
+        public static Vector2 GardenMapPoint(V3 gate, Vector2 center, float metersToPixels) =>
+            center + new Vector2((float)gate.X, (float)-gate.Z) * metersToPixels;
+
+        void DrawGardenLocator(V3 gate, Rect box)
+        {
+            DrawRect(box, NativeUiTheme.SurfaceMid);
+            DrawBorder(box, NativeUiTheme.BorderSubtle, 1f);
+            var center = new Vector2(box.x + 47f, box.center.y);
+            const float scale = 33f / 1860f;
+            Color green = SectorGateVisual.GreenhouseBeacon;
+            DrawCircle(center, 33f, ringTex, NativeUiTheme.Border);
+            DrawCircle(center, 3f, circleTex, NativeUiTheme.InkBright);
+            DrawCircle(GardenMapPoint(gate, center, scale), 5f, circleTex, green);
+            bodyStyle.normal.textColor = green;
+            GUI.Label(new Rect(box.x + 94f, box.y + 16f, box.width - 98f, 28f), "HUB · GREENHOUSE GATE", bodyStyle);
+            dimStyle.normal.textColor = NativeUiTheme.InkBright;
+            GUI.Label(new Rect(box.x + 94f, box.y + 51f, box.width - 98f, 22f),
+                "Altitude " + Math.Round(gate.Y) + " m", dimStyle);
+        }
+
         void DrawSectorSidebar(
             Game game,
             Rect side,
@@ -907,6 +932,11 @@ namespace Qub3.UnityClient
             }
 
             y = routeBox.yMax + 10f;
+            if (ShowGardenLocator(game.World, sel.Id))
+            {
+                DrawGardenLocator(game.World.GardenGatePosition, new Rect(side.x + pad, y, iw, 90f));
+                y += 100f;
+            }
 
             // Description
             bodyStyle.normal.textColor = NativeUiTheme.Ink;

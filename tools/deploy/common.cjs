@@ -12,6 +12,7 @@ const TOP = new Set([
   'build.cjs',
   'fishvox.js',
   'guidance.js',
+  'greenhouse-orbit.cjs',
   'milestones.js',
   'native-protocol.cjs',
   'monitor.js',

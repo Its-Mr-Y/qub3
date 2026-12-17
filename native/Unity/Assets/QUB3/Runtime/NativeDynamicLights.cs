@@ -49,6 +49,7 @@ namespace Qub3.UnityClient
         struct LandmarkEntry
         {
             public V3 WirePosition;
+            public string Destination;
             public Color Color;
         }
 
@@ -685,7 +686,7 @@ namespace Qub3.UnityClient
             // 1) Active Jump Gates
             for (int i = 0; i < cachedGateCount; i++)
             {
-                Vector3 p = ToUnity(view, cachedGates[i].WirePosition);
+                Vector3 p = ToUnity(view, game.World.GatePosition(cachedGates[i].Destination, cachedGates[i].WirePosition));
                 ConsiderLandmark(p, cachedGates[i].Color, camPos, budget, maxDistSq);
             }
 
@@ -818,6 +819,7 @@ namespace Qub3.UnityClient
                     cachedGates[cachedGateCount++] = new LandmarkEntry
                     {
                         WirePosition = new V3(x, y, z),
+                        Destination = to,
                         Color = to == "greenhouse" ? SectorGateVisual.GreenhouseBeacon
                             : to == "gravlab" ? SectorGateVisual.GravityBeacon
                             : to == "rim" ? RimGateColor : NormalGateColor,

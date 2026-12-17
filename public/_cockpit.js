@@ -458,7 +458,7 @@ function cockpitInstruments() {
         wrap(d.route.label, 254, 29, white, w - 64, 2);
       }
       for (const g of d.route || d.dock ? [] : gates.slice(0, 3)) {
-        const dist = P.pos.distanceTo(new T.Vector3(...g.p));
+        const dist = P.pos.distanceTo(gateMarker(g, new T.Vector3()));
         text(S.SECTORS[g.to].name + '  ' + Math.round(dist) + ' m', 32, y, 30, g.to === 'rim' ? amber : cyan);
         y += 37;
       }

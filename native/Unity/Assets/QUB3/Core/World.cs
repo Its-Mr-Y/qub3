@@ -181,6 +181,68 @@ namespace Qub3.Native
             }
         }
         public JArray Gates = new JArray();
+        // Gates is the accepted static publication. Moving consumers sample this
+        // frame's resolved pose without rewriting the wire tree or world witness.
+        public bool HasGateOrbit => gateEpoch != 0;
+        public V3 GardenGatePosition { get; private set; }
+        public double GardenGateYaw { get; private set; }
+        double gateEpoch, gateStamp, gateLocal, gateEstimate;
+        const double OrbitMaxMs = 8640000000000000;
+
+        public V3 GatePosition(string to, V3 fallback) =>
+            to == "greenhouse" && HasGateOrbit ? GardenGatePosition : fallback;
+
+        static bool OrbitStamp(JToken token, out double ms)
+        {
+            ms = token?.Type == JTokenType.Integer ? (double)token : 0;
+            return ms > 0 && ms <= OrbitMaxMs;
+        }
+
+        public bool ObserveGateOrbit(JObject message, double now)
+        {
+            if (Sector != "hub" || message?["mid"]?.Type != JTokenType.Integer || (double)message["mid"] != Mid
+                || !OrbitStamp(message["epoch"], out double epoch) || !OrbitStamp(message["ts"], out double stamp)
+                || epoch - stamp > 10000 || double.IsNaN(now) || double.IsInfinity(now)) return false;
+            if (!HasGateOrbit)
+            {
+                bool found = false;
+                foreach (var gate in Gates) if ((string)gate["to"] == "greenhouse") { found = true; break; }
+                if (!found) return false;
+                gateEpoch = epoch;
+                gateEstimate = stamp;
+            }
+            else
+            {
+                if (epoch != gateEpoch || stamp <= gateStamp || now < gateLocal) return false;
+                double dt = (now - gateLocal) * 1000;
+                double predicted = gateEstimate + dt;
+                gateEstimate = predicted + Math.Max(-.1 * dt, Math.Min(.1 * dt, stamp - predicted));
+            }
+            gateStamp = stamp;
+            gateLocal = now;
+            AdvanceGateOrbit(now);
+            return true;
+        }
+
+        public void AdvanceGateOrbit(double now)
+        {
+            if (!HasGateOrbit) return;
+            GardenGatePosition = GreenhouseOrbit(gateEpoch, gateEstimate + Math.Max(0, now - gateLocal) * 1000,
+                out double yaw);
+            GardenGateYaw = yaw;
+        }
+
+        // Orbit v1, kept in lockstep with shared.js via cross-runtime tests.
+        public static V3 GreenhouseOrbit(double epoch, double now, out double yaw)
+        {
+            double elapsed = epoch > 0 && epoch <= OrbitMaxMs && Math.Truncate(epoch) == epoch
+                && !double.IsInfinity(now) && now <= OrbitMaxMs ? Math.Max(0, now - epoch) : 0;
+            double run = elapsed < 20000 ? elapsed * elapsed / 40000 : elapsed - 10000;
+            yaw = (run % 1800000) / 1800000 * (2 * Math.PI);
+            double u = Math.Min(1, elapsed / 90000);
+            return new V3(1860 * Math.Sin(yaw), 220 + 440 * u * u * (3 - 2 * u), 1860 * Math.Cos(yaw));
+        }
+
         public SourceRace.Course RaceCourse;
         public bool RaceExpected;
         bool ready;

@@ -351,3 +351,34 @@ Original source-executed guide/tutorial oracles, installed all-Core checks, real
 disposable authenticated Hub/tutorial/socket lifecycle and genuine compile-only
 Unity references are bounded evidence, **not** actual Editor/player, rendering,
 real input/audio, platform, release or full parity acceptance.
+
+### Greenhouse entrance orbit (v33.4, additive `greenhouse-orbit`)
+
+Native 1.3+ can request `greenhouse-orbit` alongside `greenhouse`. The server
+only echoes `greenhouse-orbit` when both were requested. There is no minor bump.
+Omitting the capability never grants a client a moving gate. Older clients may
+fly while the gate is static during the split-feed rollout.
+
+- A capable client's Hub `nw` begin can include `gateOrbit: { mid, epoch, ts }`.
+  The Greenhouse gate's `p` is evaluated at `ts`. All values are integers; `epoch`
+  is a durable UTC millisecond activation time, `ts` is server milliseconds, and
+  `mid` is the Hub match ID. Before cutover the metadata is absent. The other
+  sectors and private Greenhouse `nw` remain unchanged.
+- The Hub sends `{ t: 'gateOrbit', mid, epoch, ts }` approximately once per
+  second when the orbit is scheduled or active. This also starts the orbit for
+  clients already in the Hub. Apply only to the current Hub world and retain the
+  first accepted epoch for that world. Ignore old clock samples. Estimate time
+  using the local monotonic clock, correcting sample error with a bounded slew.
+  Reinitialize on reconnect/world change. A browser can request the same
+  capability in its top-level `hello.capabilities` and receives Hub `match`
+  metadata and the same scoped updates. This browser option is presentation
+  only; it does not grant the existing native-private Greenhouse console.
+- Orbit v1 (`shared.js`, mirrored by native `World.GreenhouseOrbit`): let
+  `e = max(0, ts - epoch)`, in ms; `run = e < 20000 ? e²/40000 : e - 10000`;
+  `a = 2π * (run % 1800000) / 1800000`, `u = min(1, e / 90000)`. The wire
+  center is `(1860 sin(a), 220 + 440 u²(3 - 2u), 1860 cos(a))`, and the gate
+  faces radially. The 660 m cruise altitude clears cross-Hub approaches; the
+  start at `[0,220,1860]` avoids a cutover jump. The server evaluates before Hub
+  simulation and uses a swept 42 m trigger in gate-relative space.
+
+Release sequencing and durable host state: see [`docs/greenhouse-orbit.md`](../docs/greenhouse-orbit.md).

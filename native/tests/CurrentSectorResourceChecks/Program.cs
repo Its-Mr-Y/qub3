@@ -21,7 +21,7 @@ namespace UnityEngine {
     }
 }
 namespace Qub3.UnityClient {
-    public static class SectorGateVisual { public const int MaxGates = 8; }
+    public static class SectorGateVisual { public const int MaxGates = 9; }
     public static class SectorClouds { public const int MaxClouds = 16; }
 }
 static class Program {
@@ -48,7 +48,7 @@ static class Program {
         foreach (string file in new[] { "catalog", "clouds", "gate" })
             UnityEngine.Resources.Files["CurrentSectorsV325/" + file] = File.ReadAllText(Path.Combine(dir, file + ".json"));
         var catalog = CurrentSectorResources.LoadCatalog();
-        Require(CurrentSectorResources.Names.Count == 11, "all current identities");
+        Require(CurrentSectorResources.Names.Count == 12, "all current identities");
         foreach (string sector in CurrentSectorResources.Names) {
             var look = CurrentSectorResources.Sector(catalog, sector);
             bool pvp = (bool)look["pvp"];
@@ -56,7 +56,7 @@ static class Program {
             Require(pvp == (sector == "crucible"), sector + " accepted source PvP");
             Require(File.Exists(Path.Combine(dir, (string)look["panoramaFile"])), sector + " panorama");
             var groups = CurrentSectorResources.LoadClouds(catalog, sector);
-            Require(groups.Count == (sector == "hub" || sector == "gravlab" ? 0 : 16), sector + " current count");
+            Require(groups.Count == (sector == "hub" || sector == "gravlab" || sector == "greenhouse" ? 0 : 16), sector + " current count");
             var wire = Wire(groups);
             CurrentSectorResources.ValidateClouds(catalog, sector, wire, groups);
             Reject(() => CurrentSectorResources.ValidateClouds(catalog, sector, null, groups), sector + " missing wire");
@@ -96,7 +96,7 @@ static class Program {
         }
         Require(UnityEngine.Resources.Requested.TrueForAll(p => p.StartsWith("CurrentSectorsV325/", StringComparison.Ordinal)),
             "no historical resource fallback");
-        Console.WriteLine("PASS " + checks + " actual current catalog/cloud consumer checks; 11 sectors, source PvP and fail-closed assets (no Unity/player)");
+        Console.WriteLine("PASS " + checks + " actual current catalog/cloud consumer checks; 12 sectors, source PvP and fail-closed assets (no Unity/player)");
         return 0;
     }
 }

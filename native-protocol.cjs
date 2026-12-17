@@ -100,6 +100,7 @@ function trialAction(protocol, message) {
 }
 // Opt-in station command correlation. Not tied to a minor: the client lists
 // 'station-correlation' in request.capabilities and the server echoes it in features.
+const { CAPABILITY: GATE_ORBIT } = require('./greenhouse-orbit.cjs');
 const CORRELATION = 'station-correlation';
 function correlation(protocol) {
   return (
@@ -170,6 +171,12 @@ function negotiate(request, enabled) {
         ...(request.minor >= 3 ? ['sector-travel'] : []),
         ...(request.minor >= 3 && Array.isArray(request.capabilities) && request.capabilities.includes('greenhouse')
           ? ['greenhouse']
+          : []),
+        ...(request.minor >= 3 &&
+        Array.isArray(request.capabilities) &&
+        request.capabilities.includes('greenhouse') &&
+        request.capabilities.includes(GATE_ORBIT)
+          ? [GATE_ORBIT]
           : []),
         ...(request.minor >= 4 ? ['combat-fire'] : []),
         ...(request.minor >= 5 ? ['skill-requests'] : []),
@@ -301,7 +308,7 @@ function salvageAction(protocol, message, match, ship) {
 function salvageReceipt(protocol, match, ship, message) {
   return salvage(protocol) ? { ...message, mid: match.id, sp: ship.spawnN } : message;
 }
-function* world(S, M, protocol) {
+function* world(S, M, protocol, gateOrbit) {
   const travel = protocol?.minor >= 3 && protocol.features.includes('sector-travel');
   const arena = competitive(protocol) && !M.sector && ['tdm', 'dom', 'solo', 'duel'].includes(M.mode);
   const lesson = tutorial(protocol) && M.tut === true && M.mode === 'tut' && !M.sector;
@@ -355,6 +362,7 @@ function* world(S, M, protocol) {
     gravity: !!M.cfg?.gravity,
     gravityScale: M.cfg?.gravity ? (M.cfg.gravityScale ?? 1) : 0,
     torus: S.RING,
+    ...(M.sector === 'hub' && protocol?.features.includes(GATE_ORBIT) && gateOrbit ? { gateOrbit } : {}),
     gates:
       arena || lesson
         ? []

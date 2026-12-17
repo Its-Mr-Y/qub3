@@ -39,6 +39,10 @@ namespace Qub3.UnityClient
         Vector2 healingScroll;
         Vector2 questsScroll;
         Vector2 shopScroll;
+        const float ShopIconSize = 48f;
+        const float ShopIconInset = 12f;
+        const float ShopTextInset = ShopIconInset + ShopIconSize + 10f;
+        static Dictionary<string, Texture2D> shopIcons;
         Vector2 guildScroll;
         Vector2 chatScroll;
         Vector2 contractsScroll;
@@ -414,6 +418,9 @@ namespace Qub3.UnityClient
             float scale = GetUiScale();
             if (bioPanel && Screen.width > 0 && Screen.height > 0)
                 scale = Mathf.Min(scale, Mathf.Min(Screen.width / 960f, Screen.height / 660f));
+            // Keep both the new left icon column and the right-hand controls on screen.
+            if (activeTab == MainTab.Shop && Screen.width > 0 && Screen.height > 0)
+                scale = Mathf.Min(scale, Mathf.Min(Screen.width / 780f, Screen.height / 550f));
             float virtualW = Screen.width / scale;
             float virtualH = Screen.height / scale;
             Matrix4x4 prevMatrix = GUI.matrix;
@@ -1750,18 +1757,47 @@ namespace Qub3.UnityClient
             GUI.EndScrollView();
         }
 
+        void DrawShopIcon(Rect row, string id, string fallback, Color tint)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+
+            // Cache only bundled assets, not arbitrary IDs from snapshots. A rotation
+            // swap (including an unknown ID) always resolves the current row's ID.
+            if (shopIcons == null)
+            {
+                shopIcons = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+                foreach (var icon in Resources.LoadAll<Texture2D>("NovaShop"))
+                    shopIcons.Add(icon.name, icon);
+            }
+
+            Rect tile = new Rect(row.x + ShopIconInset, row.center.y - ShopIconSize * 0.5f,
+                ShopIconSize, ShopIconSize);
+            if (!string.IsNullOrEmpty(id) && shopIcons.TryGetValue(id, out var texture) && texture != null)
+            {
+                GUI.DrawTexture(tile, texture, ScaleMode.ScaleToFit, true);
+                return;
+            }
+
+            DrawRect(tile, NativeUiTheme.WithAlpha(tint, 0.12f));
+            DrawBorder(tile, NativeUiTheme.WithAlpha(tint, 0.50f), 1f);
+            badgeStyle.normal.textColor = tint;
+            GUI.Label(tile, fallback, badgeStyle);
+        }
+
         void DrawCosmeticRow(Game game, NativeQuestState q, NativeQuestState.ShopItem item, Rect r)
         {
             bool owned = item.Owned || q.OwnsCosmetic(item.Id);
             DrawRect(r, NativeUiTheme.SurfaceCard);
             DrawBorder(r, owned ? NativeUiTheme.Secondary : NativeUiTheme.BorderSubtle, 1f);
 
-            float pad = 12f;
+            DrawShopIcon(r, item.Id, "STYLE", NativeUiTheme.Secondary);
+            float textX = r.x + ShopTextInset;
+            float textW = r.width - 170f - (ShopTextInset - ShopIconInset);
             titleStyle.normal.textColor = NativeUiTheme.InkBright;
             string head = item.Name + (item.Limited ? "  [LIMITED]" : "");
-            GUI.Label(new Rect(r.x + pad, r.y + 8f, r.width - 170f, 20f), head, NativeFonts.ForText(titleStyle, head));
+            GUI.Label(new Rect(textX, r.y + 8f, textW, 20f), head, NativeFonts.ForText(titleStyle, head));
             dimStyle.normal.textColor = NativeUiTheme.InkDim;
-            GUI.Label(new Rect(r.x + pad, r.y + 30f, r.width - 170f, 24f), item.Description, NativeFonts.ForText(dimStyle, item.Description));
+            GUI.Label(new Rect(textX, r.y + 30f, textW, 24f), item.Description, NativeFonts.ForText(dimStyle, item.Description));
 
             Rect btn = new Rect(r.xMax - 140f, r.y + 17f, 128f, 30f);
             if (owned)
@@ -1792,14 +1828,16 @@ namespace Qub3.UnityClient
             DrawRect(r, NativeUiTheme.SurfaceCard);
             DrawBorder(r, activeRem > 0 ? NativeUiTheme.Gold : NativeUiTheme.BorderSubtle, 1f);
 
-            float pad = 12f;
+            DrawShopIcon(r, item.Id, "BOON", NativeUiTheme.Gold);
+            float textX = r.x + ShopTextInset;
+            float textW = r.width - 270f - (ShopTextInset - ShopIconInset);
             string head = item.Name + "   (Owned: " + ownedCount + ")";
             if (activeRem > 0) head += "   [ACTIVE " + FormatMmSs(activeRem) + "]";
             titleStyle.normal.textColor = activeRem > 0 ? NativeUiTheme.Gold : NativeUiTheme.InkBright;
-            GUI.Label(new Rect(r.x + pad, r.y + 8f, r.width - 270f, 20f), head, NativeFonts.ForText(titleStyle, head));
+            GUI.Label(new Rect(textX, r.y + 8f, textW, 20f), head, NativeFonts.ForText(titleStyle, head));
 
             dimStyle.normal.textColor = NativeUiTheme.InkDim;
-            GUI.Label(new Rect(r.x + pad, r.y + 30f, r.width - 270f, 26f), item.Description, NativeFonts.ForText(dimStyle, item.Description));
+            GUI.Label(new Rect(textX, r.y + 30f, textW, 26f), item.Description, NativeFonts.ForText(dimStyle, item.Description));
 
             Rect buyBtn = new Rect(r.xMax - 252f, r.y + 18f, 114f, 30f);
             bool canAfford = q.NovaTokens >= item.Cost;
@@ -1828,13 +1866,15 @@ namespace Qub3.UnityClient
             DrawRect(r, NativeUiTheme.SurfaceCard);
             DrawBorder(r, NativeUiTheme.BorderSubtle, 1f);
 
-            float pad = 12f;
+            DrawShopIcon(r, item.Id, "ITEM", NativeUiTheme.Accent);
+            float textX = r.x + ShopTextInset;
+            float textW = r.width - 244f - (ShopTextInset - ShopIconInset);
             string head = item.Name + "   (Owned: " + ownedCount + ")";
             titleStyle.normal.textColor = NativeUiTheme.InkBright;
-            GUI.Label(new Rect(r.x + pad, r.y + 8f, r.width - 244f, 20f), head, NativeFonts.ForText(titleStyle, head));
+            GUI.Label(new Rect(textX, r.y + 8f, textW, 20f), head, NativeFonts.ForText(titleStyle, head));
 
             dimStyle.normal.textColor = NativeUiTheme.InkDim;
-            GUI.Label(new Rect(r.x + pad, r.y + 30f, r.width - 244f, 24f), item.Description, NativeFonts.ForText(dimStyle, item.Description));
+            GUI.Label(new Rect(textX, r.y + 30f, textW, 24f), item.Description, NativeFonts.ForText(dimStyle, item.Description));
 
             Rect buyBtn = new Rect(r.xMax - 226f, r.y + 17f, 114f, 30f);
             bool canAfford = q.NovaTokens >= item.Cost;

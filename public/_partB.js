@@ -1146,6 +1146,7 @@ function connect() {
     N.retry = 0;
     netStatus();
     const h = { t: 'hello', workshopSeq: true, token: N.tok, callsign: me.callsign };
+    if (typeof S.greenhouseOrbit === 'function') h.capabilities = ['greenhouse-orbit'];
     // in the desktop app, sign in with Steam: a fresh ticket per connection, checked by the server with Valve
     if (NATIVE && NATIVE.steam) {
       try {
@@ -1182,6 +1183,9 @@ function connect() {
     N.hubPilots = [];
     renderDuels();
     if (G.state === 'match') {
+      // No live sector remains on a closed socket. Do not stack the in-flight
+      // menu over a disconnected world (or carry its orbit clock into reconnect).
+      G.state = 'menu';
       toMenu();
       notice(
         G.practice
@@ -1474,6 +1478,9 @@ function onMsg(m) {
     case 'match':
       startMatch(m);
       break;
+    case 'gateOrbit':
+      observeGateOrbit(m);
+      break;
     case 's':
       onSnap(m);
       break;
@@ -1728,8 +1735,11 @@ function startMatch(m) {
     }, 700);
   P_hack_reset();
   G.bound = SC ? SC.size : ARENA;
-  if (G.sector) buildHaven(G.sector, m.mined, m.wrecks);
-  else {
+  if (G.sector) {
+    buildHaven(G.sector, m.mined, m.wrecks);
+    observeGateOrbit(m.gateOrbit, tb);
+    updateGateOrbit();
+  } else {
     dropHaven();
     buildRocks(m.seed, m.mode === 'tut');
   }
@@ -4024,6 +4034,7 @@ function radar() {
     plot(s.pos, s.team === G.myTeam ? ALLYC : ENEMYC, s === P.tgt ? 6 : 4);
   }
   if (G.tur) for (const u of G.tur.values()) plot(u.m.position, u.team === G.myTeam ? ALLYC : ENEMYC, 3);
+  if (gardenGateMesh && G.sector === 'hub') plot(gardenMarker, '#98ff9b', 0, 'G');
   if (G.tutMark) plot(G.tut.mark, '#ffffff', 6);
   ctx.fillStyle = '#fff';
   ctx.beginPath();
@@ -4298,12 +4309,13 @@ function drawHUD() {
     }
     for (const gt of SC.gates) {
       if (route && gt.to === 'haven') continue;
-      _v.set(...gt.p);
-      const red = S.SECTORS[gt.to].pvp;
+      gateMarker(gt, _v);
+      const red = S.SECTORS[gt.to].pvp,
+        garden = gt.to === 'greenhouse';
       mark(
         _v,
-        red ? '#ff5a4a' : '#9fd8ff',
-        `Gate to ${S.SECTORS[gt.to].name}${red ? ' · cargo at risk' : ''} · ${Math.round(P.vpos.distanceTo(_v))} m`,
+        red ? '#ff5a4a' : garden ? '#98ff9b' : '#9fd8ff',
+        `Gate to ${S.SECTORS[gt.to].name}${red ? ' · cargo at risk' : garden ? ' · native client' : ''} · ${Math.round(P.vpos.distanceTo(_v))} m`,
         true,
       );
     }

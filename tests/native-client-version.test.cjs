@@ -5,36 +5,51 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = fs.existsSync(path.join(__dirname, '../server.js')) ? path.resolve(__dirname, '..') : __dirname;
 const N = require(path.join(root, 'native-protocol.cjs'));
+const ORBIT = require(path.join(root, 'greenhouse-orbit.cjs'));
 
 // Exercise the actual admission prefix, without production sockets or accounts.
 const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
-const start = server.indexOf('async function hello(c, m) {');
+const start = server.indexOf('function nativeFeeds() {');
 const end = server.indexOf('  let sid = null,', start);
 assert(start >= 0 && end > start);
 const admit = new Function(
   'NATIVE',
+  'ORBIT',
+  'orbitRollout',
+  'path',
+  'DLDIR',
   'fs',
   'process',
   'refuse',
   server.slice(start, end) + '\nreturn "accepted";\n}\nreturn hello;',
 );
-async function hello(version, { windows = 'v32.5', mac = 'v32.4', override = '', auth = true, major = 1 } = {}) {
+async function hello(
+  version,
+  { windows = 'v32.5', mac = 'v32.4', override = '', auth = true, major = 1, caps = [], commit = '' } = {},
+) {
   const reads = [];
   const fakeFs = {
     readFileSync(file) {
       reads.push(file);
       const value = file.endsWith('/mac-latest.yml') ? mac : windows;
       if (value === null) throw Error('feed absent');
-      return 'version: ' + value + '\n';
+      return `version: ${value}\ncommit: ${commit}\n`;
     },
   };
   const call = admit(
     N,
+    ORBIT,
+    { blocksLegacy: paired => paired },
+    path.posix,
+    '/fixture/downloads',
     fakeFs,
     { env: { QUB3_NATIVE: '1', QUB3_MIN_CLIENT_VERSION: override } },
     (_c, _msg, _ban, kind) => kind,
   );
-  const result = await call({ acct: auth }, { protocol: { name: N.NAME, major, minor: 13 }, clientVersion: version });
+  const result = await call(
+    { acct: auth },
+    { protocol: { name: N.NAME, major, minor: 13, capabilities: caps }, clientVersion: version },
+  );
   return { result, reads };
 }
 
@@ -76,11 +91,18 @@ test('retained admission is exact, feed-bound and does not carry into an unrevie
 test('operator override, authentication and protocol refusals still win', async () => {
   const forced = await hello('v32.4', { override: 'v32.5' });
   assert.equal(forced.result, 'update');
-  assert.deepEqual(forced.reads, []);
+  assert.deepEqual(forced.reads, ['/fixture/downloads/native-latest.yml', '/fixture/downloads/mac-latest.yml']);
   assert.equal((await hello('v32.5', { override: 'v32.5' })).result, 'accepted');
   assert.equal((await hello('v32.4', { auth: false })).result, 'signin');
   assert.equal((await hello('v32.4', { major: 2 })).result, 'protocol');
 });
 test('feed-free disposable servers retain their existing no-version behavior', async () => {
   assert.equal((await hello('', { windows: null, mac: null })).result, 'accepted');
+});
+
+test('the real hello gate requires negotiated orbit support as soon as the paired build is published', async () => {
+  const feeds = { windows: 'v33.4', mac: 'v33.4', commit: '9876543210' };
+  assert.equal((await hello('v33.4', feeds)).result, 'update');
+  assert.equal((await hello('v33.4', { ...feeds, caps: ['greenhouse-orbit'] })).result, 'update');
+  assert.equal((await hello('v33.4', { ...feeds, caps: ['greenhouse', 'greenhouse-orbit'] })).result, 'accepted');
 });

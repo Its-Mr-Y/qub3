@@ -661,6 +661,7 @@ namespace Qub3.UnityClient
                 {
                     DetachCachedArt(cachedGardenExteriorHolder);
                     greenhouse.Root.localPosition = Vector3.zero;
+                    greenhouse.Root.localRotation = Quaternion.Euler(0, 180, 0);
                 }
                 else if (ReferenceEquals(greenhouse, cachedGardenInterior))
                 {
@@ -830,7 +831,8 @@ namespace Qub3.UnityClient
                     EnsureGardenExterior();
                     AttachCachedArt(cachedGardenExteriorHolder);
                     greenhouse = cachedGardenExterior;
-                    greenhouse.Root.localPosition = Position(entrance);
+                    greenhouse.Root.localPosition = Position(world.GatePosition("greenhouse", entrance));
+                    MoveGreenhouse(world);
                 }
                 JArray exportedClouds;
                 if (arena || lesson)
@@ -954,6 +956,14 @@ namespace Qub3.UnityClient
                 scale, radius, true, false), voxels, DeathEffectQuality, deathRandom.NextDouble);
         }
 
+        void MoveGreenhouse(World world)
+        {
+            if (!world.HasGateOrbit || greenhouse == null || !ReferenceEquals(greenhouse, cachedGardenExterior)) return;
+            gateView?.MoveGreenhouse(world, new V3(OriginX, OriginY, OriginZ));
+            // Cached Hub art and the ring have different parent origins but one wire pose.
+            greenhouse.MoveExterior(world);
+        }
+
         public void Draw(Game game, V3 visualPosition, double now)
         {
             if (!root)
@@ -1008,6 +1018,8 @@ namespace Qub3.UnityClient
                 combatView?.Rebase(rebaseShift);
                 dynamicLights?.Rebase(rebaseShift);
             }
+            game.World.AdvanceGateOrbit(now);
+            MoveGreenhouse(game.World);
             Vector3 local = Relative(visualPosition);
             sectorView?.Tick(p);
             greenhouse?.Sync(game.BioState);

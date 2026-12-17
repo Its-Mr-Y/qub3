@@ -902,7 +902,72 @@ const CRATE_GEO = (() => {
   return geoOf([voxGeo(b, 0.7, sd)]);
 })();
 let hubResources = [];
+let gardenGateMesh = null,
+  gateClock = null;
+const gardenStatic = S.SECTORS.hub.gates.find(g => g.to === 'greenhouse').p;
+const gardenMarker = new T.Vector3(...gardenStatic);
+function observeGateOrbit(meta, local = performance.now()) {
+  if (G.sector !== 'hub' || meta?.mid !== G.mid) return;
+  const { epoch, ts } = meta;
+  if (![epoch, ts].every(v => Number.isSafeInteger(v) && v > 0 && v <= 8640000000000000) || epoch - ts > 10000) return;
+  if (!gateClock) gateClock = { epoch, ts, local, estimate: ts };
+  else if (epoch === gateClock.epoch && ts > gateClock.ts && local >= gateClock.local) {
+    // Slew at <= 10% of elapsed time: network jitter cannot reverse the orbit.
+    const dt = local - gateClock.local,
+      predicted = gateClock.estimate + dt;
+    gateClock.estimate = predicted + clamp(ts - predicted, -0.1 * dt, 0.1 * dt);
+    gateClock.local = local;
+    gateClock.ts = ts;
+  }
+}
+function updateGateOrbit(local = performance.now()) {
+  if (!gardenGateMesh || !gateClock) return;
+  const a = S.greenhouseOrbit(gateClock.epoch, gateClock.estimate + Math.max(0, local - gateClock.local), gardenMarker);
+  gardenGateMesh.position.copy(gardenMarker);
+  gardenGateMesh.rotation.y = a;
+}
+function gateMarker(gt, out) {
+  return gt.to === 'greenhouse' ? out.copy(gardenMarker) : out.fromArray(gt.p);
+}
+// Lightweight browser conservatory on the gate's root. Both ends of the
+// central nave are open, as in the native exterior. No per-frame allocations.
+function buildGardenExterior(root) {
+  const body = new T.MeshStandardMaterial({ color: 0x214256, roughness: 0.65 });
+  const glass = new T.MeshStandardMaterial({ color: 0x60ccb6, transparent: true, opacity: 0.2, depthWrite: false });
+  const glow = new T.MeshBasicMaterial({ color: 0x7fffc3 });
+  hubResources.push(body, glass, glow);
+  const mesh = (geo, mat, x, y, z) => {
+    const m = new T.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    root.add(m);
+    return m;
+  };
+  const box = (x, y, z, w, h, d, mat = body) => mesh(new T.BoxGeometry(w, h, d), mat, x, y, z);
+  const cylinder = (x, y, z, r, h, mat) => mesh(new T.CylinderGeometry(r, r, h, 32), mat, x, y, z);
+  box(0, -62, 62, 436, 20, 168);
+  box(0, -58, -23, 424, 2, 2, glow);
+  cylinder(0, -94, 64, 116, 8, body);
+  cylinder(0, -86, 64, 103, 6, body);
+  for (const side of [-1, 1]) {
+    for (const z of [12, 116]) {
+      cylinder(side * 158, -106, z, 22, 16, body);
+      cylinder(side * 158, -116, z, 12, 4, glow);
+    }
+    box(side * 144, -10, 62, 142, 82, 156, glass);
+    box(side * 144, -44, 62, 136, 6, 152, glow);
+    for (const z of [-16, 23, 62, 101, 140]) {
+      for (const x of [side * 144 - 70, side * 144 + 70]) box(x, -10, z, 3, 84, 3);
+      box(side * 144, 32, z, 142, 3, 3);
+      box(side * 72, 10, z, 4, 124, 4);
+    }
+    box(side * 72, 72, 62, 4, 4, 156, glow);
+  }
+  for (const r of [82, 120])
+    mesh(new T.TorusGeometry(r, 1, 6, 64), glow, 0, r === 82 ? -111 : -101, 64).rotation.x = Math.PI / 2;
+}
 function dropHaven(nextSector = null) {
+  gardenGateMesh = gateClock = null;
+  gardenMarker.fromArray(gardenStatic);
   dockMechanic = null;
   hubMotion.length = 0;
   for (const r of hubResources) r.dispose();
@@ -1022,6 +1087,7 @@ function buildHaven(name, mined, wrecks) {
   rocks = G.field.concat(G.hulks, cfg.station ? S.hubBodies() : []);
   syncLocalHubRocks();
   // the jump gates: standing voxel rings with a glowing inner edge (red for a gate into Black Rim)
+  const gateStart = havenGroup.children.length;
   for (const gt of cfg.gates) {
     const red = S.SECTORS[gt.to].pvp,
       gb = [],
@@ -1059,6 +1125,17 @@ function buildHaven(name, mined, wrecks) {
     gate.add(new T.Mesh(geoOf([voxGeo(gb, 1.5, gs)]), MAT_BODY));
     gate.add(new T.Mesh(geoOf([voxGeo(gg, 1.5, gs)]), MAT_GLOW));
     havenGroup.add(gate);
+  }
+  const gardenIndex = cfg.gates.findIndex(g => g.to === 'greenhouse');
+  if (gardenIndex >= 0) {
+    // Reuse the original voxel generator; tint only this ring's shared-shape lights.
+    gardenGateMesh = havenGroup.children[gateStart + gardenIndex];
+    gardenGateMesh.name = 'Greenhouse gate and exterior';
+    const beacon = MAT_GLOW.clone();
+    beacon.color.setRGB(0.48 / 0.35, 1 / 0.9, 0.52);
+    gardenGateMesh.children[1].material = beacon;
+    hubResources.push(beacon);
+    buildGardenExterior(gardenGateMesh);
   }
   // time trial rings: thin glowing hoops, no collision. The HUD recolours them (gold start, cyan next gate, dim others)
   G.race = null;

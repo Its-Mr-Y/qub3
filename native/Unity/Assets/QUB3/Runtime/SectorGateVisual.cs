@@ -19,6 +19,7 @@ namespace Qub3.UnityClient
         readonly List<Transform> gates = new List<Transform>();
         readonly List<V3> positions = new List<V3>();
         readonly List<Mesh> meshes = new List<Mesh>();
+        int greenhouseIndex = -1;
         public int GateCount => gates.Count;
         public int OwnedMeshCount => meshes.Count;
 
@@ -102,6 +103,7 @@ namespace Qub3.UnityClient
                     gate.SetParent(root.transform, false);
                     if (to == "quarry")
                         gate.localScale = Vector3.one * 2.2f;
+                    if (to == "greenhouse") result.greenhouseIndex = i;
                     result.gates.Add(gate);
                     result.positions.Add(sourcePositions[i]);
                     var parts = variantMeshes[CurrentSectorResources.GateVariant(catalog, to)];
@@ -148,6 +150,15 @@ namespace Qub3.UnityClient
             }
         }
 
+        public void MoveGreenhouse(World world, V3 origin)
+        {
+            if (greenhouseIndex < 0 || !world.HasGateOrbit) return;
+            int i = greenhouseIndex;
+            positions[i] = world.GardenGatePosition;
+            gates[i].localPosition = WorldView.Position(positions[i] - origin);
+            gates[i].localRotation = Quaternion.Euler(0, (float)(-world.GardenGateYaw * Mathf.Rad2Deg), 0);
+        }
+
         public void Clear()
         {
             foreach (var gate in gates)
@@ -159,6 +170,7 @@ namespace Qub3.UnityClient
             }
             gates.Clear();
             positions.Clear();
+            greenhouseIndex = -1;
             foreach (var mesh in meshes)
                 OwnedUnityResources.Release(mesh);
             meshes.Clear();

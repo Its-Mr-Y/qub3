@@ -5358,6 +5358,41 @@
       },
     },
   };
+  // Orbit v1. The wire advertises only the durable UTC epoch and server clock;
+  // native World mirrors this rule (cross-checked by the orbit parity suite).
+  const GREENHOUSE_R = 1860,
+    GREENHOUSE_PERIOD_MS = 1800000,
+    GREENHOUSE_Y = 220;
+  const ORBIT_MAX_MS = 8640000000000000;
+  function greenhouseOrbit(epoch, now, out) {
+    const elapsed =
+      Number.isSafeInteger(epoch) && epoch > 0 && epoch <= ORBIT_MAX_MS && Number.isFinite(now) && now <= ORBIT_MAX_MS
+        ? Math.max(0, now - epoch)
+        : 0;
+    // Lift away from the through-traffic altitude before a full sweep. Ramp
+    // angular speed up from zero over 20 s. No change to the original gate at t=0.
+    const run = elapsed < 20000 ? (elapsed * elapsed) / 40000 : elapsed - 10000;
+    const a = ((run % GREENHOUSE_PERIOD_MS) / GREENHOUSE_PERIOD_MS) * (2 * Math.PI);
+    const u = Math.min(1, elapsed / 90000);
+    out.set(GREENHOUSE_R * Math.sin(a), GREENHOUSE_Y + 440 * u * u * (3 - 2 * u), GREENHOUSE_R * Math.cos(a));
+    return a;
+  }
+  // Swept sphere in gate-relative coordinates. Only the moving gate uses
+  // this rule; an idle or discontinuous previous sample must not mint a crossing.
+  function movingGateCrossing(ship, prevShip, gate, prevGate) {
+    if (ship.distanceToSquared(gate) <= GATE_R * GATE_R) return true;
+    if (!prevShip || !prevGate || gate.distanceToSquared(prevGate) > 25) return false;
+    const x = prevShip.x - prevGate.x,
+      y = prevShip.y - prevGate.y,
+      z = prevShip.z - prevGate.z;
+    const dx = ship.x - gate.x - x,
+      dy = ship.y - gate.y - y,
+      dz = ship.z - gate.z - z;
+    const len2 = dx * dx + dy * dy + dz * dz;
+    if (!len2) return false;
+    const t = clamp(-(x * dx + y * dy + z * dz) / len2, 0, 1);
+    return (x + t * dx) ** 2 + (y + t * dy) ** 2 + (z + t * dz) ** 2 <= GATE_R * GATE_R;
+  }
   function worldStats(s) {
     s.capital = s.npcKind === 'guardian' || s.npcKind === 'dreadnought';
     if (!s.capital) return;
@@ -7744,6 +7779,8 @@
     HUB_PARTS,
     HUB_DOCK,
     HUB_DISCS,
+    greenhouseOrbit,
+    movingGateCrossing,
     hubBodies,
     hubDiscPos,
     hubDiscVel,

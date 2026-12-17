@@ -11,6 +11,7 @@ const S = require('./shared.js')(T),
 const { createStore, StoreRefusal } = require('./store.js');
 const MILESTONES = require('./milestones.js');
 const NATIVE = require('./native-protocol.cjs');
+const ORBIT = require('./greenhouse-orbit.cjs');
 const PROG = require('./progression.js')(S),
   PROJECT_REWARDS = process.env.QUB3_PROJECT_REWARDS !== 'off';
 const { WalDatabase } = require('./mmo/db.js');
@@ -60,6 +61,10 @@ const BIO = require('./mmo/bio.js');
 const PORT = +process.env.PORT || 8080,
   HOST = process.env.HOST || '0.0.0.0';
 const DATA = process.env.QUB3_DATA || path.join(__dirname, 'data', 'qub3.json');
+const orbitRollout = ORBIT.createRollout(path.join(path.dirname(DATA), 'greenhouse-orbit-v1.epoch'));
+const ORBIT_DRAIN_GRACE_MS = process.env.QUB3_TEST === '1' ? 5000 : 300000;
+let orbitPairedSince = null;
+
 const HAVEN_SEED = +process.env.HAVEN_SEED || 424242,
   HAVEN_REGROW = +process.env.HAVEN_REGROW || 1800; // seconds until a mined cube grows back
 // Arena launches after 20 seconds; rating requires at least two humans on each team.
@@ -2113,6 +2118,12 @@ class Match {
       this.hulks = S.genHulks(cfg.seed, cfg, this.field);
       this.rocks = this.field.concat(this.hulks, cfg.station ? S.hubBodies() : []);
       this.gates = cfg.gates.map(g => ({ p: new T.Vector3(...g.p), to: g.to }));
+      if (this.sector === 'hub') {
+        this.gardenGate = this.gates.find(g => g.to === 'greenhouse');
+        this.previousGardenGate = this.gardenGate.p.clone();
+        this.syncGardenGate(ORBIT.clock());
+        this.previousGardenGate.copy(this.gardenGate.p);
+      }
       this.teamWarfront = !!cfg.teamWarfront;
       this.ffa = !!cfg.pvp && !cfg.teamWarfront;
       this.track = S.RACES[this.mode] ? { gates: S.raceGates(this.mode, this.field, this.hulks) } : null;
@@ -2749,8 +2760,15 @@ class Match {
       q: [r4(s.q.x), r4(s.q.y), r4(s.q.z), r4(s.q.w)],
     };
   }
+  syncGardenGate(now) {
+    if (!this.gardenGate || orbitRollout.epoch === null) return;
+    this.previousGardenGate.copy(this.gardenGate.p);
+    S.greenhouseOrbit(orbitRollout.epoch, now, this.gardenGate.p);
+    this.gardenClockMs = now;
+  }
   sendStart(c) {
     if (this.gardenOwner && !ownsGarden(c, this)) return;
+    const gateOrbit = this.gardenGate && c.orbitCapable ? orbitRollout.frame(this.id, this.gardenClockMs) : undefined;
     partyPing(c);
     if (this.track)
       setTimeout(() => {
@@ -2758,6 +2776,7 @@ class Match {
       }, 50);
     send(c, {
       t: 'match',
+      ...(!c.native && gateOrbit ? { gateOrbit } : {}),
       gravity: !!this.cfg?.gravity,
       gravityScale: this.cfg?.gravity ? (this.cfg.gravityScale ?? 1) : 0,
       nativeFlight: c.native ? NATIVE.flight(S, c.ship, c.native) : undefined,
@@ -2788,7 +2807,7 @@ class Match {
         ? this.wrecks.concat((this.conts || []).filter(k => wN(k))).map(w => wkEv(w).slice(1))
         : undefined,
     });
-    if (c.native) for (const message of NATIVE.world(S, this, c.native)) send(c, message);
+    if (c.native) for (const message of NATIVE.world(S, this, c.native, gateOrbit)) send(c, message);
     if (this.sector) mmoSendWorldEventSnapshot(c, this.sector);
   }
   bc() {
@@ -2856,6 +2875,18 @@ class Match {
     s.resumeAt = null;
     s.barkLow = false;
     s.barkTgt = null;
+    let gardenArrival = null;
+    if (this.sector === 'hub' && s.human && !resume && s.via === 'greenhouse' && this.gardenGate) {
+      const gate = this.gardenGate.p;
+      const radius = Math.hypot(gate.x, gate.z);
+      const ux = gate.x / radius,
+        uz = gate.z / radius;
+      gardenArrival = {
+        p: [gate.x - 70 * ux, gate.y, gate.z - 70 * uz],
+        look: [gate.x - 600 * ux, gate.y, gate.z - 600 * uz],
+        spread: 20,
+      };
+    }
     S.spawnAt(
       s,
       Math.random,
@@ -2863,12 +2894,24 @@ class Match {
         ? s.human
           ? resume
             ? { p: resume, look: [0, 0, 0], spread: 0.01 }
-            : S.sectorSpot(this.sector, s.via)
+            : gardenArrival || S.sectorSpot(this.sector, s.via)
           : s.rangeHome
             ? { p: s.rangeHome.toArray(), look: this.gates[0].p.toArray(), spread: 8, stationary: true }
             : this.botSpot()
         : null,
     );
+    // A saved Hub position can be clear at logout but inside the moving
+    // entrance on resume. Place only affected resumes above its exterior;
+    // normal arrivals (including the original Garden return berth) never shift.
+    if (
+      resume &&
+      this.gardenGate &&
+      orbitRollout.epoch !== null &&
+      s.pos.distanceToSquared(this.gardenGate.p) < (S.GATE_R + s.r + 8) ** 2
+    ) {
+      s.pos.copy(this.gardenGate.p);
+      s.pos.y += 195;
+    }
     if (this.tut) {
       s.thr = 0;
       s.vel.set(0, 0, 0);
@@ -4739,7 +4782,9 @@ class Match {
       const g = this.gates.find(
         x =>
           (x.to !== 'greenhouse' || gardenClient(s.human)) &&
-          s.pos.distanceTo(x.p) <= (x.to === 'quarry' ? S.GATE_R * 2.1 : S.GATE_R),
+          (x === this.gardenGate && orbitRollout.epoch !== null
+            ? S.movingGateCrossing(s.pos, s.pp, x.p, this.previousGardenGate)
+            : s.pos.distanceTo(x.p) <= (x.to === 'quarry' ? S.GATE_R * 2.1 : S.GATE_R)),
       );
       if (!g) {
         s.spool = 0;
@@ -6013,6 +6058,7 @@ class Match {
       }
   }
   step(dt) {
+    if (this.gardenGate) this.syncGardenGate(ORBIT.clock());
     if (this.sector && !this.ships.some(x => x.human || x.ghost > 0)) {
       this.t += dt;
       this.sectorIdle(dt);
@@ -7244,45 +7290,97 @@ function reconcileTesterLiveries(a) {
     if (c.acct === a && c.tok === a.pilot) send(c, { t: 'testerLiveries', owned, added: added.map(t => t.name) });
 }
 
+function nativeFeeds() {
+  const read = name => {
+    try {
+      return ORBIT.parseFeed(fs.readFileSync(path.join(DLDIR, name), 'utf8'));
+    } catch {
+      return {};
+    }
+  };
+  const windows = read('native-latest.yml'),
+    mac = read('mac-latest.yml');
+  const override = process.env.QUB3_MIN_CLIENT_VERSION;
+  return {
+    requiredVer: override || windows.version || '',
+    retainedMacVersion: override ? '' : mac.version || '',
+    paired: ORBIT.pairedFeeds(windows, mac),
+  };
+}
+function orbitUpdateMessage(c) {
+  return c.native
+    ? 'Greenhouse update ready. Finish your activity, then close QUB3 and relaunch via the Launcher.'
+    : 'Greenhouse update ready. Finish your activity, then reload this page to update QUB3.';
+}
+function greenhouseCutover() {
+  if (orbitRollout.epoch === null) {
+    if (!nativeFeeds().paired) {
+      orbitPairedSince = null;
+      return;
+    }
+    const now = ORBIT.clock();
+    if (orbitPairedSince === null) orbitPairedSince = now;
+    let draining = false;
+    for (const c of conns)
+      if (c.orbitAccepted && !c.orbitCapable) {
+        draining = true;
+        if (c.prof && !c.orbitNotified) {
+          send(c, { t: 'note', msg: orbitUpdateMessage(c) });
+          c.orbitNotified = true;
+        }
+        if (now - orbitPairedSince >= ORBIT_DRAIN_GRACE_MS) {
+          if (!c.orbitCloseRequestedAt) {
+            c.orbitCloseRequestedAt = now;
+            try {
+              c.ws.close(1012, 'QUB3 update available');
+            } catch (error) {
+              c.ws.terminate();
+            }
+          } else if (now - c.orbitCloseRequestedAt >= 10000) {
+            c.ws.terminate();
+          }
+        }
+      }
+    try {
+      if (!orbitRollout.advance(true, draining)) return;
+      log('Greenhouse orbit scheduled at', new Date(orbitRollout.epoch).toISOString());
+    } catch (error) {
+      log('Greenhouse orbit remains static: could not persist activation epoch:', error.message);
+      return;
+    }
+  }
+  const hub = SECT.hub;
+  if (!hub) return;
+  const frame = { t: 'gateOrbit', ...orbitRollout.frame(hub.id) };
+  for (const s of hub.ships) if (s.human?.orbitCapable) send(s.human, frame);
+}
+
 async function hello(c, m) {
   const negotiation = NATIVE.negotiate(m.protocol, process.env.QUB3_NATIVE === '1');
   if (negotiation.error) return refuse(c, negotiation.error, null, 'protocol');
   // Native preview uses the real account path; guest/tester tokens are not a native credential.
   if (negotiation.protocol && !c.acct) return refuse(c, 'Sign in to play.', null, 'signin');
-  // Enforce client patch version: kick outdated native clients to update via the QUB3 Launcher
-  // instead of reconnecting them into the Hub on an old binary.
-  if (negotiation.protocol) {
-    let requiredVer = process.env.QUB3_MIN_CLIENT_VERSION || '';
-    if (!requiredVer) {
-      try {
-        const yml = fs.readFileSync('/opt/qub3/downloads/native-latest.yml', 'utf8');
-        const vm = yml.match(/^version:\s*(\S+)/m);
-        if (vm && vm[1]) requiredVer = vm[1].trim();
-      } catch (_) {}
-    }
-    // Keep the last published Mac client admitted for this reviewed Windows-only
-    // release. An explicit operator version override remains exact and wins.
-    let retainedMacVersion = '';
-    if (!process.env.QUB3_MIN_CLIENT_VERSION && (requiredVer === 'v32.5' || requiredVer.startsWith('v33.'))) {
-      try {
-        const mac = fs.readFileSync('/opt/qub3/downloads/mac-latest.yml', 'utf8');
-        retainedMacVersion = mac.match(/^version:\s*(\S+)/m)?.[1]?.trim() || '';
-      } catch (_) {}
-    }
-    const clientVer = typeof m.clientVersion === 'string' ? m.clientVersion.trim() : '';
-    if (!NATIVE.clientVersionAllowed(clientVer, requiredVer, retainedMacVersion)) {
-      return refuse(
-        c,
-        `A new QUB3 update (${requiredVer}) is available! Please close the game and relaunch via the QUB3 Launcher to update.`,
-        null,
-        'update',
-      );
-    }
+  // Read the same feed directory the HTTP download routes serve. Refuse
+  // incompatible new sessions once the pair is published, not after motion starts.
+  const { requiredVer, retainedMacVersion, paired } = nativeFeeds();
+  const clientVer = typeof m.clientVersion === 'string' ? m.clientVersion.trim() : '';
+  if (negotiation.protocol && !NATIVE.clientVersionAllowed(clientVer, requiredVer, retainedMacVersion)) {
+    return refuse(
+      c,
+      `A new QUB3 update (${requiredVer}) is available! Please close the game and relaunch via the QUB3 Launcher to update.`,
+      null,
+      'update',
+    );
   }
   c.native = negotiation.protocol || null;
+  c.orbitCapable = c.native
+    ? c.native.features.includes(ORBIT.CAPABILITY)
+    : Array.isArray(m.capabilities) && m.capabilities.includes(ORBIT.CAPABILITY);
+  if (orbitRollout.blocksLegacy(paired) && !c.orbitCapable) return refuse(c, orbitUpdateMessage(c), null, 'update');
+  // Register the blocker before Steam/auth can yield. Closed/refused sessions
+  // remain blockers until the normal disconnect cleanup runs.
+  c.orbitAccepted = true;
   c.workshopSeq = m.workshopSeq === true;
-  // An older browser has no console or exit. It can still dock at the Hub and
-  // inspect its plots. The opt-in selects a UI, never an identity or a location.
   c.greenhouse = !c.native && Array.isArray(m.capabilities) && m.capabilities.includes('greenhouse');
   let sid = null,
     sname = null,
@@ -7512,7 +7610,7 @@ function handle(c, m) {
 function handleCommand(c, m) {
   if (m.t === 'ping') return send(c, { t: 'pong', c: m.c });
   if (m.t === 'hello') {
-    if (c.prof || c.helloing) return;
+    if (c.prof || c.helloing || c.refused) return;
     c.helloing = true;
     hello(c, m)
       .catch(e => log('hello error', e.stack))
@@ -7544,7 +7642,7 @@ function handleCommand(c, m) {
     m.t === 'gearExchange' ||
     m.t === 'guildHall' ||
     m.t === 'mmoLeaderboard';
-  if (c.native && !isMmoOp && !NATIVE.allows(c.native, m.t))
+  if (c.native && !isMmoOp && !(m.t === 'tp' && TESTHOOK) && !NATIVE.allows(c.native, m.t))
     return send(c, { t: 'note', msg: 'This native preview supports Hub flight only, plus negotiated Hub services.' });
   if (NATIVE.marketOperations.has(m.t)) {
     if (!dockedAtHub(c) || !currentPilot(c)) {
@@ -10055,6 +10153,7 @@ setInterval(() => {
   socialTick();
   mmoWorldEventTick();
   contractBoard.tick();
+  greenhouseCutover();
 }, 1000);
 setInterval(() => {
   let n = 0;

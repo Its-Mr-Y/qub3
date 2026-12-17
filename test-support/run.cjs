@@ -59,6 +59,7 @@ const jobs = [
       'store.test.cjs',
       'native-contract.test.cjs',
       'native-client-version.test.cjs',
+      'greenhouse-orbit.test.cjs',
       'landmark-rock-clearance.test.cjs',
       'native-bio-menu.test.cjs',
       'discord-presence.test.cjs',
@@ -76,6 +77,8 @@ const jobs = [
       'balance-hitreg.test.cjs',
     ],
   },
+  { name: 'greenhouse-browser', args: ['greenhouse-orbit-browser.cjs'], debug: true, ports: [] },
+  { name: 'greenhouse-cutover', args: ['--test', 'greenhouse-cutover.test.cjs'], auth: true, ports: [] },
   { name: 'native-protocol', args: ['native-protocol.test.cjs'], auth: true, ports: [] },
   { name: 'save-safety', args: ['--test', 'safety-fixes.test.cjs'], ports: [] },
   { name: 'direct-salvage', args: ['--test', 'direct-salvage.test.cjs'], auth: true, ports: [] },
@@ -344,6 +347,7 @@ async function execute(name, argv, timeout = 300000) {
       if (
         [
           'creature-browser',
+          'greenhouse-browser',
           'achievement-trails',
           'startup',
           'leaderboards',

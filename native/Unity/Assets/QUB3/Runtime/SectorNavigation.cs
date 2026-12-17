@@ -223,6 +223,7 @@ namespace Qub3.UnityClient
                     Reset();
                     return;
                 }
+                position = world.GatePosition((string)gate["to"], position);
                 Measurement bearing = Measure(presentationPosition, shipRotation, position);
                 if (!bearing.Valid)
                 {

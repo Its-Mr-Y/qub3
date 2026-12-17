@@ -201,6 +201,7 @@ namespace Qub3.Native
                     };
                     var capabilities = OfferCorrelation ? Session.StationCapabilities(HelloMinor) : new JArray();
                     capabilities.Add("greenhouse");
+                    if (HelloMinor >= 3) capabilities.Add("greenhouse-orbit");
                     ((JObject)hello["protocol"])["capabilities"] = capabilities;
                     await SteamHello.WaitReady(attempt.Token);
                     SteamHello.Apply(hello); // optional Steam ticket; guest when no provider
@@ -560,15 +561,18 @@ namespace Qub3.Native
                         if ((string)frame["t"] == "welcome")
                         {
                             frame.Remove("gardenAdmitted");
+                            frame.Remove("gateOrbitAdmitted");
                             var features = frame["protocol"]?["features"] as JArray;
                             if (features != null)
-                                for (int i = 0; i < features.Count; i++)
-                                    if (features[i].Type == JTokenType.String && (string)features[i] == "greenhouse")
-                                    {
-                                        features.RemoveAt(i);
-                                        frame["gardenAdmitted"] = true;
-                                        break;
-                                    }
+                                for (int i = features.Count - 1; i >= 0; i--)
+                                {
+                                    if (features[i].Type != JTokenType.String) continue;
+                                    string id = (string)features[i];
+                                    if (id != "greenhouse" && id != "greenhouse-orbit") continue;
+                                    features.RemoveAt(i);
+                                    if (id == "greenhouse") frame["gardenAdmitted"] = true;
+                                    if (id == "greenhouse-orbit" && HelloMinor >= 3) frame["gateOrbitAdmitted"] = true;
+                                }
                         }
                         NormalizeCorrelationWelcome(frame, OfferCorrelation);
                         NormalizeTrialWelcome(frame, OfferTrial);

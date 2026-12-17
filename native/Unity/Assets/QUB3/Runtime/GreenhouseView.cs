@@ -10,7 +10,7 @@ namespace Qub3.UnityClient
 {
     // Presentation only. Local +Z is the inbound flight direction (wire +Z, Unity -Z),
     // local +X is the pilot's right. SectorGateVisual owns both traversable rings.
-    internal sealed class GreenhouseView : IDisposable
+    public sealed class GreenhouseView : IDisposable
     {
         static readonly Color Hull = OriginalArt.ColorOf("#214256"), Deep = OriginalArt.ColorOf("#102437"),
             Pearl = OriginalArt.ColorOf("#b6d3cd"), Brass = OriginalArt.ColorOf("#cf8951"),
@@ -28,6 +28,12 @@ namespace Qub3.UnityClient
             Root = new GameObject("Greenhouse").transform;
             Root.SetParent(parent, false);
             Root.localRotation = Quaternion.Euler(0, 180, 0);
+        }
+
+        public void MoveExterior(World world)
+        {
+            Root.localPosition = WorldView.Position(world.GardenGatePosition);
+            Root.localRotation = Quaternion.Euler(0, 180 - (float)(world.GardenGateYaw * Mathf.Rad2Deg), 0);
         }
 
         public static V3? Gate(JArray gates, string to)
@@ -141,6 +147,8 @@ namespace Qub3.UnityClient
             Vault(P(0, -52, 0), 72, 124, 66, 140, 4);
             body.Box(P(0, 69, -4), P(175, 30, 10), Deep);
             lamps.Sign("GREENHOUSE", P(0, 69, -10), 2.65f, Mint);
+            body.Box(P(0, 69, 144), P(175, 30, 8), Deep);
+            lamps.Sign("GREENHOUSE", P(0, 69, 149), 2.65f, Mint, true);
             for (int s = -1; s <= 1; s += 2)
             {
                 var wing = P(s * 144, -52, -16);
@@ -173,9 +181,8 @@ namespace Qub3.UnityClient
             Finish();
         }
 
-        // The Hub gate stays fixed at the open nave. These suspended plates and
-        // low thrusters give the garden a spacecraft silhouette without blocking
-        // the approach or the return spawn at flight-deck height.
+        // These plates and low thrusters keep the flight-deck lane open and
+        // are attached to the exterior root so they follow the travel ring.
         void Undercarriage()
         {
             body.Drum(P(0, -94, 64), 110, 116, 8, Deep);

@@ -838,7 +838,7 @@ namespace Qub3.Native
             Welcomed,
             Fatal;
         public bool SectorTravelSupported;
-        bool gardenAdmitted;
+        bool gardenAdmitted, gateOrbitAdmitted;
         public bool GardenDocked => Playing && Sector == "greenhouse" && (bool?)BioState?["greenhouseDocked"] == true;
         public bool CombatFireSupported { get; private set; }
         public bool SkillRequestsSupported { get; private set; }
@@ -1223,7 +1223,7 @@ namespace Qub3.Native
             acceptedAccountEquippedLivery = null;
             lastRimLoss = null;
             lossPilotId = null;
-            SectorTravelSupported = gardenAdmitted = false;
+            SectorTravelSupported = gardenAdmitted = gateOrbitAdmitted = false;
             BioState = null;
             BioNotice = null;
             BioNoticeUntil = BioStateReceivedAt = 0;
@@ -1486,6 +1486,7 @@ namespace Qub3.Native
                             ?.ToObject<List<string>>()
                             .Contains("hub-docking") == true;
                     gardenAdmitted = (bool?)m["gardenAdmitted"] == true;
+                    gateOrbitAdmitted = gardenAdmitted && (bool?)m["gateOrbitAdmitted"] == true;
                     SectorTravelSupported = (int)p["minor"] >= 3
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("sector-travel") == true;
                     CombatFireSupported = Session.RequestedMinor >= 4
@@ -1962,7 +1963,11 @@ namespace Qub3.Native
                         throw new InvalidOperationException("Stale sector world epoch");
                     World.Read(m);
                     if ((bool?)m["begin"] == true && RaceSupported) Race.Begin(World.RaceCourse);
-                    if ((bool?)m["begin"] == true) WorldDownloadStarted?.Invoke();
+                    if ((bool?)m["begin"] == true)
+                    {
+                        if (gateOrbitAdmitted && m["gateOrbit"] is JObject gateOrbit) World.ObserveGateOrbit(gateOrbit, now);
+                        WorldDownloadStarted?.Invoke();
+                    }
                     if ((bool?)m["end"] == true)
                     {
                         if (SectorTravelSupported && World.Sector != Sector)
@@ -1976,6 +1981,10 @@ namespace Qub3.Native
                         WorldChanged?.Invoke();
                         Session.Status = Sector + " · waiting for authoritative state";
                     }
+                    break;
+                case "gateOrbit":
+                    if (gateOrbitAdmitted && World.Ready && Session.Connected && Generation == Session.Generation)
+                        World.ObserveGateOrbit(m, now);
                     break;
                 case "m":
                     if (Matches.Leaving || CompetitiveSupported && CompetitiveMatchState.Arena(Sector) && !Matches.InMatch) break;

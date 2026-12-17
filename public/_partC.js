@@ -1555,7 +1555,10 @@ function frame(now) {
       G.cur.y *= Rm / m;
     }
   }
-  if (G.state === 'match' && P) update(dt);
+  if (G.state === 'match' && P) {
+    updateGateOrbit();
+    update(dt);
+  }
   const a1 = performance.now();
   updFx(dt);
   camUpdate(dt);
