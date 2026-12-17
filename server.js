@@ -2902,7 +2902,8 @@ class Match {
     );
     // A saved Hub position can be clear at logout but inside the moving
     // entrance on resume. Place only affected resumes above its exterior;
-    // normal arrivals (including the original Garden return berth) never shift.
+    // only overlapping saved resumes move above it. Ordinary Garden returns
+    // already follow the ring's current position.
     if (
       resume &&
       this.gardenGate &&
@@ -7307,10 +7308,11 @@ function nativeFeeds() {
     paired: ORBIT.pairedFeeds(windows, mac),
   };
 }
-function orbitUpdateMessage(c) {
-  return c.native
-    ? 'Greenhouse update ready. Finish your activity, then close QUB3 and relaunch via the Launcher.'
-    : 'Greenhouse update ready. Finish your activity, then reload this page to update QUB3.';
+function orbitUpdateMessage(c, draining = false) {
+  const action = c.native ? 'close QUB3 and relaunch via the Launcher' : 'reload this page to update QUB3';
+  return draining
+    ? `Greenhouse update ready. This older session will close within five minutes. Please finish your activity, then ${action}.`
+    : `Greenhouse update ready. Please ${action}.`;
 }
 function greenhouseCutover() {
   if (orbitRollout.epoch === null) {
@@ -7325,7 +7327,7 @@ function greenhouseCutover() {
       if (c.orbitAccepted && !c.orbitCapable) {
         draining = true;
         if (c.prof && !c.orbitNotified) {
-          send(c, { t: 'note', msg: orbitUpdateMessage(c) });
+          send(c, { t: 'note', msg: orbitUpdateMessage(c, true) });
           c.orbitNotified = true;
         }
         if (now - orbitPairedSince >= ORBIT_DRAIN_GRACE_MS) {
