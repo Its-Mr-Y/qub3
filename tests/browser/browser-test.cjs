@@ -200,7 +200,7 @@ async function peachskipTracking(angler) {
   await a.evaluate(() => __q3.show('station'));
   await a.screenshot({ path: path.join(out, 'station.png') });
   assert.ok(await a.locator('#stcraft').getByText('Fishing Rig Mk I', { exact: true }).count());
-  assert.match(await a.locator('#stfish').innerText(), /40%/);
+  assert.match(await a.locator('#stfish').innerText(), /Fish pay 65% of reference value\./);
   await a.locator('[data-stab="craft"]').click();
   await a.locator('[data-craft="rig1"]').click();
   await a.waitForFunction(() => __q3.me.vault.rig1 === 1);
@@ -210,7 +210,8 @@ async function peachskipTracking(angler) {
   await a.locator('[data-stab="sell"]').click();
   await a.locator('[data-sell="all"]').click();
   await a.locator('#dock-confirm').click();
-  await a.waitForFunction(() => __q3.me.credits === 36);
+  // The seeded vault has three 6 cr Crumbpods and two 19 cr Rivetgills.
+  await a.waitForFunction(() => __q3.me.credits === 56);
   console.log('PASS browser craft, equip and sell all');
   // This pilot has no further assertions; release its renderer before fishing.
   await a.context().close();

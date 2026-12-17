@@ -130,7 +130,8 @@ async function pilot(token) {
       assert.ok(html.includes(tail));
       html = html.replace(
         tail,
-        tail + 'window.__q3={toggleEngine,nearbyEngines,get ENG(){return ENG},G,N,K,me,send,get P(){return P}};',
+        tail +
+          'window.__q3={toggleEngine,engineUpd,nearbyEngines,get ENG(){return ENG},G,N,K,me,send,get P(){return P}};',
       );
       assert.ok(html.includes('updFx(dt);\n  camUpdate(dt);'));
       html = html.replace(
@@ -230,11 +231,44 @@ async function tp(page, p) {
     () =>
       __q3.P.engineOff &&
       __q3.P.park > 0 &&
-      __q3.P.vel.distanceTo(new THREE.Vector3(...Object.values(QUB3.hubDiscVel(0)))) < 0.5,
+      __q3.P.vel.distanceTo(new THREE.Vector3(...Object.values(QUB3.hubDiscVel(0, __q3.G.hubSeconds)))) < 0.5,
   );
   await b.waitForFunction(id => __q3.G.byId.get(id)?.engineOff && !__q3.nearbyEngines.has(id), aid);
   await a.waitForFunction(() => __q3.me.vault.ferrite === 10 && __q3.me.cargo.ferrite === 0);
-  await a.waitForFunction(() => __q3.ENG.g.gain.value < 0.001);
+  // Headless audio output can stop processing render quanta even while the
+  // browser's animation and flight clocks continue. Verify the real engine
+  // audio path schedules silence, then check the fade if audio time advances.
+  const audioBefore = await a.evaluate(() => {
+    const gain = __q3.ENG.g.gain;
+    const original = gain.setTargetAtTime;
+    let scheduled = null;
+    gain.setTargetAtTime = function (value, startTime, timeConstant) {
+      scheduled = { value, startTime, timeConstant };
+      return original.call(this, value, startTime, timeConstant);
+    };
+    try {
+      __q3.engineUpd();
+    } finally {
+      gain.setTargetAtTime = original;
+    }
+    return { scheduled, time: __q3.ENG.g.context.currentTime, gain: gain.value };
+  });
+  assert.equal(audioBefore.scheduled?.value, 0, 'Engine-off audio must schedule a silent gain target');
+  assert.ok(
+    Number.isFinite(audioBefore.scheduled.timeConstant) &&
+      audioBefore.scheduled.timeConstant > 0 &&
+      audioBefore.scheduled.timeConstant <= 1,
+    'Engine-off audio must schedule a prompt fade',
+  );
+  await sleep(1200);
+  const audioAfter = await a.evaluate(() => ({
+    time: __q3.ENG.g.context.currentTime,
+    gain: __q3.ENG.g.gain.value,
+  }));
+  const audioElapsed = audioAfter.time - audioBefore.time;
+  if (audioElapsed >= 0.75) assert.ok(audioAfter.gain < 0.001, 'Engine gain must fade when audio time advances');
+  else if (audioElapsed >= 0.05)
+    assert.ok(audioAfter.gain < audioBefore.gain, 'Engine gain must decrease as audio time advances');
   assert.equal(await a.evaluate(() => __q3.P.mesh.userData.eng.visible), false);
   assert.equal(await b.evaluate(id => __q3.G.byId.get(id).mesh.userData.eng.visible, aid), false);
   const parkedBefore = await untilState(a, m => m.eo && m.park > 0);
@@ -261,7 +295,7 @@ async function tp(page, p) {
     assert.ok(step, 'Every acknowledged parked physics step must be observed: ' + ack);
     steps.push(step);
   }
-  const motionEvidence = checkParkedSteps(S, steps, parkedBefore, parkedAfter, aid);
+  const motionEvidence = checkParkedSteps(S, steps, parkedBefore, parkedAfter, aid, 0, true);
   motionEvidence.sameMillisecondSteps = steps.filter(
     (step, i) => i && step.deckClock === steps[i - 1].deckClock,
   ).length;

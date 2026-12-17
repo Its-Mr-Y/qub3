@@ -34,10 +34,10 @@ function setup(transform) {
     engineOff: true,
     gearDown: true,
   };
-  const step = () => {
+  const step = world => {
     s.ack = (s.ack || 0) + 1;
     s.thr = 1;
-    S.fly(s, S.STEP, command);
+    S.fly(s, S.STEP, command, world);
     return steps.at(-1);
   };
   const ack = sample => ({ ack: sample.ack, sp: sample.sp, p: sample.after.p });
@@ -56,6 +56,23 @@ test('real Date.now moving decks and batched inputs satisfy exact per-step ancho
   assert.ok(Math.hypot(f.steps.at(-1).deck.x - first.deck.x, f.steps.at(-1).deck.z - first.deck.z) > 0.01);
   // No minimum wall-time per ack: fast batches may share a millisecond, while
   // a heavily loaded runner may cross one between every real input.
+});
+test('an explicit server Hub clock overrides wall time and pins the observed deck basis', () => {
+  const f = setup();
+  const hubSeconds = f.S.hubClockSeconds() + 42;
+  const step = f.step({ hubSeconds });
+  assert.equal(step.worldHubClockMs, hubSeconds * 1000);
+  assert.equal(step.deckClock, hubSeconds * 1000);
+  assert.ok(Math.abs(step.deckClock - Date.now()) > 10000, 'The supplied clock is distinct from wall time');
+  checkParkedSteps(
+    f.S,
+    [step],
+    { ack: step.ack, sp: step.sp, p: step.after.p },
+    { ack: step.ack, sp: step.sp, p: step.after.p },
+    f.s.id,
+    f.disc,
+    true,
+  );
 });
 test('stale snapshot clock alone creates a false >0.5m anchor failure with unchanged real anchors', async () => {
   const f = setup(),

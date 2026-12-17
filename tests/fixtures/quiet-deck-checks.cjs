@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
-function checkParkedSteps(S, steps, before, after, id, expectedDisc = 0) {
+function checkParkedSteps(S, steps, before, after, id, expectedDisc = 0, requireWorldClock = false) {
   assert.ok(steps.length > 0, 'Exact acknowledged flight steps must be captured');
   assert.equal(after.sp, before.sp, 'Acknowledgements belong to the same spawn');
   assert.equal(steps[0].ack, before.ack);
@@ -18,8 +18,11 @@ function checkParkedSteps(S, steps, before, after, id, expectedDisc = 0) {
     assert.equal(step.deck.index, expectedDisc, 'Every step stays on the explicitly requested disc');
     assert.equal(step.command.engineOff, true);
     assert.equal(step.command.gearDown, true);
-    assert.ok(Number.isFinite(step.deckClock), 'Capture actual Date.now used for this deck');
+    assert.ok(Number.isFinite(step.deckClock), 'Capture the exact Hub clock used for this deck');
     assert.ok(step.clocks.includes(step.deckClock));
+    if (requireWorldClock) assert.ok(Number.isFinite(step.worldHubClockMs), 'Server provides an explicit Hub clock');
+    if (Number.isFinite(step.worldHubClockMs))
+      assert.ok(Math.abs(step.deckClock - step.worldHubClockMs) < 1e-5, 'Flight uses the supplied server Hub clock');
     const d = S.hubDiscPos(step.deck.index, step.deckClock / 1000);
     assert.ok(
       distance([d.x, d.y, d.z], [step.deck.x, step.deck.y, step.deck.z]) < 1e-7,

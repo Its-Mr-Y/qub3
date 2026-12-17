@@ -101,6 +101,10 @@ function pilot(name, credits, vault = {}) {
 const rookie = pilot('TestRookie', 1000);
 const broke = pilot('TestEmpty', 0);
 const fish = { haven_crumbpod: 3, drift_rivetgill: 2, ferrite: 4, plate: 3, scrap: 8 };
+// v33 fish sell values changed with the current catalog. Keep quote bids
+// explicit and derive bundle totals from the fixture's actual fish counts.
+const fishBid = Object.freeze({ haven_crumbpod: 6, drift_rivetgill: 19 });
+const fishValue = counts => Object.entries(fishBid).reduce((sum, [key, bid]) => sum + (counts[key] || 0) * bid, 0);
 const legacy = pilot('TestLegacy', 100, fish);
 const native = pilot('TestNative', 100, fish);
 const sellers = [1, 2, 3].map(i => pilot('TestSeller' + i, 1000, { ferrite: 150 }));
@@ -318,17 +322,21 @@ async function legacySales() {
   const c = await dock(legacy);
   const q = await quote(c);
   assert.equal(q.fishCount, 5);
-  assert.equal(q.fishTotal, 36);
+  for (const [key, bid] of Object.entries(fishBid)) assert.equal(row(q, key).bid, bid);
+  assert.equal(q.fishTotal, fishValue(fish));
   const sell = (k, n) => c.request({ t: 'sell', k, n }, m => m.t === 'cg');
   const denied = await c.request({ t: 'sell', k: 'ferrite', n: 1 }, m => m.t === 'note');
   assert.match(denied.msg, /fish/i);
   const first = await sell('haven_crumbpod', 1);
-  change(legacy, 4, { haven_crumbpod: -1 });
+  change(legacy, fishBid.haven_crumbpod, { haven_crumbpod: -1 });
   balances(legacy, first);
   // A legacy sale can change the vault without advancing tradeSeq.
   await market(c, order(q, 'sell', 'all', q.fishCount), false);
   const rest = await sell('all');
-  change(legacy, 32, { haven_crumbpod: -2, drift_rivetgill: -2 });
+  change(legacy, fishValue({ haven_crumbpod: 2, drift_rivetgill: 2 }), {
+    haven_crumbpod: -2,
+    drift_rivetgill: -2,
+  });
   balances(legacy, rest);
   assert.equal((await quote(c)).fishCount, 0);
 }
@@ -340,11 +348,11 @@ async function nativeSales() {
   const c = await connect(native, ['hub-market', 'station-correlation']);
   await fly(c);
   const q = await quote(c);
-  assert.equal(row(q, 'drift_rivetgill').bid, 12);
+  assert.equal(row(q, 'drift_rivetgill').bid, fishBid.drift_rivetgill);
   await market(c, order(q, 'sell', 'all', q.fishCount - 1), false);
   await trade(c, await quote(c), 'sell', 'drift_rivetgill', 1);
   const rest = await quote(c);
-  assert.equal(rest.fishTotal, 24);
+  assert.equal(rest.fishTotal, fishValue({ haven_crumbpod: 3, drift_rivetgill: 1 }));
   assert.equal(rest.canSellAll, true);
   await trade(c, rest, 'sell', 'all', 4);
   const done = await quote(c);

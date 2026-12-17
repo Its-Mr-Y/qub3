@@ -185,11 +185,11 @@ async function tp(page, p) {
     const parkStep = await a.evaluate(() => __q3.N.seq);
     const landing = await a.waitForFunction(
       step => {
-        const { P, N } = __q3,
-          t = Date.now() / 1000,
+        const { P, N, G } = __q3,
+          t = G.hubSeconds,
           height = QUB3.hubDiscPos(0, t).y + QUB3.landingHeight(P.lo) - QUB3.hubDiscVel(0, t).y / 4;
         if (Math.abs(P.pos.y - height) < 0.5 || N.seq >= step + 150)
-          return { y: P.pos.y, height, parked: P.park, steps: N.seq - step };
+          return { y: P.pos.y, height, parked: P.park, steps: N.seq - step, hubSeconds: t, clockOffsetMs: N.off };
       },
       parkStep,
       { timeout: software ? 90000 : 30000 },
@@ -317,13 +317,21 @@ async function tp(page, p) {
   await a.evaluate(() => __q3.send({ t: 'worldtest', action: 'defeat' }));
   await a.waitForFunction(() => !__q3.G.ships.find(s => s.capital).alive);
   await a.waitForFunction(ids => [...__q3.G.wrecks.keys()].some(id => !ids.includes(id)), priorWrecks);
+  await sleep(400); // Receive the canister and any separate floating boss weapon.
   const newWrecks = await a.evaluate(
     ids =>
-      [...__q3.G.wrecks.values()].filter(w => !ids.includes(w.id)).map(w => ({ id: w.id, n: w.n, p: w.p.toArray() })),
+      [...__q3.G.wrecks.values()]
+        .filter(w => !ids.includes(w.id))
+        .map(w => ({ id: w.id, n: w.n, p: w.p.toArray(), drop: w.drop, cont: w.cont })),
     priorWrecks,
   );
-  assert.equal(newWrecks.length, 1, 'One capital death creates exactly one wreck');
-  const wreck = newWrecks[0];
+  const capitalWrecks = newWrecks.filter(w => !w.drop && !w.cont && w.n >= 81 && w.n <= 83);
+  assert.equal(capitalWrecks.length, 1, 'One capital death creates exactly one salvage canister');
+  const wreck = capitalWrecks[0];
+  assert.ok(
+    newWrecks.every(w => w.id === wreck.id || (w.drop && w.n === 1)),
+    'Any extra entry is a floating weapon drop',
+  );
   // The fixed 78-unit capital drop now also includes three guaranteed Rim
   // Void Singularity Cores, plus independently rolled salvageCase/wreckLead.
   assert.ok(wreck.n >= 81 && wreck.n <= 83, 'Capital wreck includes the mandatory Rim drop');
@@ -331,9 +339,12 @@ async function tp(page, p) {
   await a.evaluate(() => __q3.send({ t: 'worldtest', action: 'defeat' }));
   await sleep(400);
   assert.deepEqual(
-    await a.evaluate(ids => [...__q3.G.wrecks.keys()].filter(id => !ids.includes(id)), priorWrecks),
-    [wreck.id],
-    'Repeating defeat cannot create another loot drop',
+    await a.evaluate(
+      ids => [...__q3.G.wrecks.keys()].filter(id => !ids.includes(id)).sort((a, b) => a - b),
+      priorWrecks,
+    ),
+    newWrecks.map(w => w.id).sort((a, b) => a - b),
+    'Repeating defeat cannot create another canister or weapon drop',
   );
   assert.equal(await a.evaluate(() => __q3.me.skills.piloting), xp + 600);
   await tp(a, [wreck.p[0], wreck.p[1] + 10, wreck.p[2]]);

@@ -15,7 +15,10 @@ function instrument(source) {
     "})(typeof self !== 'undefined' ? self : this, function (T) {",
     "})(typeof self !== 'undefined' ? self : this, function (T, trace) {",
   );
-  replace('return Date.now() / 1000;', 'const now = Date.now(); trace.clock(now); return now / 1000;');
+  replace(
+    'const hubSeconds = Number.isFinite(gravityWorld?.hubSeconds) ? gravityWorld.hubSeconds : hubClockSeconds();',
+    'const hubSeconds = Number.isFinite(gravityWorld?.hubSeconds) ? gravityWorld.hubSeconds : hubClockSeconds(); trace.clock(hubSeconds * 1000);',
+  );
   replace(
     'const d = hubDiscPos(s.dockDiscIdx, hubSeconds);',
     'const d = hubDiscPos(s.dockDiscIdx, hubSeconds); trace.deck(s.dockDiscIdx, d);',
@@ -67,6 +70,7 @@ function loadShared(T, sourcePath = path.resolve('shared.js'), emit = () => {}, 
       dt,
       command: { ...c, throttle: s.thr },
       before: state(s),
+      worldHubClockMs: Number.isFinite(world?.hubSeconds) ? world.hubSeconds * 1000 : null,
       clocks: [],
     };
     current = sample;
