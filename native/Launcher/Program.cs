@@ -8,6 +8,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -22,7 +23,7 @@ namespace Qub3.Launcher
     static class Program
     {
         public const string DefaultServer = "https://qub3.dev/";
-        public const string LauncherVersion = "2.5.0";
+        public const string LauncherVersion = "2.6.0";
 
         [STAThread]
         static int Main(string[] args)
@@ -739,6 +740,11 @@ namespace Qub3.Launcher
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+        string pendingDiscordProof;
+        string pendingDiscordHandle;
+        DateTime pendingDiscordUntil;
+        CancellationTokenSource discordCts;
+
         void ApplyDarkTitleBar()
         {
             try
@@ -1073,8 +1079,8 @@ namespace Qub3.Launcher
                 discordBtn.FlatAppearance.BorderColor = Color.FromArgb(119, 129, 255);
                 discordBtn.FlatAppearance.MouseOverBackColor = Color.FromArgb(85, 98, 225);
                 discordBtn.FlatAppearance.MouseDownBackColor = Color.FromArgb(56, 66, 165);
-                discordBtn.Click += async (s, e) => await OnPlayOrUpdateAsync(true);
-                tip.SetToolTip(discordBtn, hint);
+                discordBtn.Click += async (s, e) => await OnDiscordSignInAsync();
+                tip.SetToolTip(discordBtn, "Sign in with Discord right here in the launcher (does not launch the game).");
                 bar.Controls.Add(discordBtn);
                 var hintLabel = new Label
                 {
@@ -1548,6 +1554,217 @@ namespace Qub3.Launcher
             }
         }
 
+        static string JsonString(string json, string key)
+        {
+            var m = Regex.Match(json ?? "", "\"" + Regex.Escape(key) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+            return m.Success ? m.Groups[1].Value : null;
+        }
+        static bool JsonBool(string json, string key)
+        {
+            var m = Regex.Match(json ?? "", "\"" + Regex.Escape(key) + "\"\\s*:\\s*(true|false)");
+            return m.Success && m.Groups[1].Value == "true";
+        }
+        static string JsonEscape(string s)
+        {
+            return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "");
+        }
+
+        async Task OnDiscordSignInAsync()
+        {
+            if (!DiscordAvailable) return;
+            if (discordCts != null)
+            {
+                discordCts.Cancel();
+                return;
+            }
+            const int port = 43821;
+            const string clientId = "1582573579428434043";
+            const string redirectUri = "http://127.0.0.1:43821/discord/callback";
+            var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+            discordCts = cts;
+            discordBtn.Text = "Waiting for Discord… (Cancel)";
+            statusLbl.ForeColor = Cyan;
+            statusLbl.Text = "Waiting for Discord approval in your browser…";
+            TcpListener listener = null;
+            try
+            {
+                listener = new TcpListener(IPAddress.Loopback, port);
+                listener.ExclusiveAddressUse = true;
+                listener.Start(8);
+
+                using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
+                {
+                    var startResp = await http.PostAsync(Program.DefaultServer + "api/discord/start",
+                        new StringContent("{}", Encoding.UTF8, "application/json"), cts.Token);
+                    if (!startResp.IsSuccessStatusCode)
+                        throw new Exception("Discord sign-in is unavailable (" + (int)startResp.StatusCode + ").");
+                    string startJson = await startResp.Content.ReadAsStringAsync();
+                    string ticket = JsonString(startJson, "ticket");
+                    string state = JsonString(startJson, "state");
+                    string challenge = JsonString(startJson, "challenge");
+                    if (string.IsNullOrEmpty(ticket) || string.IsNullOrEmpty(state) || string.IsNullOrEmpty(challenge))
+                        throw new Exception("Invalid Discord start response.");
+
+                    string authUrl = "https://discord.com/oauth2/authorize?response_type=code&client_id=" + clientId
+                        + "&redirect_uri=" + Uri.EscapeDataString(redirectUri)
+                        + "&scope=identify&prompt=consent&code_challenge_method=S256&code_challenge=" + challenge
+                        + "&state=" + state;
+                    Process.Start(new ProcessStartInfo { FileName = authUrl, UseShellExecute = true });
+
+                    string code = null;
+                    using (cts.Token.Register(() => { try { listener.Stop(); } catch { } }))
+                    {
+                        while (code == null && !cts.Token.IsCancellationRequested)
+                        {
+                            TcpClient client = await listener.AcceptTcpClientAsync();
+                            using (client)
+                            {
+                                client.ReceiveTimeout = 3000;
+                                client.SendTimeout = 3000;
+                                var stream = client.GetStream();
+                                byte[] buf = new byte[8192];
+                                int used = 0;
+                                while (used < buf.Length)
+                                {
+                                    int n = await stream.ReadAsync(buf, used, buf.Length - used, cts.Token);
+                                    if (n <= 0) break;
+                                    used += n;
+                                    string raw = Encoding.ASCII.GetString(buf, 0, used);
+                                    int end = raw.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                                    if (end < 0) continue;
+                                    string firstLine = raw.Substring(0, raw.IndexOf("\r\n", StringComparison.Ordinal));
+                                    string[] req = firstLine.Split(' ');
+                                    string msg = "Invalid QUB3 request.";
+                                    string status = "400 Bad Request";
+                                    if (req.Length >= 2 && req[0] == "GET" && req[1].StartsWith("/discord/callback?", StringComparison.Ordinal))
+                                    {
+                                        var q = new Dictionary<string, string>(StringComparer.Ordinal);
+                                        foreach (string pair in req[1].Substring("/discord/callback?".Length).Split('&'))
+                                        {
+                                            string[] kv = pair.Split(new[] { '=' }, 2);
+                                            if (kv.Length == 2) q[kv[0]] = Uri.UnescapeDataString(kv[1]);
+                                        }
+                                        if (q.ContainsKey("state") && q["state"] == state)
+                                        {
+                                            status = "200 OK";
+                                            if (q.ContainsKey("error"))
+                                            {
+                                                msg = "Discord sign-in cancelled. Return to QUB3 Launcher.";
+                                                code = "";
+                                            }
+                                            else if (q.ContainsKey("code"))
+                                            {
+                                                msg = "Discord approval received! Return to QUB3 Launcher.";
+                                                code = q["code"];
+                                            }
+                                        }
+                                    }
+                                    string html = "<!doctype html><html lang=en><meta charset=utf-8><title>QUB3</title>"
+                                        + "<style>body{background:#0a1221;color:#e5faff;font:18px system-ui;padding:12vh 9vw}"
+                                        + "h1{color:#6ddfe7;letter-spacing:.12em}</style><h1>QUB3</h1><p>" + msg + "</p></html>";
+                                    byte[] reply = Encoding.UTF8.GetBytes("HTTP/1.1 " + status
+                                        + "\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store"
+                                        + "\r\nConnection: close\r\nContent-Length: " + Encoding.UTF8.GetByteCount(html) + "\r\n\r\n" + html);
+                                    await stream.WriteAsync(reply, 0, reply.Length, cts.Token);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    try { listener.Stop(); } catch { }
+                    if (string.IsNullOrEmpty(code))
+                        throw new OperationCanceledException("Discord sign-in cancelled.");
+
+                    string finishBody = "{\"ticket\":\"" + JsonEscape(ticket) + "\",\"state\":\"" + JsonEscape(state) + "\",\"code\":\"" + JsonEscape(code) + "\"}";
+                    var finishResp = await http.PostAsync(Program.DefaultServer + "api/discord/finish",
+                        new StringContent(finishBody, Encoding.UTF8, "application/json"), cts.Token);
+                    if (!finishResp.IsSuccessStatusCode)
+                        throw new Exception("Could not verify Discord approval (" + (int)finishResp.StatusCode + ").");
+                    string finishJson = await finishResp.Content.ReadAsStringAsync();
+                    string handle = JsonString(finishJson, "handle") ?? "pilot";
+                    string proof = JsonString(finishJson, "proof");
+                    bool linked = JsonBool(finishJson, "linked");
+                    if (string.IsNullOrEmpty(proof))
+                        throw new Exception("Invalid Discord approval response.");
+
+                    if (!linked)
+                    {
+                        string linkUser = null, linkPass = null;
+                        if (!PromptLinkAccount(handle, out linkUser, out linkPass))
+                        {
+                            statusLbl.ForeColor = InkDim;
+                            statusLbl.Text = "Discord link cancelled.";
+                            discordBtn.Text = "Sign in with Discord";
+                            return;
+                        }
+                        string linkBody = "{\"proof\":\"" + JsonEscape(proof) + "\",\"action\":\"link\",\"user\":\"" + JsonEscape(linkUser) + "\",\"pass\":\"" + JsonEscape(linkPass) + "\"}";
+                        var linkResp = await http.PostAsync(Program.DefaultServer + "api/discord/complete",
+                            new StringContent(linkBody, Encoding.UTF8, "application/json"), cts.Token);
+                        if (!linkResp.IsSuccessStatusCode)
+                            throw new Exception("Could not link Discord to that QUB3 account. Check username/password.");
+                        statusLbl.ForeColor = Mint;
+                        statusLbl.Text = "Linked @" + handle + " to " + linkUser + "! Click Sign in with Discord or PLAY.";
+                        discordBtn.Text = "✓  @" + handle;
+                        pendingDiscordProof = null;
+                        pendingDiscordHandle = handle;
+                        return;
+                    }
+
+                    pendingDiscordProof = proof;
+                    pendingDiscordHandle = handle;
+                    pendingDiscordUntil = DateTime.UtcNow.AddSeconds(165);
+                    discordBtn.Text = "✓  @" + handle;
+                    discordBtn.BackColor = Color.FromArgb(24, 118, 96);
+                    statusLbl.ForeColor = Mint;
+                    statusLbl.Text = "Signed in with Discord as @" + handle + " — click PLAY when ready.";
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                statusLbl.ForeColor = InkDim;
+                statusLbl.Text = "Discord sign-in cancelled.";
+                discordBtn.Text = "Sign in with Discord";
+            }
+            catch (Exception ex)
+            {
+                statusLbl.ForeColor = Danger;
+                statusLbl.Text = "Discord sign-in failed: " + ex.Message;
+                discordBtn.Text = "Sign in with Discord";
+            }
+            finally
+            {
+                try { if (listener != null) listener.Stop(); } catch { }
+                if (discordCts == cts) discordCts = null;
+                cts.Dispose();
+            }
+        }
+
+        bool PromptLinkAccount(string handle, out string user, out string pass)
+        {
+            user = null; pass = null;
+            using (var dlg = new Form())
+            {
+                dlg.Text = "Link Discord @" + handle;
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.ClientSize = new Size(360, 195);
+                dlg.MaximizeBox = false; dlg.MinimizeBox = false;
+                dlg.BackColor = Bg; dlg.ForeColor = Ink;
+                var info = new Label { Text = "Link Discord @" + handle + " to your QUB3 account:", Location = new Point(16, 14), Size = new Size(328, 22), ForeColor = Cyan };
+                var uLbl = new Label { Text = "QUB3 Username", Location = new Point(16, 44), Size = new Size(328, 18), ForeColor = InkDim };
+                var uBox = new TextBox { Location = new Point(16, 64), Size = new Size(328, 24), BackColor = Bg, ForeColor = Ink };
+                var pLbl = new Label { Text = "QUB3 Password", Location = new Point(16, 94), Size = new Size(328, 18), ForeColor = InkDim };
+                var pBox = new TextBox { Location = new Point(16, 114), Size = new Size(328, 24), BackColor = Bg, ForeColor = Ink, UseSystemPasswordChar = true };
+                var okBtn = new Button { Text = "Link Account", DialogResult = DialogResult.OK, Location = new Point(156, 152), Size = new Size(100, 30), BackColor = Mint, ForeColor = Color.FromArgb(10, 18, 24), FlatStyle = FlatStyle.Flat };
+                var cancelBtn = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(264, 152), Size = new Size(80, 30), BackColor = Bg, ForeColor = Ink, FlatStyle = FlatStyle.Flat };
+                dlg.Controls.AddRange(new Control[] { info, uLbl, uBox, pLbl, pBox, okBtn, cancelBtn });
+                dlg.AcceptButton = okBtn; dlg.CancelButton = cancelBtn;
+                if (dlg.ShowDialog(this) != DialogResult.OK) return false;
+                user = uBox.Text.Trim(); pass = pBox.Text;
+                return !string.IsNullOrEmpty(user) && !string.IsNullOrEmpty(pass);
+            }
+        }
+
         void LaunchGame(bool discordLogin)
         {
             string exe = LauncherCore.GameExe(baseDir);
@@ -1559,15 +1776,21 @@ namespace Qub3.Launcher
             }
             try
             {
+                bool hasProof = !string.IsNullOrEmpty(pendingDiscordProof) && DateTime.UtcNow < pendingDiscordUntil;
                 var psi = new ProcessStartInfo
                 {
                     FileName = exe,
                     WorkingDirectory = Path.GetDirectoryName(exe),
-                    // Discord credentials stay in the game. Override any inherited custom endpoint for this launch only.
-                    Arguments = discordLogin ? "--native-server " + Program.DefaultServer + " --discord-login"
+                    Arguments = (discordLogin || hasProof) ? ("--native-server " + Program.DefaultServer + (hasProof ? "" : " --discord-login"))
                         : customServer ? ("--native-server " + serverUrl) : "",
-                    UseShellExecute = true
+                    UseShellExecute = !hasProof
                 };
+                if (hasProof)
+                {
+                    psi.EnvironmentVariables["QUB3_DISCORD_PROOF"] = pendingDiscordProof;
+                    psi.EnvironmentVariables["QUB3_DISCORD_HANDLE"] = pendingDiscordHandle ?? "discord";
+                    pendingDiscordProof = null;
+                }
                 Process.Start(psi);
                 statusLbl.ForeColor = Mint;
                 statusLbl.Text = "Launched QUB3. Fly safe!";

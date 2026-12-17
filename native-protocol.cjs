@@ -436,7 +436,8 @@ function clientVersionAllowed(clientVersion, requiredVersion, retainedMacVersion
   if (!requiredVersion) return true; // Disposable/local servers without a feed.
   return (
     clientVersion === requiredVersion ||
-    (requiredVersion === 'v32.5' && retainedMacVersion === 'v32.4' && clientVersion === 'v32.4')
+    (requiredVersion === 'v32.5' && retainedMacVersion === 'v32.4' && clientVersion === 'v32.4') ||
+    (requiredVersion.startsWith('v33.') && retainedMacVersion.startsWith('v33.') && clientVersion === retainedMacVersion)
   );
 }
 module.exports = {

@@ -18,6 +18,7 @@ namespace Qub3.UnityClient
 
         CancellationTokenSource discordRequest;
         DiscordAuthorization pendingDiscordLink;
+        DiscordAuthorization preauthorizedDiscord;
         DateTime discordLinkUntil;
 
         void DiscardDiscord()
@@ -122,7 +123,15 @@ namespace Qub3.UnityClient
                     return;
                 if (accounts.Discord == NativeAccountUI.DiscordStep.Start)
                 {
-                    approval = await RequestDiscord();
+                    if (preauthorizedDiscord != null)
+                    {
+                        approval = preauthorizedDiscord;
+                        preauthorizedDiscord = null;
+                    }
+                    else
+                    {
+                        approval = await RequestDiscord();
+                    }
                     if (approval == null || busy || !serverChosen || endpoint != ServerEndpoint.OfficialServer
                         || accounts.Current != NativeAccountUI.Form.Discord
                         || accounts.Discord != NativeAccountUI.DiscordStep.Start) return;

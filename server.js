@@ -7226,7 +7226,7 @@ async function hello(c, m) {
     // Keep the last published Mac client admitted for this reviewed Windows-only
     // release. An explicit operator version override remains exact and wins.
     let retainedMacVersion = '';
-    if (!process.env.QUB3_MIN_CLIENT_VERSION && requiredVer === 'v32.5') {
+    if (!process.env.QUB3_MIN_CLIENT_VERSION && (requiredVer === 'v32.5' || requiredVer.startsWith('v33.'))) {
       try {
         const mac = fs.readFileSync('/opt/qub3/downloads/mac-latest.yml', 'utf8');
         retainedMacVersion = mac.match(/^version:\s*(\S+)/m)?.[1]?.trim() || '';
