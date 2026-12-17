@@ -43,6 +43,8 @@ namespace Qub3.UnityClient.Editor
             SectorActorIntegratedChecks.Run();
             SectorRenderChecks.Run();
             SectorLifecycleChecks.Run();
+            SectorMegastructurePreloadChecks.Run();
+            LiveryResourceChecks.Run();
             // No web view, Electron, browser runtime or hosted game page is included.
             PlayerSettings.companyName = "QUB3";
             PlayerSettings.productName = "QUB3 Native Preview";

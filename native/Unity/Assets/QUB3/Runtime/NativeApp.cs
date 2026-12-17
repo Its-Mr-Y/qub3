@@ -120,6 +120,13 @@ namespace Qub3.UnityClient
         readonly NativeHumanLeaderboards humanBoards = new NativeHumanLeaderboards();
         readonly NativeFeedbackUI feedback = new NativeFeedbackUI();
         public SectorLoadingOverlay Loading { get; } = new SectorLoadingOverlay();
+        bool SectorArtPreloadReady => zoneLandmarks != null && zoneLandmarks.PreloadReady
+            && view != null && view.StaticArtPreloadReady;
+        string SectorArtPreloadError => zoneLandmarks?.PreloadError ?? view?.StaticArtPreloadError;
+        int SectorArtPreloadCompleted => (zoneLandmarks?.PreloadCompleted ?? 0)
+            + (view?.StaticArtPreloadCompleted ?? 0);
+        int SectorArtPreloadTotal => (zoneLandmarks?.PreloadTotal ?? 0)
+            + WorldView.StaticArtPreloadTotal;
         // Browser nextTut releases held keys and pointer lock when the final
         // lesson panel owns input. This is UI ownership, never server progress.
         bool TutorialCompletionOwnsInput =>
@@ -143,6 +150,7 @@ namespace Qub3.UnityClient
             && ReferenceEquals(builtWorld, game.World)
             && builtWorldEpoch == game.WorldEpoch
             && view.VisualReady
+            && SectorArtPreloadReady
             && (Loading.Snapshot.Phase == SectorLoadingPhase.Inactive || Loading.Snapshot.IsReady);
         public bool StationInputBlocked =>
             !FlightControlsReady
@@ -828,6 +836,7 @@ namespace Qub3.UnityClient
             worldEventHud.App = this;
             zoneLandmarks = gameObject.AddComponent<NativeZoneLandmarks>();
             zoneLandmarks.View = view;
+            zoneLandmarks.BeginPreload();
             zoneAtmosphere = gameObject.AddComponent<NativeZoneAtmosphere>();
             partyHud = gameObject.AddComponent<NativePartyHud>();
             partyHud.App = this;
@@ -1629,7 +1638,8 @@ namespace Qub3.UnityClient
                 worldBuilt
                 && ReferenceEquals(builtWorld, game.World)
                 && builtWorldEpoch == loadingWorldEpoch;
-            bool rendererReady = currentBuild && view.VisualReady;
+            bool presentationAssetsReady = SectorArtPreloadReady;
+            bool rendererReady = currentBuild && view.VisualReady && presentationAssetsReady;
             bool controlsAvailable =
                 !hostFailed
                 && game.Playing
@@ -1653,10 +1663,10 @@ namespace Qub3.UnityClient
                     GeometryTotalKnown = currentBuild,
                     GeometryCompleted = currentBuild ? view.InitialGeometryCompleted : 0,
                     GeometryTotal = currentBuild ? view.InitialGeometryTotal : 0,
-                    RequiredAssetsReady = currentBuild,
+                    RequiredAssetsReady = currentBuild && presentationAssetsReady,
                     RendererReady = rendererReady,
                     ControlsReady = controlsAvailable,
-                    Error = safeError,
+                    Error = safeError ?? SectorArtPreloadError,
                 }
             );
             if (rendererReady && !presentationReadyMarked)
@@ -1670,13 +1680,15 @@ namespace Qub3.UnityClient
             }
         }
 
-        static void ValidatePresentationAssets(string sector)
+        internal static void ValidatePresentationAssets(string sector,
+            Action<UnityEngine.Object> retain = null)
         {
             foreach (
                 string name in new[]
                 {
                     "QUB3/OriginalVertexLit",
                     "QUB3/OriginalVertexGlow",
+                    "QUB3/CreatureTransparent",
                     "QUB3/OriginalSky",
                     "QUB3/SectorCloud",
                 }
@@ -1689,15 +1701,18 @@ namespace Qub3.UnityClient
                     throw new InvalidOperationException(
                         "Required sector shader unavailable: " + name
                     );
+                retain?.Invoke(shader);
             }
             if (sector == "tut")
             {
                 var stars = Resources.Load<Texture2D>("OriginalArt/stars");
                 if (!stars || stars.width <= 0 || stars.height <= 0 || stars.isDataSRGB)
                     throw new InvalidOperationException("Missing unmanaged original arena stars");
+                retain?.Invoke(stars);
                 return;
             }
             var catalog = CurrentSectorResources.LoadCatalog();
+            retain?.Invoke(Resources.Load<TextAsset>(CurrentSectorResources.Path("catalog")));
             var look = CurrentSectorResources.Sector(catalog, sector);
             string panoramaName = (string)look?["panoramaResource"];
             if (
@@ -1716,6 +1731,7 @@ namespace Qub3.UnityClient
                     throw new InvalidOperationException(
                         "Required unmanaged sky texture unavailable: " + resource
                     );
+                retain?.Invoke(texture);
             }
             foreach (
                 string resource in new[]
@@ -1726,10 +1742,14 @@ namespace Qub3.UnityClient
                     CurrentSectorResources.Path((string)catalog["gateGeometry"]),
                 }
             )
-                if (!Resources.Load<TextAsset>(resource))
+            {
+                var asset = Resources.Load<TextAsset>(resource);
+                if (!asset)
                     throw new InvalidOperationException(
                         "Missing required sector resource: " + resource
                     );
+                retain?.Invoke(asset);
+            }
             CurrentSectorResources.LoadClouds(catalog, sector);
             // View helpers strictly validate actual geometry/cloud payloads and source identity.
             // This checks resource imports/support, not GPU fences, physical hardware or first present.
@@ -1820,6 +1840,9 @@ namespace Qub3.UnityClient
         void Update()
         {
             matchScoreboard.BeginFrame(); // Every early return/focus/overlay retires the previous hold.
+            if (zoneLandmarks != null && zoneLandmarks.PreloadReady && view != null
+                && !view.StaticArtPreloadReady && view.StaticArtPreloadError == null)
+                view.WarmStaticArtStep();
             ApplyAudioPolicy();
             ApplyHapticPolicy();
             if (!MenuPresentationCurrent) RetireMenuFleet();
@@ -2575,7 +2598,7 @@ namespace Qub3.UnityClient
                 && !menuAtFrameStart
                 && !feedbackOwned
                 && !socialOwned
-                && (!freecam.Active || dockedFreecam)
+                && (!freecam.Active || dockedFreecam || game.GardenDocked)
                 && (focused || SmokeMode)
                 && game.DockingSupported
                 && FlightControlsReady
@@ -2589,16 +2612,27 @@ namespace Qub3.UnityClient
                 )
             )
             {
-                gearDown = !gearDown;
-                if (dockedFreecam && !gearDown)
+                if (game.GardenDocked)
                 {
-                    freecam.Stop();
-                    dockedFreecam = dockedFreecamDismissed = false;
-                    ResetInput();
+                    // The private berth auto-docks within 65 m, so lifting gear here
+                    // would park again in the same server tick. Use the console's
+                    // guarded departure path for the mapped undock control too.
+                    game.SendBio("leaveGreenhouse");
+                    sourceNotices?.ControlMessage("Returning to Hub", "Greenhouse · hold intact", 2);
                 }
-                // Live toggleGear centerMsg, 2 s. CockpitKey is PAD.active ? pad : key.
-                sourceNotices?.ControlMessage(gearDown ? "Landing gear down" : "Landing gear up",
-                    CockpitKey("gear") + " · landing gear", 2);
+                else
+                {
+                    gearDown = !gearDown;
+                    if (dockedFreecam && !gearDown)
+                    {
+                        freecam.Stop();
+                        dockedFreecam = dockedFreecamDismissed = false;
+                        ResetInput();
+                    }
+                    // Live toggleGear centerMsg, 2 s. CockpitKey is PAD.active ? pad : key.
+                    sourceNotices?.ControlMessage(gearDown ? "Landing gear down" : "Landing gear up",
+                        CockpitKey("gear") + " · landing gear", 2);
+                }
             }
             // v32.0 Nebula Skimming ([K] held inside a gas cloud) and Frontline Tactical Cells ([7]-[0])
             bool bioFlightInputReady = !menu && !menuAtFrameStart && !servicesAtFrameStart && !mmoOwned
@@ -3031,7 +3065,7 @@ namespace Qub3.UnityClient
                     if (game.Sector == "hub")
                     {
                         double srvMs = game.ServerMilliseconds(Time.realtimeSinceStartupAsDouble);
-                        double hubSec = (((srvMs % 86400000.0) + 86400000.0) % 86400000.0) / 1000.0;
+                        double hubSec = srvMs / 1000.0;
                         CockpitDockGuidance.HubClockSeconds = hubSec;
                         game.World.SyncHubDiscs(hubSec);
                     }
@@ -3060,7 +3094,7 @@ namespace Qub3.UnityClient
                 // Evaluate docked ship on the exact same server clock as NativeHubMegastructure.Tick(seconds)
                 // so the orbiting docking platter never slips or rubber-bands underneath the docked ship.
                 double drawSrvMs = game.ServerMilliseconds(remoteFrameSeconds);
-                double drawHubSec = (((drawSrvMs % 86400000.0) + 86400000.0) % 86400000.0) / 1000.0;
+                double drawHubSec = drawSrvMs / 1000.0;
                 CockpitDockGuidance.DiscPosition(state.DockDiscIndex, drawHubSec, out double dx, out double dy, out double dz);
                 double desiredY = dy + state.LandingHeight;
                 double visY = visualReady ? visual.Y + (desiredY - visual.Y) * (1 - Math.Exp(-Time.unscaledDeltaTime * 10)) : desiredY;
@@ -3756,6 +3790,17 @@ namespace Qub3.UnityClient
             if (!stationUI.Open) menu = true;
         }
 
+        void DrawSectorPreloadStatus()
+        {
+            if (SectorArtPreloadReady) return;
+            string message = SectorArtPreloadError ?? ("Preparing local sector art "
+                + SectorArtPreloadCompleted + " / " + SectorArtPreloadTotal);
+            var style = NativeFonts.ForText(small, message);
+            float width = Mathf.Min(460f, Mathf.Max(0f, Screen.width - 32f));
+            GUI.Label(new Rect((Screen.width - width) * .5f, Screen.height - 32f,
+                width, 24f), message, style);
+        }
+
         void OnGUI()
         {
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -3830,18 +3875,23 @@ namespace Qub3.UnityClient
                     : (distance / 1000).ToString("F1", CultureInfo.InvariantCulture) + " km";
                 bool padHint = flightInput.PadActive;
                 string Hint(string action) => SourceControlLabels.Hud(settings.Input, action, padHint);
-                bool dockedBar = game.Docked || ship.Parked;
+                bool dockedBar = game.Docked || ship.Parked || game.GardenDocked;
+                bool gardenBar = dockedBar && game.Sector == "greenhouse";
                 float panelW = Mathf.Min(Screen.width - 24, dockedBar ? 700f : 520f);
                 float panelH = 98f;
                 var panel = new Rect(14f, Mathf.Max(14f, Screen.height - panelH - 14f), panelW, panelH);
                 Panel(panel);
-                string headerText = dockedBar
+                string headerText = gardenBar
+                    ? "DOCKED IN GREENHOUSE  ·  ORBIT " + range
+                    : dockedBar
                     ? "DOCKED AT THE HUB  ·  ORBIT " + range
                     : "ORBIT CAMERA  ·  " + range + "  ·  "
                         + (ship.EngineOff ? "COASTING" : "BRAKING " + Math.Round(ship.Velocity.Length).ToString("F0", CultureInfo.InvariantCulture) + " m/s");
                 GUI.Label(new Rect(panel.x + 12f, panel.y + 8f, panel.width - 24f, 22f),
                     headerText, NativeFonts.ForText(label, headerText));
-                string camHelp = dockedBar
+                string camHelp = gardenBar
+                    ? "Drag to orbit  ·  Scroll zoom  ·  " + Hint("gear") + " return to Hub  ·  " + Hint("freecam") + " exit camera"
+                    : dockedBar
                     ? "Drag to orbit  ·  Scroll zoom  ·  " + Hint("gear") + " take off  ·  " + Hint("freecam") + " exit camera"
                     : "Drag to orbit  ·  Scroll zoom  ·  Ctrl+Scroll FOV  ·  " + Hint("freecam") + " return to ship";
                 GUI.Label(new Rect(panel.x + 12f, panel.y + 30f, panel.width - 24f, 20f),
@@ -3853,7 +3903,9 @@ namespace Qub3.UnityClient
                     float by = panel.y + 56f;
                     float bh = 32f;
                     float gap = 8f;
-                    float btnW = Mathf.Floor((panel.width - 24f - gap * 4f) / 5f);
+                    float btnW = gardenBar
+                        ? Mathf.Floor((panel.width - 24f - gap) / 2f)
+                        : Mathf.Floor((panel.width - 24f - gap * 4f) / 5f);
                     void DockAction(string caption, Action onClick)
                     {
                         var st = NativeFonts.ForText(button, caption);
@@ -3867,11 +3919,19 @@ namespace Qub3.UnityClient
                         }
                         bx += btnW + gap;
                     }
-                    DockAction("FLIGHT DECK", () => { menu = true; menuFocusRequested = true; });
-                    DockAction("HANGAR", () => OpenStationPage(1));
-                    DockAction("WORKSHOP", () => OpenStationPage(2));
-                    DockAction("STATION", () => OpenStationPage(0));
-                    DockAction("COMMAND", () => { mmoPanel?.SetOpen(true, game); });
+                    if (gardenBar)
+                    {
+                        DockAction("BIO-LAB", () => { mmoPanel?.OpenBioLab(game); });
+                        DockAction("RETURN TO HUB", () => game.SendBio("leaveGreenhouse"));
+                    }
+                    else
+                    {
+                        DockAction("FLIGHT DECK", () => { menu = true; menuFocusRequested = true; });
+                        DockAction("HANGAR", () => OpenStationPage(1));
+                        DockAction("WORKSHOP", () => OpenStationPage(2));
+                        DockAction("STATION", () => OpenStationPage(0));
+                        DockAction("COMMAND", () => { mmoPanel?.SetOpen(true, game); });
+                    }
                 }
                 else
                 {
@@ -3890,6 +3950,7 @@ namespace Qub3.UnityClient
             if (game == null)
             {
                 DrawSignedOutAccounts();
+                DrawSectorPreloadStatus();
                 return;
             }
             if (accountNeedsNaming && !game.Fatal && !hostFailed && game.Welcomed)
@@ -3936,6 +3997,13 @@ namespace Qub3.UnityClient
                             : "RECEIVING AUTHORITATIVE WORLD",
                         label
                     );
+                }
+                if (!SectorArtPreloadReady && SectorArtPreloadError == null)
+                {
+                    string progress = "Preparing local sector art " + SectorArtPreloadCompleted
+                        + " / " + SectorArtPreloadTotal;
+                    GUI.Label(new Rect(area.x + 14, area.y + area.height + 54, area.width - 28, 22),
+                        progress, NativeFonts.ForText(small, progress));
                 }
                 if (GUI.Button(new Rect(area.x, area.yMax + 12, 180, 36), "Flight deck", button))
                 {
@@ -4595,7 +4663,7 @@ namespace Qub3.UnityClient
             if (fishingAudio != null) fishingAudio.SharedSoundRequested -= OnFishingSharedSound;
             fishingParticles?.Dispose();
             fishingParticles = null;
-            zoneLandmarks?.Clear();
+            zoneLandmarks?.DisposePreload();
             zoneAtmosphere?.Clear();
             zoneLandmarks = null;
             ReleaseAppThemeTextures();

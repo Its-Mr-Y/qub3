@@ -4,10 +4,11 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.QUB3_GUIDANCE = api;
 })(globalThis, function () {
-  function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff }) {
+  function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff, hubSeconds }) {
     const { outer, ceiling, speed: limit } = S.HUB_DOCK;
     // Advise relative to the same moving decks used by authoritative flight.
-    const decks = S.HUB_DISCS.map((_, index) => ({ index, ...S.hubDiscPos(index) }));
+    const t = Number.isFinite(hubSeconds) ? hubSeconds : S.hubClockSeconds();
+    const decks = S.HUB_DISCS.map((_, index) => ({ index, ...S.hubDiscPos(index, t) }));
     const deck = decks.reduce((a, b) =>
       Math.hypot(pos.x - a.x, pos.y - a.y, pos.z - a.z) < Math.hypot(pos.x - b.x, pos.y - b.y, pos.z - b.z) ? a : b,
     );
@@ -17,7 +18,7 @@
     const radius = Math.hypot(dx, dz);
     const gap = Math.max(60 - radius, 0, radius - outer); // Keep the approach clear of the central spire.
     if (!cargo && !requested && !park && (gap >= 110 || altitude <= -5 || altitude >= 130)) return null;
-    const drift = S.hubDiscVel(deck.index);
+    const drift = S.hubDiscVel(deck.index, t);
     const speed = Math.hypot(velocity.x - drift.x, velocity.y - drift.y, velocity.z - drift.z);
     const targetRadius = gap ? 100 : radius;
     const p = [

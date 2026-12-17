@@ -1,7 +1,7 @@
 {
   "sourceSha256": {
-    "shared.js": "1299efe382ed0b5913622b0bec7d73371d2b37a90315c49aec779d17d9ee9231",
-    "public/_partA.js": "3c2368e5ac47cff4d540b5b49474936f7e2153c7ac5c566a586ed0b0d3492d70"
+    "shared.js": "14af7c341bab79c8b36bf0b7e3e8877f70c31762124f700dc8f97cd41a5fb3fa",
+    "public/_partA.js": "254f86edbe9b6324bafa307fd105460f440c978a067492834f7e99776f0c758b"
   },
   "asteroidBaseColors": [
     [
@@ -2530,9 +2530,9 @@
         {
           "id": 57,
           "center": [
-            1746.9066640945402,
-            60.33951070458532,
-            -236.94571573187602
+            2736.6147620724273,
+            -758.574837237827,
+            -261.6792315453373
           ],
           "radius": 15.974813431681333,
           "voxelCount": 2174,

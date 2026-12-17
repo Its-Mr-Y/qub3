@@ -1,5 +1,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict'),
+  fs = require('node:fs'),
   T = require('three'),
   S = require('./shared')(T),
   { docking } = require('./guidance');
@@ -54,5 +55,30 @@ test('moving-disc guidance matches relative capture requirements at every headin
     assert.equal(approach.phase, 'approach');
     assert.ok(Math.abs(Math.hypot(approach.p[0] - d.x, approach.p[2] - d.z) - 100) < 0.001);
     assert.equal(!!S.hitsWorldPt(new T.Vector3(...approach.p), rocks), false);
+  }
+});
+test('Hub guidance uses the server-adjusted deck phase when the client clock is skewed', () => {
+  assert.match(
+    fs.readFileSync('public/_guidance.js', 'utf8'),
+    /hubSeconds: srvNow\(\) \/ 1000/,
+    'browser HUD passes the server-adjusted clock to docking guidance',
+  );
+  const localMilliseconds = 1797465600250;
+  const serverSeconds = (localMilliseconds + 45000) / 1000;
+  const deck = S.hubDiscPos(0, serverSeconds);
+  const drift = S.hubDiscVel(0, serverSeconds);
+  const pilot = state(deck.x + 100, deck.y + 20, deck.z);
+  pilot.velocity = { ...drift };
+  pilot.gear = true;
+  const realNow = Date.now;
+  Date.now = () => localMilliseconds;
+  try {
+    const synced = docking(S, { ...pilot, hubSeconds: serverSeconds });
+    const unsynced = docking(S, pilot);
+    assert.equal(synced.phase, 'settling');
+    assert.ok(Math.hypot(synced.p[0] - deck.x, synced.p[2] - deck.z) <= S.HUB_DOCK.outer);
+    assert.ok(Math.hypot(unsynced.p[0] - deck.x, unsynced.p[2] - deck.z) > S.HUB_DOCK.outer);
+  } finally {
+    Date.now = realNow;
   }
 });

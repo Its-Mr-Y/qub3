@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace Qub3.UnityClient
 {
     // Option 3 Colossal Hollow Cube Hub Megastructure + 6 Moving Floating Circular Docking Discs
-    // + Pure Floating Holographic Neon Advertisements + Massive Rotating QUB3 Hologram Sign.
+    // + Floating Holographic Neon Advertisements + Massive Rotating QUB3 Hologram Sign.
     // All source geometry is authored in right-handed SOURCE space (x, y, z) and converted
     // to Unity left-handed space via Src(x, y, z) = (x, y, -z) matching WorldView.Position().
     internal sealed class NativeHubMegastructure : IDisposable
@@ -77,7 +77,6 @@ namespace Qub3.UnityClient
             public Vector3 SrcUp;
             public float Width;
             public float Height;
-            public int HaloBank;
             public float FlickerSeed;
         }
 
@@ -144,6 +143,8 @@ namespace Qub3.UnityClient
 
         const int TexW = 256, TexH = 112;
         const float HoloSurfaceDist = CubeHalfExtent + 18f; // 538m (floating ~18m off the 520m cube face)
+        const float HoloFaceOffset = 0.8f;
+        const float HoloScreenThickness = 0.8f;
 
         static readonly BillboardSpec[] Billboards =
         {
@@ -153,28 +154,28 @@ namespace Qub3.UnityClient
                 Headline = "ION FUEL", Tagline = "HIGH OCTANE",
                 PrimaryHex = "#22f4ff", AccentHex = "#5c9cff", Icon = IconKind.FuelDrop,
                 SrcCenter = new Vector3(0f, BeamCenter, HoloSurfaceDist), SrcOutNormal = new Vector3(0f, 0f, 1f), SrcUp = Vector3.up,
-                Width = 124f, Height = 52f, HaloBank = 0, FlickerSeed = 1.1f
+                Width = 124f, Height = 52f, FlickerSeed = 1.1f
             },
             new BillboardSpec
             {
                 Headline = "VOLT COLA", Tagline = "ZERO-G FIZZ",
                 PrimaryHex = "#ff2bd6", AccentHex = "#3cf2ff", Icon = IconKind.Bolt,
                 SrcCenter = new Vector3(HoloSurfaceDist, BeamCenter, 0f), SrcOutNormal = new Vector3(1f, 0f, 0f), SrcUp = Vector3.up,
-                Width = 124f, Height = 52f, HaloBank = 1, FlickerSeed = 2.7f
+                Width = 124f, Height = 52f, FlickerSeed = 2.7f
             },
             new BillboardSpec
             {
                 Headline = "HULL PATCH", Tagline = "FAST SEAL",
                 PrimaryHex = "#ffb82e", AccentHex = "#ff6842", Icon = IconKind.Cross,
                 SrcCenter = new Vector3(0f, BeamCenter, -HoloSurfaceDist), SrcOutNormal = new Vector3(0f, 0f, -1f), SrcUp = Vector3.up,
-                Width = 124f, Height = 52f, HaloBank = 2, FlickerSeed = 3.9f
+                Width = 124f, Height = 52f, FlickerSeed = 3.9f
             },
             new BillboardSpec
             {
                 Headline = "NITRO BREW", Tagline = "STAY AWAKE",
                 PrimaryHex = "#52ff6a", AccentHex = "#d8ff4a", Icon = IconKind.Mug,
                 SrcCenter = new Vector3(-HoloSurfaceDist, BeamCenter, 0f), SrcOutNormal = new Vector3(-1f, 0f, 0f), SrcUp = Vector3.up,
-                Width = 124f, Height = 52f, HaloBank = 3, FlickerSeed = 5.3f
+                Width = 124f, Height = 52f, FlickerSeed = 5.3f
             },
             // Lower horizontal ribs (4 faces)
             new BillboardSpec
@@ -182,28 +183,28 @@ namespace Qub3.UnityClient
                 Headline = "FIX-IT KIT", Tagline = "DOCK REPAIR",
                 PrimaryHex = "#ff6238", AccentHex = "#ffd24c", Icon = IconKind.Wrench,
                 SrcCenter = new Vector3(0f, -BeamCenter, HoloSurfaceDist), SrcOutNormal = new Vector3(0f, 0f, 1f), SrcUp = Vector3.up,
-                Width = 124f, Height = 52f, HaloBank = 2, FlickerSeed = 6.8f
+                Width = 124f, Height = 52f, FlickerSeed = 6.8f
             },
             new BillboardSpec
             {
                 Headline = "HYPER CELL", Tagline = "MAX CHARGE",
                 PrimaryHex = "#b55cff", AccentHex = "#4ce8ff", Icon = IconKind.Battery,
                 SrcCenter = new Vector3(HoloSurfaceDist, -BeamCenter, 0f), SrcOutNormal = new Vector3(1f, 0f, 0f), SrcUp = Vector3.up,
-                Width = 124f, Height = 52f, HaloBank = 4, FlickerSeed = 8.4f
+                Width = 124f, Height = 52f, FlickerSeed = 8.4f
             },
             new BillboardSpec
             {
                 Headline = "FLUX DRINK", Tagline = "ICE COLD",
                 PrimaryHex = "#00ffbf", AccentHex = "#ff4cd2", Icon = IconKind.Can,
                 SrcCenter = new Vector3(0f, -BeamCenter, -HoloSurfaceDist), SrcOutNormal = new Vector3(0f, 0f, -1f), SrcUp = Vector3.up,
-                Width = 124f, Height = 52f, HaloBank = 3, FlickerSeed = 9.7f
+                Width = 124f, Height = 52f, FlickerSeed = 9.7f
             },
             new BillboardSpec
             {
                 Headline = "CRYO FUEL", Tagline = "DEEP RANGE",
                 PrimaryHex = "#4ce0ff", AccentHex = "#e0fbff", Icon = IconKind.Crystal,
                 SrcCenter = new Vector3(-HoloSurfaceDist, -BeamCenter, 0f), SrcOutNormal = new Vector3(-1f, 0f, 0f), SrcUp = Vector3.up,
-                Width = 124f, Height = 52f, HaloBank = 0, FlickerSeed = 11.2f
+                Width = 124f, Height = 52f, FlickerSeed = 11.2f
             },
             // Vertical corner columns (4 iconic side holograms)
             new BillboardSpec
@@ -211,39 +212,29 @@ namespace Qub3.UnityClient
                 Headline = "AUTO REPAIR", Tagline = "BAY SERVICE",
                 PrimaryHex = "#ffd23f", AccentHex = "#ff7c38", Icon = IconKind.Gear,
                 SrcCenter = new Vector3(BeamCenter, 140f, HoloSurfaceDist), SrcOutNormal = new Vector3(0f, 0f, 1f), SrcUp = Vector3.up,
-                Width = 112f, Height = 48f, HaloBank = 2, FlickerSeed = 12.9f
+                Width = 112f, Height = 48f, FlickerSeed = 12.9f
             },
             new BillboardSpec
             {
                 Headline = "SPARK SODA", Tagline = "PURE STATIC",
                 PrimaryHex = "#ff3e8a", AccentHex = "#78ff62", Icon = IconKind.Spark,
                 SrcCenter = new Vector3(-BeamCenter, -140f, HoloSurfaceDist), SrcOutNormal = new Vector3(0f, 0f, 1f), SrcUp = Vector3.up,
-                Width = 112f, Height = 48f, HaloBank = 5, FlickerSeed = 14.5f
+                Width = 112f, Height = 48f, FlickerSeed = 14.5f
             },
             new BillboardSpec
             {
                 Headline = "WARP CORE", Tagline = "MAX THRUST",
                 PrimaryHex = "#38f2ff", AccentHex = "#8c52ff", Icon = IconKind.Bolt,
                 SrcCenter = new Vector3(BeamCenter, -140f, -HoloSurfaceDist), SrcOutNormal = new Vector3(0f, 0f, -1f), SrcUp = Vector3.up,
-                Width = 112f, Height = 48f, HaloBank = 0, FlickerSeed = 16.1f
+                Width = 112f, Height = 48f, FlickerSeed = 16.1f
             },
             new BillboardSpec
             {
                 Headline = "QUB3 DOCK", Tagline = "SAFE HARBOR",
                 PrimaryHex = "#ff3be8", AccentHex = "#38f2ff", Icon = IconKind.Spark,
                 SrcCenter = new Vector3(-BeamCenter, 140f, -HoloSurfaceDist), SrcOutNormal = new Vector3(0f, 0f, -1f), SrcUp = Vector3.up,
-                Width = 112f, Height = 48f, HaloBank = 1, FlickerSeed = 17.6f
+                Width = 112f, Height = 48f, FlickerSeed = 17.6f
             }
-        };
-
-        static readonly string[] HaloBankColors =
-        {
-            "#38f2ff", // 0 cyan
-            "#ff2bd6", // 1 magenta
-            "#ffb82e", // 2 amber
-            "#42ff9a", // 3 neon green/mint
-            "#b55cff", // 4 violet
-            "#ff3e8a"  // 5 hot pink
         };
 
         readonly GameObject owner;
@@ -308,8 +299,8 @@ namespace Qub3.UnityClient
                 // 2. Build the 6 independently moving floating circular docking discs (each in its own child root)
                 BuildMovingDockingDiscs(deckMat, discTrimMat, glowMat);
 
-                // 3. Build the 12 pure floating holographic neon advertisement signs (no sticks, no frames, no hitboxes)
-                BuildFloatingHoloBillboards(spriteShader, haloShader, radialHaloTex);
+                // 3. Build the 12 floating holographic neon advertisement signs (no sticks, no frames, no hitboxes)
+                BuildFloatingHoloBillboards(spriteShader, darkMat);
 
                 // 4. Build the massive rotating holographic QUB3 sign above the cube
                 BuildRotatingQub3Sign(darkMat, glowMat, spriteShader, haloShader, radialHaloTex);
@@ -689,15 +680,15 @@ namespace Qub3.UnityClient
             litDark.AddCylinder(new Vector3(0f, topY - 0.5f, 0f), 18f, 14f, 16.5f, 12, RibMetal, true, false);
             litHull.AddCylinder(new Vector3(0f, topY + 16f, 0f), 12f, 8f, 26f, 12, HullBase, true, false);
             litDark.AddCylinder(new Vector3(0f, topY + 42f, 0f), 6.5f, 3.4f, 24f, 10, HullDark, true, false);
-            litHull.AddCylinder(new Vector3(0f, topY + 66f, 0f), 2.4f, 0.8f, 19f, 8, HullBase, true, false);
+            litHull.AddCylinder(new Vector3(0f, topY + 66f, 0f), 2.4f, 0.8f, 18f, 8, HullBase, true, false);
 
             for (int f = 0; f < 4; f++)
             {
                 float a = (f * 90f) * Mathf.Deg2Rad;
                 Vector3 rad = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
                 Vector3 tan = new Vector3(Mathf.Cos(a), 0f, -Mathf.Sin(a));
-                AddAlignedBox(litDark, new Vector3(0f, topY + 11.5f, 0f) + rad * 15f,
-                    rad, Vector3.up, tan, new Vector3(10f, 24f, 3.2f), HullDark);
+                AddAlignedBox(litDark, new Vector3(0f, topY + 11.5f, 0f) + rad * 14f,
+                    rad, Vector3.up, tan, new Vector3(8f, 24f, 3.2f), HullDark);
             }
 
             glow.AddCylinder(new Vector3(0f, topY + 15f, 0f), 14.4f, 14.0f, 3.2f, 12, DeckMarkCyan, false, false);
@@ -705,8 +696,8 @@ namespace Qub3.UnityClient
             glow.AddCylinder(new Vector3(0f, topY + 48f, 0f), 6.0f, 5.7f, 2.6f, 10, DeckMarkCyan, false, false);
             glow.AddCylinder(new Vector3(0f, topY + 63f, 0f), 4.0f, 3.8f, 2.4f, 10, DeckMarkMagenta, false, false);
 
-            // Underside tapered reactor / thruster pylon (~65m below disc)
-            litDark.AddCylinder(new Vector3(0f, botY - 20f, 0f), 56f, 96f, 20f, 16, HullDark, false, true);
+            // Keep all underside art inside the authoritative 60m-radius pylon.
+            litDark.AddCylinder(new Vector3(0f, botY - 20f, 0f), 56f, 58f, 20f, 16, HullDark, false, true);
             litHull.AddCylinder(new Vector3(0f, botY - 44f, 0f), 28f, 52f, 24f, 12, HullBase, false, true);
             litDark.AddCylinder(new Vector3(0f, botY - 65f, 0f), 9f, 24f, 21f, 10, RibMetal, false, true);
 
@@ -715,8 +706,8 @@ namespace Qub3.UnityClient
                 float a = (45f + f * 90f) * Mathf.Deg2Rad;
                 Vector3 rad = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
                 Vector3 tan = new Vector3(Mathf.Cos(a), 0f, -Mathf.Sin(a));
-                AddAlignedBox(litDark, new Vector3(0f, botY - 26f, 0f) + rad * 52f,
-                    rad, Vector3.up, tan, new Vector3(36f, 34f, 4.5f), HullRecess);
+                AddAlignedBox(litDark, new Vector3(0f, botY - 26f, 0f) + rad * 42f,
+                    rad, Vector3.up, tan, new Vector3(32f, 34f, 4.5f), HullRecess);
             }
 
             glow.AddCylinder(new Vector3(0f, botY - 28f, 0f), 46f, 50f, 5.5f, 12, GlowCyan, false, false);
@@ -776,19 +767,12 @@ namespace Qub3.UnityClient
         }
 
         // =====================================================================
-        // 3. 12 PURE FLOATING HOLOGRAPHIC NEON ADVERTISEMENTS
-        // (NO sticks, NO mounting struts, NO solid backing boxes, NO hitboxes)
+        // 3. 12 FLOATING HOLOGRAPHIC NEON ADVERTISEMENTS
+        // (NO sticks, NO mounting struts, NO frames, NO hitboxes)
         // =====================================================================
 
-        void BuildFloatingHoloBillboards(
-            Shader spriteShader,
-            Shader haloShader,
-            Texture2D radialHaloTex)
+        void BuildFloatingHoloBillboards(Shader spriteShader, Material screenMaterial)
         {
-            var haloBuilders = new UvMeshBuilder[HaloBankColors.Length];
-            for (int i = 0; i < haloBuilders.Length; i++)
-                haloBuilders[i] = new UvMeshBuilder();
-
             for (int i = 0; i < Billboards.Length; i++)
             {
                 var spec = Billboards[i];
@@ -799,7 +783,8 @@ namespace Qub3.UnityClient
                 Vector3 up = spec.SrcUp.normalized;
                 Vector3 right = Vector3.Cross(up, outN).normalized;
 
-                // Procedural translucent holographic signboard texture (double-sided pure projection)
+                // Each side has its own readable projection. An opaque privacy screen
+                // prevents the reversed far-side text from bleeding through the glass.
                 var tex = BuildHoloSignTexture(spec.Headline, spec.Tagline, primary, accent, spec.Icon);
                 ownedTextures.Add(tex);
                 Material faceMat = null;
@@ -813,21 +798,27 @@ namespace Qub3.UnityClient
 
                     // Build double-sided quad centered at local (0,0,0) so transform can gently bob/hover
                     var faceBuilder = new UvMeshBuilder();
-                    faceBuilder.AddQuad(outN * 0.12f, right, up, spec.Width, spec.Height);
-                    faceBuilder.AddQuad(-outN * 0.12f, -right, up, spec.Width, spec.Height);
+                    faceBuilder.AddQuad(outN * HoloFaceOffset, right, up, spec.Width, spec.Height);
+                    faceBuilder.AddQuad(-outN * HoloFaceOffset, -right, up, spec.Width, spec.Height);
 
                     var faceMesh = faceBuilder.ToMesh("HubHoloSignFace_" + spec.Headline);
                     ownedMeshes.Add(faceMesh);
                     var go = SpawnMeshObject(owner.transform, "Billboard_" + spec.Headline, faceMesh, faceMat, false);
                     go.transform.localPosition = baseLocalPos;
                     signTransform = go.transform;
-                }
 
-                // Soft additive halo batched by color bank (double-sided for floating holographic glow)
-                haloBuilders[spec.HaloBank].AddQuad(
-                    spec.SrcCenter + outN * 0.6f, right, up, spec.Width * 1.42f, spec.Height * 1.62f);
-                haloBuilders[spec.HaloBank].AddQuad(
-                    spec.SrcCenter - outN * 0.6f, -right, up, spec.Width * 1.42f, spec.Height * 1.62f);
+                    // This thin dark screen has no collider or frame;
+                    // it moves with the hologram and writes depth before either face.
+                    if (screenMaterial)
+                    {
+                        var screenBuilder = new MeshBuilder();
+                        screenBuilder.AddBasisBox(Vector3.zero, right, up, outN,
+                            new Vector3(spec.Width, spec.Height, HoloScreenThickness), HullDark);
+                        var screenMesh = screenBuilder.ToMesh("HubHoloSignScreen_" + spec.Headline);
+                        ownedMeshes.Add(screenMesh);
+                        SpawnMeshObject(go.transform, "PrivacyScreen", screenMesh, screenMaterial, false);
+                    }
+                }
 
                 signRuntimes.Add(new SignRuntime
                 {
@@ -839,23 +830,6 @@ namespace Qub3.UnityClient
                 });
             }
 
-            if (haloShader)
-            {
-                for (int i = 0; i < haloBuilders.Length; i++)
-                {
-                    if (haloBuilders[i].VertexCount == 0) continue;
-                    Color c = OriginalArt.ColorOf(HaloBankColors[i]);
-                    var mat = new Material(haloShader)
-                    {
-                        mainTexture = radialHaloTex,
-                        color = new Color(c.r, c.g, c.b, 0.20f)
-                    };
-                    ownedMaterials.Add(mat);
-                    var mesh = haloBuilders[i].ToMesh("HubBillboardHaloBank_" + i);
-                    ownedMeshes.Add(mesh);
-                    SpawnMeshObject(owner.transform, "BillboardHalos_" + i, mesh, mat, false);
-                }
-            }
         }
 
         // =====================================================================
@@ -1052,11 +1026,13 @@ namespace Qub3.UnityClient
         {
             if (disposed || !owner) return;
 
+            // Decks use the continuous server clock. Keep short phase values
+            // for cosmetic animation so float precision stays stable.
             double t = ((serverSeconds % 86400.0) + 86400.0) % 86400.0;
             float tf = (float)t;
 
             // 1. Deterministic moving orbits for all 6 floating circular docking discs
-            UpdateDiscPositions(t);
+            UpdateDiscPositions(serverSeconds);
 
             // 2. Massive rotating holographic QUB3 sign above the cube
             if (qub3SignRoot)

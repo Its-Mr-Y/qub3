@@ -909,6 +909,14 @@ namespace Qub3.Native
         public string PilotId,
             Note = "",
             Callsign = "";
+        string unstuckFeedback;
+        long unstuckFeedbackUntil;
+        public string UnstuckFeedback => Clock.Milliseconds <= unstuckFeedbackUntil ? unstuckFeedback : null;
+        void SetUnstuckFeedback(string message)
+        {
+            unstuckFeedback = message;
+            unstuckFeedbackUntil = message == null ? 0 : Clock.Milliseconds + 10000;
+        }
         public int You,
             Generation = -1;
         public int Hp,
@@ -1194,6 +1202,7 @@ namespace Qub3.Native
             CompetitiveSupported = false;
             Matches.Reset(generation);
             resultActionSent = false;
+            SetUnstuckFeedback(null);
             outsideSoloQueueActive = false;
             combatClock.Reset();
             Generation = generation;
@@ -1822,6 +1831,7 @@ namespace Qub3.Native
                 case "match":
                     pilotSetup = initialSectorDeferred = false;
                     string mode = (string)m["mode"];
+                    if (Sector != "greenhouse" || mode != "hub") SetUnstuckFeedback(null);
                     if (mode != "hub" && !(TutorialSupported && mode == "tut"
                         && m["tutorial"]?.Type == JTokenType.Boolean && (bool)m["tutorial"]
                         && m["practice"]?.Type == JTokenType.Boolean && (bool)m["practice"]
@@ -2810,6 +2820,10 @@ namespace Qub3.Native
                 case "note":
                     Station.Accept(m);
                     Note = (string)m["msg"];
+                    if (m["unstuck"]?.Type == JTokenType.Boolean && (bool)m["unstuck"]
+                        && m["mid"]?.Type == JTokenType.Integer && WireInteger(m["mid"]) == matchMid
+                        && m["msg"]?.Type == JTokenType.String)
+                        SetUnstuckFeedback((string)m["msg"]);
                     if (CompetitiveSupported && Welcomed && Playing && IsFreeFlightSector(Sector)
                         && World.Ready && Session.Connected && Generation == Session.Generation)
                         Matches.RefusePending(Note, Generation, WorldEpoch, matchMid);
@@ -3872,6 +3886,21 @@ namespace Qub3.Native
                 }
             }
         }
+        public bool CanRequestUnstuck => SectorTravelSupported && Welcomed && Playing && LocalAlive
+            && !Fatal && Session.Connected && World.Ready && Generation == Session.Generation
+            && matchMid >= 0 && !Matches.InMatch && Matches.Finished == null
+            && !Matches.Queued && Matches.PendingAction == null
+            && (Sector == "greenhouse" || IsFreeFlightSector(Sector)
+                && Sector != "rim" && Sector != "crucible" && Sector != "strike");
+
+        public bool RequestUnstuck()
+        {
+            if (!CanRequestUnstuck) return false;
+            SetUnstuckFeedback("Recovery requested…");
+            Session.Send(new JObject { ["t"] = "unstuck", ["mid"] = matchMid });
+            return true;
+        }
+
         public bool MatchControl(string action, string mode = null, int pilot = 0, double? requestNow = null)
         {
             if (!CompetitiveSupported || !Welcomed || Fatal || !Session.Connected
@@ -3955,6 +3984,7 @@ namespace Qub3.Native
 
         public void Reconnect()
         {
+            SetUnstuckFeedback(null);
             outsideSoloQueueActive = false;
             hackRequestedAt = double.NegativeInfinity;
             lastRimLoss = null;

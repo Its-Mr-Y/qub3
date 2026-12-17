@@ -15,11 +15,11 @@ function instrument(source) {
     "})(typeof self !== 'undefined' ? self : this, function (T) {",
     "})(typeof self !== 'undefined' ? self : this, function (T, trace) {",
   );
+  replace('return Date.now() / 1000;', 'const now = Date.now(); trace.clock(now); return now / 1000;');
   replace(
-    'return (Date.now() % 86400000) / 1000;',
-    'const now = Date.now(); trace.clock(now); return (now % 86400000) / 1000;',
+    'const d = hubDiscPos(s.dockDiscIdx, hubSeconds);',
+    'const d = hubDiscPos(s.dockDiscIdx, hubSeconds); trace.deck(s.dockDiscIdx, d);',
   );
-  replace('const d = hubDiscPos(s.dockDiscIdx);', 'const d = hubDiscPos(s.dockDiscIdx); trace.deck(s.dockDiscIdx, d);');
   replace('const relVx = dock ?', 'trace.dock(dock);\n    const relVx = dock ?');
   return source;
 }

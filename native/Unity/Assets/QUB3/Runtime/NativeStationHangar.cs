@@ -68,7 +68,7 @@ namespace Qub3.UnityClient
             RowStart();
             for (int i = 0; i < HangarTabs.Ids.Length; i++)
             {
-                if (contentWidth < 490 && i == 4) { RowEnd(); RowStart(); }
+                if (contentWidth < 620 && i == 4) { RowEnd(); RowStart(); }
                 else if (i > 0) Gap(6);
                 if (Button("htab:" + HangarTabs.Ids[i], HangarTabs.Labels[i], HangarTabStyle(htab == i),
                     true, false, GUILayout.ExpandWidth(true)))

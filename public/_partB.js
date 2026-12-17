@@ -1057,6 +1057,9 @@ function cleanup() {
   peachFieldClear();
   stopFreecam(false);
   const b = $('#forfeit');
+  G.mid = 0;
+  G.unstuckPending = false;
+  $('#pause-unstuck-status').textContent = '';
   setConfirmedDock(0);
   G.postBook = null;
   G.postRead = 0;
@@ -1353,6 +1356,12 @@ function onMsg(m) {
       if (G.state === 'menu') rebuildPreview();
       break;
     case 'note':
+      if (m.unstuck) {
+        G.unstuckPending = false;
+        notice(m.msg);
+        $('#pause-unstuck-status').textContent = m.msg;
+        refreshUnstuckButtons();
+      }
       if (m.loss) {
         me.lastRimLoss = m.loss;
         renderRimReceipt();
@@ -1531,6 +1540,7 @@ function netStatus() {
       ? `Online · ${N.online} pilot${N.online === 1 ? '' : 's'} connected${st}${N.acct ? ' · signed in as ' + N.acct.user : ''}`
       : 'Server unreachable, retrying…';
   n.style.setProperty('--c', N.ok ? ALLYC : ENEMYC);
+  refreshUnstuckButtons();
   const follower = N.party && !N.party.lead && N.party.members.length > 1;
   $('#haven').textContent = inSector() ? 'Resume flying (Esc)' : 'Fly to the Hub';
   const drift = G.state === 'match' && !!G.sector && S.SECTORS[G.sector].pve,
@@ -1607,6 +1617,55 @@ function lobbyStatus() {
 function notice(t) {
   $('#msgnote').textContent = t;
 }
+const UNSTUCK_SECTORS = new Set([
+  'hub',
+  'greenhouse',
+  'gravlab',
+  'haven',
+  'quarry',
+  'abyss',
+  'drift',
+  'foundry',
+  'reach',
+]);
+function unstuckAvailable() {
+  return (
+    N.ok &&
+    N.ws?.readyState === 1 &&
+    G.state === 'match' &&
+    UNSTUCK_SECTORS.has(G.sector) &&
+    !N.queued &&
+    !!P?.alive &&
+    Number.isSafeInteger(G.mid) &&
+    G.mid > 0
+  );
+}
+function refreshUnstuckButtons() {
+  const available = unstuckAvailable();
+  for (const id of ['#unstuck-menu', '#unstuck-pause']) {
+    const button = $(id);
+    button.disabled = !available || !!G.unstuckPending;
+    button.title = available
+      ? 'Move to a safe entry point when flight is blocked'
+      : 'Available while flying in a free-flight sector';
+  }
+}
+function requestUnstuck() {
+  if (!unstuckAvailable() || G.unstuckPending) return;
+  G.unstuckPending = true;
+  const requestAt = (G.unstuckRequestAt = performance.now());
+  notice('Checking a safe recovery point…');
+  $('#pause-unstuck-status').textContent = 'Checking a safe recovery point…';
+  refreshUnstuckButtons();
+  send({ t: 'unstuck', mid: G.mid });
+  setTimeout(() => {
+    if (!G.unstuckPending || G.unstuckRequestAt !== requestAt) return;
+    G.unstuckPending = false;
+    notice('No response from the server. Please try again.');
+    $('#pause-unstuck-status').textContent = 'No response from the server. Please try again.';
+    refreshUnstuckButtons();
+  }, 10000);
+}
 
 // ---------- match flow
 function startMatch(m) {
@@ -1637,6 +1696,7 @@ function startMatch(m) {
   G.havenRouteStep = 0;
   G.havenRouteSide = null;
   G.mode = m.mode;
+  G.mid = m.mid;
   G.trial = m.trial || null;
   G.practice = m.practice;
   G.skirmish = !!m.skirmish;
@@ -1775,6 +1835,7 @@ const _aimC = new T.Vector3(),
   _moC = new T.Vector3(),
   _mvC = new T.Vector3();
 function applyCmd(s, c, replay) {
+  syncLocalHubRocks();
   if (c[8] & 28)
     for (let i = 0; i < 3; i++)
       if (c[8] & (4 << i)) {
@@ -1797,7 +1858,7 @@ function applyCmd(s, c, replay) {
       gearDown: !!(c[8] & 256),
       throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
     },
-    { sector: G.sector, rocks, mined: G.mined },
+    { sector: G.sector, rocks, mined: G.mined, hubSeconds: G.hubSeconds },
   );
   S.collide(
     s,
@@ -2575,6 +2636,7 @@ function release() {
   for (const k in K) K[k] = false;
   unlockPointer();
   $('#pause').classList.add('on');
+  refreshUnstuckButtons();
 }
 function toggleGear() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
@@ -3268,6 +3330,7 @@ function interp(s, rt) {
 }
 function update(dt) {
   G.t += dt;
+  syncLocalHubRocks();
   livingFrame(dt);
   obFrame(dt);
   if (G.cd > COUNTDOWN) {

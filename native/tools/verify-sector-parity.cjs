@@ -31,8 +31,8 @@ const HISTORICAL_SOURCE_PINS = Object.freeze({
 // Independent execution below must prove every versioned artifact; a source
 // receipt alone never blesses missing sectors, changed geometry or material defaults.
 const CURRENT_SOURCE_PINS = Object.freeze({
-  'shared.js': 'f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18',
-  'public/_partA.js': '33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030',
+  'shared.js': '14af7c341bab79c8b36bf0b7e3e8877f70c31762124f700dc8f97cd41a5fb3fa',
+  'public/_partA.js': '254f86edbe9b6324bafa307fd105460f440c978a067492834f7e99776f0c758b',
 });
 let SOURCE_PINS;
 const SKY_PINS = Object.freeze({

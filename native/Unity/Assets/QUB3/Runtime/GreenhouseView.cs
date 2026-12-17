@@ -21,6 +21,7 @@ namespace Qub3.UnityClient
         Material glass;
         Batch body, lamps, panes;
         JObject lastState;
+        GameObject exitSignRoot;
 
         public GreenhouseView(Transform parent)
         {
@@ -51,7 +52,45 @@ namespace Qub3.UnityClient
             body = lamps = panes = null; // WorldView releases all captured meshes with its root.
         }
 
-        public void Dispose() => OwnedUnityResources.Release(glass);
+        public void Dispose()
+        {
+            ClearExitGate();
+            OwnedUnityResources.Release(glass);
+        }
+
+        // The Hub exit marker follows the authoritative gate position. Static greenhouse
+        // geometry can be prepared before a world snapshot, then this small marker is attached.
+        public void SetExitGate(JArray gates)
+        {
+            ClearExitGate();
+            if (!(Gate(gates, "hub") is V3 exit)) return;
+            exitSignRoot = new GameObject("Greenhouse Hub exit marker");
+            exitSignRoot.transform.SetParent(Root, false);
+            var sign = Quaternion.Inverse(Root.localRotation) * WorldView.Position(exit) + up * 58;
+            var backing = new Batch(exitSignRoot.transform, "Exit marker backing", OriginalArt.Lit);
+            var label = new Batch(exitSignRoot.transform, "Exit marker label", OriginalArt.Glow);
+            backing.Box(sign, P(58, 17, 6), Deep);
+            label.Sign("HUB", sign + forward * 4, 1.8f, Mint, true);
+            backing.Apply();
+            label.Apply();
+        }
+
+        public void ClearLiveState()
+        {
+            ClearExitGate();
+            lastState = null;
+            if (body != null && lamps != null) UpdateBeds(null);
+        }
+
+        void ClearExitGate()
+        {
+            if (!exitSignRoot) return;
+            exitSignRoot.SetActive(false);
+            foreach (var owner in exitSignRoot.GetComponentsInChildren<OwnedUnityResources>(true))
+                owner.ReleaseMeshes();
+            OwnedUnityResources.Release(exitSignRoot);
+            exitSignRoot = null;
+        }
 
         static Vector3 P(float x, float y, float z) => new Vector3(x, y, z);
         static Vector3 Radial(float turns) => P(Mathf.Cos(turns * 2 * Mathf.PI), 0, Mathf.Sin(turns * 2 * Mathf.PI));
@@ -98,6 +137,7 @@ namespace Qub3.UnityClient
             // gate trigger, approach from the station and return spawn clear on both sides.
             body.Box(P(0, -62, 62), P(436, 20, 168), Hull);
             lamps.Box(P(0, -58, -23), P(424, 2, 2), Mint);
+            Undercarriage();
             Vault(P(0, -52, 0), 72, 124, 66, 140, 4);
             body.Box(P(0, 69, -4), P(175, 30, 10), Deep);
             lamps.Sign("GREENHOUSE", P(0, 69, -10), 2.65f, Mint);
@@ -133,6 +173,40 @@ namespace Qub3.UnityClient
             Finish();
         }
 
+        // The Hub gate stays fixed at the open nave. These suspended plates and
+        // low thrusters give the garden a spacecraft silhouette without blocking
+        // the approach or the return spawn at flight-deck height.
+        void Undercarriage()
+        {
+            body.Drum(P(0, -94, 64), 110, 116, 8, Deep);
+            body.Drum(P(0, -86, 64), 116, 103, 5, Hull);
+            body.Drum(P(0, -81, 64), 103, 96, 2, Brass);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int end = 0; end < 2; end++)
+                {
+                    float x = side * 158;
+                    float z = end == 0 ? 12 : 116;
+                    body.Beam(P(x, -69, z), P(side * 104, -92, 64), 7, Pearl);
+                    body.Drum(P(x, -106, z), 22, 17, 16, Hull);
+                    body.Drum(P(x, -111, z), 17, 12, 5, Brass);
+                    lamps.Drum(P(x, -113, z), 12, 8, 2, Mint);
+                    lamps.Beam(P(x, -115, z), P(x, -128, z), 5, new Color(.3f, 1f, .8f, .75f));
+                }
+            }
+            for (int ring = 0; ring < 2; ring++)
+            {
+                float radius = ring == 0 ? 120 : 82;
+                float height = ring == 0 ? -101 : -111;
+                for (int i = 0; i < 48; i++)
+                {
+                    var a = P(0, height, 64) + Radial(i / 48f) * radius;
+                    var b = P(0, height, 64) + Radial((i + 1f) / 48f) * radius;
+                    lamps.Beam(a, b, ring == 0 ? 1.8f : 1.3f, ring == 0 ? Mint : Sun);
+                }
+            }
+        }
+
         public void Interior(JArray gates)
         {
             Begin();
@@ -157,13 +231,6 @@ namespace Qub3.UnityClient
             body.Drum(P(0, -28, 0), 65, 65, 5, Deep);
             for (int i = 0; i < 32; i++)
                 lamps.Beam(down * 22 + Radial(i / 32f) * 64, down * 22 + Radial((i + .86f) / 32f) * 64, 1.6f, Mint);
-            if (Gate(gates, "hub") is V3 exit)
-            {
-                var sign = Quaternion.Inverse(Root.localRotation) * WorldView.Position(exit) + up * 58;
-                body.Box(sign, P(58, 17, 6), Deep);
-                lamps.Sign("HUB", sign + forward * 4, 1.8f, Mint, true);
-            }
-
             // Four sealed, backlit cylinders on one raised bench. The console fits below
             // the planting line, leaving all four bowls visible even from the cockpit.
             body.Box(P(0, -10.5f, 122), P(174, 35, 38), Hull);
@@ -183,6 +250,7 @@ namespace Qub3.UnityClient
             light.intensity = 1.25f;
             light.shadows = LightShadows.None;
             Finish();
+            SetExitGate(gates);
             body = new Batch(Root, "Live crops", OriginalArt.Lit);
             lamps = new Batch(Root, "Pod status and fruit", OriginalArt.Glow);
             UpdateBeds(null);

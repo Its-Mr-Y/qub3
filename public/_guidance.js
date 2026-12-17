@@ -10,6 +10,7 @@ function dockingGuidance() {
     park: P.park,
     cargo,
     requested: G.gearDown,
+    hubSeconds: srvNow() / 1000,
   });
   if (!d) return null;
   const key = a => (PAD.active ? padName(BP[a]) : keyName(BK[a]));

@@ -43,6 +43,17 @@ namespace Qub3.UnityClient
         NativeHubMegastructure hubMegastructure;
         NativeMegastructureArenaColosseum arenaMegastructure;
         GreenhouseView greenhouse;
+        // Static art lives outside the per-snapshot root and is attached only while its
+        // sector is active. Server-owned gates, clouds, ships and crops stay per-world.
+        GameObject staticArtCacheRoot, cachedHubHolder, cachedGardenExteriorHolder, cachedGardenInteriorHolder;
+        NativeHubMegastructure cachedHub;
+        GreenhouseView cachedGardenExterior, cachedGardenInterior;
+        public const int StaticArtPreloadTotal = 3;
+        public int StaticArtPreloadCompleted => (cachedHub != null ? 1 : 0)
+            + (cachedGardenExterior != null ? 1 : 0) + (cachedGardenInterior != null ? 1 : 0);
+        public bool StaticArtPreloadReady => StaticArtPreloadCompleted == StaticArtPreloadTotal
+            && StaticArtPreloadError == null;
+        public string StaticArtPreloadError { get; private set; }
         NativeUtilityObjects utilityView;
         NativeSpawnProtection spawnShimmer;
         NativeStatusParticles statusParticles;
@@ -426,6 +437,173 @@ namespace Qub3.UnityClient
         public void DisposeForEditorChecks() => OnDestroy();
 #endif
 
+        public void WarmStaticArtStep()
+        {
+            if (disposed || StaticArtPreloadReady || StaticArtPreloadError != null) return;
+            try
+            {
+                if (cachedHub == null) EnsureHubArt();
+                else if (cachedGardenExterior == null) EnsureGardenExterior();
+                else EnsureGardenInterior();
+            }
+            catch (Exception error)
+            {
+                // Loading displays the failure. Never retry a partial construction each frame.
+                if (StaticArtPreloadError == null)
+                    StaticArtPreloadError = "Static sector art: " + error.Message;
+                Debug.LogError("Static sector art preload failed: " + error);
+            }
+        }
+
+        void EnsureStaticArtCacheRoot()
+        {
+            if (staticArtCacheRoot) return;
+            staticArtCacheRoot = new GameObject("QUB3 preloaded Hub and greenhouse art");
+            try { staticArtCacheRoot.SetActive(false); }
+            catch
+            {
+                OwnedUnityResources.Release(staticArtCacheRoot);
+                staticArtCacheRoot = null;
+                throw;
+            }
+        }
+
+        void RecordStaticArtWarm(string name, System.Diagnostics.Stopwatch clock, long beforeBytes)
+        {
+            clock.Stop();
+            long afterBytes = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+            Debug.Log("Preloaded " + name + " in " + clock.Elapsed.TotalMilliseconds.ToString("F1")
+                + " ms; approximate Unity allocated delta "
+                + ((afterBytes - beforeBytes) / (1024.0 * 1024.0)).ToString("F1") + " MiB");
+        }
+
+        void EnsureHubArt()
+        {
+            if (cachedHub != null) return;
+            EnsureStaticArtCacheRoot();
+            long beforeBytes = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var holder = new GameObject("Preloaded Hub structure");
+            holder.transform.SetParent(staticArtCacheRoot.transform, false);
+            NativeHubMegastructure art = null;
+            try
+            {
+                art = new NativeHubMegastructure(holder.transform);
+                RecordStaticArtWarm("Hub structure", clock, beforeBytes);
+                cachedHubHolder = holder;
+                cachedHub = art;
+            }
+            catch (Exception error)
+            {
+                art?.Dispose();
+                RetireFailedStaticArt(holder);
+                StaticArtPreloadError = "Hub structure: " + error.Message;
+                throw;
+            }
+        }
+
+        void EnsureGardenExterior()
+        {
+            if (cachedGardenExterior != null) return;
+            EnsureStaticArtCacheRoot();
+            long beforeBytes = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var holder = new GameObject("Preloaded greenhouse exterior");
+            holder.transform.SetParent(staticArtCacheRoot.transform, false);
+            GreenhouseView art = null;
+            try
+            {
+                art = new GreenhouseView(holder.transform);
+                art.Exterior();
+                RecordStaticArtWarm("greenhouse exterior", clock, beforeBytes);
+                cachedGardenExteriorHolder = holder;
+                cachedGardenExterior = art;
+            }
+            catch (Exception error)
+            {
+                art?.Dispose();
+                RetireFailedStaticArt(holder);
+                StaticArtPreloadError = "Greenhouse exterior: " + error.Message;
+                throw;
+            }
+        }
+
+        void EnsureGardenInterior()
+        {
+            if (cachedGardenInterior != null) return;
+            EnsureStaticArtCacheRoot();
+            long beforeBytes = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var holder = new GameObject("Preloaded greenhouse interior");
+            holder.transform.SetParent(staticArtCacheRoot.transform, false);
+            GreenhouseView art = null;
+            try
+            {
+                art = new GreenhouseView(holder.transform);
+                art.Interior(null); // The live exit gate marker is attached on entry.
+                RecordStaticArtWarm("greenhouse interior", clock, beforeBytes);
+                cachedGardenInteriorHolder = holder;
+                cachedGardenInterior = art;
+            }
+            catch (Exception error)
+            {
+                art?.Dispose();
+                RetireFailedStaticArt(holder);
+                StaticArtPreloadError = "Greenhouse interior: " + error.Message;
+                throw;
+            }
+        }
+
+        void AttachCachedArt(GameObject holder)
+        {
+            holder.transform.SetParent(root.transform, false);
+            holder.transform.localPosition = Vector3.zero;
+            holder.transform.localRotation = Quaternion.identity;
+            holder.SetActive(true);
+        }
+
+        void DetachCachedArt(GameObject holder)
+        {
+            if (!holder || !staticArtCacheRoot) return;
+            holder.SetActive(false);
+            holder.transform.SetParent(staticArtCacheRoot.transform, false);
+        }
+
+        static void ReleaseCachedMeshes(GameObject holder)
+        {
+            if (!holder) return;
+            foreach (var owner in holder.GetComponentsInChildren<OwnedUnityResources>(true))
+                owner.ReleaseMeshes();
+        }
+
+        void RetireFailedStaticArt(GameObject holder)
+        {
+            if (holder)
+            {
+                holder.SetActive(false);
+                holder.transform.SetParent(null, false);
+                ReleaseCachedMeshes(holder);
+                OwnedUnityResources.Release(holder);
+            }
+            if (staticArtCacheRoot && staticArtCacheRoot.transform.childCount == 0)
+            {
+                OwnedUnityResources.Release(staticArtCacheRoot);
+                staticArtCacheRoot = null;
+            }
+        }
+
+        void DisposeStaticArtCache()
+        {
+            cachedHub?.Dispose();
+            cachedGardenExterior?.Dispose();
+            cachedGardenInterior?.Dispose();
+            cachedHub = null;
+            cachedGardenExterior = cachedGardenInterior = null;
+            ReleaseCachedMeshes(staticArtCacheRoot);
+            OwnedUnityResources.Release(staticArtCacheRoot);
+            staticArtCacheRoot = cachedHubHolder = cachedGardenExteriorHolder = cachedGardenInteriorHolder = null;
+        }
+
         public void Clear()
         {
             RetireDamageShake();
@@ -469,11 +647,29 @@ namespace Qub3.UnityClient
             deathParticles = null;
             hubDockMechanic?.Dispose();
             hubDockMechanic = null;
-            hubMegastructure?.Dispose();
+            if (hubMegastructure != null)
+            {
+                if (ReferenceEquals(hubMegastructure, cachedHub)) DetachCachedArt(cachedHubHolder);
+                else hubMegastructure.Dispose();
+            }
             hubMegastructure = null;
             arenaMegastructure?.Dispose();
             arenaMegastructure = null;
-            greenhouse?.Dispose();
+            if (greenhouse != null)
+            {
+                if (ReferenceEquals(greenhouse, cachedGardenExterior))
+                {
+                    DetachCachedArt(cachedGardenExteriorHolder);
+                    greenhouse.Root.localPosition = Vector3.zero;
+                }
+                else if (ReferenceEquals(greenhouse, cachedGardenInterior))
+                {
+                    DetachCachedArt(cachedGardenInteriorHolder);
+                    greenhouse.ClearLiveState();
+                    greenhouse.Root.localPosition = Vector3.zero;
+                }
+                else greenhouse.Dispose();
+            }
             greenhouse = null;
             RepairCamera = false;
             utilityView?.Dispose(); utilityView = null;
@@ -540,7 +736,9 @@ namespace Qub3.UnityClient
                 shipRoot = new GameObject("Replicated voxel ships");
                 if (sectorName == "hub")
                 {
-                    hubMegastructure = new NativeHubMegastructure(root.transform);
+                    EnsureHubArt();
+                    AttachCachedArt(cachedHubHolder);
+                    hubMegastructure = cachedHub;
                     hubMotion = Array.Empty<Transform>();
                     hubDockMechanic = new NativeHubDockMechanic(root.transform);
                 }
@@ -620,16 +818,19 @@ namespace Qub3.UnityClient
                     new V3(OriginX, OriginY, OriginZ));
                 if (garden)
                 {
-                    greenhouse = new GreenhouseView(root.transform);
+                    EnsureGardenInterior();
+                    AttachCachedArt(cachedGardenInteriorHolder);
+                    greenhouse = cachedGardenInterior;
                     fixedBodies.Add(greenhouse.Root, new V3());
-                    greenhouse.Interior(world.Gates);
+                    greenhouse.SetExitGate(world.Gates);
                 }
                 else if (sectorName == "hub" && GreenhouseView.Gate(world.Gates, "greenhouse") is V3 entrance)
                 {
                     // The Hub root already follows the floating origin. Frame the real ring only.
-                    greenhouse = new GreenhouseView(root.transform);
+                    EnsureGardenExterior();
+                    AttachCachedArt(cachedGardenExteriorHolder);
+                    greenhouse = cachedGardenExterior;
                     greenhouse.Root.localPosition = Position(entrance);
-                    greenhouse.Exterior();
                 }
                 JArray exportedClouds;
                 if (arena || lesson)
@@ -1551,6 +1752,7 @@ namespace Qub3.UnityClient
                 return;
             disposed = true;
             Clear();
+            DisposeStaticArtCache();
             if (FlightCamera)
                 OwnedUnityResources.Release(FlightCamera.gameObject);
             ReleaseShadowPolicy();

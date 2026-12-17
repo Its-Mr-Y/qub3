@@ -4062,7 +4062,8 @@ class Match {
     const L = this.lootable(id);
     if (!L) return this.note(s, 'Nothing to hack there.');
     if (L.kind === 'drop') {
-      if (s.pos.distanceTo(L.p) > S.HACK_R + 12) return this.note(s, `Get within ${S.HACK_R} m to collect ${L.lootItem?.name || 'that drop'}.`);
+      if (s.pos.distanceTo(L.p) > S.HACK_R + 12)
+        return this.note(s, `Get within ${S.HACK_R} m to collect ${L.lootItem?.name || 'that drop'}.`);
       if (L.dropOwner && L.dropOwner !== s.tok && this.t < (L.publicAt || 0))
         return this.note(s, 'That drop is reserved for the pilot who scored the kill.');
       const idx = this.wrecks.indexOf(L);
@@ -4650,6 +4651,33 @@ class Match {
       this.note(c.ship, 'Back at the Hub · Dock on a landing disc to unload your hold.');
     }
     log(`${c.prof.callsign} jumped ${this.sector} -> ${to}`);
+  }
+  unstuck(s) {
+    // A recovery repositions the existing ship. It must not call spawnAt:
+    // that would heal, refill boost and grant fresh spawn protection.
+    const spot = S.sectorSpot(this.sector, 'menu');
+    if (!spot || !vec(spot.p, 3)) return false;
+    s.pos.set(...spot.p);
+    if (vec(spot.look, 3)) s.q.setFromRotationMatrix(_mLook.lookAt(s.pos, _vNext.fromArray(spot.look), _vUp));
+    s.vel.set(0, 0, 0);
+    s.av.set(0, 0, 0);
+    s.thr = 0;
+    s.park = 0;
+    s.engineOff = false;
+    s.gearDown = false;
+    s.gravityCarry = false;
+    s.spool = 0;
+    s.gateAt = null;
+    s.rimOk = 0;
+    s.inQ = [];
+    s.inBud = 0;
+    s.overloadSince = null;
+    if (s.human?.dockQuote) s.human.dockQuote = null;
+    if (s.pp) s.pp.copy(s.pos);
+    if (s.hist) for (const h of s.hist) h.t = -1;
+    histPush(s, Date.now(), [s.pos.x, s.pos.y, s.pos.z], [0, 0, 0]);
+    this.ev.push(['tp', s.id, ...v3(s.pos), r4(s.q.x), r4(s.q.y), r4(s.q.z), r4(s.q.w)]);
+    return true;
   }
   sectorIdle(dt) {
     this.regrow(dt);
@@ -6000,7 +6028,10 @@ class Match {
         this.botShields();
       }
     } else if (!this.end) this.time -= dt;
-    if (this.cfg?.station) S.syncHubDiscs(this.rocks);
+    if (this.cfg?.station) {
+      this.hubSeconds = S.hubClockSeconds();
+      S.syncHubDiscs(this.rocks, this.hubSeconds);
+    }
     const out = []; // pilots whose ship was lost in a sector (back to the Hub's station), and Black Rim ships that were logged off and timed out or died
     for (const s of this.ships) {
       if (s.isWorldBoss) {
@@ -9805,6 +9836,59 @@ function handleCommand(c, m) {
   const M = c.match,
     s = c.ship;
   if (!M || !s) return;
+  if (m.t === 'unstuck') {
+    const say = msg => send(c, { t: 'note', msg, unstuck: true, mid: M.id });
+    if (m.mid !== M.id || !currentPilot(c) || !s.alive || M.done || !M.sector)
+      return say('Unstuck needs your current, living ship.');
+    // A private Greenhouse already has a protected return route. Use it even
+    // when the berth cannot release the ship, and retain its existing cargo flow.
+    if (M.sector === 'greenhouse') {
+      if (!ownsGarden(c, M)) return say('Unstuck needs your current Greenhouse.');
+      say('Returning to the Hub with your cargo.');
+      M.jump(s, 'hub');
+      return;
+    }
+    if (M.cfg.pvp || M.ffa || M.teamWarfront || ['rim', 'crucible', 'strike'].includes(M.sector))
+      return say('Unstuck is unavailable in PvP and Warfront sectors.');
+    if (!['hub', 'gravlab', 'haven', 'quarry', 'abyss', 'drift', 'foundry', 'reach'].includes(M.sector))
+      return say('Unstuck is unavailable in this sector.');
+    if (lobby.conns.has(c) || soloQueue.has(c) || s.race || s.fish || s.hack || s.rcB || s.rcT > 0)
+      return say('Finish your current activity or match search before using Unstuck.');
+    if (s.lastHit >= 0 && M.t - s.lastHit < 15)
+      return say('Unstuck is unavailable for 15 seconds after taking damage.');
+    if (
+      s.lk ||
+      s.lkTo ||
+      s.lockedN > 0 ||
+      s.missileIn ||
+      s.fireT > 0 ||
+      s.fireT2 > 0 ||
+      M.ships.some(o => o !== s && o.alive && o.tgt === s && o.pos.distanceToSquared(s.pos) < 900 * 900)
+    )
+      return say('Unstuck is unavailable during combat.');
+    if (s.vel.lengthSq() > 25 * 25) return say('Slow your ship before using Unstuck.');
+    if (
+      M.ships.some(
+        o =>
+          o !== s &&
+          o.alive &&
+          !o.human &&
+          !o.passive &&
+          !o.decoy &&
+          o.team !== s.team &&
+          o.pos.distanceToSquared(s.pos) < 450 * 450,
+      )
+    )
+      return say('Unstuck is unavailable while enemies are nearby.');
+    const now = Date.now();
+    const wait = Number.isSafeInteger(p.unstuckAtMs) ? p.unstuckAtMs + 300000 - now : 0;
+    if (wait > 0) return say(`Unstuck is ready in ${Math.ceil(wait / 1000)} seconds.`);
+    if (!M.unstuck(s)) return say('No safe recovery point is available here.');
+    delete p.loc; // A reconnect must not restore the position that trapped the pilot.
+    p.unstuckAtMs = now;
+    save(c.tok);
+    return say('Ship moved to a safe entry point. Cargo and ship condition are unchanged.');
+  }
   // test servers only (QUB3_TEST=1): put your own ship somewhere, or hurt it
   if (TESTHOOK && m.t === 'worldtest') {
     const b = M.ships.find(x => x.npcKind === 'dreadnought');

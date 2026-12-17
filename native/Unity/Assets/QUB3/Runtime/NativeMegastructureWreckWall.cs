@@ -5,469 +5,335 @@ using UnityEngine.Rendering;
 
 namespace Qub3.UnityClient
 {
-    // QUB3 v32.5 PvE Megastructure 03 — The Drift (`drift`, Lv 20-30): "Wreck-Wall"
-    // Kitbashed asymmetric scavenger barricade of welded capital-ship bows, gantry cranes,
-    // catwalks, and stacked salvaged Hub-style translucent amber/sea-cyan/yellow glass freight
-    // cubes framing one generous off-center fly-through opening, with warm occupied cabin lights.
-    //
-    // Coordinates authored in right-handed SOURCE space and converted via Src(x, y, z) = (x, y, -z).
+    /// <summary>
+    /// The Drift (sectorId: "drift") centerpiece megastructure:
+    /// "Wreck Wall" — ~3,450m wide x ~1,450m tall twin welded capital-ship scavenger
+    /// fortress flanking a 640m fly-through canyon matching 03-drift-the-drift.jpg.
+    /// </summary>
     public sealed class NativeMegastructureWreckWall : IDisposable
     {
         public const string SectorId = "drift";
-        public const string LandmarkName = "Wreck-Wall";
-        public static readonly Vector3 SourceOrigin = new Vector3(0f, 75f, 220f);
+        public static readonly Vector3 SourceOrigin = new Vector3(0f, 0f, 0f);
+        public static readonly Vector3 UnityOrigin = new Vector3(0f, 0f, 0f);
 
-        static readonly Color ColSteelDark = ParseHex("#242930");
-        static readonly Color ColSteelMid = ParseHex("#3f4752");
-        static readonly Color ColRustDark = ParseHex("#4a2d22");
-        static readonly Color ColRustOrange = ParseHex("#7c4328");
-        static readonly Color ColOchrePlate = ParseHex("#9a6536");
-        static readonly Color ColTruss = ParseHex("#2e3238");
-        static readonly Color ColCabinWarm = ParseHex("#ffcf70");
-        static readonly Color ColBeaconAmber = ParseHex("#ff9e38");
-        static readonly Color ColBeaconCyan = ParseHex("#5ce4e8");
+        const float S = 1.48f;
 
-        readonly GameObject root;
-        readonly Material beaconMatA;
-        readonly Material beaconMatB;
-        readonly Material cabinGlowMat;
         readonly List<Mesh> ownedMeshes = new List<Mesh>();
         readonly List<Material> ownedMaterials = new List<Material>();
-        float animTime;
-        bool disposed;
+        GameObject root;
+        Transform beacons;
+        Transform astGroup;
+        float elapsed;
 
-        public GameObject Root { get { return root; } }
+        static Vector3 Src(float x, float y, float z) { return new Vector3(x * S, y * S, -z * S); }
+        static Vector3 Sz(float x, float y, float z) { return new Vector3(x * S, y * S, z * S); }
 
         public NativeMegastructureWreckWall(Transform parent)
         {
-            root = new GameObject("Megastructure_drift_WreckWall");
+            try { Build(parent); }
+            catch { Dispose(); throw; }
+        }
+
+        void Build(Transform parent)
+        {
+            root = new GameObject("Megastructure_WreckWall");
             if (parent != null) root.transform.SetParent(parent, false);
-            root.transform.localPosition = Src(SourceOrigin.x, SourceOrigin.y, SourceOrigin.z);
+            root.transform.localPosition = UnityOrigin;
 
-            try
+            Material hullMat = MakeLit("Wreck_Steel", 0.42f, 0.68f);
+            Material rustMat = MakeLit("Wreck_Rust", 0.22f, 0.84f);
+            Material winGlowMat = MakeGlow("Wreck_WarmWindows", Hex("#ffd678"));
+            Material beaconGlowMat = MakeGlow("Wreck_RedBeacons", Hex("#ff3b30"));
+            Material amberGlassMat = MakeGlass("Wreck_AmberGlass", new Color(0.95f, 0.56f, 0.16f, 0.40f));
+            Material yellowGlassMat = MakeGlass("Wreck_YellowGlass", new Color(0.95f, 0.84f, 0.28f, 0.38f));
+            Material cyanGlassMat = MakeGlass("Wreck_CyanGlass", new Color(0.36f, 0.88f, 0.90f, 0.38f));
+
+            var hullMb = new Mb();
+            var rustMb = new Mb();
+            var winMb = new Mb();
+            var bcnMb = new Mb();
+            var ambMb = new Mb();
+            var yelMb = new Mb();
+            var cyaMb = new Mb();
+
+            Color steelDark = Hex("#363b42");
+            Color steelMid = Hex("#4d535c");
+            Color steelLight = Hex("#686f7a");
+            Color rustDark = Hex("#6b3322");
+            Color rustBright = Hex("#8f472d");
+            Color rustOchre = Hex("#7a4a2b");
+            Color winWarm = Hex("#ffd87d");
+
+            // ================================================================
+            // 1. TWIN WELDED CAPITAL-SHIP HULKS FLANKING 640m FLY-THROUGH CANYON
+            // ================================================================
+            for (int side = -1; side <= 1; side += 2)
             {
-                Material hullMat = MakeLitMaterial(0.58f, 0.56f);
-                Material rustMat = MakeLitMaterial(0.42f, 0.72f);
-                cabinGlowMat = MakeGlowMaterial(Color.white);
-                beaconMatA = MakeGlowMaterial(ColBeaconAmber);
-                beaconMatB = MakeGlowMaterial(ColBeaconAmber);
+                // Main stepped armored hull spine (x = +-360 to +-1160)
+                hullMb.AddBox(Src(side * 760f, -20f, 0f), Sz(740f, 430f, 310f), steelDark);
+                hullMb.AddBox(Src(side * 960f, 20f, 0f), Sz(360f, 510f, 340f), steelMid);
+                hullMb.AddBox(Src(side * 620f, -150f, 0f), Sz(460f, 180f, 280f), steelDark);
 
-                // Salvaged Hub-style translucent voxel glass blocks bolted into steel freight cages
-                Material transAmber = MakeTranslucentMaterial(WithAlpha(ParseHex("#f08d2e"), 0.46f), false, false);
-                Material transCyan = MakeTranslucentMaterial(WithAlpha(ParseHex("#58d6dc"), 0.42f), false, false);
-                Material transYellow = MakeTranslucentMaterial(WithAlpha(ParseHex("#e8c848"), 0.42f), true, false);
-
-                var steelMb = new VoxelMeshBuilder();
-                var rustMb = new VoxelMeshBuilder();
-                var cabinMb = new VoxelMeshBuilder();
-                var beaconAMb = new VoxelMeshBuilder();
-                var beaconBMb = new VoxelMeshBuilder();
-                var amberGlassMb = new VoxelMeshBuilder();
-                var cyanGlassMb = new VoxelMeshBuilder();
-                var yellowGlassMb = new VoxelMeshBuilder();
-
-                // Left Bastion Wing (x = -460 .. -55) & Right Bastion Wing (x = +125 .. +490)
-                // Leaving a generous ~180m off-center fly-through opening at x = -55 .. +125!
-                BuildLeftBastion(steelMb, rustMb, cabinMb, beaconAMb, beaconBMb, amberGlassMb, cyanGlassMb, yellowGlassMb);
-                BuildRightBastion(steelMb, rustMb, cabinMb, beaconAMb, beaconBMb, amberGlassMb, cyanGlassMb, yellowGlassMb);
-
-                SpawnMesh(root.transform, "WreckWall_SteelStructure", steelMb, hullMat);
-                SpawnMesh(root.transform, "WreckWall_RustedPlating", rustMb, rustMat);
-                SpawnMesh(root.transform, "WreckWall_OccupiedCabins", cabinMb, cabinGlowMat);
-                SpawnMesh(root.transform, "WreckWall_BeaconsA", beaconAMb, beaconMatA);
-                SpawnMesh(root.transform, "WreckWall_BeaconsB", beaconBMb, beaconMatB);
-                SpawnMesh(root.transform, "WreckWall_TranslucentAmberCages", amberGlassMb, transAmber);
-                SpawnMesh(root.transform, "WreckWall_TranslucentCyanCages", cyanGlassMb, transCyan);
-                SpawnMesh(root.transform, "WreckWall_TranslucentYellowCages", yellowGlassMb, transYellow);
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
-        }
-
-        void BuildLeftBastion(
-            VoxelMeshBuilder steel,
-            VoxelMeshBuilder rust,
-            VoxelMeshBuilder cabin,
-            VoxelMeshBuilder beaconA,
-            VoxelMeshBuilder beaconB,
-            VoxelMeshBuilder amberGlass,
-            VoxelMeshBuilder cyanGlass,
-            VoxelMeshBuilder yellowGlass)
-        {
-            // 1. Massive upright salvage bulkhead core (x = -450..-170)
-            steel.AddBox(new Vector3(-310f, -18f, 0f), new Vector3(260f, 220f, 88f), Quaternion.identity, ColSteelDark);
-            rust.AddBox(new Vector3(-360f, -10f, 22f), new Vector3(145f, 180f, 64f), Quaternion.identity, ColRustDark);
-            steel.AddBox(new Vector3(-235f, -45f, -12f), new Vector3(140f, 195f, 76f), Quaternion.identity, ColSteelMid);
-
-            // External heavy industrial ribs & welding strips (snug armor ribs)
-            for (int i = 0; i < 6; i++)
-            {
-                float rx = -430f + i * 48f;
-                rust.AddBox(new Vector3(rx, -12f, 0f), new Vector3(10f, 224f, 90f), Quaternion.identity, (i % 2 == 0) ? ColRustOrange : ColSteelDark);
-            }
-
-            // 2. Giant tilted severed capital-ship bow angled upward over the off-center gap!
-            Quaternion leftBowRot = Quaternion.Euler(4f, -6f, 21f);
-            Vector3 leftBowPos = new Vector3(-165f, 52f, -6f);
-            AddSeveredShipHull(steel, rust, cabin, leftBowPos, leftBowRot, 235f, 68f, 66f, true);
-
-            // Lower torn keel protrusion jutting toward the gap
-            Quaternion lowerKeelRot = Quaternion.Euler(-3f, 5f, -6f);
-            AddSeveredShipHull(steel, rust, cabin, new Vector3(-150f, -92f, 6f), lowerKeelRot, 180f, 52f, 58f, true);
-
-            // 3. Stacked salvaged Hub-style translucent freight & lookout cubes on BOTH sides (prominent on -Z arrival face!)
-            for (int face = -1; face <= 1; face += 2)
-            {
-                float zf = face * 46f;
-                AddTranslucentFreightCube(steel, cabin, amberGlass, new Vector3(-415f, 66f, zf), new Vector3(54f, 54f, 44f));
-                AddTranslucentFreightCube(steel, cabin, amberGlass, new Vector3(-357f, 66f, zf), new Vector3(54f, 54f, 44f));
-                AddTranslucentFreightCube(steel, cabin, cyanGlass, new Vector3(-415f, 8f, zf), new Vector3(54f, 54f, 44f));
-                AddTranslucentFreightCube(steel, cabin, yellowGlass, new Vector3(-357f, 8f, zf), new Vector3(54f, 54f, 44f));
-                AddTranslucentFreightCube(steel, cabin, cyanGlass, new Vector3(-410f, -52f, zf), new Vector3(64f, 36f, 40f));
-
-                AddTranslucentFreightCube(steel, cabin, amberGlass, new Vector3(-228f, -68f, zf), new Vector3(52f, 50f, 42f));
-                AddTranslucentFreightCube(steel, cabin, cyanGlass, new Vector3(-172f, -68f, zf), new Vector3(50f, 50f, 42f));
-                AddTranslucentFreightCube(steel, cabin, yellowGlass, new Vector3(-145f, -6f, zf), new Vector3(44f, 44f, 38f));
-            }
-
-            // 4. Exterior scaffolding catwalks & lattice girders facing arrival (-Z)
-            for (int c = 0; c < 3; c++)
-            {
-                float cy = -112f + c * 48f;
-                steel.AddBox(new Vector3(-285f, cy, -54f), new Vector3(175f, 4f, 18f), Quaternion.identity, ColSteelMid);
-                steel.AddBox(new Vector3(-285f, cy + 7f, -62f), new Vector3(175f, 1.8f, 1.8f), Quaternion.identity, ColOchrePlate);
-            }
-            AddLatticePillar(steel, new Vector3(-320f, -65f, -56f), 190f, 18f);
-
-            // 5. Two towering scavenger cranes perched on the top ridge
-            AddScavengerCrane(steel, rust, beaconA, new Vector3(-275f, 102f, 10f), 125f, 95f, 1f);
-            AddScavengerCrane(steel, rust, beaconB, new Vector3(-195f, 92f, -18f), 92f, 75f, 1f);
-
-            // Gap-framing hazard beacons on broken bow tips
-            beaconA.AddBox(new Vector3(-56f, 94f, 18f), new Vector3(8f, 8f, 8f), Quaternion.identity, Color.white);
-            beaconB.AddBox(new Vector3(-62f, -96f, 12f), new Vector3(8f, 8f, 8f), Quaternion.identity, Color.white);
-        }
-
-        void BuildRightBastion(
-            VoxelMeshBuilder steel,
-            VoxelMeshBuilder rust,
-            VoxelMeshBuilder cabin,
-            VoxelMeshBuilder beaconA,
-            VoxelMeshBuilder beaconB,
-            VoxelMeshBuilder amberGlass,
-            VoxelMeshBuilder cyanGlass,
-            VoxelMeshBuilder yellowGlass)
-        {
-            // 1. Massive stepped right-side salvage fortress (x = +195..+490)
-            steel.AddBox(new Vector3(340f, -8f, 0f), new Vector3(265f, 215f, 86f), Quaternion.identity, ColSteelDark);
-            rust.AddBox(new Vector3(395f, 16f, -14f), new Vector3(155f, 175f, 72f), Quaternion.identity, ColRustDark);
-            steel.AddBox(new Vector3(255f, -34f, 12f), new Vector3(135f, 190f, 74f), Quaternion.identity, ColSteelMid);
-
-            for (int i = 0; i < 6; i++)
-            {
-                float rx = 215f + i * 50f;
-                rust.AddBox(new Vector3(rx, -6f, 0f), new Vector3(10f, 218f, 88f), Quaternion.identity, (i % 2 == 0) ? ColRustOrange : ColSteelDark);
-            }
-
-            // 2. Upper & lower counter-tilted severed ship hulls framing the right edge of the fly-through gap!
-            Quaternion rightTopRot = Quaternion.Euler(-3f, 8f, -16f);
-            AddSeveredShipHull(steel, rust, cabin, new Vector3(222f, 68f, -6f), rightTopRot, 210f, 62f, 64f, false);
-
-            Quaternion rightBotRot = Quaternion.Euler(4f, -6f, 12f);
-            AddSeveredShipHull(steel, rust, cabin, new Vector3(205f, -96f, 6f), rightBotRot, 195f, 54f, 60f, false);
-
-            // 3. Stacked translucent cargo/lookout cubes bolted onto BOTH sides of the right bastion
-            for (int face = -1; face <= 1; face += 2)
-            {
-                float zf = face * 46f;
-                AddTranslucentFreightCube(steel, cabin, yellowGlass, new Vector3(268f, -44f, zf), new Vector3(58f, 44f, 42f));
-                AddTranslucentFreightCube(steel, cabin, amberGlass, new Vector3(322f, -44f, zf), new Vector3(42f, 44f, 42f));
-                AddTranslucentFreightCube(steel, cabin, cyanGlass, new Vector3(368f, -44f, zf), new Vector3(44f, 38f, 40f));
-
-                AddTranslucentFreightCube(steel, cabin, cyanGlass, new Vector3(435f, 78f, zf), new Vector3(52f, 46f, 42f));
-                AddTranslucentFreightCube(steel, cabin, amberGlass, new Vector3(435f, 26f, zf), new Vector3(52f, 46f, 42f));
-                AddTranslucentFreightCube(steel, cabin, cyanGlass, new Vector3(435f, -26f, zf), new Vector3(52f, 46f, 42f));
-                AddTranslucentFreightCube(steel, cabin, yellowGlass, new Vector3(378f, 36f, zf), new Vector3(46f, 42f, 38f));
-            }
-
-            // 4. Catwalks & vertical docking shaft along the gap wall
-            steel.AddBox(new Vector3(202f, -14f, 28f), new Vector3(22f, 155f, 26f), Quaternion.identity, ColSteelDark);
-            for (int w = 0; w < 9; w++)
-            {
-                float wy = -72f + w * 16f;
-                cabin.AddBox(new Vector3(190f, wy, 28f), new Vector3(2f, 4f, 8f), Quaternion.identity, ColCabinWarm);
-            }
-
-            // 5. Tall raider crane overlooking the right bastion
-            AddScavengerCrane(steel, rust, beaconB, new Vector3(310f, 104f, -8f), 118f, 88f, -1f);
-
-            // Gap-framing hazard beacons on right bow tips
-            beaconB.AddBox(new Vector3(122f, 92f, 14f), new Vector3(8f, 8f, 8f), Quaternion.identity, Color.white);
-            beaconA.AddBox(new Vector3(114f, -108f, 18f), new Vector3(8f, 8f, 8f), Quaternion.identity, Color.white);
-        }
-
-        void AddSeveredShipHull(
-            VoxelMeshBuilder steel,
-            VoxelMeshBuilder rust,
-            VoxelMeshBuilder cabin,
-            Vector3 center,
-            Quaternion rot,
-            float length,
-            float height,
-            float depth,
-            bool tipOnPlusX)
-        {
-            // Main battered capital-ship hull body
-            steel.AddBox(center, new Vector3(length, height, depth), rot, ColSteelMid);
-            // Striped rusted armor ribs wrapped around the salvaged ship hull
-            int ribs = 6;
-            for (int i = 0; i < ribs; i++)
-            {
-                float u = (i / (float)(ribs - 1)) - 0.5f;
-                Vector3 localOff = new Vector3(u * (length - 22f), 0f, 0f);
-                rust.AddBox(center + rot * localOff, new Vector3(14f, height + 7f, depth + 7f), rot,
-                    (i % 2 == 0) ? ColRustOrange : ColRustDark);
-            }
-
-            // Exposed jagged torn-open bow girders protruding into the fly-through gap
-            float dir = tipOnPlusX ? 1f : -1f;
-            float[] girderYs = { -height * 0.32f, 0f, height * 0.30f };
-            float[] girderZs = { -depth * 0.28f, depth * 0.24f, -depth * 0.12f };
-            float[] girderLens = { 48f, 34f, 56f };
-            for (int g = 0; g < 3; g++)
-            {
-                Vector3 gOff = new Vector3(dir * (length * 0.5f + girderLens[g] * 0.45f), girderYs[g], girderZs[g]);
-                steel.AddBox(center + rot * gOff, new Vector3(girderLens[g], 5.5f, 5.5f), rot, ColTruss);
-            }
-
-            // Warm occupied cabin window rows along both sides of the torn hull (tells pilots someone lives here!)
-            for (int w = 0; w < 8; w++)
-            {
-                if (w == 3 || w == 6) continue; // irregular occupied pattern
-                float wx = (-0.38f + w * 0.105f) * length;
-                for (int sz = -1; sz <= 1; sz += 2)
+                // Heavy vertical rusted capital-ship armor ribs + recessed steel plates
+                for (int r = 0; r < 11; r++)
                 {
-                    Vector3 wPos = center + rot * new Vector3(wx, -4f, sz * (depth * 0.5f + 1.2f));
-                    cabin.AddBox(wPos, new Vector3(7.5f, 3.2f, 1.2f), rot, ColCabinWarm);
-                    if (w % 2 == 0)
+                    float rx = side * (410f + r * 68f);
+                    rustMb.AddBox(Src(rx, -10f, 0f), Sz(22f, 455f, 336f), r % 2 == 0 ? rustDark : rustBright);
+                    hullMb.AddBox(Src(rx + side * 34f, -10f, 0f), Sz(14f, 430f, 322f), steelLight);
+                }
+
+                // Multi-level external steel catwalks & open vertical lattice scaffolding towers!
+                for (int level = 0; level < 3; level++)
+                {
+                    float cy = -180f + level * 145f;
+                    hullMb.AddBox(Src(side * 740f, cy, -182f), Sz(620f, 14f, 42f), steelLight);
+                    hullMb.AddBox(Src(side * 740f, cy + 16f, -200f), Sz(620f, 6f, 6f), steelMid);
+                    // Vertical lattice scaffolding supports along the front face
+                    for (int p = 0; p < 5; p++)
                     {
-                        Vector3 wPos2 = center + rot * new Vector3(wx + 4f, 11f, sz * (depth * 0.5f + 1.2f));
-                        cabin.AddBox(wPos2, new Vector3(5.0f, 2.6f, 1.2f), rot, ColCabinWarm);
+                        float px = side * (460f + p * 145f);
+                        hullMb.AddBox(Src(px, cy - 68f, -186f), Sz(12f, 138f, 12f), steelMid);
+                        hullMb.AddBoxRot(Src(px + side * 36f, cy - 68f, -186f), Sz(96f, 8f, 8f), Quaternion.Euler(0f, 0f, 42f), steelLight);
                     }
                 }
+
+                // Angled broken UPPER capital-ship prow jutting aggressively into the central canyon!
+                Quaternion upperRot = Quaternion.Euler(0f, 0f, side * -20f);
+                Vector3 uPos = Src(side * 370f, 155f, 0f);
+                hullMb.AddBoxRot(uPos, Sz(440f, 165f, 210f), upperRot, steelMid);
+                for (int b = -3; b <= 3; b++)
+                {
+                    Vector3 off = upperRot * Sz(b * 56f, 0f, 0f);
+                    rustMb.AddBoxRot(uPos + off, Sz(22f, 178f, 224f), upperRot, b % 2 == 0 ? rustBright : rustDark);
+                    // Glowing horizontal deck slit windows along the broken prow!
+                    winMb.AddBoxRot(uPos + off + upperRot * Sz(0f, -18f, -108f), Sz(34f, 12f, 6f), upperRot, winWarm);
+                    winMb.AddBoxRot(uPos + off + upperRot * Sz(0f, 22f, -108f), Sz(26f, 10f, 6f), upperRot, winWarm);
+                }
+                // Jagged torn structural steel girders jutting from the broken prow tip!
+                for (int g = -2; g <= 2; g++)
+                {
+                    Vector3 gPos = uPos + upperRot * Sz(-side * (245f + (Math.Abs(g) % 2) * 35f), g * 30f, (g % 2) * 38f);
+                    hullMb.AddBoxRot(gPos, Sz(110f, 14f, 14f), upperRot, steelLight);
+                }
+
+                // Angled broken LOWER keel wreck jutting into the lower canyon!
+                Quaternion lowerRot = Quaternion.Euler(0f, 0f, side * 14f);
+                Vector3 lPos = Src(side * 380f, -195f, 0f);
+                rustMb.AddBoxRot(lPos, Sz(360f, 130f, 195f), lowerRot, rustDark);
+                hullMb.AddBoxRot(lPos, Sz(320f, 96f, 210f), lowerRot, steelDark);
+                for (int g = -2; g <= 2; g++)
+                {
+                    Vector3 gPos = lPos + lowerRot * Sz(-side * 205f, g * 24f, 0f);
+                    hullMb.AddBoxRot(gPos, Sz(95f, 12f, 12f), lowerRot, steelLight);
+                    winMb.AddBoxRot(lPos + lowerRot * Sz(g * 52f, 12f, -106f), Sz(26f, 10f, 6f), lowerRot, winWarm);
+                }
+
+                // Scattered warm lit cabin/corridor windows across the main hulk
+                for (int wy = -2; wy <= 2; wy++)
+                for (int wx = 0; wx < 5; wx++)
+                {
+                    if ((wx + wy + 4) % 2 == 0)
+                        winMb.AddBox(Src(side * (460f + wx * 125f), wy * 74f, -158f), Sz(28f, 14f, 8f), winWarm);
+                }
+
+                // ============================================================
+                // 2. STACKED FRAMED TRANSLUCENT SALVAGE GLASS CUBES (Amber / Yellow / Cyan!)
+                // ============================================================
+                // Outer 2x2 stacked salvage vault wall (matches left & right edges of 03-drift!)
+                AddSalvageCube(hullMb, winMb, ambMb, side * 1015f, 145f, -135f, 125f, steelLight, winWarm, new Color(0.95f, 0.56f, 0.16f, 1f));
+                AddSalvageCube(hullMb, winMb, ambMb, side * 880f,  145f, -135f, 125f, steelLight, winWarm, new Color(0.95f, 0.56f, 0.16f, 1f));
+                AddSalvageCube(hullMb, winMb, cyaMb, side * 1015f,  10f, -135f, 125f, steelLight, winWarm, new Color(0.36f, 0.88f, 0.90f, 1f));
+                AddSalvageCube(hullMb, winMb, yelMb, side * 880f,   10f, -135f, 125f, steelLight, winWarm, new Color(0.95f, 0.84f, 0.28f, 1f));
+                // Lower front salvage cubes protruding over the canyon catwalk!
+                AddSalvageCube(hullMb, winMb, ambMb, side * 625f, -140f, -175f, 118f, steelLight, winWarm, new Color(0.95f, 0.56f, 0.16f, 1f));
+                AddSalvageCube(hullMb, winMb, cyaMb, side * 500f, -140f, -175f, 112f, steelLight, winWarm, new Color(0.36f, 0.88f, 0.90f, 1f));
+                // Mid-canyon glowing yellow salvage cube nestled under the broken prow!
+                AddSalvageCube(hullMb, winMb, yelMb, side * 440f,  -15f, -145f, 108f, steelLight, winWarm, new Color(0.95f, 0.84f, 0.28f, 1f));
+                // Lower outer cyan cube
+                AddSalvageCube(hullMb, winMb, cyaMb, side * 970f, -145f, -155f, 105f, steelLight, winWarm, new Color(0.36f, 0.88f, 0.90f, 1f));
             }
+
+            // ================================================================
+            // 3. THREE TALL LATTICE-TRUSS GANTRY CRANES + PULSING RED BEACONS
+            // ================================================================
+            AddGantryCrane(hullMb, rustMb, bcnMb, -620f, 220f, 20f, 320f, 290f,  1f, steelLight, rustOchre);
+            AddGantryCrane(hullMb, rustMb, bcnMb, -430f, 220f, -40f, 240f, 220f, 1f, steelMid, rustDark);
+            AddGantryCrane(hullMb, rustMb, bcnMb,  640f, 235f, 10f, 340f, 310f, -1f, steelLight, rustOchre);
+
+            // ================================================================
+            // 4. PERIMETER VOXEL ASTEROIDS (Matching 03-drift-the-drift.jpg!)
+            // ================================================================
+            var astObj = new GameObject("Wreck_Asteroids");
+            astObj.transform.SetParent(root.transform, false);
+            astGroup = astObj.transform;
+            var astMb = new Mb();
+            AddVoxelBoulder(astMb, -1160f, 390f, 120f, 74f, Hex("#5c534c"), Hex("#453e39"), 51);
+            AddVoxelBoulder(astMb,  1060f, -410f, -180f, 86f, Hex("#5c534c"), Hex("#453e39"), 52);
+            AddVoxelBoulder(astMb,  1240f, -320f, -120f, 52f, Hex("#5c534c"), Hex("#453e39"), 53);
+            AddVoxelBoulder(astMb,  -520f, -460f, -140f, 44f, Hex("#5c534c"), Hex("#453e39"), 54);
+            Spawn(astGroup, "Wreck_AsteroidsMesh", astMb, rustMat);
+
+            var bcnObj = new GameObject("Wreck_Beacons");
+            bcnObj.transform.SetParent(root.transform, false);
+            beacons = bcnObj.transform;
+            Spawn(beacons, "Wreck_BeaconsMesh", bcnMb, beaconGlowMat);
+
+            Spawn(root.transform, "Wreck_SteelHull", hullMb, hullMat);
+            Spawn(root.transform, "Wreck_RustArmor", rustMb, rustMat);
+            Spawn(root.transform, "Wreck_Windows", winMb, winGlowMat);
+            Spawn(root.transform, "Wreck_AmberGlass", ambMb, amberGlassMat);
+            Spawn(root.transform, "Wreck_YellowGlass", yelMb, yellowGlassMat);
+            Spawn(root.transform, "Wreck_CyanGlass", cyaMb, cyanGlassMat);
         }
 
-        void AddTranslucentFreightCube(
-            VoxelMeshBuilder steel,
-            VoxelMeshBuilder cabin,
-            VoxelMeshBuilder glass,
-            Vector3 center,
-            Vector3 size)
+        static void AddSalvageCube(Mb frameMb, Mb glowMb, Mb glassMb, float x, float y, float z, float size, Color frameCol, Color coreCol, Color glassCol)
         {
-            // Outer industrial steel freight-cage frame (12 perimeter edges!)
-            float t = 3.8f;
-            float hx = size.x * 0.5f;
-            float hy = size.y * 0.5f;
-            float hz = size.z * 0.5f;
-
-            for (int sy = -1; sy <= 1; sy += 2)
-            for (int sz = -1; sz <= 1; sz += 2)
-                steel.AddBox(center + new Vector3(0f, sy * hy, sz * hz), new Vector3(size.x + t, t, t), Quaternion.identity, ColSteelMid);
-
-            for (int sx = -1; sx <= 1; sx += 2)
-            for (int sz = -1; sz <= 1; sz += 2)
-                steel.AddBox(center + new Vector3(sx * hx, 0f, sz * hz), new Vector3(t, size.y + t, t), Quaternion.identity, ColSteelMid);
-
-            for (int sx = -1; sx <= 1; sx += 2)
-            for (int sy = -1; sy <= 1; sy += 2)
-                steel.AddBox(center + new Vector3(sx * hx, sy * hy, 0f), new Vector3(t, t, size.z + t), Quaternion.identity, ColSteelMid);
-
-            // Inner glowing/lit crates visible THROUGH the salvaged translucent Hub glass block!
-            steel.AddBox(center + new Vector3(-hx * 0.25f, -hy * 0.35f, 0f), new Vector3(size.x * 0.32f, size.y * 0.26f, size.z * 0.38f), Quaternion.identity, ColSteelDark);
-            cabin.AddBox(center + new Vector3(hx * 0.20f, hy * 0.12f, 0f), new Vector3(size.x * 0.16f, size.y * 0.16f, size.z * 0.16f), Quaternion.identity, ColCabinWarm);
-
-            // Main translucent Hub-style voxel glass enclosure block
-            glass.AddBox(center, new Vector3(size.x - 3f, size.y - 3f, size.z - 3f), Quaternion.identity, Color.white);
-        }
-
-        void AddLatticePillar(VoxelMeshBuilder steel, Vector3 basePos, float height, float width)
-        {
-            float hw = width * 0.5f;
-            for (int sx = -1; sx <= 1; sx += 2)
-            for (int sz = -1; sz <= 1; sz += 2)
-                steel.AddBox(basePos + new Vector3(sx * hw, height * 0.5f, sz * hw), new Vector3(2.4f, height, 2.4f), Quaternion.identity, ColTruss);
-
-            int rungs = (int)(height / 24f);
-            for (int r = 0; r <= rungs; r++)
+            float half = size * 0.5f;
+            float beam = size * 0.10f;
+            // 12-edge dark-steel welded cube frame
+            for (int a = -1; a <= 1; a += 2)
+            for (int b = -1; b <= 1; b += 2)
             {
-                float ry = basePos.y + r * 24f;
-                steel.AddBox(new Vector3(basePos.x, ry, basePos.z), new Vector3(width + 2f, 2.2f, width + 2f), Quaternion.identity, ColSteelMid);
+                frameMb.AddBox(Src(x, y + a * half, z + b * half), Sz(size + beam, beam, beam), frameCol);
+                frameMb.AddBox(Src(x + a * half, y, z + b * half), Sz(beam, size + beam, beam), frameCol);
+                frameMb.AddBox(Src(x + a * half, y + b * half, z), Sz(beam, beam, size + beam), frameCol);
             }
+            // Internal salvage cargo crate + warm interior light visible inside the glass!
+            frameMb.AddBox(Src(x, y - size * 0.16f, z), Sz(size * 0.52f, size * 0.36f, size * 0.52f), Hex("#4a423b"));
+            glowMb.AddBox(Src(x, y + size * 0.08f, z), Sz(size * 0.34f, size * 0.24f, size * 0.34f), coreCol);
+            // Lit translucent glass cube walls
+            glassMb.AddBox(Src(x, y, z), Sz(size * 0.94f, size * 0.94f, size * 0.94f), glassCol);
         }
 
-        void AddScavengerCrane(VoxelMeshBuilder steel, VoxelMeshBuilder rust, VoxelMeshBuilder beacon, Vector3 basePos, float mastH, float jibLen, float jibDirX)
+        static void AddGantryCrane(Mb steelMb, Mb rustMb, Mb bcnMb, float x, float baseY, float z, float mastH, float boomLen, float dir, Color steelCol, Color rustCol)
         {
-            AddLatticePillar(steel, basePos, mastH, 12f);
-            Vector3 top = basePos + new Vector3(0f, mastH, 0f);
-            // Operator cab
-            rust.AddBox(top + new Vector3(jibDirX * 8f, -10f, 0f), new Vector3(14f, 14f, 14f), Quaternion.identity, ColOchrePlate);
-            // Horizontal crane boom jib + counterweight
-            steel.AddBox(top + new Vector3(jibDirX * (jibLen * 0.35f), 2f, 0f), new Vector3(jibLen, 7f, 7f), Quaternion.identity, ColTruss);
-            rust.AddBox(top + new Vector3(-jibDirX * (jibLen * 0.25f), 0f, 0f), new Vector3(18f, 12f, 12f), Quaternion.identity, ColRustDark);
-            // Hanging grapple cable
-            steel.AddBox(top + new Vector3(jibDirX * (jibLen * 0.72f), -26f, 0f), new Vector3(2.2f, 52f, 2.2f), Quaternion.identity, ColSteelMid);
-            beacon.AddBox(top + new Vector3(0f, 12f, 0f), new Vector3(5.5f, 5.5f, 5.5f), Quaternion.identity, Color.white);
+            // Open lattice tower mast (4 corner legs + diagonal X-braces!)
+            float mw = 26f;
+            for (int cx = -1; cx <= 1; cx += 2)
+            for (int cz = -1; cz <= 1; cz += 2)
+                steelMb.AddBox(Src(x + cx * mw * 0.5f, baseY + mastH * 0.5f, z + cz * mw * 0.5f), Sz(6f, mastH, 6f), steelCol);
+            int rungs = 7;
+            for (int r = 0; r < rungs; r++)
+            {
+                float ry = baseY + (r + 0.5f) * (mastH / rungs);
+                steelMb.AddBox(Src(x, ry, z), Sz(mw + 4f, 5f, mw + 4f), rustCol);
+            }
+            // Operator cab + horizontal jib boom + counterweight + red beacon!
+            float topY = baseY + mastH;
+            rustMb.AddBox(Src(x, topY + 12f, z), Sz(44f, 34f, 38f), rustCol);
+            steelMb.AddBox(Src(x + dir * (boomLen * 0.32f), topY + 28f, z), Sz(boomLen, 16f, 18f), steelCol);
+            rustMb.AddBox(Src(x - dir * (boomLen * 0.22f), topY + 24f, z), Sz(52f, 28f, 30f), rustCol);
+            // Dangling salvage cable & hook
+            steelMb.AddBox(Src(x + dir * (boomLen * 0.65f), topY - 45f, z), Sz(5f, 130f, 5f), steelCol);
+            bcnMb.AddBox(Src(x, topY + 46f, z), Sz(14f, 14f, 14f), Hex("#ff3b30"));
+            bcnMb.AddBox(Src(x + dir * (boomLen * 0.80f), topY + 38f, z), Sz(12f, 12f, 12f), Hex("#ff3b30"));
+        }
+
+        static void AddVoxelBoulder(Mb mb, float x, float y, float z, float r, Color a, Color b, int seed)
+        {
+            Vector3 c = Src(x, y, z);
+            int half = 3;
+            float vox = (r * S) / 3.2f;
+            for (int ix = -half; ix <= half; ix++)
+            for (int iy = -half; iy <= half; iy++)
+            for (int iz = -half; iz <= half; iz++)
+            {
+                float d2 = ix * ix + iy * iy + iz * iz;
+                int h = ((ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791) ^ (seed * 2654435)) & 15;
+                if (d2 > 9.0f + (h - 7.5f) * 0.24f || d2 < 3.5f) continue;
+                mb.AddBox(c + new Vector3(ix * vox, iy * vox, iz * vox), new Vector3(vox * 1.02f, vox * 1.02f, vox * 1.02f), ((ix + iy + iz) & 1) == 0 ? a : b);
+            }
         }
 
         public void Tick(float dt)
         {
-            if (disposed) return;
-            float step = Mathf.Clamp(dt, 0f, 0.1f);
-            animTime += step;
-
-            bool phaseA = Mathf.Sin(animTime * 3.1f) > 0.15f;
-            if (beaconMatA != null)
-                beaconMatA.color = phaseA ? ColBeaconAmber : ParseHex("#3a1e08");
-            if (beaconMatB != null)
-                beaconMatB.color = !phaseA ? ColBeaconAmber : ParseHex("#3a1e08");
-            if (cabinGlowMat != null)
+            if (root == null) return;
+            elapsed += Mathf.Clamp(dt, 0f, 0.1f);
+            if (beacons != null)
             {
-                float warm = 0.90f + 0.10f * Mathf.Sin(animTime * 1.4f);
-                cabinGlowMat.color = new Color(warm, warm, warm, 1f);
+                float s = 0.85f + 0.25f * Mathf.Sin(elapsed * 3.2f);
+                beacons.localScale = new Vector3(1f, s, 1f);
             }
+            if (astGroup != null) astGroup.localRotation = Quaternion.Euler(0f, elapsed * 0.22f, 0f);
         }
-
-        public void Dispose()
-        {
-            if (disposed) return;
-            disposed = true;
-            if (root != null) SafeDestroy(root);
-            for (int i = 0; i < ownedMeshes.Count; i++) SafeDestroy(ownedMeshes[i]);
-            ownedMeshes.Clear();
-            for (int i = 0; i < ownedMaterials.Count; i++) SafeDestroy(ownedMaterials[i]);
-            ownedMaterials.Clear();
-        }
-
-        static Vector3 Src(float x, float y, float z) { return new Vector3(x, y, -z); }
-
-        static Color ParseHex(string hex)
-        {
-            Color c;
-            return ColorUtility.TryParseHtmlString(hex, out c) ? c : Color.white;
-        }
-
-        static Color WithAlpha(Color c, float a) { return new Color(c.r, c.g, c.b, a); }
 
         static void SafeDestroy(UnityEngine.Object obj)
         {
-            if (obj == null) return;
+            if (!obj) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(obj);
             else UnityEngine.Object.DestroyImmediate(obj);
         }
 
-        Material MakeLitMaterial(float metalness, float roughness)
+        public void Dispose()
         {
-            Shader s = Shader.Find("QUB3/OriginalVertexLit")
-                ?? Shader.Find("Unlit/Color")
-                ?? Shader.Find("Standard");
-            var m = new Material(s) { color = Color.white };
-            if (m.HasProperty("_Standard")) m.SetFloat("_Standard", 1f);
-            if (m.HasProperty("_Metalness")) m.SetFloat("_Metalness", metalness);
-            if (m.HasProperty("_Roughness")) m.SetFloat("_Roughness", roughness);
-            ownedMaterials.Add(m);
-            return m;
+            for (int i = 0; i < ownedMeshes.Count; i++) SafeDestroy(ownedMeshes[i]);
+            for (int i = 0; i < ownedMaterials.Count; i++) SafeDestroy(ownedMaterials[i]);
+            ownedMeshes.Clear(); ownedMaterials.Clear();
+            if (root != null) { root.SetActive(false); SafeDestroy(root); root = null; }
         }
 
-        Material MakeGlowMaterial(Color tint)
+        void Spawn(Transform p, string n, Mb mb, Material mat)
         {
-            Shader s = Shader.Find("QUB3/OriginalVertexGlow")
-                ?? Shader.Find("Unlit/Color")
-                ?? Shader.Find("Sprites/Default");
-            var m = new Material(s) { color = tint };
-            ownedMaterials.Add(m);
-            return m;
-        }
-
-        Material MakeTranslucentMaterial(Color tint, bool unlit, bool doubleSided)
-        {
-            Shader s = Shader.Find("QUB3/CreatureTransparent")
-                ?? Shader.Find("Sprites/Default")
-                ?? Shader.Find("Unlit/Color");
-            var m = new Material(s) { color = tint };
-            if (m.HasProperty("_Unlit")) m.SetFloat("_Unlit", unlit ? 1f : 0f);
-            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", doubleSided ? 0f : 2f);
-            ownedMaterials.Add(m);
-            return m;
-        }
-
-        GameObject SpawnMesh(Transform parent, string name, VoxelMeshBuilder builder, Material mat)
-        {
-            if (builder.VertexCount == 0) return null;
-            Mesh mesh = builder.ToMesh(name);
-            ownedMeshes.Add(mesh);
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            Mesh m = mb.Build(n); ownedMeshes.Add(m);
+            var go = new GameObject(n); go.transform.SetParent(p, false);
+            go.AddComponent<MeshFilter>().sharedMesh = m;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            return go;
+            mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
         }
-
-        sealed class VoxelMeshBuilder
+        Material MakeLit(string n, float metal, float rough)
         {
-            readonly List<Vector3> verts = new List<Vector3>(1024);
-            readonly List<Vector3> norms = new List<Vector3>(1024);
-            readonly List<Color> cols = new List<Color>(1024);
-            readonly List<int> tris = new List<int>(2048);
+            var m = new Material(Shader.Find("QUB3/OriginalVertexLit") ?? Shader.Find("Standard")) { name = n };
+            if (m.HasProperty("_Standard")) m.SetFloat("_Standard", 1f);
+            if (m.HasProperty("_Metalness")) m.SetFloat("_Metalness", metal);
+            if (m.HasProperty("_Roughness")) m.SetFloat("_Roughness", rough);
+            if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        Material MakeGlow(string n, Color col)
+        {
+            var m = new Material(Shader.Find("QUB3/OriginalVertexGlow") ?? Shader.Find("Unlit/Color")) { name = n };
+            if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        Material MakeGlass(string n, Color col)
+        {
+            var m = new Material(Shader.Find("QUB3/CreatureTransparent") ?? Shader.Find("Unlit/Color")) { name = n };
+            if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_Unlit")) m.SetFloat("_Unlit", 0f);
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 2f);
+            m.renderQueue = 3000; if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        static Color Hex(string h) { Color c; return ColorUtility.TryParseHtmlString(h, out c) ? c : Color.white; }
 
-            public int VertexCount { get { return verts.Count; } }
-
-            void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Color col)
+        sealed class Mb
+        {
+            readonly List<Vector3> verts = new List<Vector3>(16384);
+            readonly List<Vector3> norms = new List<Vector3>(16384);
+            readonly List<Color> cols = new List<Color>(16384);
+            readonly List<int> tris = new List<int>(24576);
+            static readonly Vector3[] FaceN = { Vector3.forward, Vector3.back, Vector3.right, Vector3.left, Vector3.up, Vector3.down };
+            static readonly Vector3[,] FaceV = {
+                { new Vector3(-0.5f,-0.5f, 0.5f), new Vector3( 0.5f,-0.5f, 0.5f), new Vector3( 0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f) },
+                { new Vector3( 0.5f,-0.5f,-0.5f), new Vector3(-0.5f,-0.5f,-0.5f), new Vector3(-0.5f, 0.5f,-0.5f), new Vector3( 0.5f, 0.5f,-0.5f) },
+                { new Vector3( 0.5f,-0.5f, 0.5f), new Vector3( 0.5f,-0.5f,-0.5f), new Vector3( 0.5f, 0.5f,-0.5f), new Vector3( 0.5f, 0.5f, 0.5f) },
+                { new Vector3(-0.5f,-0.5f,-0.5f), new Vector3(-0.5f,-0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f,-0.5f) },
+                { new Vector3(-0.5f, 0.5f, 0.5f), new Vector3( 0.5f, 0.5f, 0.5f), new Vector3( 0.5f, 0.5f,-0.5f), new Vector3(-0.5f, 0.5f,-0.5f) },
+                { new Vector3(-0.5f,-0.5f,-0.5f), new Vector3( 0.5f,-0.5f,-0.5f), new Vector3( 0.5f,-0.5f, 0.5f), new Vector3(-0.5f,-0.5f, 0.5f) }
+            };
+            public void AddBox(Vector3 c, Vector3 s, Color col) { AddBoxRot(c, s, Quaternion.identity, col); }
+            public void AddBoxRot(Vector3 c, Vector3 s, Quaternion r, Color col)
             {
-                int i = verts.Count;
-                verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
-                norms.Add(n); norms.Add(n); norms.Add(n); norms.Add(n);
-                cols.Add(col); cols.Add(col); cols.Add(col); cols.Add(col);
-                tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
-                tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
+                for (int f = 0; f < 6; f++)
+                {
+                    int b = verts.Count; Vector3 n = r * FaceN[f];
+                    for (int k = 0; k < 4; k++) { Vector3 lv = FaceV[f, k]; verts.Add(c + r * new Vector3(lv.x * s.x, lv.y * s.y, lv.z * s.z)); norms.Add(n); cols.Add(col); }
+                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 1); tris.Add(b); tris.Add(b + 3); tris.Add(b + 2);
+                }
             }
-
-            public void AddBox(Vector3 center, Vector3 size, Quaternion rot, Color col)
+            public Mesh Build(string n)
             {
-                Vector3 h = size * 0.5f;
-                Vector3 p0 = center + rot * new Vector3(-h.x, -h.y, -h.z);
-                Vector3 p1 = center + rot * new Vector3( h.x, -h.y, -h.z);
-                Vector3 p2 = center + rot * new Vector3( h.x,  h.y, -h.z);
-                Vector3 p3 = center + rot * new Vector3(-h.x,  h.y, -h.z);
-                Vector3 p4 = center + rot * new Vector3(-h.x, -h.y,  h.z);
-                Vector3 p5 = center + rot * new Vector3( h.x, -h.y,  h.z);
-                Vector3 p6 = center + rot * new Vector3( h.x,  h.y,  h.z);
-                Vector3 p7 = center + rot * new Vector3(-h.x,  h.y,  h.z);
-
-                AddQuad(p0, p3, p2, p1, rot * Vector3.back, col);
-                AddQuad(p5, p6, p7, p4, rot * Vector3.forward, col);
-                AddQuad(p4, p7, p3, p0, rot * Vector3.left, col);
-                AddQuad(p1, p2, p6, p5, rot * Vector3.right, col);
-                AddQuad(p3, p7, p6, p2, rot * Vector3.up, col);
-                AddQuad(p4, p0, p1, p5, rot * Vector3.down, col);
-            }
-
-            public Mesh ToMesh(string name)
-            {
-                var mesh = new Mesh { name = name };
-                if (verts.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
-                mesh.SetVertices(verts);
-                mesh.SetNormals(norms);
-                mesh.SetColors(cols);
-                mesh.SetTriangles(tris, 0);
-                mesh.RecalculateBounds();
-                return mesh;
+                var m = new Mesh { name = n };
+                if (verts.Count > 65000) m.indexFormat = IndexFormat.UInt32;
+                m.SetVertices(verts); m.SetNormals(norms); m.SetColors(cols); m.SetTriangles(tris, 0); m.RecalculateBounds(); return m;
             }
         }
     }

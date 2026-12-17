@@ -137,6 +137,26 @@ const bodies = S.hubBodies(),
   spawn = ship();
 S.syncHubDiscs(bodies);
 assert.equal(S.hitsWorldPt(spawn.pos, bodies), false);
+for (const [style, radius, corner] of [
+  ['disc', 190, 180],
+  ['pylon', 60, 55],
+]) {
+  const body = bodies.find(b => b.style === style);
+  const center = new T.Vector3(body.c.x, body.c.y, body.c.z);
+  const emptyCorner = new T.Vector3(body.c.x + corner, body.c.y, body.c.z + corner);
+  assert.equal(S.hitsWorldPt(center, [body]), true, `${style} center blocks a point`);
+  assert.equal(S.hitsWorldPt(emptyCorner, [body]), false, `${style} square corner is empty`);
+  assert.equal(
+    S.hitsWorld(
+      new T.Vector3(body.c.x + radius - 5, body.c.y, body.c.z + radius),
+      [body],
+      null,
+      new T.Vector3(body.c.x + radius - 5, body.c.y, body.c.z - radius),
+    ),
+    true,
+    `${style} cylinder blocks a crossing segment`,
+  );
+}
 assert.equal(S.hitsWorld(new T.Vector3(600, 425, 425), bodies, null, new T.Vector3(200, 425, 425)), true);
 assert.equal(S.hitsWorld(new T.Vector3(0, 0, -600), bodies, null, new T.Vector3(0, 0, 600)), false);
 const wall = ship();
@@ -149,5 +169,18 @@ for (const g of S.SECTORS.hub.gates) {
   assert.equal(S.hitsWorldPt(new T.Vector3(...S.sectorSpot('hub', g.to).p), bodies), false);
 }
 assert.ok(S.genHulks(S.SECTORS.hub.seed, S.SECTORS.hub, []).every(h => h.c.length() > 950 + h.r0));
+const midnight = Date.UTC(2026, 11, 17);
+let largestDiscStep = 0;
+for (let i = 0; i < S.HUB_DISCS.length; i++) {
+  Date.now = () => midnight - 50;
+  const before = S.hubDiscPos(i),
+    clockBefore = S.hubClockSeconds();
+  Date.now = () => midnight + 50;
+  const after = S.hubDiscPos(i),
+    clockAfter = S.hubClockSeconds();
+  assert.ok(Math.abs(clockAfter - clockBefore - 0.1) < 1e-6, 'Hub clock advances across UTC midnight');
+  largestDiscStep = Math.max(largestDiscStep, Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z));
+}
+assert.ok(largestDiscStep < 2, `Moving discs must not jump at UTC midnight (${largestDiscStep} m)`);
 Date.now = realNow;
-console.log('PASS moving-disc approach limits, station collision, clear spawns, separated gates and hulks');
+console.log('PASS moving-disc approach limits, UTC wrap, station collision, clear spawns, separated gates and hulks');

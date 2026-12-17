@@ -115,8 +115,15 @@ namespace Qub3.UnityClient
                 if (model.SelectedId.Length > 0)
                 {
                     finish = new ShipLiveryView();
-                    if (!finish.Apply(ship, lo, model.SelectedId))
-                        throw new InvalidDataException("Original livery unavailable in this build");
+                    try
+                    {
+                        if (!finish.Apply(ship, lo, model.SelectedId))
+                            PreviewError = "Livery preview unavailable in this build; base hull shown.";
+                    }
+                    catch (InvalidOperationException e) when (e.Message.StartsWith("Missing original canvas livery ", StringComparison.Ordinal))
+                    {
+                        PreviewError = "Livery preview image unavailable in this build; base hull shown.";
+                    }
                 }
                 activeKey = key;
                 renderedTurn = -1;

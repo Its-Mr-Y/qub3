@@ -265,7 +265,7 @@ test('PKCE Discord approval links an existing pilot once, reuses the stable ID a
   assert.equal(init.redirect, 'error');
   assert.equal(init.method, 'POST');
   assert.equal(init.body.get('grant_type'), 'authorization_code');
-  assert.equal(init.body.get('client_id'), '1582573579428434043');
+  assert.equal(init.body.get('client_id'), '1582802308234743961');
   assert.equal(init.body.get('redirect_uri'), 'http://127.0.0.1:43821/discord/callback');
   assert.equal(init.body.has('client_secret'), false);
   const verifier = init.body.get('code_verifier');

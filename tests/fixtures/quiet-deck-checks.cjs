@@ -20,7 +20,7 @@ function checkParkedSteps(S, steps, before, after, id, expectedDisc = 0) {
     assert.equal(step.command.gearDown, true);
     assert.ok(Number.isFinite(step.deckClock), 'Capture actual Date.now used for this deck');
     assert.ok(step.clocks.includes(step.deckClock));
-    const d = S.hubDiscPos(step.deck.index, (step.deckClock % 86400000) / 1000);
+    const d = S.hubDiscPos(step.deck.index, step.deckClock / 1000);
     assert.ok(
       distance([d.x, d.y, d.z], [step.deck.x, step.deck.y, step.deck.z]) < 1e-7,
       'Exact deck clock and captured basis agree',

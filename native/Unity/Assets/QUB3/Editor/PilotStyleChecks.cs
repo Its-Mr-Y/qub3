@@ -88,6 +88,14 @@ namespace Qub3.UnityClient.Editor
                     Check(spring && (spring.Find("Hips") != null) == (id == "hula"), id + ": missing pivot");
                     Check(!spring.GetComponentInParent<Collider>(), "non-cosmetic figure");
                     Check(view.MeshCount == baseCount && view.ScreenMaterials.Count == 5, "instruments changed");
+                    var shelf = controls.Find("Dashboard mount/Starboard dashboard shelf");
+                    Check(shelf, id + ": missing dashboard shelf");
+                    foreach (var mesh in shelf.GetComponentsInChildren<MeshFilter>())
+                    foreach (var v in mesh.sharedMesh.vertices)
+                    {
+                        var p = controls.InverseTransformPoint(mesh.transform.TransformPoint(v));
+                        Check(p.z > 0 && p.y / p.z > -.49f, "dashboard support crosses the pilot's hand lane");
+                    }
                     foreach (var mesh in spring.GetComponentsInChildren<MeshFilter>())
                     foreach (var v in mesh.sharedMesh.vertices)
                     {

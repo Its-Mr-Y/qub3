@@ -128,6 +128,25 @@ namespace Qub3.UnityClient
             catch { OwnedUnityResources.Release(mesh); throw; }
         }
 
+        static Texture2D FindCanvas(string key)
+        {
+            string path = "OriginalLiveries/" + key;
+            // The direct typed lookup can miss a different main imported asset.
+            // Check the asset type, then search the folder's texture subassets.
+            var asset = Resources.Load(path);
+            if (asset is Texture2D image) return image;
+            if (asset is Sprite mainSprite && mainSprite.texture) return mainSprite.texture;
+            var sprite = Resources.Load<Sprite>(path);
+            if (sprite && sprite.texture) return sprite.texture;
+            foreach (var candidate in Resources.LoadAll<Texture2D>("OriginalLiveries"))
+                if (candidate && string.Equals(candidate.name, key, StringComparison.Ordinal))
+                    return candidate;
+            foreach (var candidate in Resources.LoadAll<Sprite>("OriginalLiveries"))
+                if (candidate && string.Equals(candidate.name, key, StringComparison.Ordinal) && candidate.texture)
+                    return candidate.texture;
+            return null;
+        }
+
         public bool Apply(GameObject model, JObject loadout, string id)
         {
             if (disposed || string.IsNullOrEmpty(id) || !patterns.TryGetValue(id, out int pattern)
@@ -140,8 +159,10 @@ namespace Qub3.UnityClient
             if (!materials.TryGetValue(materialKey, out var material))
             {
                 var texture = pattern == 0 ? Resources.Load<Texture2D>("OriginalLiveries/" + materialKey) : null;
+                if (pattern == 0 && !texture) texture = FindCanvas(materialKey);
                 if (pattern == 0 && !texture && id == "flight-recorder")
-                    texture = Resources.Load<Texture2D>("OriginalLiveries/flight-recorder--fighter");
+                    texture = Resources.Load<Texture2D>("OriginalLiveries/flight-recorder--fighter")
+                        ?? FindCanvas("flight-recorder--fighter");
                 if (pattern == 0 && !texture)
                     throw new InvalidOperationException("Missing original canvas livery " + materialKey);
                 material = new Material(shader) { name = "Original livery " + materialKey };

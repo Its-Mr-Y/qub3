@@ -67,7 +67,7 @@ test('stale snapshot clock alone creates a false >0.5m anchor failure with uncha
   for (let n = 0; n < 40; n++) f.step();
   f.check();
   const last = f.steps.at(-1),
-    stale = f.S.hubDiscPos(first.deck.index, (first.deckClock % 86400000) / 1000);
+    stale = f.S.hubDiscPos(first.deck.index, first.deckClock / 1000);
   const wrongOffset = [last.after.p[0] - stale.x, last.after.p[2] - stale.z];
   const error = Math.hypot(wrongOffset[0] - first.before.anchor[0], wrongOffset[1] - first.before.anchor[1]);
   assert.ok(error > 0.5, 'Old snapshot-time estimator must demonstrate the false movement');

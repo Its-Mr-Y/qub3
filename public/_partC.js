@@ -966,6 +966,10 @@ document.addEventListener('click', e => {
     if (N.queued) send({ t: 'cancel' });
     send({ t: 'sector', s: 'haven' });
   }
+  if (id === 'unstuck-menu' || id === 'unstuck-pause') {
+    requestUnstuck();
+    return;
+  }
   if (id === 'tutnext') {
     nextTut();
     return;

@@ -134,7 +134,7 @@ function allows(protocol, operation) {
       protocol.features.includes('account-cookie') &&
       protocol.features.includes('account-naming')) ||
     (protocol.minor >= 2 && protocol.features.includes('hub-services') && serviceOperations.has(operation)) ||
-    (protocol.minor >= 3 && protocol.features.includes('sector-travel') && operation === 'rimok') ||
+    (protocol.minor >= 3 && protocol.features.includes('sector-travel') && ['rimok', 'unstuck'].includes(operation)) ||
     (fishing(protocol) && fishingOperations.has(operation)) ||
     (social(protocol) && socialOperations.has(operation)) ||
     (competitive(protocol) && competitiveOperations.has(operation)) ||
@@ -437,7 +437,9 @@ function clientVersionAllowed(clientVersion, requiredVersion, retainedMacVersion
   return (
     clientVersion === requiredVersion ||
     (requiredVersion === 'v32.5' && retainedMacVersion === 'v32.4' && clientVersion === 'v32.4') ||
-    (requiredVersion.startsWith('v33.') && retainedMacVersion.startsWith('v33.') && clientVersion === retainedMacVersion)
+    (requiredVersion.startsWith('v33.') &&
+      retainedMacVersion.startsWith('v33.') &&
+      clientVersion === retainedMacVersion)
   );
 }
 module.exports = {

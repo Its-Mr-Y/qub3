@@ -5,468 +5,377 @@ using UnityEngine.Rendering;
 
 namespace Qub3.UnityClient
 {
-    // QUB3 v32.5 PvE Megastructure 05 — Shattered Reach (`reach`, Lv 40-50):
-    // "Forgotten Fleet-City & Phantom Drydock"
-    // Two flanking clusters of defunct voxel skyscrapers, translucent icy-teal conservatory
-    // domes, and elevated glass skybridges heavily overgrown with cold-emerald space moss
-    // and hanging vines, split by a carrier-sized empty central drydock with snapped ribs
-    // and exactly three isolated glowing green berth beacons.
-    //
-    // Coordinates authored in right-handed SOURCE space and converted via Src(x, y, z) = (x, y, -z).
+    /// <summary>
+    /// Shattered Reach (sectorId: "reach") centerpiece megastructure:
+    /// "Phantom Drydock" — ~3,650m x ~2,150m x ~3,550m forgotten moss-overgrown
+    /// Art-Deco orbital city split by a 710m fly-through canyon matching 05-reach-shattered-reach.jpg.
+    /// </summary>
     public sealed class NativeMegastructurePhantomDrydock : IDisposable
     {
         public const string SectorId = "reach";
-        public const string LandmarkName = "Forgotten Fleet-City & Phantom Drydock";
-        public static readonly Vector3 SourceOrigin = new Vector3(0f, 40f, -120f);
+        public static readonly Vector3 SourceOrigin = new Vector3(0f, 0f, 0f);
+        public static readonly Vector3 UnityOrigin = new Vector3(0f, 0f, 0f);
 
-        static readonly Color ColSlateDark = ParseHex("#1d262c");
-        static readonly Color ColSlateMid = ParseHex("#303e47");
-        static readonly Color ColSlateLight = ParseHex("#465863");
-        static readonly Color ColDeadWindow = ParseHex("#121a20");
-        static readonly Color ColMossDark = ParseHex("#23543e");
-        static readonly Color ColMossMid = ParseHex("#3d855f");
-        static readonly Color ColMossBright = ParseHex("#64b882");
-        static readonly Color ColBeaconEmerald = ParseHex("#48ffaa");
-        static readonly Color ColBioMossGlow = ParseHex("#2ed99a");
+        const float S = 1.48f;
 
-        readonly GameObject root;
-        readonly Material[] beaconMats;
-        readonly Material bioMossMat;
         readonly List<Mesh> ownedMeshes = new List<Mesh>();
         readonly List<Material> ownedMaterials = new List<Material>();
-        float animTime;
-        bool disposed;
+        GameObject root;
+        Transform beacons;
+        float elapsed;
 
-        public GameObject Root { get { return root; } }
+        static Vector3 Src(float x, float y, float z) { return new Vector3(x * S, y * S, -z * S); }
+        static Vector3 Sz(float x, float y, float z) { return new Vector3(x * S, y * S, z * S); }
 
         public NativeMegastructurePhantomDrydock(Transform parent)
         {
-            root = new GameObject("Megastructure_reach_PhantomDrydock");
+            try { Build(parent); }
+            catch { Dispose(); throw; }
+        }
+
+        void Build(Transform parent)
+        {
+            root = new GameObject("Megastructure_PhantomDrydock");
             if (parent != null) root.transform.SetParent(parent, false);
-            root.transform.localPosition = Src(SourceOrigin.x, SourceOrigin.y, SourceOrigin.z);
+            root.transform.localPosition = UnityOrigin;
 
-            beaconMats = new Material[3];
+            Material stoneMat = MakeLit("Reach_Concrete", 0.14f, 0.80f);
+            Material mossMat = MakeLit("Reach_SpaceMoss", 0.02f, 0.90f);
+            Material tealGlassMat = MakeGlass("Reach_TealGlass", new Color(0.28f, 0.78f, 0.76f, 0.42f));
+            Material beaconGlowMat = MakeGlow("Reach_GreenBeacons", Hex("#42ff9e"));
 
-            try
+            var stoneMb = new Mb();
+            var mossMb = new Mb();
+            var glassMb = new Mb();
+            var bcnMb = new Mb();
+
+            Color concDark = Hex("#353e45");
+            Color concMid = Hex("#48535c");
+            Color concLight = Hex("#5e6b75");
+            Color mossDark = Hex("#2d5c32");
+            Color mossMid = Hex("#437d3d");
+            Color mossBright = Hex("#629e4a");
+            Color tealTint = new Color(0.32f, 0.82f, 0.80f, 1f);
+
+            // ================================================================
+            // 1. TWO COLOSSAL FLOATING RUINED CITY PLATES (Canyon gap = 480*S = 710m!)
+            // ================================================================
+            for (int side = -1; side <= 1; side += 2)
             {
-                Material cityMat = MakeLitMaterial(0.46f, 0.62f);
-                Material mossMat = MakeLitMaterial(0.10f, 0.88f);
-                bioMossMat = MakeGlowMaterial(ColBioMossGlow);
-                for (int i = 0; i < 3; i++)
-                    beaconMats[i] = MakeGlowMaterial(ColBeaconEmerald);
+                // Both authoritative side gates sit at |x|=1750, z=1020 in source space.
+                // Cut the outer edge near those approaches; preserve the inner canyon wall.
+                // The upper deck otherwise reaches the bottom of each 44m gate ring.
+                AddGateNotchedSlab(stoneMb, side, 735f, -150f, 990f, 290f, 2360f, concDark);
+                AddGateNotchedSlab(stoneMb, side, 745f, -20f, 950f, 65f, 2280f, concMid);
+                // Stepped tapered under-slab hull ribs
+                AddGateNotchedSlab(stoneMb, side, 740f, -345f, 820f, 120f, 2060f, concDark);
+                stoneMb.AddBox(Src(side * 740f, -440f, 0f), Sz(620f, 80f, 1720f), Hex("#283036"));
 
-                // Hub-style translucent icy-teal & seafoam-emerald glass curtain walls, domes, and skybridges
-                Material transTealGlass = MakeTranslucentMaterial(WithAlpha(ParseHex("#56d6c4"), 0.42f), false, false);
-                Material transEmeraldGlass = MakeTranslucentMaterial(WithAlpha(ParseHex("#42f0b4"), 0.34f), true, false);
-
-                var cityMb = new VoxelMeshBuilder();
-                var mossMb = new VoxelMeshBuilder();
-                var bioMossMb = new VoxelMeshBuilder();
-                var tealGlassMb = new VoxelMeshBuilder();
-                var emeraldGlassMb = new VoxelMeshBuilder();
-
-                BuildOrbitalCityDecksAndSnappedRibs(cityMb, mossMb, bioMossMb);
-                BuildForgottenSkyscrapersAndDomes(cityMb, mossMb, bioMossMb, tealGlassMb, emeraldGlassMb);
-                BuildThreeIsolatedBerthBeacons(cityMb);
-
-                SpawnMesh(root.transform, "Reach_CityAndDrydock", cityMb, cityMat);
-                SpawnMesh(root.transform, "Reach_SpaceMossAndVines", mossMb, mossMat);
-                SpawnMesh(root.transform, "Reach_BiolumeMossPatches", bioMossMb, bioMossMat);
-                SpawnMesh(root.transform, "Reach_TranslucentTealGlass", tealGlassMb, transTealGlass);
-                SpawnMesh(root.transform, "Reach_TranslucentEmeraldDomes", emeraldGlassMb, transEmeraldGlass);
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
-        }
-
-        void BuildOrbitalCityDecksAndSnappedRibs(
-            VoxelMeshBuilder city,
-            VoxelMeshBuilder moss,
-            VoxelMeshBuilder bioMoss)
-        {
-            // Two colossal terraced orbital city-deck slabs flanking the empty 220m-wide carrier drydock channel!
-            for (int sx = -1; sx <= 1; sx += 2)
-            {
-                float deckCenterX = sx * 242f;
-                // Main upper civic deck platform (length 820m along Z, width 244m along X)
-                city.AddBox(new Vector3(deckCenterX, -28f, 0f), new Vector3(244f, 52f, 820f), Quaternion.identity, ColSlateMid);
-                // Stepped industrial underbelly trusses
-                city.AddBox(new Vector3(deckCenterX + sx * 12f, -76f, 0f), new Vector3(195f, 48f, 750f), Quaternion.identity, ColSlateDark);
-                city.AddBox(new Vector3(deckCenterX + sx * 24f, -112f, 0f), new Vector3(130f, 30f, 640f), Quaternion.identity, ColSlateDark);
-
-                // Heavy drydock promenade parapet wall along the inner berth cliff (x = +-120m)
-                city.AddBox(new Vector3(sx * 124f, 2f, 0f), new Vector3(14f, 16f, 824f), Quaternion.identity, ColSlateLight);
-
-                // Thick carpets of voxel space moss + hanging cosmic vines cascading over the inner berth cliff!
-                for (int k = 0; k < 16; k++)
+                // Canyon-side vertical fluted Art-Deco cliff buttresses + cascading moss!
+                for (int i = 0; i < 12; i++)
                 {
-                    float mz = -375f + k * 50f;
-                    float mLen = 28f + (k % 3) * 14f;
-                    moss.AddBox(new Vector3(sx * 128f, 4f, mz), new Vector3(26f, 7f, mLen), Quaternion.identity, (k % 2 == 0) ? ColMossMid : ColMossDark);
-                    // Hanging space-moss vine tendrils draping down into the empty berth
-                    float vineH = 26f + ((k * 17) % 48);
-                    moss.AddBox(new Vector3(sx * 116f, -vineH * 0.5f, mz + 6f), new Vector3(5.5f, vineH, 6.5f), Quaternion.identity, (k % 3 == 0) ? ColMossBright : ColMossMid);
-                    if (k % 4 == 0)
-                        bioMoss.AddBox(new Vector3(sx * 118f, -12f, mz - 4f), new Vector3(6f, 6f, 14f), Quaternion.identity, Color.white);
-                }
-
-                // 9 SNAPPED DRYDOCK RIBS jutting into the empty central carrier void (snapped at ragged lengths!)
-                float[] ribZs = { -340f, -255f, -170f, -85f, 0f, 85f, 170f, 255f, 340f };
-                float[] leftSpans = { 62f, 44f, 82f, 52f, 74f, 38f, 68f, 50f, 58f };
-                float[] rightSpans = { 48f, 76f, 42f, 84f, 56f, 72f, 40f, 66f, 52f };
-
-                for (int r = 0; r < ribZs.Length; r++)
-                {
-                    float rz = ribZs[r];
-                    float span = (sx < 0) ? leftSpans[r] : rightSpans[r];
-                    float innerX = sx * (120f - span * 0.5f);
-
-                    // Upper snapped gantry arm jutting horizontally into the void
-                    city.AddBox(new Vector3(innerX, -8f, rz), new Vector3(span, 11f, 12f), Quaternion.identity, ColSlateLight);
-                    // Diagonal lower cradle rib curving underneath the missing carrier keel
-                    Vector3 cradlePos = new Vector3(sx * (120f - span * 0.42f), -58f, rz);
-                    Quaternion cradleRot = Quaternion.Euler(0f, 0f, sx * 34f);
-                    city.AddBox(cradlePos, new Vector3(span * 1.1f, 10f, 11f), cradleRot, ColSlateMid);
-                    // Jagged snapped rib tip girders
-                    city.AddBox(new Vector3(sx * (120f - span - 8f), -6f, rz + 3f), new Vector3(16f, 3.5f, 3.5f), Quaternion.identity, ColSlateDark);
-
-                    // Moss patches clinging to snapped drydock ribs
-                    moss.AddBox(new Vector3(innerX, 0f, rz), new Vector3(span * 0.55f, 4.5f, 13f), Quaternion.identity, (r % 2 == 0) ? ColMossMid : ColMossBright);
-                    moss.AddBox(new Vector3(sx * (120f - span * 0.7f), -26f, rz), new Vector3(4.5f, 28f, 4.5f), Quaternion.identity, ColMossDark);
+                    float z = -1020f + i * 185f;
+                    stoneMb.AddBox(Src(side * 245f, -150f, z), Sz(36f, 290f, 44f), concLight);
+                    // Skeletal curved drydock gantry crane ribs protruding into the 710m canyon!
+                    stoneMb.AddBox(Src(side * 165f, -20f, z), Sz(145f, 20f, 22f), concMid);
+                    stoneMb.AddBoxRot(Src(side * 195f, -105f, z), Sz(20f, 185f, 18f), Quaternion.Euler(0f, 0f, side * -32f), concDark);
+                    stoneMb.AddBox(Src(side * 102f, -42f, z), Sz(22f, 65f, 22f), concLight);
+                    // Moss draping over the canyon ledge & gantry arms!
+                    mossMb.AddBox(Src(side * 228f, 18f, z), Sz(44f, 18f, 110f), i % 2 == 0 ? mossMid : mossDark);
+                    if (i % 2 == 0)
+                        mossMb.AddBox(Src(side * 238f, -55f, z + 30f), Sz(18f, 125f, 28f), mossBright);
+                    // Eerie pulsing green navigation beacon at every 3rd gantry tip!
+                    if (i % 3 == 0)
+                    {
+                        stoneMb.AddBox(Src(side * 96f, 14f, z), Sz(10f, 52f, 10f), concLight);
+                        bcnMb.AddBox(Src(side * 96f, 46f, z), Sz(18f, 18f, 18f), Hex("#42ff9e"));
+                    }
                 }
             }
-        }
 
-        void BuildForgottenSkyscrapersAndDomes(
-            VoxelMeshBuilder city,
-            VoxelMeshBuilder moss,
-            VoxelMeshBuilder bioMoss,
-            VoxelMeshBuilder tealGlass,
-            VoxelMeshBuilder emeraldGlass)
-        {
-            // Left City District: defunct voxel skyscrapers, translucent glass dome, elevated skybridge tubes
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(-210f, 0f, -240f), 64f, 245f, 64f, 0);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(-285f, 0f, -155f), 72f, 295f, 68f, 1);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(-195f, 0f, -45f), 58f, 190f, 58f, 2);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(-290f, 0f, 75f), 68f, 225f, 66f, 3);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(-200f, 0f, 285f), 62f, 165f, 60f, 4);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(-305f, 0f, 240f), 56f, 205f, 56f, 5);
-
-            // Prominent Moss-Draped Translucent Conservatory Dome on Left Promenade (z = +155m)
-            AddTranslucentDome(city, moss, emeraldGlass, new Vector3(-192f, 0f, 155f), 54f, 52f);
-
-            // Right City District: defunct skyscrapers, conservatory dome, collapsed mid-rise blocks
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(205f, 0f, -275f), 60f, 185f, 60f, 6);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(290f, 0f, -170f), 74f, 310f, 70f, 7);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(192f, 0f, -85f), 56f, 155f, 56f, 8);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(295f, 0f, 45f), 66f, 255f, 64f, 9);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(198f, 0f, 235f), 64f, 175f, 62f, 10);
-            AddDefunctSkyscraper(city, moss, tealGlass, new Vector3(300f, 0f, 290f), 60f, 215f, 60f, 11);
-
-            // Second Translucent Conservatory Dome on Right Promenade (z = +110m)
-            AddTranslucentDome(city, moss, emeraldGlass, new Vector3(196f, 0f, 110f), 48f, 46f);
-
-            // Dense defunct low-rise city blocks & moss-choked plazas filling the orbital decks
-            Vector3[] lowRiseBlocks =
-            {
-                new Vector3(-168f, 0f, -335f), new Vector3(-288f, 0f, -310f), new Vector3(-315f, 0f, -40f),
-                new Vector3(-165f, 0f, 45f),   new Vector3(-310f, 0f, 165f),  new Vector3(-255f, 0f, 345f),
-                new Vector3(168f, 0f, -350f),  new Vector3(295f, 0f, -295f),  new Vector3(312f, 0f, -65f),
-                new Vector3(166f, 0f, 20f),    new Vector3(308f, 0f, 170f),   new Vector3(248f, 0f, 345f),
+            // ================================================================
+            // 2. 22 RUINED ART-DECO SKYSCRAPERS WITH TEAL GLASS & SPACE MOSS
+            // ================================================================
+            // Format: (x, z, width, depth, height, ruinedTiltSide)
+            float[,] towers = {
+                // LEFT CITY PLATE (x < -280)
+                { -445f, -720f, 185f, 185f, 540f, 0f },
+                { -760f, -640f, 210f, 195f, 760f, 1f },
+                { -465f, -210f, 190f, 185f, 640f, 0f },
+                { -795f, -110f, 230f, 220f, 960f, 1f }, // Tall hero spire left!
+                { -485f,  290f, 200f, 190f, 780f, 0f },
+                { -820f,  420f, 215f, 205f, 690f, 1f },
+                { -520f,  790f, 190f, 185f, 580f, 0f },
+                { -880f,  860f, 205f, 195f, 640f, 0f },
+                { -1060f,-360f, 185f, 185f, 520f, 0f },
+                { -1040f, 160f, 195f, 185f, 610f, 1f },
+                { -430f, -460f, 155f, 155f, 340f, 0f },
+                // RIGHT CITY PLATE (x > +280)
+                {  455f, -740f, 190f, 185f, 480f, 0f },
+                {  785f, -660f, 215f, 200f, 720f, 1f },
+                {  465f, -250f, 185f, 180f, 590f, 0f },
+                {  790f,  150f, 235f, 220f, 990f, 1f }, // Tall hero spire right!
+                {  475f,  310f, 195f, 190f, 740f, 0f },
+                {  830f,  580f, 210f, 200f, 660f, 0f },
+                {  510f,  820f, 195f, 185f, 550f, 1f },
+                {  1050f,-220f, 190f, 185f, 540f, 0f },
+                {  1040f, 320f, 200f, 190f, 620f, 1f },
+                {  450f, -490f, 160f, 155f, 320f, 0f },
+                {  840f, -240f, 180f, 180f, 490f, 0f }
             };
-            for (int b = 0; b < lowRiseBlocks.Length; b++)
+
+            for (int i = 0; i < towers.GetLength(0); i++)
             {
-                Vector3 bp = lowRiseBlocks[b];
-                float bw = 44f + (b % 3) * 14f;
-                float bh = 36f + ((b * 19) % 54);
-                float bd = 46f + ((b + 1) % 3) * 14f;
-                city.AddBox(bp + new Vector3(0f, bh * 0.5f, 0f), new Vector3(bw, bh, bd), Quaternion.identity, (b % 2 == 0) ? ColSlateDark : ColSlateMid);
-                tealGlass.AddBox(bp + new Vector3(0f, bh * 0.52f, 0f), new Vector3(bw + 2f, bh * 0.52f, bd + 2f), Quaternion.identity, Color.white);
-                // Thick overgrown space moss blanket & draping vines
-                moss.AddBox(bp + new Vector3(0f, bh + 3.5f, 0f), new Vector3(bw * 1.06f, 7.5f, bd * 1.06f), Quaternion.identity, (b % 2 == 0) ? ColMossMid : ColMossBright);
-                moss.AddBox(bp + new Vector3((b % 2 == 0 ? 1f : -1f) * bw * 0.52f, bh * 0.55f, 0f), new Vector3(5f, bh * 0.72f, bd * 0.45f), Quaternion.identity, ColMossDark);
+                AddArtDecoSkyscraper(stoneMb, mossMb, glassMb,
+                    towers[i, 0], 10f, towers[i, 1],
+                    towers[i, 2], towers[i, 3], towers[i, 4],
+                    towers[i, 5] > 0.5f, i,
+                    concDark, concMid, concLight, mossDark, mossMid, mossBright, tealTint);
             }
 
-            // Elevated Translucent Glass Skybridge Tubes linking neighboring defunct skyscrapers!
-            AddTranslucentSkybridge(city, moss, tealGlass, new Vector3(-248f, 105f, -198f), new Vector3(-210f, 105f, -240f), new Vector3(-285f, 105f, -155f));
-            AddTranslucentSkybridge(city, moss, tealGlass, new Vector3(-242f, 82f, 15f), new Vector3(-195f, 82f, -45f), new Vector3(-290f, 82f, 75f));
-            AddTranslucentSkybridge(city, moss, tealGlass, new Vector3(248f, 92f, -128f), new Vector3(290f, 92f, -170f), new Vector3(192f, 92f, -85f));
-            AddTranslucentSkybridge(city, moss, tealGlass, new Vector3(246f, 76f, 140f), new Vector3(295f, 76f, 45f), new Vector3(198f, 76f, 235f));
+            // ================================================================
+            // 3. TWO STEPPED TRANSLUCENT TEAL-GLASS OBSERVATORY DOMES!
+            // ================================================================
+            AddSteppedTealDome(stoneMb, mossMb, glassMb, -475f, 12f, -935f, 142f, concDark, concLight, mossMid, tealTint);
+            AddSteppedTealDome(stoneMb, mossMb, glassMb,  485f, 12f,  -45f, 136f, concDark, concLight, mossBright, tealTint);
 
-            // Faint bioluminescent emerald moss patches glowing quietly on dead conservatory roofs
-            bioMoss.AddBox(new Vector3(-192f, 52f, 155f), new Vector3(16f, 5f, 16f), Quaternion.identity, Color.white);
-            bioMoss.AddBox(new Vector3(196f, 46f, 110f), new Vector3(14f, 5f, 14f), Quaternion.identity, Color.white);
-            bioMoss.AddBox(new Vector3(-285f, 210f, -155f), new Vector3(24f, 8f, 12f), Quaternion.identity, Color.white);
-            bioMoss.AddBox(new Vector3(290f, 225f, -170f), new Vector3(22f, 8f, 12f), Quaternion.identity, Color.white);
+            // ================================================================
+            // 4. TUBULAR TRANSLUCENT TEAL SKYBRIDGES BETWEEN TOWERS
+            // ================================================================
+            AddSkybridge(stoneMb, mossMb, glassMb, -610f, 275f, -390f, 340f, 44f, 42f, concMid, mossMid, tealTint);
+            AddSkybridge(stoneMb, mossMb, glassMb, -630f, 320f,  100f, 360f, 44f, -35f, concMid, mossBright, tealTint);
+            AddSkybridge(stoneMb, mossMb, glassMb,  625f, 290f,  -40f, 350f, 44f, 38f, concMid, mossMid, tealTint);
+            AddSkybridge(stoneMb, mossMb, glassMb,  640f, 240f,  460f, 320f, 44f, -28f, concMid, mossBright, tealTint);
+
+            var bcnObj = new GameObject("Reach_Beacons");
+            bcnObj.transform.SetParent(root.transform, false);
+            beacons = bcnObj.transform;
+            Spawn(beacons, "Reach_BeaconsMesh", bcnMb, beaconGlowMat);
+
+            Spawn(root.transform, "Reach_ConcreteCity", stoneMb, stoneMat);
+            Spawn(root.transform, "Reach_SpaceMoss", mossMb, mossMat);
+            Spawn(root.transform, "Reach_TealGlass", glassMb, tealGlassMat);
         }
 
-        void AddDefunctSkyscraper(
-            VoxelMeshBuilder city,
-            VoxelMeshBuilder moss,
-            VoxelMeshBuilder tealGlass,
-            Vector3 basePos,
-            float w,
-            float h,
-            float d,
-            int seed)
+        static void AddGateNotchedSlab(Mb mesh, int side, float centerX, float centerY,
+            float width, float height, float depth, Color color)
         {
-            // Base podium + main shaft + stepped ruined upper crown (all dead & silent!)
-            float podiumH = h * 0.24f;
-            float midH = h * 0.50f;
-            float topH = h * 0.26f;
+            // Concept-space gate center is 1020 / S. Keep a 296m-wide z approach
+            // and trim the outer edge to |x|=1110*S=1643m, leaving 63m beyond
+            // the gate ring's inner x bound. The central avenue is untouched.
+            const float notchZ = 1020f / S;
+            const float halfNotchZ = 100f;
+            const float outerAfterNotch = 1110f;
+            float minZ = -depth * 0.5f, maxZ = depth * 0.5f;
+            float notchStart = notchZ - halfNotchZ, notchEnd = notchZ + halfNotchZ;
+            float innerX = centerX - width * 0.5f;
+            float middleWidth = outerAfterNotch - innerX;
+            if (middleWidth <= 0f || notchStart <= minZ || notchEnd >= maxZ)
+                throw new InvalidOperationException("Invalid Reach side-gate notch");
+            float beforeDepth = notchStart - minZ;
+            float afterDepth = maxZ - notchEnd;
+            mesh.AddBox(Src(side * centerX, centerY, (minZ + notchStart) * 0.5f),
+                Sz(width, height, beforeDepth), color);
+            mesh.AddBox(Src(side * (innerX + middleWidth * 0.5f), centerY, notchZ),
+                Sz(middleWidth, height, halfNotchZ * 2f), color);
+            mesh.AddBox(Src(side * centerX, centerY, (notchEnd + maxZ) * 0.5f),
+                Sz(width, height, afterDepth), color);
+        }
 
-            // Core solid dark-slate structural tower skeleton
-            city.AddBox(basePos + new Vector3(0f, podiumH * 0.5f, 0f), new Vector3(w, podiumH, d), Quaternion.identity, ColSlateDark);
-            city.AddBox(basePos + new Vector3(0f, podiumH + midH * 0.5f, 0f), new Vector3(w * 0.84f, midH, d * 0.84f), Quaternion.identity, ColSlateMid);
+        static void AddArtDecoSkyscraper(
+            Mb stoneMb, Mb mossMb, Mb glassMb,
+            float x, float baseY, float z, float w, float d, float h, bool blastedCrown, int idx,
+            Color cDark, Color cMid, Color cLight, Color mDark, Color mMid, Color mBright, Color glassCol)
+        {
+            // 3 stepped Art-Deco tiers!
+            float h1 = h * 0.56f;
+            float h2 = h * 0.28f;
+            float h3 = h * 0.16f;
 
-            // Asymmetric broken/ruined upper tower crown (one corner collapsed!)
-            float offX = ((seed % 2 == 0) ? -1f : 1f) * w * 0.08f;
-            city.AddBox(basePos + new Vector3(offX, podiumH + midH + topH * 0.45f, 0f), new Vector3(w * 0.58f, topH * 0.9f, d * 0.62f), Quaternion.identity, ColSlateLight);
-            // Spire mast
-            city.AddBox(basePos + new Vector3(offX, podiumH + midH + topH + 14f, 0f), new Vector3(4.5f, 32f, 4.5f), Quaternion.identity, ColSlateDark);
+            // Tier 1: Wide base with 4 thick Art-Deco corner piers + translucent teal glass curtain wall
+            BuildTowerTier(stoneMb, glassMb, x, baseY, z, w, d, h1, cDark, cMid, glassCol);
+            mossMb.AddBox(Src(x, baseY + h1 + 8f, z), Sz(w * 1.02f, 16f, d * 1.02f), idx % 2 == 0 ? mMid : mDark);
 
-            // Hub-style translucent icy-teal skyscraper glass curtain walls wrapping the mid-tower!
-            float glassY = basePos.y + podiumH + midH * 0.5f;
-            tealGlass.AddBox(new Vector3(basePos.x, glassY, basePos.z), new Vector3(w * 0.88f, midH - 8f, d * 0.88f), Quaternion.identity, Color.white);
+            // Tier 2: Set-back midsection
+            float y2 = baseY + h1;
+            BuildTowerTier(stoneMb, glassMb, x, y2, z, w * 0.74f, d * 0.74f, h2, cMid, cLight, glassCol);
+            mossMb.AddBox(Src(x, y2 + h2 + 6f, z), Sz(w * 0.76f, 14f, d * 0.76f), mBright);
 
-            // Vertical dark slate corner pilasters + horizontal floor slabs framing the translucent curtain wall (scale!)
-            float hw = w * 0.44f;
-            float hd = d * 0.44f;
-            for (int sx = -1; sx <= 1; sx += 2)
-            for (int sz = -1; sz <= 1; sz += 2)
-                city.AddBox(new Vector3(basePos.x + sx * hw, glassY, basePos.z + sz * hd), new Vector3(7f, midH + 4f, 7f), Quaternion.identity, ColSlateDark);
+            // Tier 3: Crown (either intact Art-Deco spire or jagged blasted ruin!)
+            float y3 = y2 + h2;
+            if (blastedCrown)
+            {
+                stoneMb.AddBox(Src(x - w * 0.14f, y3 + h3 * 0.55f, z), Sz(w * 0.36f, h3 * 1.1f, d * 0.42f), cDark);
+                stoneMb.AddBox(Src(x + w * 0.12f, y3 + h3 * 0.28f, z + d * 0.1f), Sz(w * 0.26f, h3 * 0.56f, d * 0.28f), cMid);
+            }
+            else
+            {
+                BuildTowerTier(stoneMb, glassMb, x, y3, z, w * 0.48f, d * 0.48f, h3, cMid, cLight, glassCol);
+                stoneMb.AddBox(Src(x, y3 + h3 + 42f, z), Sz(14f, 84f, 14f), cLight);
+            }
 
-            int floors = Mathf.Max(3, (int)(midH / 24f));
+            // Cascading vertical space-moss vine curtains draping down the skyscraper sides!
+            for (int v = 0; v < 3; v++)
+            {
+                float vx = x + (v - 1) * (w * 0.32f);
+                float vh = h1 * (0.45f + ((idx + v) % 3) * 0.20f);
+                mossMb.AddBox(Src(vx, baseY + h1 - vh * 0.5f, z - d * 0.51f), Sz(18f, vh, 12f), v % 2 == 0 ? mBright : mMid);
+                mossMb.AddBox(Src(x + (v % 2 == 0 ? 1f : -1f) * (w * 0.51f), baseY + h1 * 0.65f, z + (v - 1) * (d * 0.28f)),
+                    Sz(12f, vh * 0.85f, 20f), mDark);
+            }
+        }
+
+        static void BuildTowerTier(Mb stoneMb, Mb glassMb, float x, float baseY, float z, float w, float d, float h, Color cDark, Color cMid, Color glassCol)
+        {
+            float ym = baseY + h * 0.5f;
+            float pier = Mathf.Max(18f, w * 0.18f);
+            // 4 Art-Deco corner piers
+            for (int cx = -1; cx <= 1; cx += 2)
+            for (int cz = -1; cz <= 1; cz += 2)
+                stoneMb.AddBox(Src(x + cx * (w * 0.5f - pier * 0.5f), ym, z + cz * (d * 0.5f - pier * 0.5f)), Sz(pier, h, pier), cDark);
+            // Horizontal floor slabs & mullions
+            int floors = Math.Max(2, (int)(h / 95f));
             for (int f = 0; f <= floors; f++)
             {
-                float fy = basePos.y + podiumH + f * (midH / floors);
-                city.AddBox(new Vector3(basePos.x, fy, basePos.z), new Vector3(w * 0.91f, 3.8f, d * 0.91f), Quaternion.identity, ColDeadWindow);
+                float fy = baseY + (f / (float)floors) * h;
+                stoneMb.AddBox(Src(x, fy, z), Sz(w + 6f, 14f, d + 6f), cMid);
             }
-
-            // Heavy space-moss carpets & creeping vines overtaking roof ledges and climbing the dead facades!
-            moss.AddBox(basePos + new Vector3(0f, podiumH + 3f, 0f), new Vector3(w * 1.04f, 7f, d * 1.04f), Quaternion.identity, ColMossDark);
-            moss.AddBox(basePos + new Vector3(offX, podiumH + midH + 3f, 0f), new Vector3(w * 0.88f, 6.5f, d * 0.88f), Quaternion.identity, ColMossMid);
-            // Vertical creeping moss strips climbing two faces
-            float vineX = ((seed % 3 == 0) ? 1f : -1f) * (w * 0.45f);
-            float vineZ = ((seed % 2 == 0) ? 1f : -1f) * (d * 0.45f);
-            moss.AddBox(basePos + new Vector3(vineX, h * 0.46f, 0f), new Vector3(5.5f, h * 0.62f, w * 0.34f), Quaternion.identity, ColMossMid);
-            moss.AddBox(basePos + new Vector3(0f, h * 0.56f, vineZ), new Vector3(w * 0.30f, h * 0.54f, 5.5f), Quaternion.identity, ColMossBright);
+            // Inner recessed core column + translucent teal glass curtain walls
+            stoneMb.AddBox(Src(x, ym, z), Sz(w * 0.45f, h * 0.94f, d * 0.45f), cDark);
+            glassMb.AddBox(Src(x, ym, z), Sz(w * 0.88f, h * 0.96f, d * 0.88f), glassCol);
         }
 
-        void AddTranslucentDome(
-            VoxelMeshBuilder city,
-            VoxelMeshBuilder moss,
-            VoxelMeshBuilder emeraldGlass,
-            Vector3 basePos,
-            float radius,
-            float height)
+        static void AddSteppedTealDome(Mb stoneMb, Mb mossMb, Mb glassMb, float cx, float baseY, float cz, float r, Color cDark, Color cLight, Color mossCol, Color glassCol)
         {
-            // Heavy circular-voxel stone/slate podium base
-            city.AddBox(basePos + new Vector3(0f, 8f, 0f), new Vector3(radius * 2.15f, 16f, radius * 2.15f), Quaternion.identity, ColSlateMid);
-            // Stepped translucent seafoam-emerald voxel dome tiers (5 concentric stacked glass tiers!)
-            for (int k = 0; k < 5; k++)
+            // Circular stone observatory drum
+            int segs = 16;
+            float drumH = 56f;
+            float sl = (2f * Mathf.PI * r / segs) * 1.08f;
+            for (int i = 0; i < segs; i++)
             {
-                float t = (float)k / 5f;
-                float r = radius * Mathf.Sqrt(1f - t * t * 0.85f);
-                float tierH = height / 5f;
-                float y = basePos.y + 16f + (k + 0.5f) * tierH;
-                emeraldGlass.AddBox(new Vector3(basePos.x, y, basePos.z), new Vector3(r * 1.95f, tierH - 1f, r * 1.95f), Quaternion.identity, Color.white);
-                // Crisp dark slate dome rib bands
-                city.AddBox(new Vector3(basePos.x, y, basePos.z), new Vector3(r * 2.02f, 2.8f, 6f), Quaternion.identity, ColSlateDark);
-                city.AddBox(new Vector3(basePos.x, y, basePos.z), new Vector3(6f, 2.8f, r * 2.02f), Quaternion.identity, ColSlateDark);
+                float a = (i / (float)segs) * Mathf.PI * 2f;
+                stoneMb.AddBoxRot(Src(cx + Mathf.Cos(a) * r, baseY + drumH * 0.5f, cz + Mathf.Sin(a) * r),
+                    Sz(24f, drumH, sl), Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f), i % 2 == 0 ? cDark : cLight);
             }
-            // Space moss encroaching onto the dome skirt and crown
-            moss.AddBox(basePos + new Vector3(radius * 0.45f, 20f, -radius * 0.45f), new Vector3(radius * 0.9f, 9f, radius * 0.9f), Quaternion.identity, ColMossMid);
-            moss.AddBox(basePos + new Vector3(-radius * 0.35f, 36f, radius * 0.35f), new Vector3(radius * 0.65f, 7f, radius * 0.65f), Quaternion.identity, ColMossBright);
-        }
-
-        void AddTranslucentSkybridge(
-            VoxelMeshBuilder city,
-            VoxelMeshBuilder moss,
-            VoxelMeshBuilder tealGlass,
-            Vector3 mid,
-            Vector3 p0,
-            Vector3 p1)
-        {
-            Vector3 delta = p1 - p0;
-            float len = delta.magnitude;
-            if (len < 10f) return;
-            Quaternion rot = Quaternion.LookRotation(delta.normalized, Vector3.up);
-            // Translucent teal tube core + dark top/bottom floor trusses + draped moss
-            tealGlass.AddBox(mid, new Vector3(14f, 14f, len), rot, Color.white);
-            city.AddBox(mid + new Vector3(0f, -8.5f, 0f), new Vector3(18f, 4f, len), rot, ColSlateDark);
-            city.AddBox(mid + new Vector3(0f, 8.5f, 0f), new Vector3(16f, 3f, len), rot, ColSlateMid);
-            moss.AddBox(mid + new Vector3(0f, 11f, 0f), new Vector3(15f, 4.5f, len * 0.55f), rot, ColMossMid);
-        }
-
-        void BuildThreeIsolatedBerthBeacons(VoxelMeshBuilder city)
-        {
-            // EXACTLY THREE isolated green berth beacons lining up down the empty central carrier void
-            // marking the berth of the ship that never came home!
-            float[] beaconZs = { -255f, 0f, 255f };
-            for (int i = 0; i < 3; i++)
+            mossMb.AddBox(Src(cx, baseY + drumH + 4f, cz), Sz(r * 1.6f, 12f, r * 1.6f), mossCol);
+            // 12-layer hollow stepped translucent teal glass dome!
+            int layers = 12;
+            float domeH = r * 0.86f;
+            float lh = domeH / layers;
+            for (int l = 0; l < layers; l++)
             {
-                Vector3 pos = new Vector3(114f, 14f, beaconZs[i]);
-                // Slender dark mast
-                city.AddBox(pos + new Vector3(0f, 12f, 0f), new Vector3(5f, 28f, 5f), Quaternion.identity, ColSlateDark);
-                // Isolated glowing emerald beacon lantern
-                var bMb = new VoxelMeshBuilder();
-                bMb.AddBox(pos + new Vector3(0f, 31f, 0f), new Vector3(11f, 14f, 11f), Quaternion.identity, Color.white);
-                bMb.AddBox(pos + new Vector3(0f, 44f, 0f), new Vector3(5f, 12f, 5f), Quaternion.identity, Color.white);
-                SpawnMesh(root.transform, "Reach_BerthBeacon_" + i, bMb, beaconMats[i]);
+                float phi = ((l + 0.5f) / layers) * (Mathf.PI * 0.47f);
+                float rl = Mathf.Cos(phi) * r;
+                float yl = baseY + drumH + Mathf.Sin(phi) * domeH;
+                int ls = Math.Max(8, Mathf.RoundToInt((rl / r) * 24f));
+                float lsl = (2f * Mathf.PI * rl / ls) * 1.04f;
+                for (int s = 0; s < ls; s++)
+                {
+                    float a = (s / (float)ls) * Mathf.PI * 2f;
+                    glassMb.AddBoxRot(Src(cx + Mathf.Cos(a) * rl, yl, cz + Mathf.Sin(a) * rl),
+                        Sz(12f, lh * 0.95f, lsl), Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f), glassCol);
+                }
             }
+        }
+
+        static void AddSkybridge(Mb stoneMb, Mb mossMb, Mb glassMb, float x, float y, float z, float len, float diam, float yawDeg, Color cMid, Color mossCol, Color glassCol)
+        {
+            Quaternion rot = Quaternion.Euler(0f, yawDeg, 0f);
+            Vector3 c = Src(x, y, z);
+            glassMb.AddBoxRot(c, Sz(len, diam * 0.86f, diam * 0.86f), rot, glassCol);
+            for (int r = -3; r <= 3; r++)
+                stoneMb.AddBoxRot(c + rot * Sz(r * (len / 7f), 0f, 0f), Sz(12f, diam * 1.08f, diam * 1.08f), rot, cMid);
+            mossMb.AddBoxRot(c + rot * Sz(0f, diam * 0.54f, 0f), Sz(len * 0.72f, 10f, diam * 0.65f), rot, mossCol);
         }
 
         public void Tick(float dt)
         {
-            if (disposed) return;
-            float step = Mathf.Clamp(dt, 0f, 0.1f);
-            animTime += step;
-
-            // Slow haunting asynchronous pulse across the three lonely green berth beacons
-            for (int i = 0; i < beaconMats.Length; i++)
+            if (root == null) return;
+            elapsed += Mathf.Clamp(dt, 0f, 0.1f);
+            if (beacons != null)
             {
-                if (beaconMats[i] == null) continue;
-                float p = 0.5f + 0.5f * Mathf.Sin(animTime * 1.45f - i * 1.15f);
-                beaconMats[i].color = Color.Lerp(ParseHex("#146e48"), ParseHex("#8cffcc"), p);
-            }
-            if (bioMossMat != null)
-            {
-                float m = 0.5f + 0.5f * Mathf.Sin(animTime * 0.85f);
-                bioMossMat.color = Color.Lerp(ParseHex("#1a7858"), ParseHex("#48f0b4"), m);
+                float s = 0.85f + 0.25f * Mathf.Sin(elapsed * 2.4f);
+                beacons.localScale = new Vector3(1f, s, 1f);
             }
         }
-
-        public void Dispose()
-        {
-            if (disposed) return;
-            disposed = true;
-            if (root != null) SafeDestroy(root);
-            for (int i = 0; i < ownedMeshes.Count; i++) SafeDestroy(ownedMeshes[i]);
-            ownedMeshes.Clear();
-            for (int i = 0; i < ownedMaterials.Count; i++) SafeDestroy(ownedMaterials[i]);
-            ownedMaterials.Clear();
-        }
-
-        static Vector3 Src(float x, float y, float z) { return new Vector3(x, y, -z); }
-
-        static Color ParseHex(string hex)
-        {
-            Color c;
-            return ColorUtility.TryParseHtmlString(hex, out c) ? c : Color.white;
-        }
-
-        static Color WithAlpha(Color c, float a) { return new Color(c.r, c.g, c.b, a); }
 
         static void SafeDestroy(UnityEngine.Object obj)
         {
-            if (obj == null) return;
+            if (!obj) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(obj);
             else UnityEngine.Object.DestroyImmediate(obj);
         }
 
-        Material MakeLitMaterial(float metalness, float roughness)
+        public void Dispose()
         {
-            Shader s = Shader.Find("QUB3/OriginalVertexLit")
-                ?? Shader.Find("Unlit/Color")
-                ?? Shader.Find("Standard");
-            var m = new Material(s) { color = Color.white };
-            if (m.HasProperty("_Standard")) m.SetFloat("_Standard", 1f);
-            if (m.HasProperty("_Metalness")) m.SetFloat("_Metalness", metalness);
-            if (m.HasProperty("_Roughness")) m.SetFloat("_Roughness", roughness);
-            ownedMaterials.Add(m);
-            return m;
+            for (int i = 0; i < ownedMeshes.Count; i++) SafeDestroy(ownedMeshes[i]);
+            for (int i = 0; i < ownedMaterials.Count; i++) SafeDestroy(ownedMaterials[i]);
+            ownedMeshes.Clear(); ownedMaterials.Clear();
+            if (root != null) { root.SetActive(false); SafeDestroy(root); root = null; }
         }
 
-        Material MakeGlowMaterial(Color tint)
+        void Spawn(Transform p, string n, Mb mb, Material mat)
         {
-            Shader s = Shader.Find("QUB3/OriginalVertexGlow")
-                ?? Shader.Find("Unlit/Color")
-                ?? Shader.Find("Sprites/Default");
-            var m = new Material(s) { color = tint };
-            ownedMaterials.Add(m);
-            return m;
-        }
-
-        Material MakeTranslucentMaterial(Color tint, bool unlit, bool doubleSided)
-        {
-            Shader s = Shader.Find("QUB3/CreatureTransparent")
-                ?? Shader.Find("Sprites/Default")
-                ?? Shader.Find("Unlit/Color");
-            var m = new Material(s) { color = tint };
-            if (m.HasProperty("_Unlit")) m.SetFloat("_Unlit", unlit ? 1f : 0f);
-            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", doubleSided ? 0f : 2f);
-            ownedMaterials.Add(m);
-            return m;
-        }
-
-        GameObject SpawnMesh(Transform parent, string name, VoxelMeshBuilder builder, Material mat)
-        {
-            if (builder.VertexCount == 0) return null;
-            Mesh mesh = builder.ToMesh(name);
-            ownedMeshes.Add(mesh);
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            Mesh m = mb.Build(n); ownedMeshes.Add(m);
+            var go = new GameObject(n); go.transform.SetParent(p, false);
+            go.AddComponent<MeshFilter>().sharedMesh = m;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            return go;
+            mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
         }
-
-        sealed class VoxelMeshBuilder
+        Material MakeLit(string n, float metal, float rough)
         {
-            readonly List<Vector3> verts = new List<Vector3>(1024);
-            readonly List<Vector3> norms = new List<Vector3>(1024);
-            readonly List<Color> cols = new List<Color>(1024);
-            readonly List<int> tris = new List<int>(2048);
+            var m = new Material(Shader.Find("QUB3/OriginalVertexLit") ?? Shader.Find("Standard")) { name = n };
+            if (m.HasProperty("_Standard")) m.SetFloat("_Standard", 1f);
+            if (m.HasProperty("_Metalness")) m.SetFloat("_Metalness", metal);
+            if (m.HasProperty("_Roughness")) m.SetFloat("_Roughness", rough);
+            if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        Material MakeGlow(string n, Color col)
+        {
+            var m = new Material(Shader.Find("QUB3/OriginalVertexGlow") ?? Shader.Find("Unlit/Color")) { name = n };
+            if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        Material MakeGlass(string n, Color col)
+        {
+            var m = new Material(Shader.Find("QUB3/CreatureTransparent") ?? Shader.Find("Unlit/Color")) { name = n };
+            if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_Unlit")) m.SetFloat("_Unlit", 0f);
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 2f);
+            m.renderQueue = 3000; if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        static Color Hex(string h) { Color c; return ColorUtility.TryParseHtmlString(h, out c) ? c : Color.white; }
 
-            public int VertexCount { get { return verts.Count; } }
-
-            void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Color col)
+        sealed class Mb
+        {
+            readonly List<Vector3> verts = new List<Vector3>(32768);
+            readonly List<Vector3> norms = new List<Vector3>(32768);
+            readonly List<Color> cols = new List<Color>(32768);
+            readonly List<int> tris = new List<int>(49152);
+            static readonly Vector3[] FaceN = { Vector3.forward, Vector3.back, Vector3.right, Vector3.left, Vector3.up, Vector3.down };
+            static readonly Vector3[,] FaceV = {
+                { new Vector3(-0.5f,-0.5f, 0.5f), new Vector3( 0.5f,-0.5f, 0.5f), new Vector3( 0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f) },
+                { new Vector3( 0.5f,-0.5f,-0.5f), new Vector3(-0.5f,-0.5f,-0.5f), new Vector3(-0.5f, 0.5f,-0.5f), new Vector3( 0.5f, 0.5f,-0.5f) },
+                { new Vector3( 0.5f,-0.5f, 0.5f), new Vector3( 0.5f,-0.5f,-0.5f), new Vector3( 0.5f, 0.5f,-0.5f), new Vector3( 0.5f, 0.5f, 0.5f) },
+                { new Vector3(-0.5f,-0.5f,-0.5f), new Vector3(-0.5f,-0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f,-0.5f) },
+                { new Vector3(-0.5f, 0.5f, 0.5f), new Vector3( 0.5f, 0.5f, 0.5f), new Vector3( 0.5f, 0.5f,-0.5f), new Vector3(-0.5f, 0.5f,-0.5f) },
+                { new Vector3(-0.5f,-0.5f,-0.5f), new Vector3( 0.5f,-0.5f,-0.5f), new Vector3( 0.5f,-0.5f, 0.5f), new Vector3(-0.5f,-0.5f, 0.5f) }
+            };
+            public void AddBox(Vector3 c, Vector3 s, Color col) { AddBoxRot(c, s, Quaternion.identity, col); }
+            public void AddBoxRot(Vector3 c, Vector3 s, Quaternion r, Color col)
             {
-                int i = verts.Count;
-                verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
-                norms.Add(n); norms.Add(n); norms.Add(n); norms.Add(n);
-                cols.Add(col); cols.Add(col); cols.Add(col); cols.Add(col);
-                tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
-                tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
+                for (int f = 0; f < 6; f++)
+                {
+                    int b = verts.Count; Vector3 n = r * FaceN[f];
+                    for (int k = 0; k < 4; k++) { Vector3 lv = FaceV[f, k]; verts.Add(c + r * new Vector3(lv.x * s.x, lv.y * s.y, lv.z * s.z)); norms.Add(n); cols.Add(col); }
+                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 1); tris.Add(b); tris.Add(b + 3); tris.Add(b + 2);
+                }
             }
-
-            public void AddBox(Vector3 center, Vector3 size, Quaternion rot, Color col)
+            public Mesh Build(string n)
             {
-                Vector3 h = size * 0.5f;
-                Vector3 p0 = center + rot * new Vector3(-h.x, -h.y, -h.z);
-                Vector3 p1 = center + rot * new Vector3( h.x, -h.y, -h.z);
-                Vector3 p2 = center + rot * new Vector3( h.x,  h.y, -h.z);
-                Vector3 p3 = center + rot * new Vector3(-h.x,  h.y, -h.z);
-                Vector3 p4 = center + rot * new Vector3(-h.x, -h.y,  h.z);
-                Vector3 p5 = center + rot * new Vector3( h.x, -h.y,  h.z);
-                Vector3 p6 = center + rot * new Vector3( h.x,  h.y,  h.z);
-                Vector3 p7 = center + rot * new Vector3(-h.x,  h.y,  h.z);
-
-                AddQuad(p0, p3, p2, p1, rot * Vector3.back, col);
-                AddQuad(p5, p6, p7, p4, rot * Vector3.forward, col);
-                AddQuad(p4, p7, p3, p0, rot * Vector3.left, col);
-                AddQuad(p1, p2, p6, p5, rot * Vector3.right, col);
-                AddQuad(p3, p7, p6, p2, rot * Vector3.up, col);
-                AddQuad(p4, p0, p1, p5, rot * Vector3.down, col);
-            }
-
-            public Mesh ToMesh(string name)
-            {
-                var mesh = new Mesh { name = name };
-                if (verts.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
-                mesh.SetVertices(verts);
-                mesh.SetNormals(norms);
-                mesh.SetColors(cols);
-                mesh.SetTriangles(tris, 0);
-                mesh.RecalculateBounds();
-                return mesh;
+                var m = new Mesh { name = n };
+                if (verts.Count > 65000) m.indexFormat = IndexFormat.UInt32;
+                m.SetVertices(verts); m.SetNormals(norms); m.SetColors(cols); m.SetTriangles(tris, 0); m.RecalculateBounds(); return m;
             }
         }
     }

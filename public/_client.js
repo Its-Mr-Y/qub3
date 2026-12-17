@@ -880,10 +880,11 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.QUB3_GUIDANCE = api;
 })(globalThis, function () {
-  function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff }) {
+  function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff, hubSeconds }) {
     const { outer, ceiling, speed: limit } = S.HUB_DOCK;
     // Advise relative to the same moving decks used by authoritative flight.
-    const decks = S.HUB_DISCS.map((_, index) => ({ index, ...S.hubDiscPos(index) }));
+    const t = Number.isFinite(hubSeconds) ? hubSeconds : S.hubClockSeconds();
+    const decks = S.HUB_DISCS.map((_, index) => ({ index, ...S.hubDiscPos(index, t) }));
     const deck = decks.reduce((a, b) =>
       Math.hypot(pos.x - a.x, pos.y - a.y, pos.z - a.z) < Math.hypot(pos.x - b.x, pos.y - b.y, pos.z - b.z) ? a : b,
     );
@@ -893,7 +894,7 @@
     const radius = Math.hypot(dx, dz);
     const gap = Math.max(60 - radius, 0, radius - outer); // Keep the approach clear of the central spire.
     if (!cargo && !requested && !park && (gap >= 110 || altitude <= -5 || altitude >= 130)) return null;
-    const drift = S.hubDiscVel(deck.index);
+    const drift = S.hubDiscVel(deck.index, t);
     const speed = Math.hypot(velocity.x - drift.x, velocity.y - drift.y, velocity.z - drift.z);
     const targetRadius = gap ? 100 : radius;
     const p = [
@@ -1596,6 +1597,10 @@ const TINT = [
 ];
 let rocks = [],
   rockGroup = null;
+function syncLocalHubRocks() {
+  G.hubSeconds = G.sector === 'hub' ? srvNow() / 1000 : null;
+  if (G.hubSeconds !== null) S.syncHubDiscs(rocks, G.hubSeconds);
+}
 // ranked arena: static voxel cover rocks (no ore), plus the derelict capital ship under the ring.
 // The same shapes the server collides with, so tunnels and hollows can be flown through.
 function buildRocks(seed, training = false) {
@@ -1961,6 +1966,7 @@ function buildHaven(name, mined, wrecks) {
   G.hulks = sd.hulks;
   for (const h of G.hulks) hulkBuild(h);
   rocks = G.field.concat(G.hulks, cfg.station ? S.hubBodies() : []);
+  syncLocalHubRocks();
   // the jump gates: standing voxel rings with a glowing inner edge (red for a gate into Black Rim)
   for (const gt of cfg.gates) {
     const red = S.SECTORS[gt.to].pvp,
@@ -3263,6 +3269,7 @@ function beamHold(s, slot, dir) {
   }
 }
 function beamTrace(s, slot, o, dir) {
+  syncLocalHubRocks();
   const L = S.beamWorld(o, dir, S.srange(s, slot), rocks, G.sector ? G.mined : null),
     h = S.beamShips(o, dir, L, G.ships, s.team, s, x => (x.hid ? null : x.pos));
   for (const item of G.obj?.values() || []) {
@@ -3768,13 +3775,16 @@ function buildLivingHub() {
   // Thin ribs, observation windows and lift cars establish the overwhelming scale.
   const box = new T.BoxGeometry(1, 1, 1),
     buckets = {};
-  const put = (x, y, z, w, h, d, k, rot = 0, parent = spindle) => {
-    const key = k + (parent === hub ? 'static' : 'spin');
-    (buckets[key] || (buckets[key] = { mat: mats[k], parent, items: [] })).items.push({
+  const put = (x, y, z, w, h, d, k, rot = 0, parent = spindle, shape = '') => {
+    const key = k + (parent === hub ? 'static' : 'spin') + shape;
+    const bucket = buckets[key] || (buckets[key] = { mat: mats[k], parent, items: [] });
+    const index = bucket.items.length;
+    bucket.items.push({
       p: [x, y, z],
       s: [w, h, d],
       rot,
     });
+    return { bucket, index };
   };
   for (let i = 0; i < 32; i++) {
     const a = (i * Math.PI) / 16;
@@ -3830,9 +3840,29 @@ function buildLivingHub() {
   }
   dockMechanic = buildDockMechanic(hub, mats, put);
   const partMaterials = { cube: 'hull', disc: 'deck', spire: 'gold', pylon: 'dark' };
-  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, partMaterials[part.style] || part.style, 0, hub);
-  for (const { mat, parent, items } of Object.values(buckets)) {
-    const im = new T.InstancedMesh(box, mat, items.length),
+  const discPartBase = S.HUB_PARTS.length - S.HUB_DISCS.length * 3;
+  const movingDiscParts = [];
+  S.HUB_PARTS.forEach((part, partIndex) => {
+    const placed = put(
+      ...part.p,
+      ...part.size,
+      partMaterials[part.style] || part.style,
+      0,
+      hub,
+      part.style === 'pylon' ? 'pylon' : '',
+    );
+    if (partIndex < discPartBase) return;
+    const discIndex = Math.floor((partIndex - discPartBase) / 3);
+    movingDiscParts.push({
+      ...placed,
+      discIndex,
+      yOffset: part.p[1] - S.HUB_DISCS[discIndex].y,
+      size: part.size,
+    });
+  });
+  for (const [key, bucket] of Object.entries(buckets)) {
+    const { mat, parent, items } = bucket;
+    const im = new T.InstancedMesh(hubPartGeometry(key, box), mat, items.length),
       obj = new T.Object3D();
     items.forEach((b, i) => {
       obj.position.set(...b.p);
@@ -3844,13 +3874,39 @@ function buildLivingHub() {
     im.frustumCulled = false;
     im.userData.visualSurface = !mat.isMeshBasicMaterial;
     parent.add(im);
+    bucket.mesh = im;
   }
+  const discMotion = { discs: movingDiscParts, transform: new T.Object3D() };
+  hubMotion.push(discMotion);
+  updateHubDiscInstances(discMotion.discs, srvNow() / 1000, discMotion.transform);
+}
+function hubPartGeometry(key, box) {
+  // Moving decks and pylons use the same circular cross sections as server ship collision.
+  return key === 'deckstatic' || key === 'darkstaticpylon' ? new T.CylinderGeometry(0.5, 0.5, 1, 48) : box;
+}
+function updateHubDiscInstances(parts, serverSeconds, transform) {
+  const positions = S.HUB_DISCS.map((_, i) => S.hubDiscPos(i, serverSeconds));
+  const touched = new Set();
+  for (const part of parts) {
+    const disc = positions[part.discIndex];
+    transform.position.set(disc.x, disc.y + part.yOffset, disc.z);
+    transform.scale.set(...part.size);
+    transform.rotation.y = 0;
+    transform.updateMatrix();
+    part.bucket.mesh.setMatrixAt(part.index, transform.matrix);
+    touched.add(part.bucket.mesh);
+  }
+  for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
 }
 function livingFrame(dt) {
   if (G.sector === 'hub') {
     dockMechanic?.tick(dt);
     const t = srvNow() / 1000;
     for (const m of hubMotion) {
+      if (m.discs) {
+        updateHubDiscInstances(m.discs, t, m.transform);
+        continue;
+      }
       if (m.speed) m.o.rotation.y = t * m.speed;
       else {
         const y = -420 + ((t * 14 + m.lift * 110) % 1320),
@@ -4498,6 +4554,7 @@ function dockingGuidance() {
     park: P.park,
     cargo,
     requested: G.gearDown,
+    hubSeconds: srvNow() / 1000,
   });
   if (!d) return null;
   const key = a => (PAD.active ? padName(BP[a]) : keyName(BK[a]));
@@ -6065,6 +6122,9 @@ function cleanup() {
   peachFieldClear();
   stopFreecam(false);
   const b = $('#forfeit');
+  G.mid = 0;
+  G.unstuckPending = false;
+  $('#pause-unstuck-status').textContent = '';
   setConfirmedDock(0);
   G.postBook = null;
   G.postRead = 0;
@@ -6361,6 +6421,12 @@ function onMsg(m) {
       if (G.state === 'menu') rebuildPreview();
       break;
     case 'note':
+      if (m.unstuck) {
+        G.unstuckPending = false;
+        notice(m.msg);
+        $('#pause-unstuck-status').textContent = m.msg;
+        refreshUnstuckButtons();
+      }
       if (m.loss) {
         me.lastRimLoss = m.loss;
         renderRimReceipt();
@@ -6539,6 +6605,7 @@ function netStatus() {
       ? `Online · ${N.online} pilot${N.online === 1 ? '' : 's'} connected${st}${N.acct ? ' · signed in as ' + N.acct.user : ''}`
       : 'Server unreachable, retrying…';
   n.style.setProperty('--c', N.ok ? ALLYC : ENEMYC);
+  refreshUnstuckButtons();
   const follower = N.party && !N.party.lead && N.party.members.length > 1;
   $('#haven').textContent = inSector() ? 'Resume flying (Esc)' : 'Fly to the Hub';
   const drift = G.state === 'match' && !!G.sector && S.SECTORS[G.sector].pve,
@@ -6615,6 +6682,55 @@ function lobbyStatus() {
 function notice(t) {
   $('#msgnote').textContent = t;
 }
+const UNSTUCK_SECTORS = new Set([
+  'hub',
+  'greenhouse',
+  'gravlab',
+  'haven',
+  'quarry',
+  'abyss',
+  'drift',
+  'foundry',
+  'reach',
+]);
+function unstuckAvailable() {
+  return (
+    N.ok &&
+    N.ws?.readyState === 1 &&
+    G.state === 'match' &&
+    UNSTUCK_SECTORS.has(G.sector) &&
+    !N.queued &&
+    !!P?.alive &&
+    Number.isSafeInteger(G.mid) &&
+    G.mid > 0
+  );
+}
+function refreshUnstuckButtons() {
+  const available = unstuckAvailable();
+  for (const id of ['#unstuck-menu', '#unstuck-pause']) {
+    const button = $(id);
+    button.disabled = !available || !!G.unstuckPending;
+    button.title = available
+      ? 'Move to a safe entry point when flight is blocked'
+      : 'Available while flying in a free-flight sector';
+  }
+}
+function requestUnstuck() {
+  if (!unstuckAvailable() || G.unstuckPending) return;
+  G.unstuckPending = true;
+  const requestAt = (G.unstuckRequestAt = performance.now());
+  notice('Checking a safe recovery point…');
+  $('#pause-unstuck-status').textContent = 'Checking a safe recovery point…';
+  refreshUnstuckButtons();
+  send({ t: 'unstuck', mid: G.mid });
+  setTimeout(() => {
+    if (!G.unstuckPending || G.unstuckRequestAt !== requestAt) return;
+    G.unstuckPending = false;
+    notice('No response from the server. Please try again.');
+    $('#pause-unstuck-status').textContent = 'No response from the server. Please try again.';
+    refreshUnstuckButtons();
+  }, 10000);
+}
 
 // ---------- match flow
 function startMatch(m) {
@@ -6645,6 +6761,7 @@ function startMatch(m) {
   G.havenRouteStep = 0;
   G.havenRouteSide = null;
   G.mode = m.mode;
+  G.mid = m.mid;
   G.trial = m.trial || null;
   G.practice = m.practice;
   G.skirmish = !!m.skirmish;
@@ -6783,6 +6900,7 @@ const _aimC = new T.Vector3(),
   _moC = new T.Vector3(),
   _mvC = new T.Vector3();
 function applyCmd(s, c, replay) {
+  syncLocalHubRocks();
   if (c[8] & 28)
     for (let i = 0; i < 3; i++)
       if (c[8] & (4 << i)) {
@@ -6805,7 +6923,7 @@ function applyCmd(s, c, replay) {
       gearDown: !!(c[8] & 256),
       throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
     },
-    { sector: G.sector, rocks, mined: G.mined },
+    { sector: G.sector, rocks, mined: G.mined, hubSeconds: G.hubSeconds },
   );
   S.collide(
     s,
@@ -7583,6 +7701,7 @@ function release() {
   for (const k in K) K[k] = false;
   unlockPointer();
   $('#pause').classList.add('on');
+  refreshUnstuckButtons();
 }
 function toggleGear() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
@@ -8276,6 +8395,7 @@ function interp(s, rt) {
 }
 function update(dt) {
   G.t += dt;
+  syncLocalHubRocks();
   livingFrame(dt);
   obFrame(dt);
   if (G.cd > COUNTDOWN) {
@@ -14424,6 +14544,10 @@ document.addEventListener('click', e => {
     }
     if (N.queued) send({ t: 'cancel' });
     send({ t: 'sector', s: 'haven' });
+  }
+  if (id === 'unstuck-menu' || id === 'unstuck-pause') {
+    requestUnstuck();
+    return;
   }
   if (id === 'tutnext') {
     nextTut();

@@ -610,7 +610,9 @@ function handleBioAction(c, m, ctx) {
           : 'Enter the Hub Greenhouse and dock to use the console.',
         false,
       );
-    if (m.mid !== c.match.id || m.revision !== bio.revision)
+    // Leaving changes no stock. A crop can ripen between the last snapshot and
+    // an undock press, so only match identity matters for this escape action.
+    if (m.mid !== c.match.id || (action !== 'leaveGreenhouse' && m.revision !== bio.revision))
       return reply('That console view is out of date. Review the refreshed stock before retrying.', false);
     if (action === 'leaveGreenhouse') return c.match.jump(c.ship, 'hub');
     if (sale) {

@@ -869,6 +869,23 @@ namespace Qub3.UnityClient
             GUILayout.EndHorizontal();
             if (!game.Fatal && !hostFailed)
             {
+                if (game.Playing && game.Matches.Finished == null)
+                {
+                    GUILayout.Space(8);
+                    MenuRowButton("unstuck", game.Sector == "greenhouse" ? "Unstuck / Return to Hub" : "Unstuck ship",
+                        NativeMenuSkin.Button, game.CanRequestUnstuck, () => game.RequestUnstuck(),
+                        GUILayout.Height(38), GUILayout.ExpandWidth(true));
+                    if (!string.IsNullOrEmpty(game.UnstuckFeedback))
+                        MenuNote(game.UnstuckFeedback);
+                    else if (game.Sector == "greenhouse")
+                        MenuNote("Returns you to the Hub if the Greenhouse berth traps you. Your hold stays aboard.");
+                    else if (game.Matches.Queued || game.Matches.PendingAction != null)
+                        MenuNote("Finish your match search before using Unstuck.");
+                    else if (game.Sector == "rim" || game.Sector == "crucible" || game.Sector == "strike")
+                        MenuNote("Unstuck is unavailable in PvP and Warfront sectors.");
+                    else
+                        MenuNote("Moves to a safe sector entry. Cargo and damage stay; combat blocks it. 5-minute cooldown.");
+                }
                 GUILayout.BeginHorizontal();
                 MenuRowButton("camera", view.CockpitPreference ? "Chase camera" : "Cockpit camera", NativeMenuSkin.Link, true, () =>
                 {

@@ -44,6 +44,15 @@ test('Windows v32.5 and published retained Mac v32.4 pass the real hello version
   for (const bad of ['', undefined, 324, 'v32.3', 'v32.40', 'v32.6', 'v32.4-dev'])
     assert.equal((await hello(bad)).result, 'update');
 });
+test('Windows v33.3 admits only the exact published retained v33.0 client', async () => {
+  assert.equal((await hello('v33.3', { windows: 'v33.3', mac: 'v33.0' })).result, 'accepted');
+  assert.equal((await hello('v33.0', { windows: 'v33.3', mac: 'v33.0' })).result, 'accepted');
+  for (const bad of ['', 'v33.1', 'v33.2', 'v33.4', 'v32.4', 'v33.0-dev'])
+    assert.equal((await hello(bad, { windows: 'v33.3', mac: 'v33.0' })).result, 'update');
+  for (const mac of [null, '', 'v32.4', 'v33.0-dev'])
+    assert.equal((await hello('v33.0', { windows: 'v33.3', mac })).result, 'update');
+  assert.equal((await hello('v33.0', { windows: 'v33.3', mac: 'v33.0', override: 'v33.3' })).result, 'update');
+});
 test('retained admission is exact, feed-bound and does not carry into an unreviewed release', async () => {
   for (const mac of [null, '', 'v32.3', 'v32.5', 'v32.4-dev'])
     assert.equal((await hello('v32.4', { mac })).result, 'update');

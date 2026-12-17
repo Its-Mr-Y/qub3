@@ -5,437 +5,310 @@ using UnityEngine.Rendering;
 
 namespace Qub3.UnityClient
 {
-    // QUB3 v32.5 PvE Megastructure 04 — The Foundry (`foundry`, Lv 30-40): "Orbital Smelter"
-    // Colossal brutalist vertical soot-black & oxidized-copper crucible tower gripped by
-    // stepped cooling fins, twin summit blast chimneys venting embers, massive Hub-style
-    // translucent molten-amber furnace observation walls, fine coolant pipes/maintenance decks,
-    // and a single blazing white-hot vertical casting seam shining through the split core.
-    //
-    // Coordinates authored in right-handed SOURCE space and converted via Src(x, y, z) = (x, y, -z).
+    /// <summary>
+    /// The Foundry (sectorId: "foundry") centerpiece megastructure:
+    /// "Orbital Smelter" — ~3,900m tall x ~1,400m wide split vertical industrial
+    /// furnace tower with molten plasma core slit matching 04-foundry-the-foundry.jpg.
+    /// </summary>
     public sealed class NativeMegastructureOrbitalSmelter : IDisposable
     {
         public const string SectorId = "foundry";
-        public const string LandmarkName = "Orbital Smelter";
-        public static readonly Vector3 SourceOrigin = new Vector3(0f, 60f, 80f);
+        public static readonly Vector3 SourceOrigin = new Vector3(0f, 0f, 0f);
+        public static readonly Vector3 UnityOrigin = new Vector3(0f, 0f, 0f);
 
-        static readonly Color ColSootBlack = ParseHex("#1c1a1e");
-        static readonly Color ColSlagIron = ParseHex("#2f2a2d");
-        static readonly Color ColCopperDark = ParseHex("#543124");
-        static readonly Color ColCopperOxide = ParseHex("#8c4a2b");
-        static readonly Color ColCopperPipe = ParseHex("#a86238");
-        static readonly Color ColDeckWindow = ParseHex("#ffd278");
-        static readonly Color ColWhiteHot = ParseHex("#fff6d4");
-        static readonly Color ColMagmaCore = ParseHex("#ff6e1c");
+        const float S = 1.48f;
 
-        readonly GameObject root;
-        readonly Transform[] emberLayers;
-        readonly Material castingSeamMat;
-        readonly Material magmaInnerMat;
-        readonly Material emberMat;
         readonly List<Mesh> ownedMeshes = new List<Mesh>();
         readonly List<Material> ownedMaterials = new List<Material>();
-        float animTime;
-        bool disposed;
+        GameObject root;
+        Transform plasmaCore;
+        Transform astGroup;
+        float elapsed;
 
-        public GameObject Root { get { return root; } }
+        static Vector3 Src(float x, float y, float z) { return new Vector3(x * S, y * S, -z * S); }
+        static Vector3 Sz(float x, float y, float z) { return new Vector3(x * S, y * S, z * S); }
 
         public NativeMegastructureOrbitalSmelter(Transform parent)
         {
-            root = new GameObject("Megastructure_foundry_OrbitalSmelter");
+            try { Build(parent); }
+            catch { Dispose(); throw; }
+        }
+
+        void Build(Transform parent)
+        {
+            root = new GameObject("Megastructure_OrbitalSmelter");
             if (parent != null) root.transform.SetParent(parent, false);
-            root.transform.localPosition = Src(SourceOrigin.x, SourceOrigin.y, SourceOrigin.z);
+            root.transform.localPosition = UnityOrigin;
 
-            emberLayers = new Transform[3];
+            Material ironMat = MakeLit("Smelter_Iron", 0.48f, 0.56f);
+            Material copperMat = MakeLit("Smelter_Copper", 0.62f, 0.36f);
+            Material whiteCoreMat = MakeGlow("Smelter_WhiteHotCore", Hex("#fff5d4"));
+            Material magmaGlowMat = MakeGlow("Smelter_MagmaGlow", Hex("#ff6a18"));
+            Material winGlowMat = MakeGlow("Smelter_Windows", Hex("#ffcb66"));
+            Material slagGlassMat = MakeGlass("Smelter_SlagVatGlass", new Color(0.96f, 0.52f, 0.14f, 0.44f));
 
-            try
+            var ironMb = new Mb();
+            var copMb = new Mb();
+            var whiteMb = new Mb();
+            var magmaMb = new Mb();
+            var winMb = new Mb();
+            var glassMb = new Mb();
+
+            Color ironDark = Hex("#2d2724");
+            Color ironMid = Hex("#423934");
+            Color ironLight = Hex("#5c4f48");
+            Color copDark = Hex("#734226");
+            Color copMid = Hex("#995830");
+            Color copBright = Hex("#bd7240");
+            Color magmaOrange = Hex("#ff6e1a");
+            Color magmaYellow = Hex("#ffbf4a");
+
+            // ================================================================
+            // 1. TWIN SPLIT INDUSTRIAL FURNACE HALVES (Gap = 86*S = 127m plasma slit!)
+            // ================================================================
+            for (int side = -1; side <= 1; side += 2)
             {
-                Material sootMat = MakeLitMaterial(0.68f, 0.50f);
-                Material copperMat = MakeLitMaterial(0.80f, 0.38f);
-                Material deckWinMat = MakeGlowMaterial(Color.white);
-                castingSeamMat = MakeGlowMaterial(ColWhiteHot);
-                magmaInnerMat = MakeGlowMaterial(ColMagmaCore);
-                emberMat = MakeGlowMaterial(ParseHex("#ff9436"));
-
-                // Heat-tempered Hub-style translucent molten glass walls for the twin furnace galleries
-                Material transAmberFurnace = MakeTranslucentMaterial(WithAlpha(ParseHex("#ff8c28"), 0.44f), true, false);
-                Material transSmokedCopper = MakeTranslucentMaterial(WithAlpha(ParseHex("#d45218"), 0.42f), false, false);
-
-                var ironMb = new VoxelMeshBuilder();
-                var copperMb = new VoxelMeshBuilder();
-                var deckWinMb = new VoxelMeshBuilder();
-                var seamMb = new VoxelMeshBuilder();
-                var magmaMb = new VoxelMeshBuilder();
-                var amberGlassMb = new VoxelMeshBuilder();
-                var copperGlassMb = new VoxelMeshBuilder();
-
-                BuildSplitCrucibleTower(ironMb, copperMb, deckWinMb, seamMb, magmaMb);
-                BuildSteppedCoolingFins(ironMb, copperMb);
-                BuildTranslucentFurnaceGalleries(ironMb, copperMb, magmaMb, amberGlassMb, copperGlassMb);
-                BuildSummitChimneys(ironMb, copperMb, magmaMb);
-                BuildLowerTaperedJaws(ironMb, copperMb, deckWinMb, seamMb);
-
-                SpawnMesh(root.transform, "Smelter_SootIron", ironMb, sootMat);
-                SpawnMesh(root.transform, "Smelter_OxidizedCopper", copperMb, copperMat);
-                SpawnMesh(root.transform, "Smelter_MaintenanceDecks", deckWinMb, deckWinMat);
-                SpawnMesh(root.transform, "Smelter_WhiteHotCastingSeam", seamMb, castingSeamMat);
-                SpawnMesh(root.transform, "Smelter_MoltenCore", magmaMb, magmaInnerMat);
-                SpawnMesh(root.transform, "Smelter_TranslucentAmberFurnace", amberGlassMb, transAmberFurnace);
-                SpawnMesh(root.transform, "Smelter_TranslucentCopperGlazing", copperGlassMb, transSmokedCopper);
-
-                // Rising molten ember plumes venting from the twin summit chimneys
-                for (int g = 0; g < emberLayers.Length; g++)
+                // A. Twin massive tapered smokestack chimneys at the crown (y = 950..1310)
+                for (int t = 0; t < 5; t++)
                 {
-                    var layerGo = new GameObject("Smelter_EmberPlume_" + g);
-                    layerGo.transform.SetParent(root.transform, false);
-                    emberLayers[g] = layerGo.transform;
-
-                    var eMb = new VoxelMeshBuilder();
-                    for (int k = 0; k < 14; k++)
-                    {
-                        int idx = g * 14 + k;
-                        float cx = (idx % 2 == 0) ? -48f : 48f;
-                        float a = idx * 2.399963f;
-                        float rad = 6f + (idx % 5) * 4.5f;
-                        float y = 415f + ((idx * 23) % 130);
-                        float sz = 2.8f + (idx % 3) * 1.1f;
-                        eMb.AddBox(new Vector3(cx + Mathf.Cos(a) * rad, y, Mathf.Sin(a) * rad),
-                            new Vector3(sz, sz, sz), Quaternion.identity, Color.white);
-                    }
-                    SpawnMesh(layerGo.transform, "Embers_" + g, eMb, emberMat);
+                    float r = Mathf.Lerp(95f, 62f, t / 4f);
+                    float y = 980f + t * 68f;
+                    ironMb.AddBox(Src(side * 165f, y, 0f), Sz(r * 1.9f, 66f, r * 1.9f), t % 2 == 0 ? ironDark : ironMid);
+                    copMb.AddBox(Src(side * 165f, y + 26f, 0f), Sz(r * 2.08f, 12f, r * 2.08f), copDark);
                 }
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
-        }
+                // Glowing ember chimney rim
+                magmaMb.AddBox(Src(side * 165f, 1300f, 0f), Sz(96f, 16f, 96f), magmaOrange);
 
-        void BuildSplitCrucibleTower(
-            VoxelMeshBuilder iron,
-            VoxelMeshBuilder copper,
-            VoxelMeshBuilder deckWin,
-            VoxelMeshBuilder seam,
-            VoxelMeshBuilder magma)
-        {
-            // Two massive split vertical armored crucible halves flanking x = +-58m, leaving a 24m central casting cleft!
-            for (int sx = -1; sx <= 1; sx += 2)
-            {
-                // Upper furnace crown block (y = 220..325)
-                iron.AddBox(new Vector3(sx * 54f, 272f, 0f), new Vector3(84f, 108f, 148f), Quaternion.identity, ColSootBlack);
-                copper.AddBox(new Vector3(sx * 54f, 272f, 0f), new Vector3(92f, 22f, 156f), Quaternion.identity, ColCopperDark);
+                // B. Heavy armored octagonal upper crown collar (y = 700..950)
+                ironMb.AddBox(Src(side * 185f, 825f, 0f), Sz(265f, 240f, 440f), ironDark);
+                ironMb.AddBox(Src(side * 195f, 825f, 0f), Sz(290f, 180f, 340f), ironMid);
+                copMb.AddBox(Src(side * 185f, 932f, 0f), Sz(295f, 26f, 465f), copMid);
+                copMb.AddBox(Src(side * 185f, 718f, 0f), Sz(295f, 24f, 465f), copDark);
+                // Vertical industrial cooling vents on crown
+                for (int v = -2; v <= 2; v++)
+                    ironMb.AddBox(Src(side * 330f, 825f, v * 72f), Sz(24f, 195f, 26f), ironLight);
 
-                // Upper-mid shaft inside the cooling fins (y = 65..220)
-                iron.AddBox(new Vector3(sx * 50f, 142f, 0f), new Vector3(76f, 158f, 134f), Quaternion.identity, ColSlagIron);
-
-                // Mid maintenance waist (y = -45..+65)
-                iron.AddBox(new Vector3(sx * 48f, 10f, 0f), new Vector3(74f, 114f, 128f), Quaternion.identity, ColSootBlack);
-
-                // Structural vertical armor ribs + external oxidized-copper coolant pipes (scale cues!)
-                for (int sz = -1; sz <= 1; sz += 2)
+                // C. EIGHT MASSIVE STACKED COPPER RADIATOR FIN COLLARS (y = 260..690)
+                ironMb.AddBox(Src(side * 175f, 475f, 0f), Sz(240f, 430f, 410f), ironDark);
+                for (int f = 0; f < 8; f++)
                 {
-                    iron.AddBox(new Vector3(sx * 92f, 95f, sz * 44f), new Vector3(14f, 440f, 18f), Quaternion.identity, ColSlagIron);
-                    // Twin parallel coolant pipes climbing the full height of the crucible
-                    copper.AddBox(new Vector3(sx * 98f, 95f, sz * 18f), new Vector3(6.5f, 460f, 6.5f), Quaternion.identity, ColCopperPipe);
-                    copper.AddBox(new Vector3(sx * 98f, 95f, sz * 30f), new Vector3(5.0f, 440f, 5.0f), Quaternion.identity, ColCopperOxide);
-                    // Pipe clamp brackets
-                    for (int y = -110; y <= 300; y += 45)
-                        iron.AddBox(new Vector3(sx * 96f, y, sz * 24f), new Vector3(11f, 4f, 22f), Quaternion.identity, ColSootBlack);
+                    float fy = 290f + f * 52f;
+                    float flare = 1.0f + Mathf.Sin((f / 7f) * Mathf.PI) * 0.22f;
+                    copMb.AddBox(Src(side * 225f, fy, 0f), Sz(340f * flare, 22f, 540f * flare), f % 2 == 0 ? copBright : copMid);
+                    ironMb.AddBox(Src(side * 205f, fy + 24f, 0f), Sz(280f * flare, 22f, 460f * flare), ironDark);
                 }
 
-                // Repeated tiny illuminated maintenance deck window bands (front & back faces!)
-                float[] deckYs = { 295f, 250f, 48f, 28f, 8f, -12f, -32f, -268f, -286f, -304f };
-                for (int d = 0; d < deckYs.Length; d++)
+                // D. MID-TOWER ARMORED REFINERY SHAFT WITH WARM WINDOWS (y = -130..260)
+                ironMb.AddBox(Src(side * 175f, 65f, 0f), Sz(235f, 390f, 395f), ironMid);
+                for (int r = -2; r <= 2; r++)
                 {
-                    float wy = deckYs[d];
-                    for (int sz = -1; sz <= 1; sz += 2)
+                    ironMb.AddBox(Src(side * 298f, 65f, r * 74f), Sz(26f, 380f, 24f), ironDark);
+                    for (int wy = 0; wy < 5; wy++)
                     {
-                        float zFace = (wy > 200f ? 75f : (wy < -240f ? 62f : 65f)) * sz;
-                        for (int k = 0; k < 4; k++)
-                        {
-                            float wx = sx * (28f + k * 14f);
-                            deckWin.AddBox(new Vector3(wx, wy, zFace), new Vector3(6.5f, 2.4f, 1.2f), Quaternion.identity, ColDeckWindow);
-                        }
+                        float yw = -65f + wy * 62f;
+                        winMb.AddBox(Src(side * 175f + side * 62f, yw, -202f), Sz(56f, 12f, 8f), magmaYellow);
+                        winMb.AddBox(Src(side * 175f + side * 62f, yw,  202f), Sz(56f, 12f, 8f), magmaYellow);
                     }
                 }
-            }
 
-            // Heavy curved oxidized-copper bridge arch linking the two crucible halves at y = 320m
-            copper.AddBox(new Vector3(0f, 326f, 0f), new Vector3(168f, 26f, 138f), Quaternion.identity, ColCopperOxide);
-            iron.AddBox(new Vector3(0f, 314f, 0f), new Vector3(178f, 14f, 148f), Quaternion.identity, ColSootBlack);
-
-            // THE SINGLE BLINDING WHITE-HOT VERTICAL CASTING SEAM (y = -395 .. +290m!)
-            // Subdivided vertical white-hot inner core flanked by glowing molten-orange cheek lips
-            for (int s = 0; s < 6; s++)
-            {
-                float sy = -335f + s * 114f;
-                seam.AddBox(new Vector3(0f, sy, 0f), new Vector3(15f, 114f, 152f), Quaternion.identity, Color.white);
-                magma.AddBox(new Vector3(0f, sy, 0f), new Vector3(26f, 114f, 138f), Quaternion.identity, Color.white);
-            }
-
-            // Soot-black cross-baffle bars casting rhythmic shadows across the glowing casting seam
-            for (int y = -310; y <= 250; y += 92)
-            {
-                for (int sz = -1; sz <= 1; sz += 2)
+                // E. TWO STACKED TIERS OF MASSIVE TRANSLUCENT MOLTEN SLAG VAT WINDOWS (y = -660..-130)
+                for (int tier = 0; tier < 2; tier++)
                 {
-                    iron.AddBox(new Vector3(0f, y, sz * 75f), new Vector3(36f, 7f, 6f), Quaternion.identity, ColSootBlack);
-                }
-            }
-        }
+                    float ty = -265f - tier * 255f;
+                    // Heavy iron frame deck above & below each molten vat tier
+                    ironMb.AddBox(Src(side * 205f, ty + 118f, 0f), Sz(310f, 28f, 515f), ironDark);
+                    ironMb.AddBox(Src(side * 205f, ty - 118f, 0f), Sz(310f, 28f, 515f), ironDark);
+                    copMb.AddBox(Src(side * 205f, ty + 102f, 0f), Sz(320f, 10f, 525f), copBright);
 
-        void BuildSteppedCoolingFins(VoxelMeshBuilder iron, VoxelMeshBuilder copper)
-        {
-            // Colossal stepped horizontal radiator cooling fins gripping the upper-mid crucible (y = 75..215m)
-            const int finCount = 8;
-            for (int f = 0; f < finCount; f++)
-            {
-                float fy = 82f + f * 18.5f;
-                // Slightly broader fins in the middle for dramatic brutalist stepped silhouette
-                float bulge = Mathf.Sin((float)f / (finCount - 1) * Mathf.PI);
-                float spanX = 248f + bulge * 42f;
-                float spanZ = 186f + bulge * 36f;
+                    // Glowing molten ore crucible bubbling INSIDE the translucent vat!
+                    magmaMb.AddBox(Src(side * 200f, ty - 18f, 0f), Sz(210f, 145f, 380f), magmaOrange);
+                    whiteMb.AddBox(Src(side * 195f, ty - 42f, 0f), Sz(160f, 65f, 320f), magmaYellow);
 
-                for (int sx = -1; sx <= 1; sx += 2)
-                {
-                    float halfX = spanX * 0.5f;
-                    float finCenter = sx * (18f + (halfX - 18f) * 0.5f);
-                    float finW = halfX - 18f;
-                    iron.AddBox(new Vector3(finCenter, fy, 0f), new Vector3(finW, 8.5f, spanZ), Quaternion.identity,
-                        (f % 2 == 0) ? ColSootBlack : ColSlagIron);
-                    copper.AddBox(new Vector3(sx * (halfX - 3f), fy, 0f), new Vector3(6f, 9.5f, spanZ - 8f), Quaternion.identity, ColCopperOxide);
-                }
-            }
-        }
+                    // Translucent orange-amber vat glass wrapping all outer sides!
+                    glassMb.AddBox(Src(side * 210f, ty, 0f), Sz(288f, 206f, 488f), new Color(0.96f, 0.54f, 0.14f, 1f));
 
-        void BuildTranslucentFurnaceGalleries(
-            VoxelMeshBuilder iron,
-            VoxelMeshBuilder copper,
-            VoxelMeshBuilder magma,
-            VoxelMeshBuilder amberGlass,
-            VoxelMeshBuilder copperGlass)
-        {
-            // Two colossal stacked glowing molten-glass furnace belly tiers (y = -88m & y = -184m)
-            // Built out of Hub-style translucent fiery-amber & smoked-copper voxel blocks with churning magma visible inside!
-            float[] tierYs = { -94f, -188f };
-            for (int t = 0; t < tierYs.Length; t++)
-            {
-                float ty = tierYs[t];
-                float tierH = 78f;
-
-                // Heavy soot-black horizontal armored belt collars framing each translucent furnace tier
-                for (int sx = -1; sx <= 1; sx += 2)
-                {
-                    iron.AddBox(new Vector3(sx * 76f, ty + tierH * 0.5f + 5f, 0f), new Vector3(122f, 12f, 168f), Quaternion.identity, ColSootBlack);
-                    iron.AddBox(new Vector3(sx * 76f, ty - tierH * 0.5f - 5f, 0f), new Vector3(122f, 12f, 168f), Quaternion.identity, ColSootBlack);
-                    copper.AddBox(new Vector3(sx * 76f, ty + tierH * 0.5f + 11f, 0f), new Vector3(114f, 4f, 162f), Quaternion.identity, ColCopperDark);
-
-                    // Churning glowing molten magma reactor core VISIBLE RIGHT BEHIND the translucent glass blocks!
-                    magma.AddBox(new Vector3(sx * 74f, ty, 0f), new Vector3(92f, tierH - 12f, 126f), Quaternion.identity, Color.white);
-                    // Dark interior furnace baffles & slag ribs silhouetted inside the molten chamber
-                    iron.AddBox(new Vector3(sx * 74f, ty - 14f, 0f), new Vector3(100f, 16f, 134f), Quaternion.identity, ColSootBlack);
-                    iron.AddBox(new Vector3(sx * 74f, ty + 16f, 0f), new Vector3(96f, 8f, 132f), Quaternion.identity, ColCopperDark);
-
-                    // Outer Hub-style translucent fiery-amber voxel glass walls on all 3 outward faces (+-X, +-Z)!
-                    // Front & back (+-Z) translucent glass gallery blocks
-                    for (int sz = -1; sz <= 1; sz += 2)
-                    {
-                        amberGlass.AddBox(new Vector3(sx * 74f, ty, sz * 78f), new Vector3(106f, tierH - 4f, 8f), Quaternion.identity, Color.white);
-                        // Heavy vertical steel mullions dividing the translucent glass into crisp modular voxel bays
-                        for (int m = 0; m < 4; m++)
-                        {
-                            float mx = sx * (26f + m * 32f);
-                            iron.AddBox(new Vector3(mx, ty, sz * 81f), new Vector3(6.5f, tierH + 4f, 8f), Quaternion.identity, ColSlagIron);
-                        }
-                        iron.AddBox(new Vector3(sx * 74f, ty, sz * 81f), new Vector3(110f, 5.5f, 8f), Quaternion.identity, ColSootBlack);
-                    }
-
-                    // Outer side (+-X) smoked-copper translucent glass wall
-                    copperGlass.AddBox(new Vector3(sx * 130f, ty, 0f), new Vector3(8f, tierH - 4f, 146f), Quaternion.identity, Color.white);
+                    // Heavy vertical dark-iron mullion ribs framing the vat windows
                     for (int m = -2; m <= 2; m++)
-                        iron.AddBox(new Vector3(sx * 133f, ty, m * 34f), new Vector3(8f, tierH + 4f, 6.5f), Quaternion.identity, ColSlagIron);
+                    {
+                        ironMb.AddBox(Src(side * 356f, ty, m * 112f), Sz(22f, 224f, 24f), ironDark);
+                        ironMb.AddBox(Src(side * (95f + (m + 2) * 60f), ty, -246f), Sz(22f, 224f, 22f), ironDark);
+                        ironMb.AddBox(Src(side * (95f + (m + 2) * 60f), ty,  246f), Sz(22f, 224f, 22f), ironDark);
+                    }
+                }
+
+                // F. LOWER ARMORED REFINERY DECK & SPLIT TAPERED KEEL (y = -1320..-660)
+                ironMb.AddBox(Src(side * 185f, -740f, 0f), Sz(260f, 145f, 445f), ironMid);
+                copMb.AddBox(Src(side * 185f, -668f, 0f), Sz(280f, 18f, 465f), copMid);
+                for (int wx = 0; wx < 4; wx++)
+                {
+                    winMb.AddBox(Src(side * (105f + wx * 48f), -735f, -226f), Sz(26f, 10f, 8f), magmaYellow);
+                    winMb.AddBox(Src(side * (105f + wx * 48f), -760f, -226f), Sz(26f, 10f, 8f), magmaYellow);
+                }
+                // 6-step tapered split keel spire
+                for (int k = 0; k < 6; k++)
+                {
+                    float frac = k / 5f;
+                    float ky = -845f - k * 82f;
+                    float kw = Mathf.Lerp(225f, 42f, frac);
+                    float kd = Mathf.Lerp(380f, 75f, frac);
+                    ironMb.AddBox(Src(side * (62f + kw * 0.5f), ky, 0f), Sz(kw, 80f, kd), k % 2 == 0 ? ironDark : ironMid);
+                    if (k % 2 == 0) copMb.AddBox(Src(side * (62f + kw * 0.5f), ky, 0f), Sz(kw + 16f, 16f, kd + 16f), copDark);
                 }
             }
+
+            // Crown top bridge arch joining the two halves above the plasma slit
+            copMb.AddBox(Src(0f, 920f, 0f), Sz(140f, 52f, 260f), copMid);
+            ironMb.AddBox(Src(0f, 945f, 0f), Sz(120f, 28f, 220f), ironDark);
+
+            // ================================================================
+            // 2. BLINDING 3,100m VERTICAL MOLTEN PLASMA CORE SLIT (x = 0)
+            // ================================================================
+            var coreObj = new GameObject("Smelter_PlasmaCore");
+            coreObj.transform.SetParent(root.transform, false);
+            plasmaCore = coreObj.transform;
+            whiteMb.AddBox(Src(0f, -120f, 0f), Sz(52f, 2060f, 360f), Hex("#fff6d9"));
+            magmaMb.AddBox(Src(0f, -120f, 0f), Sz(92f, 2090f, 320f), magmaOrange);
+            // Dripping molten sparks along the slit walls
+            for (int d = -12; d <= 12; d++)
+            {
+                float dy = d * 78f - 80f;
+                magmaMb.AddBox(Src((d % 2 == 0 ? 1f : -1f) * 56f, dy, -195f), Sz(16f, 24f, 16f), magmaYellow);
+                magmaMb.AddBox(Src((d % 2 == 0 ? -1f : 1f) * 56f, dy + 30f, 195f), Sz(16f, 24f, 16f), magmaYellow);
+            }
+            Spawn(plasmaCore, "Smelter_WhiteCoreMesh", whiteMb, whiteCoreMat);
+
+            // ================================================================
+            // 3. ORBITING MAGMA-VEINED VOXEL ORE ASTEROIDS (Matching 04-foundry!)
+            // ================================================================
+            var astObj = new GameObject("Smelter_OreAsteroids");
+            astObj.transform.SetParent(root.transform, false);
+            astGroup = astObj.transform;
+            var astRockMb = new Mb();
+            var astLavaMb = new Mb();
+            AddMagmaAsteroid(astRockMb, astLavaMb, -560f, -640f, -260f, 102f, ironDark, ironMid, magmaOrange, 91);
+            AddMagmaAsteroid(astRockMb, astLavaMb, -740f, -440f, -180f,  64f, ironDark, ironMid, magmaOrange, 92);
+            AddMagmaAsteroid(astRockMb, astLavaMb,  620f, -540f, -240f,  96f, ironDark, ironMid, magmaOrange, 93);
+            AddMagmaAsteroid(astRockMb, astLavaMb,  480f, -790f, -160f,  52f, ironDark, ironMid, magmaOrange, 94);
+            AddMagmaAsteroid(astRockMb, astLavaMb,  440f, -180f,  240f,  46f, ironDark, ironMid, magmaOrange, 95);
+            Spawn(astGroup, "Smelter_AstRock", astRockMb, ironMat);
+            Spawn(astGroup, "Smelter_AstLava", astLavaMb, magmaGlowMat);
+
+            Spawn(root.transform, "Smelter_IronHull", ironMb, ironMat);
+            Spawn(root.transform, "Smelter_CopperFins", copMb, copperMat);
+            Spawn(root.transform, "Smelter_MagmaCore", magmaMb, magmaGlowMat);
+            Spawn(root.transform, "Smelter_Windows", winMb, winGlowMat);
+            Spawn(root.transform, "Smelter_SlagVatGlass", glassMb, slagGlassMat);
         }
 
-        void BuildSummitChimneys(VoxelMeshBuilder iron, VoxelMeshBuilder copper, VoxelMeshBuilder magma)
+        static void AddMagmaAsteroid(Mb rockMb, Mb lavaMb, float x, float y, float z, float r, Color a, Color b, Color lavaCol, int seed)
         {
-            // Twin heavy octagonal-voxel industrial blast chimneys rising at y = 335..435m
-            for (int sx = -1; sx <= 1; sx += 2)
+            Vector3 c = Src(x, y, z);
+            int half = 3;
+            float vox = (r * S) / 3.2f;
+            for (int ix = -half; ix <= half; ix++)
+            for (int iy = -half; iy <= half; iy++)
+            for (int iz = -half; iz <= half; iz++)
             {
-                float cx = sx * 48f;
-                iron.AddBox(new Vector3(cx, 362f, 0f), new Vector3(54f, 54f, 54f), Quaternion.identity, ColSootBlack);
-                iron.AddBox(new Vector3(cx, 405f, 0f), new Vector3(42f, 44f, 42f), Quaternion.identity, ColSlagIron);
-                copper.AddBox(new Vector3(cx, 384f, 0f), new Vector3(58f, 8f, 58f), Quaternion.identity, ColCopperDark);
-                copper.AddBox(new Vector3(cx, 426f, 0f), new Vector3(46f, 7f, 46f), Quaternion.identity, ColCopperOxide);
-                // Glowing furnace throat inside each chimney
-                magma.AddBox(new Vector3(cx, 430f, 0f), new Vector3(26f, 6f, 26f), Quaternion.identity, Color.white);
+                float d2 = ix * ix + iy * iy + iz * iz;
+                int h = ((ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791) ^ (seed * 2654435)) & 15;
+                if (d2 > 9.0f + (h - 7.5f) * 0.24f || d2 < 3.5f) continue;
+                Vector3 vp = c + new Vector3(ix * vox, iy * vox, iz * vox);
+                if (h == 3 || h == 11)
+                    lavaMb.AddBox(vp, new Vector3(vox * 1.04f, vox * 1.04f, vox * 1.04f), lavaCol);
+                else
+                    rockMb.AddBox(vp, new Vector3(vox * 1.02f, vox * 1.02f, vox * 1.02f), ((ix + iy + iz) & 1) == 0 ? a : b);
             }
-        }
-
-        void BuildLowerTaperedJaws(VoxelMeshBuilder iron, VoxelMeshBuilder copper, VoxelMeshBuilder deckWin, VoxelMeshBuilder seam)
-        {
-            // Heavy stepped lower crucible cone tapering to twin brutalist slag-drip jaws (y = -240..-445m)
-            for (int sx = -1; sx <= 1; sx += 2)
-            {
-                iron.AddBox(new Vector3(sx * 54f, -278f, 0f), new Vector3(86f, 76f, 122f), Quaternion.identity, ColSootBlack);
-                copper.AddBox(new Vector3(sx * 54f, -252f, 0f), new Vector3(94f, 10f, 128f), Quaternion.identity, ColCopperDark);
-                iron.AddBox(new Vector3(sx * 44f, -342f, 0f), new Vector3(64f, 64f, 94f), Quaternion.identity, ColSlagIron);
-                iron.AddBox(new Vector3(sx * 32f, -396f, 0f), new Vector3(42f, 54f, 62f), Quaternion.identity, ColSootBlack);
-                copper.AddBox(new Vector3(sx * 24f, -432f, 0f), new Vector3(24f, 32f, 36f), Quaternion.identity, ColCopperOxide);
-            }
-            // Fiery slag-drip nozzle glow at the very bottom cleft
-            seam.AddBox(new Vector3(0f, -412f, 0f), new Vector3(12f, 52f, 52f), Quaternion.identity, Color.white);
         }
 
         public void Tick(float dt)
         {
-            if (disposed) return;
-            float step = Mathf.Clamp(dt, 0f, 0.1f);
-            animTime += step;
-
-            float pulse = 0.5f + 0.5f * Mathf.Sin(animTime * 2.5f);
-            if (castingSeamMat != null)
-                castingSeamMat.color = Color.Lerp(ParseHex("#ffd98a"), ColWhiteHot, pulse);
-            if (magmaInnerMat != null)
-                magmaInnerMat.color = Color.Lerp(ParseHex("#cc3b0c"), ParseHex("#ff8b2e"), 0.5f + 0.5f * Mathf.Sin(animTime * 3.1f + 0.7f));
-            if (emberMat != null)
-                emberMat.color = Color.Lerp(ParseHex("#e86018"), ParseHex("#ffc45c"), pulse);
-
-            for (int g = 0; g < emberLayers.Length; g++)
+            if (root == null) return;
+            elapsed += Mathf.Clamp(dt, 0f, 0.1f);
+            if (plasmaCore != null)
             {
-                if (emberLayers[g] == null) continue;
-                float frac = Mathf.Repeat(animTime * (0.14f + g * 0.04f) + g * 0.33f, 1f);
-                emberLayers[g].localPosition = new Vector3(0f, frac * 115f, 0f);
+                float pulse = 0.94f + 0.08f * Mathf.Sin(elapsed * 4.5f);
+                plasmaCore.localScale = new Vector3(pulse, 1f, 1f);
             }
+            if (astGroup != null) astGroup.localRotation = Quaternion.Euler(0f, elapsed * 0.3f, 0f);
         }
-
-        public void Dispose()
-        {
-            if (disposed) return;
-            disposed = true;
-            if (root != null) SafeDestroy(root);
-            for (int i = 0; i < ownedMeshes.Count; i++) SafeDestroy(ownedMeshes[i]);
-            ownedMeshes.Clear();
-            for (int i = 0; i < ownedMaterials.Count; i++) SafeDestroy(ownedMaterials[i]);
-            ownedMaterials.Clear();
-        }
-
-        static Vector3 Src(float x, float y, float z) { return new Vector3(x, y, -z); }
-
-        static Color ParseHex(string hex)
-        {
-            Color c;
-            return ColorUtility.TryParseHtmlString(hex, out c) ? c : Color.white;
-        }
-
-        static Color WithAlpha(Color c, float a) { return new Color(c.r, c.g, c.b, a); }
 
         static void SafeDestroy(UnityEngine.Object obj)
         {
-            if (obj == null) return;
+            if (!obj) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(obj);
             else UnityEngine.Object.DestroyImmediate(obj);
         }
 
-        Material MakeLitMaterial(float metalness, float roughness)
+        public void Dispose()
         {
-            Shader s = Shader.Find("QUB3/OriginalVertexLit")
-                ?? Shader.Find("Unlit/Color")
-                ?? Shader.Find("Standard");
-            var m = new Material(s) { color = Color.white };
-            if (m.HasProperty("_Standard")) m.SetFloat("_Standard", 1f);
-            if (m.HasProperty("_Metalness")) m.SetFloat("_Metalness", metalness);
-            if (m.HasProperty("_Roughness")) m.SetFloat("_Roughness", roughness);
-            ownedMaterials.Add(m);
-            return m;
+            for (int i = 0; i < ownedMeshes.Count; i++) SafeDestroy(ownedMeshes[i]);
+            for (int i = 0; i < ownedMaterials.Count; i++) SafeDestroy(ownedMaterials[i]);
+            ownedMeshes.Clear(); ownedMaterials.Clear();
+            if (root != null) { root.SetActive(false); SafeDestroy(root); root = null; }
         }
 
-        Material MakeGlowMaterial(Color tint)
+        void Spawn(Transform p, string n, Mb mb, Material mat)
         {
-            Shader s = Shader.Find("QUB3/OriginalVertexGlow")
-                ?? Shader.Find("Unlit/Color")
-                ?? Shader.Find("Sprites/Default");
-            var m = new Material(s) { color = tint };
-            ownedMaterials.Add(m);
-            return m;
-        }
-
-        Material MakeTranslucentMaterial(Color tint, bool unlit, bool doubleSided)
-        {
-            Shader s = Shader.Find("QUB3/CreatureTransparent")
-                ?? Shader.Find("Sprites/Default")
-                ?? Shader.Find("Unlit/Color");
-            var m = new Material(s) { color = tint };
-            if (m.HasProperty("_Unlit")) m.SetFloat("_Unlit", unlit ? 1f : 0f);
-            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", doubleSided ? 0f : 2f);
-            ownedMaterials.Add(m);
-            return m;
-        }
-
-        GameObject SpawnMesh(Transform parent, string name, VoxelMeshBuilder builder, Material mat)
-        {
-            if (builder.VertexCount == 0) return null;
-            Mesh mesh = builder.ToMesh(name);
-            ownedMeshes.Add(mesh);
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            Mesh m = mb.Build(n); ownedMeshes.Add(m);
+            var go = new GameObject(n); go.transform.SetParent(p, false);
+            go.AddComponent<MeshFilter>().sharedMesh = m;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            return go;
+            mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
         }
-
-        sealed class VoxelMeshBuilder
+        Material MakeLit(string n, float metal, float rough)
         {
-            readonly List<Vector3> verts = new List<Vector3>(1024);
-            readonly List<Vector3> norms = new List<Vector3>(1024);
-            readonly List<Color> cols = new List<Color>(1024);
-            readonly List<int> tris = new List<int>(2048);
+            var m = new Material(Shader.Find("QUB3/OriginalVertexLit") ?? Shader.Find("Standard")) { name = n };
+            if (m.HasProperty("_Standard")) m.SetFloat("_Standard", 1f);
+            if (m.HasProperty("_Metalness")) m.SetFloat("_Metalness", metal);
+            if (m.HasProperty("_Roughness")) m.SetFloat("_Roughness", rough);
+            if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        Material MakeGlow(string n, Color col)
+        {
+            var m = new Material(Shader.Find("QUB3/OriginalVertexGlow") ?? Shader.Find("Unlit/Color")) { name = n };
+            if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        Material MakeGlass(string n, Color col)
+        {
+            var m = new Material(Shader.Find("QUB3/CreatureTransparent") ?? Shader.Find("Unlit/Color")) { name = n };
+            if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_Unlit")) m.SetFloat("_Unlit", 0f);
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 2f);
+            m.renderQueue = 3000; if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        static Color Hex(string h) { Color c; return ColorUtility.TryParseHtmlString(h, out c) ? c : Color.white; }
 
-            public int VertexCount { get { return verts.Count; } }
-
-            void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Color col)
+        sealed class Mb
+        {
+            readonly List<Vector3> verts = new List<Vector3>(16384);
+            readonly List<Vector3> norms = new List<Vector3>(16384);
+            readonly List<Color> cols = new List<Color>(16384);
+            readonly List<int> tris = new List<int>(24576);
+            static readonly Vector3[] FaceN = { Vector3.forward, Vector3.back, Vector3.right, Vector3.left, Vector3.up, Vector3.down };
+            static readonly Vector3[,] FaceV = {
+                { new Vector3(-0.5f,-0.5f, 0.5f), new Vector3( 0.5f,-0.5f, 0.5f), new Vector3( 0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f) },
+                { new Vector3( 0.5f,-0.5f,-0.5f), new Vector3(-0.5f,-0.5f,-0.5f), new Vector3(-0.5f, 0.5f,-0.5f), new Vector3( 0.5f, 0.5f,-0.5f) },
+                { new Vector3( 0.5f,-0.5f, 0.5f), new Vector3( 0.5f,-0.5f,-0.5f), new Vector3( 0.5f, 0.5f,-0.5f), new Vector3( 0.5f, 0.5f, 0.5f) },
+                { new Vector3(-0.5f,-0.5f,-0.5f), new Vector3(-0.5f,-0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f,-0.5f) },
+                { new Vector3(-0.5f, 0.5f, 0.5f), new Vector3( 0.5f, 0.5f, 0.5f), new Vector3( 0.5f, 0.5f,-0.5f), new Vector3(-0.5f, 0.5f,-0.5f) },
+                { new Vector3(-0.5f,-0.5f,-0.5f), new Vector3( 0.5f,-0.5f,-0.5f), new Vector3( 0.5f,-0.5f, 0.5f), new Vector3(-0.5f,-0.5f, 0.5f) }
+            };
+            public void AddBox(Vector3 c, Vector3 s, Color col) { AddBoxRot(c, s, Quaternion.identity, col); }
+            public void AddBoxRot(Vector3 c, Vector3 s, Quaternion r, Color col)
             {
-                int i = verts.Count;
-                verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
-                norms.Add(n); norms.Add(n); norms.Add(n); norms.Add(n);
-                cols.Add(col); cols.Add(col); cols.Add(col); cols.Add(col);
-                tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
-                tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
+                for (int f = 0; f < 6; f++)
+                {
+                    int b = verts.Count; Vector3 n = r * FaceN[f];
+                    for (int k = 0; k < 4; k++) { Vector3 lv = FaceV[f, k]; verts.Add(c + r * new Vector3(lv.x * s.x, lv.y * s.y, lv.z * s.z)); norms.Add(n); cols.Add(col); }
+                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 1); tris.Add(b); tris.Add(b + 3); tris.Add(b + 2);
+                }
             }
-
-            public void AddBox(Vector3 center, Vector3 size, Quaternion rot, Color col)
+            public Mesh Build(string n)
             {
-                Vector3 h = size * 0.5f;
-                Vector3 p0 = center + rot * new Vector3(-h.x, -h.y, -h.z);
-                Vector3 p1 = center + rot * new Vector3( h.x, -h.y, -h.z);
-                Vector3 p2 = center + rot * new Vector3( h.x,  h.y, -h.z);
-                Vector3 p3 = center + rot * new Vector3(-h.x,  h.y, -h.z);
-                Vector3 p4 = center + rot * new Vector3(-h.x, -h.y,  h.z);
-                Vector3 p5 = center + rot * new Vector3( h.x, -h.y,  h.z);
-                Vector3 p6 = center + rot * new Vector3( h.x,  h.y,  h.z);
-                Vector3 p7 = center + rot * new Vector3(-h.x,  h.y,  h.z);
-
-                AddQuad(p0, p3, p2, p1, rot * Vector3.back, col);
-                AddQuad(p5, p6, p7, p4, rot * Vector3.forward, col);
-                AddQuad(p4, p7, p3, p0, rot * Vector3.left, col);
-                AddQuad(p1, p2, p6, p5, rot * Vector3.right, col);
-                AddQuad(p3, p7, p6, p2, rot * Vector3.up, col);
-                AddQuad(p4, p0, p1, p5, rot * Vector3.down, col);
-            }
-
-            public Mesh ToMesh(string name)
-            {
-                var mesh = new Mesh { name = name };
-                if (verts.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
-                mesh.SetVertices(verts);
-                mesh.SetNormals(norms);
-                mesh.SetColors(cols);
-                mesh.SetTriangles(tris, 0);
-                mesh.RecalculateBounds();
-                return mesh;
+                var m = new Mesh { name = n };
+                if (verts.Count > 65000) m.indexFormat = IndexFormat.UInt32;
+                m.SetVertices(verts); m.SetNormals(norms); m.SetColors(cols); m.SetTriangles(tris, 0); m.RecalculateBounds(); return m;
             }
         }
     }

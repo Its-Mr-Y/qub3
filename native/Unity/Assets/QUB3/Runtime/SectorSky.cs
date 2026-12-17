@@ -123,6 +123,31 @@ namespace Qub3.UnityClient
             return CurrentSectorResources.Sector(CurrentSectorResources.LoadCatalog(), sector);
         }
 
+        // Warm the exact imported textures selected by SetSourceLook before the first gate
+        // transition. The caller owns references only; these are borrowed Resources assets.
+        internal static void PrewarmAssets(string sector, Action<UnityEngine.Object> retain)
+        {
+            var look = Look(sector);
+            string resource = (string)look["panoramaResource"];
+            string file = (string)look["panoramaFile"];
+            if (string.IsNullOrEmpty(resource) || resource.IndexOf('/') >= 0
+                || resource.IndexOf('\\') >= 0 || file != resource + ".jpg")
+                throw new InvalidOperationException("Invalid source panorama resource: " + sector);
+            var profile = StarProfile(sector);
+            int skyId = (int?)profile?["panorama"] ?? 0;
+            string backdrop = skyId != 0 ? "WorldSkies/sky-" + skyId
+                : sector == "tut" ? "OriginalArt/stars" : CurrentSectorResources.Path(resource);
+            string starPath = profile == null ? "OriginalArt/stars" : "WorldSkies/" + sector + "-stars";
+            var panorama = Resources.Load<Texture2D>(backdrop);
+            var stars = Resources.Load<Texture2D>(starPath);
+            if (!panorama || !stars)
+                throw new InvalidOperationException("Missing original panorama or stars: " + sector);
+            retain?.Invoke(panorama);
+            retain?.Invoke(stars);
+            if (profile != null)
+                retain?.Invoke(Resources.Load<TextAsset>("WorldSkies/profiles"));
+        }
+
         static Color SourceColor(string hex)
         {
             if (hex == null || hex.Length != 6

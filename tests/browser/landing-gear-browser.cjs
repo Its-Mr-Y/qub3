@@ -188,7 +188,7 @@ async function tp(page, p) {
   const landing = await a.waitForFunction(
     step => {
       const { P, N } = __q3,
-        t = (Date.now() % 86400000) / 1000,
+        t = Date.now() / 1000,
         height = QUB3.hubDiscPos(0, t).y + QUB3.landingHeight(P.lo) - QUB3.hubDiscVel(0, t).y / 4;
       if (Math.abs(P.pos.y - height) < 0.5 || N.seq >= step + 150)
         return { y: P.pos.y, height, parked: P.park, steps: N.seq - step };

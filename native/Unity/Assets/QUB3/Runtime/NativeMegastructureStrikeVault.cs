@@ -5,396 +5,312 @@ using UnityEngine.Rendering;
 
 namespace Qub3.UnityClient
 {
-    // QUB3 v32.5 Special Megastructure — Strike Arena (`strike`, 3-5p Strikes & 8-10p Flagship Raids):
-    // "Sovereign Raid Containment Vault"
-    // Ominous imperial-obsidian ritual boss-containment sanctum encircling the central raid
-    // combat sphere (leaving r < 310m completely clear for active boss & squad encounters!).
-    // Features four inward-slanted obsidian & imperial-gold monolith claws, twin golden-rimmed
-    // containment rings, Hub-style translucent eclipse-violet/crimson/cyan stasis barrier
-    // curtains & glowing claw rune chambers, plus four rotating octahedral sentinel crystal cages.
-    //
-    // Coordinates authored in right-handed SOURCE space and converted via Src(x, y, z) = (x, y, -z).
+    /// <summary>
+    /// Strike Arena (sectorId: "strike") centerpiece megastructure:
+    /// "Strike Vault" — ~3,000m diameter x ~2,300m tall 4-claw obsidian boss
+    /// containment cradle with golden edge strips, curved ice-blue forcefield walls,
+    /// stepped violet energy bowl & 4 floating ward pylons matching 10-strike-arena-vault.jpg.
+    /// </summary>
     public sealed class NativeMegastructureStrikeVault : IDisposable
     {
         public const string SectorId = "strike";
-        public const string LandmarkName = "Sovereign Raid Containment Vault";
-        public static readonly Vector3 SourceOrigin = Vector3.zero;
+        public static readonly Vector3 SourceOrigin = new Vector3(0f, 0f, 0f);
+        public static readonly Vector3 UnityOrigin = new Vector3(0f, 0f, 0f);
 
-        static readonly Color ColObsidianDark = ParseHex("#12101a");
-        static readonly Color ColObsidianMid = ParseHex("#231e30");
-        static readonly Color ColObsidianEdge = ParseHex("#352e46");
-        static readonly Color ColImperialGold = ParseHex("#d8a63c");
-        static readonly Color ColGoldGlow = ParseHex("#ffd466");
-        static readonly Color ColVioletGlow = ParseHex("#8c4dff");
-        static readonly Color ColMagentaGlow = ParseHex("#ff2a7a");
-        static readonly Color ColCyanGlow = ParseHex("#3cf0ff");
-        static readonly Color ColWardenWin = ParseHex("#ffcf78");
+        const float S = 1.48f;
 
-        readonly GameObject root;
-        readonly Transform[] sentinelNodes;
-        readonly Material goldGlowMat;
-        readonly Material violetGlowMat;
-        readonly Material magentaGlowMat;
-        readonly Material cyanGlowMat;
         readonly List<Mesh> ownedMeshes = new List<Mesh>();
         readonly List<Material> ownedMaterials = new List<Material>();
-        float animTime;
-        bool disposed;
+        GameObject root;
+        readonly Transform[] wardPylons = new Transform[4];
+        Transform energySwirl;
+        float elapsed;
 
-        public GameObject Root { get { return root; } }
+        static Vector3 Src(float x, float y, float z) { return new Vector3(x * S, y * S, -z * S); }
+        static Vector3 Sz(float x, float y, float z) { return new Vector3(x * S, y * S, z * S); }
 
         public NativeMegastructureStrikeVault(Transform parent)
         {
-            root = new GameObject("Megastructure_strike_SovereignVault");
+            try { Build(parent); }
+            catch { Dispose(); throw; }
+        }
+
+        void Build(Transform parent)
+        {
+            root = new GameObject("Megastructure_StrikeVault");
             if (parent != null) root.transform.SetParent(parent, false);
-            root.transform.localPosition = Src(SourceOrigin.x, SourceOrigin.y, SourceOrigin.z);
+            root.transform.localPosition = UnityOrigin;
 
-            sentinelNodes = new Transform[4];
+            Material obsMat = MakeLit("Strike_Obsidian", 0.44f, 0.50f);
+            Material goldGlowMat = MakeGlow("Strike_GoldLight", Hex("#ffc852"));
+            Material vioGlowMat = MakeGlow("Strike_VioletPanel", Hex("#c85aff"));
+            Material cyanGlowMat = MakeGlow("Strike_CyanPanel", Hex("#52e8ff"));
+            Material fieldGlassMat = MakeGlass("Strike_BlueForcefield", new Color(0.42f, 0.78f, 0.98f, 0.34f));
+            Material bowlGlassMat = MakeGlass("Strike_VioletBowl", new Color(0.66f, 0.34f, 0.94f, 0.42f));
 
-            try
-            {
-                Material obsidianMat = MakeLitMaterial(0.76f, 0.28f);
-                Material goldMat = MakeLitMaterial(0.84f, 0.24f);
-                Material wardenWinMat = MakeGlowMaterial(ColWardenWin);
-                goldGlowMat = MakeGlowMaterial(ColGoldGlow);
-                violetGlowMat = MakeGlowMaterial(ColVioletGlow);
-                magentaGlowMat = MakeGlowMaterial(ColMagentaGlow);
-                cyanGlowMat = MakeGlowMaterial(ColCyanGlow);
+            var obsMb = new Mb();
+            var goldMb = new Mb();
+            var vioMb = new Mb();
+            var cyanMb = new Mb();
+            var fieldMb = new Mb();
+            var bowlMb = new Mb();
 
-                // Hub-style translucent stasis-barrier curtains & inset monolith rune chambers
-                Material transViolet = MakeTranslucentMaterial(WithAlpha(ColVioletGlow, 0.36f), true, false);
-                Material transMagenta = MakeTranslucentMaterial(WithAlpha(ColMagentaGlow, 0.36f), true, false);
-                Material transCyan = MakeTranslucentMaterial(WithAlpha(ColCyanGlow, 0.34f), true, false);
+            Color obsDark = Hex("#22202b");
+            Color obsMid = Hex("#343040");
+            Color obsLight = Hex("#4a4559");
+            Color goldCol = Hex("#ffc852");
+            Color vioCol = Hex("#cc5eff");
+            Color cyanCol = Hex("#52e8ff");
+            Color fieldTint = new Color(0.46f, 0.80f, 0.98f, 1f);
+            Color bowlTint = new Color(0.68f, 0.38f, 0.95f, 1f);
 
-                var obsMb = new VoxelMeshBuilder();
-                var goldMb = new VoxelMeshBuilder();
-                var winMb = new VoxelMeshBuilder();
-                var goldGlowMb = new VoxelMeshBuilder();
-                var vioGlowMb = new VoxelMeshBuilder();
-                var magGlowMb = new VoxelMeshBuilder();
-                var cyanGlowMb = new VoxelMeshBuilder();
-                var vioGlassMb = new VoxelMeshBuilder();
-                var magGlassMb = new VoxelMeshBuilder();
-                var cyanGlassMb = new VoxelMeshBuilder();
-
-                BuildContainmentRings(obsMb, goldMb, goldGlowMb, vioGlassMb, cyanGlassMb);
-                BuildFourSlantedMonolithClaws(obsMb, goldMb, winMb, goldGlowMb, vioGlowMb, magGlowMb, cyanGlowMb, vioGlassMb, magGlassMb, cyanGlassMb);
-
-                SpawnMesh(root.transform, "Vault_ObsidianMonoliths", obsMb, obsidianMat);
-                SpawnMesh(root.transform, "Vault_ImperialGoldTrim", goldMb, goldMat);
-                SpawnMesh(root.transform, "Vault_WardenWindows", winMb, wardenWinMat);
-                SpawnMesh(root.transform, "Vault_GoldSeams", goldGlowMb, goldGlowMat);
-                SpawnMesh(root.transform, "Vault_VioletRunes", vioGlowMb, violetGlowMat);
-                SpawnMesh(root.transform, "Vault_MagentaRunes", magGlowMb, magentaGlowMat);
-                SpawnMesh(root.transform, "Vault_CyanRunes", cyanGlowMb, cyanGlowMat);
-                SpawnMesh(root.transform, "Vault_TranslucentVioletBarriers", vioGlassMb, transViolet);
-                SpawnMesh(root.transform, "Vault_TranslucentMagentaChambers", magGlassMb, transMagenta);
-                SpawnMesh(root.transform, "Vault_TranslucentCyanCurts", cyanGlassMb, transCyan);
-
-                // Four floating rotating octahedral sentinel crystal cages suspended between the claws!
-                for (int i = 0; i < 4; i++)
-                {
-                    float a = (i * 90f) * Mathf.Deg2Rad;
-                    Vector3 pos = new Vector3(Mathf.Sin(a) * 370f, 56f, Mathf.Cos(a) * 370f);
-                    var sGo = new GameObject("Vault_SentinelCrystal_" + i);
-                    sGo.transform.SetParent(root.transform, false);
-                    sGo.transform.localPosition = pos;
-                    sentinelNodes[i] = sGo.transform;
-                    BuildSentinelOctahedron(sGo.transform, obsidianMat, (i % 2 == 0) ? magentaGlowMat : cyanGlowMat, (i % 2 == 0) ? transMagenta : transViolet);
-                }
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
-        }
-
-        void BuildContainmentRings(
-            VoxelMeshBuilder obs,
-            VoxelMeshBuilder gold,
-            VoxelMeshBuilder goldGlow,
-            VoxelMeshBuilder vioGlass,
-            VoxelMeshBuilder cyanGlass)
-        {
-            // Lower massive containment ring (r = 415m, y = -68m) & Upper eclipse halo ring (r = 330m, y = +185m)
-            const int segs = 32;
-            float[] radii = { 415f, 330f };
-            float[] ys = { -68f, 185f };
-            float[] heights = { 34f, 24f };
-            float[] depths = { 56f, 38f };
-
-            for (int r = 0; r < 2; r++)
-            {
-                float rad = radii[r];
-                float ry = ys[r];
-                for (int i = 0; i < segs; i++)
-                {
-                    float a = i * (Mathf.PI * 2f / segs);
-                    float segLen = (Mathf.PI * 2f * rad) / segs + 4f;
-                    Vector3 dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                    Quaternion rot = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
-
-                    obs.AddBox(dir * rad + new Vector3(0f, ry, 0f), new Vector3(segLen, heights[r], depths[r]), rot, (i % 2 == 0) ? ColObsidianDark : ColObsidianMid);
-                    gold.AddBox(dir * (rad + depths[r] * 0.5f + 2f) + new Vector3(0f, ry, 0f), new Vector3(segLen, 8f, 6f), rot, ColImperialGold);
-                    goldGlow.AddBox(dir * (rad + depths[r] * 0.5f + 5f) + new Vector3(0f, ry, 0f), new Vector3(segLen - 4f, 3.6f, 2.5f), rot, Color.white);
-                    goldGlow.AddBox(dir * (rad - depths[r] * 0.5f - 3f) + new Vector3(0f, ry, 0f), new Vector3(segLen - 4f, 4.2f, 2.5f), rot, Color.white);
-                }
-            }
-
-            // Secondary inner stepped ritual ring floor (r = 355m, y = -88m)
-            for (int i = 0; i < segs; i++)
-            {
-                float a = i * (Mathf.PI * 2f / segs);
-                float segLen = (Mathf.PI * 2f * 355f) / segs + 3f;
-                Vector3 dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                Quaternion rot = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
-                obs.AddBox(dir * 355f + new Vector3(0f, -88f, 0f), new Vector3(segLen, 16f, 34f), rot, ColObsidianEdge);
-            }
-
-            // Towering vertical Hub-style translucent containment barrier curtains bridging lower & upper rings!
-            for (int b = 0; b < 8; b++)
-            {
-                float a = (b * 45f + 22.5f) * Mathf.Deg2Rad;
-                Vector3 dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                Quaternion rot = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f) * Quaternion.Euler(18f, 0f, 0f);
-                Vector3 midPos = dir * 365f + new Vector3(0f, 58f, 0f);
-                (b % 2 == 0 ? vioGlass : cyanGlass).AddBox(midPos, new Vector3(115f, 245f, 12f), rot, Color.white);
-            }
-        }
-
-        void BuildFourSlantedMonolithClaws(
-            VoxelMeshBuilder obs,
-            VoxelMeshBuilder gold,
-            VoxelMeshBuilder win,
-            VoxelMeshBuilder goldGlow,
-            VoxelMeshBuilder vioGlow,
-            VoxelMeshBuilder magGlow,
-            VoxelMeshBuilder cyanGlow,
-            VoxelMeshBuilder vioGlass,
-            VoxelMeshBuilder magGlass,
-            VoxelMeshBuilder cyanGlass)
-        {
-            // Four monumental inward-leaning imperial-obsidian monolith claws at 45, 135, 225, 315 deg
+            // ================================================================
+            // 1. FOUR COLOSSAL 2,200m INWARD-LEANING OBSIDIAN CONTAINMENT CLAWS
+            // ================================================================
             for (int c = 0; c < 4; c++)
             {
-                float a = (45f + c * 90f) * Mathf.Deg2Rad;
-                Vector3 dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                Quaternion baseRot = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
-                // Lean inward toward the boss encounter bowl!
-                Quaternion clawRot = baseRot * Quaternion.Euler(-22f, 0f, 0f);
-                Vector3 clawMid = dir * 392f + new Vector3(0f, 55f, 0f);
+                float a = (c * 90f + 45f) * Mathf.Deg2Rad;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                Quaternion yRot = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
+                bool isViolet = (c % 2 == 0);
+                Mb panelMb = isViolet ? vioMb : cyanMb;
+                Color panelCol = isViolet ? vioCol : cyanCol;
 
-                // Main colossal tapered obsidian monolith shaft (600m tall!)
-                obs.AddBox(clawMid, new Vector3(72f, 580f, 92f), clawRot, ColObsidianDark);
-                obs.AddBox(clawMid + clawRot * new Vector3(0f, -110f, 0f), new Vector3(92f, 340f, 114f), clawRot, ColObsidianMid);
-                obs.AddBox(clawMid + clawRot * new Vector3(0f, 250f, -14f), new Vector3(54f, 92f, 64f), clawRot, ColObsidianEdge);
-
-                // Blazing Imperial Gold spine channels climbing both outer & inner faces of each claw
-                gold.AddBox(clawMid + clawRot * new Vector3(0f, 0f, 48f), new Vector3(16f, 560f, 8f), clawRot, ColImperialGold);
-                goldGlow.AddBox(clawMid + clawRot * new Vector3(0f, 0f, 53f), new Vector3(6.5f, 540f, 3f), clawRot, Color.white);
-                goldGlow.AddBox(clawMid + clawRot * new Vector3(0f, 0f, -48f), new Vector3(8.0f, 520f, 3f), clawRot, Color.white);
-
-                // Glowing Hub-style translucent rune-chamber pods inset into the outer & inner monolith faces!
-                VoxelMeshBuilder chamberGlass = (c % 2 == 0) ? vioGlass : cyanGlass;
-                VoxelMeshBuilder chamberCore = (c % 2 == 0) ? vioGlow : cyanGlow;
-                chamberGlass.AddBox(clawMid + clawRot * new Vector3(0f, 52f, 52f), new Vector3(38f, 165f, 24f), clawRot, Color.white);
-                chamberCore.AddBox(clawMid + clawRot * new Vector3(0f, 52f, 46f), new Vector3(20f, 145f, 10f), clawRot, Color.white);
-                // Lower crimson-magenta containment core window near the ring junction
-                magGlass.AddBox(clawMid + clawRot * new Vector3(0f, -115f, -54f), new Vector3(44f, 96f, 22f), clawRot, Color.white);
-                magGlow.AddBox(clawMid + clawRot * new Vector3(0f, -115f, -48f), new Vector3(24f, 78f, 10f), clawRot, Color.white);
-
-                // Hundreds of tiny warm warden-gallery windows climbing both side flanks of each monolith (scale!)
-                for (int w = 0; w < 14; w++)
+                // 20 stepped trapezoidal armored claw segments rising from y = -620 to +860!
+                int segs = 20;
+                for (int i = 0; i < segs; i++)
                 {
-                    float wy = -210f + w * 32f;
-                    for (int sx = -1; sx <= 1; sx += 2)
+                    float t = i / (float)(segs - 1);
+                    // Curves slightly outward at lower ring, then leans aggressively inward toward the top!
+                    float r = Mathf.Lerp(820f, 520f, t) + Mathf.Sin(t * Mathf.PI) * 145f;
+                    float y = Mathf.Lerp(-620f, 860f, t);
+                    float w = Mathf.Lerp(175f, 86f, t);
+                    float d = Mathf.Lerp(210f, 115f, t);
+
+                    Vector3 p = Src(ca * r, y, sa * r);
+                    obsMb.AddBoxRot(p, Sz(d, 82f, w), yRot, i % 2 == 0 ? obsDark : obsMid);
+                    // Continuous glowing golden light strip running up the outer & inner spine edges!
+                    goldMb.AddBoxRot(Src(ca * (r + d * 0.51f), y, sa * (r + d * 0.51f)), Sz(10f, 84f, 16f), yRot, goldCol);
+                    // Rows of tiny warm golden viewing slit windows along both flanks of the claw!
+                    for (int wSide = -1; wSide <= 1; wSide += 2)
                     {
-                        float xOff = sx * (wy < 40f ? 47f : 37f);
-                        win.AddBox(clawMid + clawRot * new Vector3(xOff, wy, -12f), new Vector3(1.5f, 4.5f, 16f), clawRot, Color.white);
-                        win.AddBox(clawMid + clawRot * new Vector3(xOff, wy, 14f), new Vector3(1.5f, 4.5f, 12f), clawRot, Color.white);
+                        if (i % 2 == 1)
+                            goldMb.AddBoxRot(p + yRot * Sz(0f, 0f, wSide * (w * 0.51f)), Sz(d * 0.58f, 12f, 6f), yRot, goldCol);
+                    }
+                    // Recessed glowing translucent violet/cyan reactor panels along the upper & lower faces!
+                    if (i >= 5 && i <= 16)
+                    {
+                        panelMb.AddBoxRot(Src(ca * (r + d * 0.44f), y, sa * (r + d * 0.44f)), Sz(22f, 68f, w * 0.48f), yRot, panelCol);
+                        panelMb.AddBoxRot(Src(ca * (r - d * 0.44f), y, sa * (r - d * 0.44f)), Sz(22f, 68f, w * 0.44f), yRot, panelCol);
                     }
                 }
             }
+
+            // ================================================================
+            // 2. TWO CONCENTRIC GOLDEN-RIMMED CONTAINMENT RINGS (Lower & Upper)
+            // ================================================================
+            BuildContainmentRing(obsMb, goldMb, 940f, -155f, 110f, 68f, 48, obsDark, obsLight, goldCol);
+            BuildContainmentRing(obsMb, goldMb, 740f, -155f,  72f, 48f, 40, obsMid, obsLight, goldCol);
+            BuildContainmentRing(obsMb, goldMb, 705f,  525f,  64f, 44f, 40, obsDark, obsLight, goldCol);
+
+            // ================================================================
+            // 3. CURVED TRANSLUCENT ICE-BLUE FORCEFIELD CURTAIN WALLS (4 arcs!)
+            // ================================================================
+            int curtainCols = 48;
+            float curtainR = 720f;
+            float curtainH = 640f;
+            float cSegLen = (2f * Mathf.PI * curtainR / curtainCols) * 1.04f;
+            for (int i = 0; i < curtainCols; i++)
+            {
+                float a = (i / (float)curtainCols) * Mathf.PI * 2f;
+                // Leave crisp gaps where the 4 obsidian claws pass through
+                float mod = Mathf.Repeat(a * Mathf.Rad2Deg + 45f, 90f);
+                if (mod < 8f || mod > 82f) continue;
+                Quaternion rot = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
+                fieldMb.AddBoxRot(Src(Mathf.Cos(a) * curtainR, 185f, Mathf.Sin(a) * curtainR), Sz(14f, curtainH, cSegLen), rot, fieldTint);
+            }
+
+            // ================================================================
+            // 4. COLOSSAL STEPPED VIOLET HEMISPHERICAL ENERGY BOWL UNDERSIDE!
+            // ================================================================
+            int bowlLayers = 16;
+            float bowlR = 710f;
+            float bowlDepth = 440f;
+            float blh = bowlDepth / bowlLayers;
+            for (int l = 0; l < bowlLayers; l++)
+            {
+                float phi = ((l + 0.5f) / bowlLayers) * (Mathf.PI * 0.47f);
+                float rl = Mathf.Cos(phi) * bowlR;
+                float yl = -185f - Mathf.Sin(phi) * bowlDepth;
+                int segs = Math.Max(12, Mathf.RoundToInt((rl / bowlR) * 32f));
+                float sl = (2f * Mathf.PI * rl / segs) * 1.04f;
+                for (int s = 0; s < segs; s++)
+                {
+                    float a = (s / (float)segs) * Mathf.PI * 2f + (l % 2) * (Mathf.PI / segs);
+                    bowlMb.AddBoxRot(Src(Mathf.Cos(a) * rl, yl, Mathf.Sin(a) * rl), Sz(16f, blh * 0.95f, sl),
+                        Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f), bowlTint);
+                }
+            }
+
+            // Swirling violet-and-gold energy vortex rings hovering inside the lower bowl!
+            var swirlObj = new GameObject("Strike_EnergyVortex");
+            swirlObj.transform.SetParent(root.transform, false);
+            energySwirl = swirlObj.transform;
+            var swVioMb = new Mb();
+            var swGoldMb = new Mb();
+            for (int k = 0; k < 24; k++)
+            {
+                float a = (k / 24f) * Mathf.PI * 2f;
+                float r = 180f + (k % 3) * 135f;
+                swVioMb.AddBoxRot(Src(Mathf.Cos(a) * r, -235f - (k % 2) * 30f, Mathf.Sin(a) * r), Sz(42f, 16f, 115f),
+                    Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f), vioCol);
+                if (k % 2 == 0)
+                    swGoldMb.AddBoxRot(Src(Mathf.Cos(a + 0.2f) * (r * 0.72f), -265f, Mathf.Sin(a + 0.2f) * (r * 0.72f)), Sz(26f, 12f, 88f),
+                        Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f), goldCol);
+            }
+            Spawn(energySwirl, "Strike_VortexViolet", swVioMb, vioGlowMat);
+            Spawn(energySwirl, "Strike_VortexGold", swGoldMb, goldGlowMat);
+
+            // ================================================================
+            // 5. FOUR ROTATING WIREFRAME OCTAHEDRAL WARD PYLONS BETWEEN CLAWS
+            // ================================================================
+            for (int w = 0; w < 4; w++)
+            {
+                float a = (w * 90f) * Mathf.Deg2Rad;
+                var wObj = new GameObject("Strike_WardPylon_" + w);
+                wObj.transform.SetParent(root.transform, false);
+                wObj.transform.localPosition = Src(Mathf.Cos(a) * 680f, 190f, Mathf.Sin(a) * 680f);
+                wardPylons[w] = wObj.transform;
+
+                var wfMb = new Mb();
+                var wcMb = new Mb();
+                // Wireframe diamond/octahedron obsidian cage + glowing magenta core crystal
+                float sz = 115f;
+                for (int q = 0; q < 4; q++)
+                {
+                    float qa = q * 90f;
+                    wfMb.AddBoxRot(Sz(0f, sz * 0.36f, 0f), Sz(14f, sz * 1.15f, 14f), Quaternion.Euler(0f, qa, 35f), obsLight);
+                    wfMb.AddBoxRot(Sz(0f, -sz * 0.36f, 0f), Sz(14f, sz * 1.15f, 14f), Quaternion.Euler(0f, qa, -35f), obsLight);
+                }
+                wfMb.AddBox(Vector3.zero, Sz(sz * 1.25f, 16f, 16f), obsMid);
+                wfMb.AddBox(Vector3.zero, Sz(16f, 16f, sz * 1.25f), obsMid);
+                wcMb.AddBoxRot(Vector3.zero, Sz(64f, 64f, 64f), Quaternion.Euler(45f, 45f, 0f), vioCol);
+
+                Spawn(wObj.transform, "Strike_WardFrame_" + w, wfMb, obsMat);
+                Spawn(wObj.transform, "Strike_WardCore_" + w, wcMb, vioGlowMat);
+            }
+
+            Spawn(root.transform, "Strike_ObsidianCradle", obsMb, obsMat);
+            Spawn(root.transform, "Strike_GoldTrim", goldMb, goldGlowMat);
+            Spawn(root.transform, "Strike_VioletPanels", vioMb, vioGlowMat);
+            Spawn(root.transform, "Strike_CyanPanels", cyanMb, cyanGlowMat);
+            Spawn(root.transform, "Strike_BlueForcefield", fieldMb, fieldGlassMat);
+            Spawn(root.transform, "Strike_VioletBowl", bowlMb, bowlGlassMat);
         }
 
-        void BuildSentinelOctahedron(Transform parent, Material obsMat, Material coreGlow, Material transGlass)
+        static void BuildContainmentRing(Mb obsMb, Mb goldMb, float radius, float y, float w, float h, int segs, Color obsDark, Color obsLight, Color goldCol)
         {
-            var frameMb = new VoxelMeshBuilder();
-            var coreMb = new VoxelMeshBuilder();
-            var glassMb = new VoxelMeshBuilder();
-
-            const float R = 48f;
-            Vector3[] v =
+            float segLen = (2f * Mathf.PI * radius / segs) * 1.08f;
+            for (int i = 0; i < segs; i++)
             {
-                new Vector3(0f, R, 0f), new Vector3(0f, -R, 0f),
-                new Vector3(R, 0f, 0f), new Vector3(-R, 0f, 0f),
-                new Vector3(0f, 0f, R), new Vector3(0f, 0f, -R)
-            };
-            int[,] e = { {0,2},{0,3},{0,4},{0,5},{1,2},{1,3},{1,4},{1,5},{2,4},{4,3},{3,5},{5,2} };
-            for (int i = 0; i < e.GetLength(0); i++)
-            {
-                Vector3 a = v[e[i, 0]], b = v[e[i, 1]];
-                Vector3 d = b - a;
-                frameMb.AddBox((a + b) * 0.5f, new Vector3(5.5f, 5.5f, d.magnitude), Quaternion.LookRotation(d.normalized, Vector3.up), ColObsidianEdge);
+                float a = (i / (float)segs) * Mathf.PI * 2f;
+                Quaternion rot = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
+                obsMb.AddBoxRot(Src(Mathf.Cos(a) * radius, y, Mathf.Sin(a) * radius), Sz(w, h, segLen), rot, i % 2 == 0 ? obsDark : obsLight);
+                // Continuous bright golden perimeter light track!
+                goldMb.AddBoxRot(Src(Mathf.Cos(a) * (radius + w * 0.51f), y, Mathf.Sin(a) * (radius + w * 0.51f)), Sz(10f, h * 0.34f, segLen * 0.92f), rot, goldCol);
+                goldMb.AddBoxRot(Src(Mathf.Cos(a) * radius, y + h * 0.51f, Mathf.Sin(a) * radius), Sz(w * 0.25f, 8f, segLen * 0.85f), rot, goldCol);
             }
-            coreMb.AddBox(Vector3.zero, new Vector3(22f, 22f, 22f), Quaternion.Euler(45f, 0f, 45f), Color.white);
-            glassMb.AddBox(Vector3.zero, new Vector3(42f, 42f, 42f), Quaternion.Euler(45f, 0f, 45f), Color.white);
-
-            SpawnMesh(parent, "Sentinel_Cage", frameMb, obsMat);
-            SpawnMesh(parent, "Sentinel_Core", coreMb, coreGlow);
-            SpawnMesh(parent, "Sentinel_Glass", glassMb, transGlass);
         }
 
         public void Tick(float dt)
         {
-            if (disposed) return;
-            float step = Mathf.Clamp(dt, 0f, 0.1f);
-            animTime += step;
-
-            for (int i = 0; i < sentinelNodes.Length; i++)
+            if (root == null) return;
+            elapsed += Mathf.Clamp(dt, 0f, 0.1f);
+            if (energySwirl != null) energySwirl.localRotation = Quaternion.Euler(0f, elapsed * 4.2f, 0f);
+            for (int i = 0; i < wardPylons.Length; i++)
             {
-                if (sentinelNodes[i] == null) continue;
-                sentinelNodes[i].Rotate(Vector3.up, (i % 2 == 0 ? 18f : -18f) * step, Space.Self);
-                float a = (i * 90f) * Mathf.Deg2Rad;
-                float bob = Mathf.Sin(animTime * 1.15f + i * 1.57f) * 14f;
-                sentinelNodes[i].localPosition = new Vector3(Mathf.Sin(a) * 370f, 56f + bob, Mathf.Cos(a) * 370f);
+                if (wardPylons[i] != null)
+                    wardPylons[i].localRotation = Quaternion.Euler(0f, elapsed * (18f + i * 3f), 0f);
             }
-
-            float p = 0.5f + 0.5f * Mathf.Sin(animTime * 2.1f);
-            if (goldGlowMat != null) goldGlowMat.color = Color.Lerp(ParseHex("#cc9428"), ParseHex("#fff0a8"), p);
-            if (violetGlowMat != null) violetGlowMat.color = Color.Lerp(ParseHex("#5c28cc"), ParseHex("#b888ff"), p);
-            if (magentaGlowMat != null) magentaGlowMat.color = Color.Lerp(ParseHex("#b81052"), ParseHex("#ff66a8"), 1f - p);
-            if (cyanGlowMat != null) cyanGlowMat.color = Color.Lerp(ParseHex("#1ac0e0"), ParseHex("#8cfaff"), p);
         }
-
-        public void Dispose()
-        {
-            if (disposed) return;
-            disposed = true;
-            if (root != null) SafeDestroy(root);
-            for (int i = 0; i < ownedMeshes.Count; i++) SafeDestroy(ownedMeshes[i]);
-            ownedMeshes.Clear();
-            for (int i = 0; i < ownedMaterials.Count; i++) SafeDestroy(ownedMaterials[i]);
-            ownedMaterials.Clear();
-        }
-
-        static Vector3 Src(float x, float y, float z) { return new Vector3(x, y, -z); }
-
-        static Color ParseHex(string hex)
-        {
-            Color c;
-            return ColorUtility.TryParseHtmlString(hex, out c) ? c : Color.white;
-        }
-
-        static Color WithAlpha(Color c, float a) { return new Color(c.r, c.g, c.b, a); }
 
         static void SafeDestroy(UnityEngine.Object obj)
         {
-            if (obj == null) return;
+            if (!obj) return;
             if (Application.isPlaying) UnityEngine.Object.Destroy(obj);
             else UnityEngine.Object.DestroyImmediate(obj);
         }
 
-        Material MakeLitMaterial(float metalness, float roughness)
+        public void Dispose()
         {
-            Shader s = Shader.Find("QUB3/OriginalVertexLit")
-                ?? Shader.Find("Unlit/Color")
-                ?? Shader.Find("Standard");
-            var m = new Material(s) { color = Color.white };
-            if (m.HasProperty("_Standard")) m.SetFloat("_Standard", 1f);
-            if (m.HasProperty("_Metalness")) m.SetFloat("_Metalness", metalness);
-            if (m.HasProperty("_Roughness")) m.SetFloat("_Roughness", roughness);
-            ownedMaterials.Add(m);
-            return m;
+            for (int i = 0; i < ownedMeshes.Count; i++) SafeDestroy(ownedMeshes[i]);
+            for (int i = 0; i < ownedMaterials.Count; i++) SafeDestroy(ownedMaterials[i]);
+            ownedMeshes.Clear(); ownedMaterials.Clear();
+            if (root != null) { root.SetActive(false); SafeDestroy(root); root = null; }
         }
 
-        Material MakeGlowMaterial(Color tint)
+        void Spawn(Transform p, string n, Mb mb, Material mat)
         {
-            Shader s = Shader.Find("QUB3/OriginalVertexGlow")
-                ?? Shader.Find("Unlit/Color")
-                ?? Shader.Find("Sprites/Default");
-            var m = new Material(s) { color = tint };
-            ownedMaterials.Add(m);
-            return m;
-        }
-
-        Material MakeTranslucentMaterial(Color tint, bool unlit, bool doubleSided)
-        {
-            Shader s = Shader.Find("QUB3/CreatureTransparent")
-                ?? Shader.Find("Sprites/Default")
-                ?? Shader.Find("Unlit/Color");
-            var m = new Material(s) { color = tint };
-            if (m.HasProperty("_Unlit")) m.SetFloat("_Unlit", unlit ? 1f : 0f);
-            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", doubleSided ? 0f : 2f);
-            ownedMaterials.Add(m);
-            return m;
-        }
-
-        GameObject SpawnMesh(Transform parent, string name, VoxelMeshBuilder builder, Material mat)
-        {
-            if (builder.VertexCount == 0) return null;
-            Mesh mesh = builder.ToMesh(name);
-            ownedMeshes.Add(mesh);
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            Mesh m = mb.Build(n); ownedMeshes.Add(m);
+            var go = new GameObject(n); go.transform.SetParent(p, false);
+            go.AddComponent<MeshFilter>().sharedMesh = m;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = mat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            return go;
+            mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
         }
-
-        sealed class VoxelMeshBuilder
+        Material MakeLit(string n, float metal, float rough)
         {
-            readonly List<Vector3> verts = new List<Vector3>(1024);
-            readonly List<Vector3> norms = new List<Vector3>(1024);
-            readonly List<Color> cols = new List<Color>(1024);
-            readonly List<int> tris = new List<int>(2048);
+            var m = new Material(Shader.Find("QUB3/OriginalVertexLit") ?? Shader.Find("Standard")) { name = n };
+            if (m.HasProperty("_Standard")) m.SetFloat("_Standard", 1f);
+            if (m.HasProperty("_Metalness")) m.SetFloat("_Metalness", metal);
+            if (m.HasProperty("_Roughness")) m.SetFloat("_Roughness", rough);
+            if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        Material MakeGlow(string n, Color col)
+        {
+            var m = new Material(Shader.Find("QUB3/OriginalVertexGlow") ?? Shader.Find("Unlit/Color")) { name = n };
+            if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        Material MakeGlass(string n, Color col)
+        {
+            var m = new Material(Shader.Find("QUB3/CreatureTransparent") ?? Shader.Find("Unlit/Color")) { name = n };
+            if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_Unlit")) m.SetFloat("_Unlit", 0f);
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 2f);
+            m.renderQueue = 3000; if (m.HasProperty("_FogScale")) m.SetFloat("_FogScale", 0.25f); ownedMaterials.Add(m); return m;
+        }
+        static Color Hex(string h) { Color c; return ColorUtility.TryParseHtmlString(h, out c) ? c : Color.white; }
 
-            public int VertexCount { get { return verts.Count; } }
-
-            void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Color col)
+        sealed class Mb
+        {
+            readonly List<Vector3> verts = new List<Vector3>(16384);
+            readonly List<Vector3> norms = new List<Vector3>(16384);
+            readonly List<Color> cols = new List<Color>(16384);
+            readonly List<int> tris = new List<int>(24576);
+            static readonly Vector3[] FaceN = { Vector3.forward, Vector3.back, Vector3.right, Vector3.left, Vector3.up, Vector3.down };
+            static readonly Vector3[,] FaceV = {
+                { new Vector3(-0.5f,-0.5f, 0.5f), new Vector3( 0.5f,-0.5f, 0.5f), new Vector3( 0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f) },
+                { new Vector3( 0.5f,-0.5f,-0.5f), new Vector3(-0.5f,-0.5f,-0.5f), new Vector3(-0.5f, 0.5f,-0.5f), new Vector3( 0.5f, 0.5f,-0.5f) },
+                { new Vector3( 0.5f,-0.5f, 0.5f), new Vector3( 0.5f,-0.5f,-0.5f), new Vector3( 0.5f, 0.5f,-0.5f), new Vector3( 0.5f, 0.5f, 0.5f) },
+                { new Vector3(-0.5f,-0.5f,-0.5f), new Vector3(-0.5f,-0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f,-0.5f) },
+                { new Vector3(-0.5f, 0.5f, 0.5f), new Vector3( 0.5f, 0.5f, 0.5f), new Vector3( 0.5f, 0.5f,-0.5f), new Vector3(-0.5f, 0.5f,-0.5f) },
+                { new Vector3(-0.5f,-0.5f,-0.5f), new Vector3( 0.5f,-0.5f,-0.5f), new Vector3( 0.5f,-0.5f, 0.5f), new Vector3(-0.5f,-0.5f, 0.5f) }
+            };
+            public void AddBox(Vector3 c, Vector3 s, Color col) { AddBoxRot(c, s, Quaternion.identity, col); }
+            public void AddBoxRot(Vector3 c, Vector3 s, Quaternion r, Color col)
             {
-                int i = verts.Count;
-                verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
-                norms.Add(n); norms.Add(n); norms.Add(n); norms.Add(n);
-                cols.Add(col); cols.Add(col); cols.Add(col); cols.Add(col);
-                tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
-                tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
+                for (int f = 0; f < 6; f++)
+                {
+                    int b = verts.Count; Vector3 n = r * FaceN[f];
+                    for (int k = 0; k < 4; k++) { Vector3 lv = FaceV[f, k]; verts.Add(c + r * new Vector3(lv.x * s.x, lv.y * s.y, lv.z * s.z)); norms.Add(n); cols.Add(col); }
+                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 1); tris.Add(b); tris.Add(b + 3); tris.Add(b + 2);
+                }
             }
-
-            public void AddBox(Vector3 center, Vector3 size, Quaternion rot, Color col)
+            public Mesh Build(string n)
             {
-                Vector3 h = size * 0.5f;
-                Vector3 p0 = center + rot * new Vector3(-h.x, -h.y, -h.z);
-                Vector3 p1 = center + rot * new Vector3( h.x, -h.y, -h.z);
-                Vector3 p2 = center + rot * new Vector3( h.x,  h.y, -h.z);
-                Vector3 p3 = center + rot * new Vector3(-h.x,  h.y, -h.z);
-                Vector3 p4 = center + rot * new Vector3(-h.x, -h.y,  h.z);
-                Vector3 p5 = center + rot * new Vector3( h.x, -h.y,  h.z);
-                Vector3 p6 = center + rot * new Vector3( h.x,  h.y,  h.z);
-                Vector3 p7 = center + rot * new Vector3(-h.x,  h.y,  h.z);
-
-                AddQuad(p0, p3, p2, p1, rot * Vector3.back, col);
-                AddQuad(p5, p6, p7, p4, rot * Vector3.forward, col);
-                AddQuad(p4, p7, p3, p0, rot * Vector3.left, col);
-                AddQuad(p1, p2, p6, p5, rot * Vector3.right, col);
-                AddQuad(p3, p7, p6, p2, rot * Vector3.up, col);
-                AddQuad(p4, p0, p1, p5, rot * Vector3.down, col);
-            }
-
-            public Mesh ToMesh(string name)
-            {
-                var mesh = new Mesh { name = name };
-                if (verts.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
-                mesh.SetVertices(verts);
-                mesh.SetNormals(norms);
-                mesh.SetColors(cols);
-                mesh.SetTriangles(tris, 0);
-                mesh.RecalculateBounds();
-                return mesh;
+                var m = new Mesh { name = n };
+                if (verts.Count > 65000) m.indexFormat = IndexFormat.UInt32;
+                m.SetVertices(verts); m.SetNormals(norms); m.SetColors(cols); m.SetTriangles(tris, 0); m.RecalculateBounds(); return m;
             }
         }
     }

@@ -227,7 +227,7 @@ class Pilot {
   async unload(item, qty) {
     assert.equal(this.match.mode, 'hub');
     assert.equal(this.state.holdStock[item], qty, 'returning through a gate is not unloading');
-    const deck = S.hubDiscPos(0, (this.state.now % 86400000) / 1000);
+    const deck = S.hubDiscPos(0, this.state.now / 1000);
     const from = this.messages.length;
     this.send({ t: 'tp', p: [deck.x + 90, deck.y + 15, deck.z], q: [0, 0, 0, 1] });
     this.fly(0, 256); // normal landing gear

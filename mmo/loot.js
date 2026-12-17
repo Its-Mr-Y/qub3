@@ -1059,7 +1059,7 @@ function rollDrop({
     } else {
       // Weighted slot roll: weapons drop noticeably more often (42%) while preserving all 4 slots.
       const sr = nextRand(rng);
-      slot = sr < 0.42 ? 'weapon' : sr < 0.61 ? 'shield' : sr < 0.80 ? 'thruster' : 'utility';
+      slot = sr < 0.42 ? 'weapon' : sr < 0.61 ? 'shield' : sr < 0.8 ? 'thruster' : 'utility';
     }
     const nouns = SLOT_NOUNS[slot];
     const nounIdx = Math.floor(nextRand(rng) * nouns.length);

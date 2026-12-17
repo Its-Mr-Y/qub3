@@ -404,13 +404,16 @@ function buildLivingHub() {
   // Thin ribs, observation windows and lift cars establish the overwhelming scale.
   const box = new T.BoxGeometry(1, 1, 1),
     buckets = {};
-  const put = (x, y, z, w, h, d, k, rot = 0, parent = spindle) => {
-    const key = k + (parent === hub ? 'static' : 'spin');
-    (buckets[key] || (buckets[key] = { mat: mats[k], parent, items: [] })).items.push({
+  const put = (x, y, z, w, h, d, k, rot = 0, parent = spindle, shape = '') => {
+    const key = k + (parent === hub ? 'static' : 'spin') + shape;
+    const bucket = buckets[key] || (buckets[key] = { mat: mats[k], parent, items: [] });
+    const index = bucket.items.length;
+    bucket.items.push({
       p: [x, y, z],
       s: [w, h, d],
       rot,
     });
+    return { bucket, index };
   };
   for (let i = 0; i < 32; i++) {
     const a = (i * Math.PI) / 16;
@@ -466,9 +469,29 @@ function buildLivingHub() {
   }
   dockMechanic = buildDockMechanic(hub, mats, put);
   const partMaterials = { cube: 'hull', disc: 'deck', spire: 'gold', pylon: 'dark' };
-  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, partMaterials[part.style] || part.style, 0, hub);
-  for (const { mat, parent, items } of Object.values(buckets)) {
-    const im = new T.InstancedMesh(box, mat, items.length),
+  const discPartBase = S.HUB_PARTS.length - S.HUB_DISCS.length * 3;
+  const movingDiscParts = [];
+  S.HUB_PARTS.forEach((part, partIndex) => {
+    const placed = put(
+      ...part.p,
+      ...part.size,
+      partMaterials[part.style] || part.style,
+      0,
+      hub,
+      part.style === 'pylon' ? 'pylon' : '',
+    );
+    if (partIndex < discPartBase) return;
+    const discIndex = Math.floor((partIndex - discPartBase) / 3);
+    movingDiscParts.push({
+      ...placed,
+      discIndex,
+      yOffset: part.p[1] - S.HUB_DISCS[discIndex].y,
+      size: part.size,
+    });
+  });
+  for (const [key, bucket] of Object.entries(buckets)) {
+    const { mat, parent, items } = bucket;
+    const im = new T.InstancedMesh(hubPartGeometry(key, box), mat, items.length),
       obj = new T.Object3D();
     items.forEach((b, i) => {
       obj.position.set(...b.p);
@@ -480,13 +503,39 @@ function buildLivingHub() {
     im.frustumCulled = false;
     im.userData.visualSurface = !mat.isMeshBasicMaterial;
     parent.add(im);
+    bucket.mesh = im;
   }
+  const discMotion = { discs: movingDiscParts, transform: new T.Object3D() };
+  hubMotion.push(discMotion);
+  updateHubDiscInstances(discMotion.discs, srvNow() / 1000, discMotion.transform);
+}
+function hubPartGeometry(key, box) {
+  // Moving decks and pylons use the same circular cross sections as server ship collision.
+  return key === 'deckstatic' || key === 'darkstaticpylon' ? new T.CylinderGeometry(0.5, 0.5, 1, 48) : box;
+}
+function updateHubDiscInstances(parts, serverSeconds, transform) {
+  const positions = S.HUB_DISCS.map((_, i) => S.hubDiscPos(i, serverSeconds));
+  const touched = new Set();
+  for (const part of parts) {
+    const disc = positions[part.discIndex];
+    transform.position.set(disc.x, disc.y + part.yOffset, disc.z);
+    transform.scale.set(...part.size);
+    transform.rotation.y = 0;
+    transform.updateMatrix();
+    part.bucket.mesh.setMatrixAt(part.index, transform.matrix);
+    touched.add(part.bucket.mesh);
+  }
+  for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
 }
 function livingFrame(dt) {
   if (G.sector === 'hub') {
     dockMechanic?.tick(dt);
     const t = srvNow() / 1000;
     for (const m of hubMotion) {
+      if (m.discs) {
+        updateHubDiscInstances(m.discs, t, m.transform);
+        continue;
+      }
       if (m.speed) m.o.rotation.y = t * m.speed;
       else {
         const y = -420 + ((t * 14 + m.lift * 110) % 1320),

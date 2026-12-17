@@ -732,7 +732,7 @@ namespace Qub3.UnityClient
             }
             float sw = Screen.width / uiScale, sh = Screen.height / uiScale;
             float margin = sw < 760 ? 12 : 24;
-            float max = WorkshopScreen ? 1120 : tab == 1 ? 560 : 1040;
+            float max = WorkshopScreen ? 1120 : tab == 1 ? 760 : 1040;
             float w = Math.Min(max, sw - margin * 2);
             float bottomMargin = game != null && game.Docked ? Math.Max(margin, 58f) : margin;
             float limit = Math.Max(300, sh - margin - bottomMargin);

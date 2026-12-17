@@ -28,6 +28,178 @@ namespace Qub3.UnityClient
         readonly List<CrucibleObjectiveVisual> crucibleObjectives = new List<CrucibleObjectiveVisual>();
         IDisposable activeMegastructure;
         Action<float> activeMegastructureTick;
+        sealed class CachedMegastructure
+        {
+            public GameObject Holder;
+            public IDisposable Instance;
+            public Action<float> Tick;
+        }
+
+        static readonly string[] PreloadSectors =
+        {
+            "haven", "quarry", "abyss", "drift", "foundry", "reach", "rim", "crucible", "strike",
+        };
+        readonly Dictionary<string, CachedMegastructure> cachedMegastructures =
+            new Dictionary<string, CachedMegastructure>(StringComparer.Ordinal);
+        readonly List<UnityEngine.Object> retainedSectorAssets = new List<UnityEngine.Object>();
+        GameObject preloadRoot;
+        CachedMegastructure activeEntry;
+        int nextMegastructure, nextSectorAsset;
+        bool preloading, preloadDisposed;
+        string preloadError;
+        long preloadInitialBytes;
+        long preloadInitialReservedBytes, preloadInitialWorkingSetBytes;
+        double preloadStartedAt;
+        public bool PreloadReady => preloading && preloadError == null
+            && nextMegastructure == PreloadSectors.Length
+            && nextSectorAsset == CurrentSectorResources.Names.Count;
+        public string PreloadError => preloadError;
+        public int PreloadCompleted => nextMegastructure + nextSectorAsset;
+        public int PreloadTotal => PreloadSectors.Length + CurrentSectorResources.Names.Count;
+
+#if UNITY_EDITOR
+        public int CachedCountForEditorChecks => cachedMegastructures.Count;
+        public GameObject ActiveHolderForEditorChecks => activeEntry?.Holder;
+        public void AdvancePreloadForEditorChecks() => Update();
+        public void ActivateSectorForEditorChecks(string sector) => RebuildSector(sector);
+#endif
+
+        public void BeginPreload()
+        {
+            if (preloading || preloadDisposed) return;
+            preloading = true;
+            preloadStartedAt = Time.realtimeSinceStartupAsDouble;
+            preloadInitialBytes = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+            preloadInitialReservedBytes = UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong();
+            preloadInitialWorkingSetBytes = WorkingSetBytes();
+            preloadRoot = new GameObject("QUB3 prepared sector megastructures");
+            preloadRoot.transform.SetParent(transform, false);
+            preloadRoot.SetActive(false);
+        }
+
+        // Work continues on the sign-in/menu screen and behind the first world overlay.
+        // Unity mesh, material, shader and GameObject creation must stay on the main thread.
+        void Update()
+        {
+            if (!preloading || preloadError != null || PreloadReady) return;
+            try
+            {
+                if (nextMegastructure < PreloadSectors.Length)
+                {
+                    if (nextMegastructure == 0)
+                    {
+                        // Gates, rocks and several other views borrow these source materials.
+                        RetainAsset(OriginalArt.Lit);
+                        RetainAsset(OriginalArt.Glow);
+                    }
+                    string sector = PreloadSectors[nextMegastructure];
+                    WarmMegastructure(sector);
+                    nextMegastructure++;
+                }
+                else
+                {
+                    string sector = CurrentSectorResources.Names[nextSectorAsset];
+                    NativeApp.ValidatePresentationAssets(sector, RetainAsset);
+                    SectorSky.PrewarmAssets(sector, RetainAsset);
+                    nextSectorAsset++;
+                }
+                if (PreloadReady)
+                {
+                    long bytes = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() - preloadInitialBytes;
+                    long reserved = UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() - preloadInitialReservedBytes;
+                    long workingSet = WorkingSetBytes() - preloadInitialWorkingSetBytes;
+                    Debug.Log("Sector preload ready: " + PreloadSectors.Length + " megastructures, "
+                        + CurrentSectorResources.Names.Count + " static sector looks in "
+                        + (Time.realtimeSinceStartupAsDouble - preloadStartedAt).ToString("F2")
+                        + "s; Unity allocated/reserved deltas " + (bytes / 1048576.0).ToString("F1")
+                        + "/" + (reserved / 1048576.0).ToString("F1") + " MiB; process working-set delta "
+                        + (workingSet / 1048576.0).ToString("F1") + " MiB");
+                }
+            }
+            catch (Exception e)
+            {
+                preloadError = "Sector art preload failed. Restart or repair the game installation.";
+                Debug.LogException(e);
+            }
+        }
+
+        void RetainAsset(UnityEngine.Object asset)
+        {
+            if (asset && !retainedSectorAssets.Contains(asset)) retainedSectorAssets.Add(asset);
+        }
+
+        static long WorkingSetBytes()
+        {
+            try
+            {
+                using (var process = System.Diagnostics.Process.GetCurrentProcess())
+                    return process.WorkingSet64;
+            }
+            catch { return 0; }
+        }
+
+        static bool NeedsMegastructure(string sector)
+        {
+            for (int i = 0; i < PreloadSectors.Length; i++)
+                if (PreloadSectors[i] == sector) return true;
+            return false;
+        }
+
+        void WarmMegastructure(string sector)
+        {
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            long memoryBefore = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+            // A constructor may throw before it returns an IDisposable. Capture the registry
+            // beforehand so the exceptional path can release even unattached allocations.
+            var beforeMeshes = new HashSet<Mesh>(Resources.FindObjectsOfTypeAll<Mesh>());
+            var beforeMaterials = new HashSet<Material>(Resources.FindObjectsOfTypeAll<Material>());
+            GameObject holder = null;
+            try
+            {
+                holder = new GameObject("Prepared megastructure " + sector);
+                holder.transform.SetParent(preloadRoot.transform, false);
+                holder.SetActive(false);
+                IDisposable instance;
+                Action<float> tick;
+                switch (sector)
+                {
+                    case "haven": { var m = new NativeMegastructureSolaraRelay(holder.transform); instance = m; tick = m.Tick; break; }
+                    case "quarry": { var m = new NativeMegastructureHavenSanctuary(holder.transform); instance = m; tick = m.Tick; break; }
+                    case "abyss": { var m = new NativeMegastructureHarmonicLure(holder.transform); instance = m; tick = m.Tick; break; }
+                    case "drift": { var m = new NativeMegastructureWreckWall(holder.transform); instance = m; tick = m.Tick; break; }
+                    case "foundry": { var m = new NativeMegastructureOrbitalSmelter(holder.transform); instance = m; tick = m.Tick; break; }
+                    case "reach": { var m = new NativeMegastructurePhantomDrydock(holder.transform); instance = m; tick = m.Tick; break; }
+                    case "rim": { var m = new NativeMegastructureSovereignSlab(holder.transform); instance = m; tick = m.Tick; break; }
+                    case "crucible": { var m = new NativeMegastructureCrucibleCrown(holder.transform); instance = m; tick = m.Tick; break; }
+                    case "strike": { var m = new NativeMegastructureStrikeVault(holder.transform); instance = m; tick = m.Tick; break; }
+                    default: throw new ArgumentOutOfRangeException(nameof(sector));
+                }
+                cachedMegastructures.Add(sector, new CachedMegastructure
+                {
+                    Holder = holder, Instance = instance, Tick = tick,
+                });
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0
+                    / System.Diagnostics.Stopwatch.Frequency;
+                long delta = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() - memoryBefore;
+                var filters = holder.GetComponentsInChildren<MeshFilter>(true);
+                var renderers = holder.GetComponentsInChildren<Renderer>(true);
+                Debug.Log("Prepared " + sector + " megastructure in " + ms.ToString("F1")
+                    + " ms; Unity allocated delta " + (delta / 1048576.0).ToString("F1")
+                    + " MiB; mesh filters " + filters.Length + ", renderers " + renderers.Length);
+            }
+            catch
+            {
+                cachedMegastructures.Remove(sector);
+                // Constructors can fail after allocating meshes/materials but before returning
+                // an IDisposable. No other Unity callback can run during this synchronous call.
+                foreach (var mesh in Resources.FindObjectsOfTypeAll<Mesh>())
+                    if (!beforeMeshes.Contains(mesh)) SafeDestroy(mesh);
+                foreach (var material in Resources.FindObjectsOfTypeAll<Material>())
+                    if (!beforeMaterials.Contains(material)) SafeDestroy(material);
+                if (holder) SafeDestroy(holder);
+                throw;
+            }
+        }
 
         // Boss aura lifecycle (persists across ticks, torn down cleanly on Clear/OnDestroy).
         BossAuraVisual bossAura;
@@ -126,6 +298,11 @@ namespace Qub3.UnityClient
 
             if (!string.Equals(builtSector, normalized, StringComparison.Ordinal))
             {
+                if (NeedsMegastructure(normalized) && !cachedMegastructures.ContainsKey(normalized))
+                {
+                    ClearSector();
+                    return;
+                }
                 RebuildSector(normalized);
             }
 
@@ -152,7 +329,25 @@ namespace Qub3.UnityClient
             builtSector = "";
         }
 
-        void OnDestroy() => Clear();
+        public void DisposePreload()
+        {
+            if (preloadDisposed) return;
+            preloadDisposed = true;
+            preloading = false;
+            Clear();
+            foreach (var entry in cachedMegastructures.Values)
+            {
+                try { entry.Instance?.Dispose(); }
+                catch (Exception e) { Debug.LogException(e); }
+                if (entry.Holder) SafeDestroy(entry.Holder);
+            }
+            cachedMegastructures.Clear();
+            if (preloadRoot) SafeDestroy(preloadRoot);
+            preloadRoot = null;
+            retainedSectorAssets.Clear(); // imported Resources are borrowed, never Destroyed here
+        }
+
+        void OnDestroy() => DisposePreload();
 
         static string NormalizeSector(string sector)
         {
@@ -169,11 +364,25 @@ namespace Qub3.UnityClient
 
         void ClearSector()
         {
-            if (activeMegastructure != null)
+            if (activeEntry != null)
+            {
+                // Detach before the active sector root is destroyed; the prepared instance
+                // remains inactive in the persistent pool through loading and sign-out.
+                if (activeEntry.Holder)
+                {
+                    activeEntry.Holder.SetActive(false);
+                    if (!preloadDisposed && preloadRoot)
+                        activeEntry.Holder.transform.SetParent(preloadRoot.transform, false);
+                    else
+                        activeEntry.Holder.transform.SetParent(null, false);
+                }
+                activeEntry = null;
+            }
+            else if (activeMegastructure != null)
             {
                 activeMegastructure.Dispose();
-                activeMegastructure = null;
             }
+            activeMegastructure = null;
             activeMegastructureTick = null;
 
             spinners.Clear();
@@ -193,6 +402,18 @@ namespace Qub3.UnityClient
             for (int i = 0; i < sectorMaterials.Count; i++)
                 SafeDestroy(sectorMaterials[i]);
             sectorMaterials.Clear();
+            builtSector = "";
+        }
+
+        void ActivateCached(string sector)
+        {
+            if (!cachedMegastructures.TryGetValue(sector, out var entry) || !entry.Holder)
+                throw new InvalidOperationException("Required prepared megastructure unavailable: " + sector);
+            activeEntry = entry;
+            entry.Holder.transform.SetParent(sectorRoot.transform, false);
+            entry.Holder.SetActive(true);
+            activeMegastructure = entry.Instance;
+            activeMegastructureTick = entry.Tick;
         }
 
         void ClearBossAura()
@@ -221,79 +442,68 @@ namespace Qub3.UnityClient
         void RebuildSector(string sector)
         {
             ClearSector();
-            builtSector = sector;
             if (string.IsNullOrEmpty(sector)) return;
 
             EnsureOriginRoot();
             sectorRoot = new GameObject("ZoneLandmark_" + sector);
             sectorRoot.transform.SetParent(originRoot.transform, false);
-
+            try
+            {
             switch (sector)
             {
                 case "haven":
                 {
-                    var m = new NativeMegastructureSolaraRelay(sectorRoot.transform);
-                    activeMegastructure = m;
-                    activeMegastructureTick = m.Tick;
+                    ActivateCached(sector);
                     break;
                 }
                 case "quarry":
                 {
-                    var m = new NativeMegastructureHavenSanctuary(sectorRoot.transform);
-                    activeMegastructure = m;
-                    activeMegastructureTick = m.Tick;
+                    ActivateCached(sector);
                     break;
                 }
                 case "abyss":
                 {
-                    var m = new NativeMegastructureHarmonicLure(sectorRoot.transform);
-                    activeMegastructure = m;
-                    activeMegastructureTick = m.Tick;
+                    ActivateCached(sector);
                     break;
                 }
                 case "drift":
                 {
-                    var m = new NativeMegastructureWreckWall(sectorRoot.transform);
-                    activeMegastructure = m;
-                    activeMegastructureTick = m.Tick;
+                    ActivateCached(sector);
                     break;
                 }
                 case "foundry":
                 {
-                    var m = new NativeMegastructureOrbitalSmelter(sectorRoot.transform);
-                    activeMegastructure = m;
-                    activeMegastructureTick = m.Tick;
+                    ActivateCached(sector);
                     break;
                 }
                 case "reach":
                 {
-                    var m = new NativeMegastructurePhantomDrydock(sectorRoot.transform);
-                    activeMegastructure = m;
-                    activeMegastructureTick = m.Tick;
+                    ActivateCached(sector);
                     break;
                 }
                 case "rim":
                 {
-                    var m = new NativeMegastructureSovereignSlab(sectorRoot.transform);
-                    activeMegastructure = m;
-                    activeMegastructureTick = m.Tick;
+                    ActivateCached(sector);
                     break;
                 }
                 case "crucible":
                 {
                     BuildCrucibleWarfront(sectorRoot.transform);
-                    var m = new NativeMegastructureCrucibleCrown(sectorRoot.transform);
-                    activeMegastructure = m;
-                    activeMegastructureTick = m.Tick;
+                    ActivateCached(sector);
                     break;
                 }
                 case "strike":
                 {
-                    var m = new NativeMegastructureStrikeVault(sectorRoot.transform);
-                    activeMegastructure = m;
-                    activeMegastructureTick = m.Tick;
+                    ActivateCached(sector);
                     break;
                 }
+            }
+            builtSector = sector;
+            }
+            catch
+            {
+                ClearSector();
+                throw;
             }
         }
 

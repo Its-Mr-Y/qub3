@@ -38,7 +38,7 @@ function create() {
     receipts,
     setClock(ms) {
       milliseconds = ms;
-      return (ms % 86400000) / 1000;
+      return ms / 1000;
     },
     apply(rocks, sector = 'hub', bound = S.SECTORS[sector]?.size || S.ARENA) {
       const context = { S, STEP: S.STEP, rocks, G: { sector, bound, mined: new Map() }, ARENA: S.ARENA };

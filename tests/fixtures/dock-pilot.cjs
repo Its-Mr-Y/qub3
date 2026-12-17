@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 // Sample the real moving deck once per second, allowing >10 m between samples
 // beyond the pylon radius (60 m) and Fighter radius (3.8 m).
 function clearBerthAngle(now = Date.now()) {
-  const path = Array.from({ length: 121 }, (_, i) => S.hubDiscPos(0, ((now + i * 1000) % 86400000) / 1000));
+  const path = Array.from({ length: 121 }, (_, i) => S.hubDiscPos(0, (now + i * 1000) / 1000));
   const step = Math.PI / 36;
   const clearance = Array.from({ length: 72 }, (_, i) => {
     const dx = 100 * Math.sin(i * step);

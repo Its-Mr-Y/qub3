@@ -90,13 +90,12 @@ namespace Qub3.UnityClient
 
         public static Transform Shelf(Transform parent)
         {
-            // Bolted to the starboard canopy post, never parented to the spring.
+            // Keep the figure's support above the right grip. The old long riser
+            // ran down through the pilot's animated hand in cockpit view.
             var b = new Blocks();
-            b.Box(Ink, -1, 1, -10, -2, -2, -1);
-            b.Box(Rubber, -2, 2, -3, -2, -2, 0);
             b.Box(Steel, -3, 3, -1, -1, -2, 1);
             b.Box(Ink, -4, 4, 0, 0, -2, 1);
-            return b.Finish("Starboard dashboard riser", parent);
+            return b.Finish("Starboard dashboard shelf", parent);
         }
     }
 }

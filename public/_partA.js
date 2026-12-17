@@ -651,6 +651,10 @@ const TINT = [
 ];
 let rocks = [],
   rockGroup = null;
+function syncLocalHubRocks() {
+  G.hubSeconds = G.sector === 'hub' ? srvNow() / 1000 : null;
+  if (G.hubSeconds !== null) S.syncHubDiscs(rocks, G.hubSeconds);
+}
 // ranked arena: static voxel cover rocks (no ore), plus the derelict capital ship under the ring.
 // The same shapes the server collides with, so tunnels and hollows can be flown through.
 function buildRocks(seed, training = false) {
@@ -1016,6 +1020,7 @@ function buildHaven(name, mined, wrecks) {
   G.hulks = sd.hulks;
   for (const h of G.hulks) hulkBuild(h);
   rocks = G.field.concat(G.hulks, cfg.station ? S.hubBodies() : []);
+  syncLocalHubRocks();
   // the jump gates: standing voxel rings with a glowing inner edge (red for a gate into Black Rim)
   for (const gt of cfg.gates) {
     const red = S.SECTORS[gt.to].pvp,
@@ -2318,6 +2323,7 @@ function beamHold(s, slot, dir) {
   }
 }
 function beamTrace(s, slot, o, dir) {
+  syncLocalHubRocks();
   const L = S.beamWorld(o, dir, S.srange(s, slot), rocks, G.sector ? G.mined : null),
     h = S.beamShips(o, dir, L, G.ships, s.team, s, x => (x.hid ? null : x.pos));
   for (const item of G.obj?.values() || []) {

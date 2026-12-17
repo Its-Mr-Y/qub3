@@ -1379,7 +1379,11 @@ namespace Qub3.UnityClient
                     Mark(app.View.Relative(new V3()), "AUTO-DOCK · FLY TO CENTRE", SectorGateVisual.GreenhouseBeacon,
                         routeText, cam, scale, w, h);
                 else if (app.View != null)
-                    GUI.Label(new Rect(w * .5f - 151f, h - 128f, 302f, 30f), "DOCKED   ·   CONSOLE  [J / A]", routeText);
+                {
+                    float width = Mathf.Min(w - 16f, 500f);
+                    GUI.Label(new Rect((w - width) * .5f, h - 128f, width, 30f),
+                        "DOCKED  ·  [J / A] BIO-LAB  ·  " + app.InputCardHint("gear") + " RETURN TO HUB", routeText);
+                }
             }
             DrawGasCloudMark(game, cam, scale, w, h);
             DrawScoopMarks(game, cam, scale, w, h);

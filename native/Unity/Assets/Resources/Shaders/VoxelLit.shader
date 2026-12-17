@@ -6,6 +6,7 @@ _Standard("Source Standard material",Float)=0
 _Metalness("Metalness",Range(0,1))=0
 _Roughness("Roughness",Range(0,1))=.7
 _GrainScale("Micro-Grain Scale",Range(0,1))=1
+_FogScale("Fog Scale",Float)=1
 }
 SubShader { Tags { "RenderType"="Opaque" } Pass { Tags { "LightMode"="ForwardBase" }
 CGPROGRAM
@@ -20,9 +21,9 @@ struct v2f { float4 pos:SV_POSITION;float3 normal:TEXCOORD0;float3 world:TEXCOOR
 float4 _EmissionColor;
 float4 _Color,_Qub3SunColor,_Qub3HemiSky,_Qub3HemiGround,_Qub3Ambient,_Qub3Fog;
 float3 _Qub3SunDirection;
-float _Standard,_Metalness,_Roughness,_GrainScale,_Qub3EnvIntensity,_Qub3UltraFx;
+float _Standard,_Metalness,_Roughness,_GrainScale,_FogScale,_Qub3EnvIntensity,_Qub3UltraFx;
 samplerCUBE _Qub3EnvCube;
-v2f vert(appdata v) {v2f o;o.pos=UnityObjectToClipPos(v.vertex);o.normal=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.objPos=v.vertex.xyz;o.depth=-UnityObjectToViewPos(v.vertex).z;o.color=v.color*_Color;TRANSFER_SHADOW(o);return o;}
+v2f vert(appdata v) {v2f o;o.pos=UnityObjectToClipPos(v.vertex);o.normal=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.objPos=v.vertex.xyz;o.depth=-UnityObjectToViewPos(v.vertex).z*_FogScale;o.color=v.color*_Color;TRANSFER_SHADOW(o);return o;}
 float4 frag(v2f i):SV_Target {
 float3 n=normalize(i.normal),l=dot(_Qub3SunDirection,_Qub3SunDirection)>1e-6?normalize(_Qub3SunDirection):float3(0,1,0);
 float3 viewVec=_WorldSpaceCameraPos-i.world;
@@ -86,7 +87,7 @@ CGPROGRAM
 struct appdata { float4 vertex:POSITION;float3 normal:NORMAL;float4 color:COLOR; };
 struct v2f { float4 pos:SV_POSITION;float3 normal:TEXCOORD0;float3 world:TEXCOORD1;float depth:TEXCOORD2;float3 objPos:TEXCOORD5;float4 color:COLOR;UNITY_LIGHTING_COORDS(3, 4) };
 float4 _Color,_Qub3Fog;
-float _Standard,_Metalness,_Roughness,_GrainScale,_Qub3UltraFx;
+float _Standard,_Metalness,_Roughness,_GrainScale,_FogScale,_Qub3UltraFx;
 v2f vertAdd(appdata v) {
 v2f o;
 UNITY_INITIALIZE_OUTPUT(v2f, o);
@@ -94,7 +95,7 @@ o.pos=UnityObjectToClipPos(v.vertex);
 o.normal=UnityObjectToWorldNormal(v.normal);
 o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
 o.objPos=v.vertex.xyz;
-o.depth=-UnityObjectToViewPos(v.vertex).z;
+o.depth=-UnityObjectToViewPos(v.vertex).z*_FogScale;
 o.color=v.color*_Color;
 UNITY_TRANSFER_LIGHTING(o, float2(0,0));
 return o;

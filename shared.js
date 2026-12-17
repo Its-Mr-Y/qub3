@@ -4870,7 +4870,9 @@
   const HUB_DOCK = { inner: 0, outer: 190, ceiling: 48, speed: 45 };
   const HUB_DISC_COUNT = 6;
   function hubClockSeconds() {
-    return (Date.now() % 86400000) / 1000;
+    // The orbit rates are not whole cycles per UTC day. Wrapping here teleports
+    // the decks (and any docked ship) by kilometres at midnight.
+    return Date.now() / 1000;
   }
   function hubDiscPos(i, t = hubClockSeconds()) {
     const angle = i * (Math.PI / 3) + t * 0.0065;
@@ -5007,6 +5009,39 @@
   }
   function hubBoxHit(p, q, a) {
     const start = q || p;
+    if (a.style === 'disc' || a.style === 'pylon') {
+      // Ship collision and the visible deck/pylon use vertical cylinders.
+      // Ray and point queries must not hit their empty square corners.
+      const dx = p.x - start.x,
+        dy = p.y - start.y,
+        dz = p.z - start.z,
+        sx = start.x - a.c.x,
+        sy = start.y - a.c.y,
+        sz = start.z - a.c.z,
+        r = a.half.x;
+      let lo = 0,
+        hi = 1;
+      if (Math.abs(dy) < 1e-9) {
+        if (Math.abs(sy) > a.half.y) return false;
+      } else {
+        let u = (-a.half.y - sy) / dy,
+          v = (a.half.y - sy) / dy;
+        if (u > v) [u, v] = [v, u];
+        lo = Math.max(lo, u);
+        hi = Math.min(hi, v);
+        if (lo > hi) return false;
+      }
+      const A = dx * dx + dz * dz,
+        B = 2 * (sx * dx + sz * dz),
+        C = sx * sx + sz * sz - r * r;
+      if (A < 1e-12) return C <= 0;
+      const discriminant = B * B - 4 * A * C;
+      if (discriminant < 0) return false;
+      const root = Math.sqrt(discriminant);
+      lo = Math.max(lo, (-B - root) / (2 * A));
+      hi = Math.min(hi, (-B + root) / (2 * A));
+      return lo <= hi;
+    }
     let lo = 0,
       hi = 1;
     for (const k of ['x', 'y', 'z']) {
@@ -5345,7 +5380,10 @@
       u = phase < 0.43 ? phase / 0.43 : phase < 0.55 ? 1 : phase < 0.98 ? 1 - (phase - 0.55) / 0.43 : 0,
       r = 2440 - 1740 * u;
     return {
-      p: [Math.sin(angle) * r, 160 - 90 * u + Math.sin(Math.PI * u) * 220, Math.cos(angle) * r],
+      // Stay above the highest moving Hub disc spire (deck y <= 140, top +84)
+      // while crossing the disc orbit. This route is dormant at present, but
+      // must remain safe if civilian traffic is restored.
+      p: [Math.sin(angle) * r, 160 + 140 * u + Math.sin(Math.PI * u) * 200, Math.cos(angle) * r],
       stop: (phase >= 0.43 && phase < 0.55) || phase >= 0.98,
     };
   }
@@ -6084,6 +6122,191 @@
     }
     return field;
   }
+  // Large sector landmarks are client-only art, but their solid-looking parts must
+  // not bury mineable rocks. Profiles describe the major solid primitives from the
+  // matching NativeMegastructure classes in source/world metres. Keep this pass
+  // after hulk generation: moving field positions earlier changes hulk RNG,
+  // voxel shapes, salvage spots and saved rock-ID correspondence.
+  const landmarkBox = (scale, x, y, z, w, h, d) => ({
+    kind: 'box',
+    x: x * scale,
+    y: y * scale,
+    z: z * scale,
+    hx: (w * scale) / 2,
+    hy: (h * scale) / 2,
+    hz: (d * scale) / 2,
+  });
+  const landmarkCylinder = (scale, x, z, radius, lowY, highY) => ({
+    kind: 'cylinder',
+    x: x * scale,
+    z: z * scale,
+    radius: radius * scale,
+    lowY: lowY * scale,
+    highY: highY * scale,
+  });
+  const landmarkRing = (scale, radius, y, radialHalf, verticalHalf) => ({
+    kind: 'ring',
+    radius: radius * scale,
+    y: y * scale,
+    radialHalf: radialHalf * scale,
+    verticalHalf: verticalHalf * scale,
+  });
+  const landmarkVerticalRing = (scale, radius, radialHalf, depthHalf) => ({
+    kind: 'ringXY',
+    radius: radius * scale,
+    radialHalf: radialHalf * scale,
+    depthHalf: depthHalf * scale,
+  });
+  const LANDMARK_SOLIDS = {
+    // Solara Relay: twin armored boom/truss spines. The translucent sails stay open.
+    424242: [
+      ...[-1, 1].flatMap(side => [
+        landmarkBox(1.48, side * 710, 0, 0, 860, 200, 140),
+        landmarkBox(1.48, 0, side * 515, 0, 160, 500, 160),
+      ]),
+      landmarkVerticalRing(1.48, 248, 35, 70),
+    ],
+    // Haven Sanctuary: occupied stone terraces and the tapered rock keel only.
+    619421: [
+      landmarkCylinder(1.48, 0, 0, 640, -58, 0),
+      ...(() => {
+        const radii = [590, 525, 450, 370, 285, 205, 130, 72, 32],
+          heights = [32, 34, 36, 36, 36, 34, 32, 28, 24],
+          levels = [];
+        let y = -58;
+        for (let i = 0; i < radii.length; i++) {
+          y -= heights[i];
+          levels.push(landmarkCylinder(1.48, 0, 0, radii[i], y, y + heights[i] + 2));
+        }
+        return levels;
+      })(),
+      landmarkCylinder(1.48, 15, 35, 475, 0, 64),
+      landmarkCylinder(1.48, 7.5, 45, 325, 64, 126),
+    ],
+    // Velvet Abyss bell is a hollow shell: preserve its open interior.
+    518827: [
+      ...Array.from({ length: 26 }, (_, layer) => {
+        const t = (layer + 0.5) / 26,
+          radius = 485 * Math.pow(1 - t * 0.94, 0.54) + 275 * Math.pow(1 - t, 3.6),
+          y = 40 + t * 740;
+        return landmarkRing(1.5, radius, y, 24, 740 / 52);
+      }),
+      landmarkRing(1.5, 795, 18, 39, 22),
+    ],
+    // Wreck Wall: the three thick hull cores on either side of the canyon.
+    977531: [-1, 1].flatMap(side => [
+      landmarkBox(1.48, side * 760, -20, 0, 740, 430, 310),
+      landmarkBox(1.48, side * 960, 20, 0, 360, 510, 340),
+      landmarkBox(1.48, side * 620, -150, 0, 460, 180, 280),
+    ]),
+    // Orbital Smelter: the two refinery shafts, collars and molten-vat cores.
+    734919: [-1, 1].flatMap(side => [
+      landmarkBox(1.48, side * 175, 65, 0, 235, 390, 395),
+      landmarkBox(1.48, side * 175, 475, 0, 300, 430, 500),
+      landmarkBox(1.48, side * 185, 825, 0, 295, 240, 465),
+      landmarkBox(1.48, side * 200, -390, 0, 320, 530, 525),
+      landmarkBox(1.48, side * 185, -740, 0, 260, 145, 445),
+    ]),
+    // Shattered Reach: four opaque foundation layers on each side of the canyon.
+    842161: [-1, 1].flatMap(side => [
+      landmarkBox(1.48, side * 735, -150, 0, 990, 290, 2360),
+      landmarkBox(1.48, side * 745, -20, 0, 950, 65, 2280),
+      landmarkBox(1.48, side * 740, -345, 0, 820, 120, 2060),
+      landmarkBox(1.48, side * 740, -440, 0, 620, 80, 1720),
+    ]),
+    // Sovereign Slab: intact upper/lower armor wings, not the blasted chasm.
+    660613: [-1, 1].flatMap(side => [
+      landmarkBox(1.46, side * 1360, 235, 0, 880, 390, 1080),
+      landmarkBox(1.46, side * 1360, -235, 0, 880, 390, 1080),
+      landmarkBox(1.46, side * 1360, 0, 0, 860, 95, 980),
+      ...[-395, -133, 129, 391].map(y => landmarkBox(1.46, side * 690, y, 0, 460, 26, 1020)),
+    ]),
+    // Crucible Crown: the opaque twin horn bases; keep the warfront center open.
+    909091: [
+      ...[-1, 1].flatMap(side => [
+        landmarkBox(1.48, side * 820, -480, 0, 290, 820, 440),
+        landmarkBox(1.48, side * 985, -540, 0, 195, 640, 360),
+      ]),
+      landmarkRing(1.48, 320, 590, 26, 34),
+    ],
+    // Strike Vault: actual circular containment rails and translucent curtain.
+    717173: [
+      landmarkRing(1.48, 940, -155, 55, 34),
+      landmarkRing(1.48, 740, -155, 36, 24),
+      landmarkRing(1.48, 705, 525, 32, 22),
+      landmarkRing(1.48, 720, 185, 7, 320),
+      ...Array.from({ length: 16 }, (_, layer) => {
+        const phi = ((layer + 0.5) / 16) * (Math.PI * 0.47);
+        return landmarkRing(1.48, Math.cos(phi) * 710, -185 - Math.sin(phi) * 440, 8, 440 / 32);
+      }),
+    ],
+  };
+  const clearedLandmarkFields = new WeakSet();
+  function landmarkIntersects(center, radius, solids) {
+    for (const solid of solids) {
+      let a, b;
+      if (solid.kind === 'box') {
+        const dx = Math.max(0, Math.abs(center.x - solid.x) - solid.hx),
+          dy = Math.max(0, Math.abs(center.y - solid.y) - solid.hy),
+          dz = Math.max(0, Math.abs(center.z - solid.z) - solid.hz);
+        if (dx * dx + dy * dy + dz * dz < radius * radius) return true;
+      } else if (solid.kind === 'cylinder') {
+        a = Math.max(0, Math.hypot(center.x - solid.x, center.z - solid.z) - solid.radius);
+        b = Math.max(0, solid.lowY - center.y, center.y - solid.highY);
+        if (a * a + b * b < radius * radius) return true;
+      } else if (solid.kind === 'ring') {
+        a = Math.max(0, Math.abs(Math.hypot(center.x, center.z) - solid.radius) - solid.radialHalf);
+        b = Math.max(0, Math.abs(center.y - solid.y) - solid.verticalHalf);
+        if (a * a + b * b < radius * radius) return true;
+      } else if (solid.kind === 'ringXY') {
+        a = Math.max(0, Math.abs(Math.hypot(center.x, center.y) - solid.radius) - solid.radialHalf);
+        b = Math.max(0, Math.abs(center.z) - solid.depthHalf);
+        if (a * a + b * b < radius * radius) return true;
+      }
+    }
+    return false;
+  }
+  function clearLandmarkRocks(seed, cfg, field, hulks) {
+    const solids = LANDMARK_SOLIDS[seed];
+    if (!solids || !field.length) return;
+    if (clearedLandmarkFields.has(field)) throw Error('Landmark field cleared twice for seed ' + seed);
+    const size = cfg.size || ARENA,
+      gates = cfg.gates.map(g => new T.Vector3(...g.p)),
+      original = [];
+    try {
+      for (const rock of field) {
+        const radius = rock.r0 + 45;
+        if (!landmarkIntersects(rock.c, radius, solids)) continue;
+        original.push([rock, rock.c.clone()]);
+        const random = rng((seed ^ Math.imul(rock.id + 1, 0x9e3779b9)) >>> 0),
+          maxDistance = size - rock.r0 - 80,
+          minDistance = Math.min(maxDistance, Math.max(size * 0.62, rock.c.length()));
+        let placed = false;
+        for (let attempt = 0; attempt < 2048; attempt++) {
+          const distance = minDistance + random() * (maxDistance - minDistance),
+            y = (random() * 0.7 - 0.35) * distance,
+            angle = random() * Math.PI * 2,
+            flat = Math.sqrt(distance * distance - y * y),
+            candidate = new T.Vector3(Math.cos(angle) * flat, y, Math.sin(angle) * flat);
+          if (
+            landmarkIntersects(candidate, radius, solids) ||
+            gates.some(g => candidate.distanceTo(g) < rock.r0 + 180) ||
+            field.some(other => other !== rock && candidate.distanceTo(other.c) < rock.r0 + other.r0 + 45) ||
+            hulks.some(hulk => candidate.distanceTo(hulk.c) < rock.r0 + hulk.r0 + 65)
+          )
+            continue;
+          rock.c.copy(candidate);
+          placed = true;
+          break;
+        }
+        if (!placed) throw Error('No clear landmark rock position for seed ' + seed + ' id ' + rock.id);
+      }
+      clearedLandmarkFields.add(field);
+    } catch (error) {
+      for (const [rock, center] of original) rock.c.copy(center);
+      throw error;
+    }
+  }
   function hulkCells(r, R, L, W, H, sym) {
     const cells = new Map(),
       put = (x, y, z, t) => cells.set(vkey(x, y, z), [x, y, z, t]),
@@ -6257,6 +6480,8 @@
   }
   function genHulks(seed, cfg, field) {
     if (cfg.gravityLab) return [meridianHulk()];
+    if (LANDMARK_SOLIDS[seed] && clearedLandmarkFields.has(field))
+      throw Error('genHulks called twice on a cleared landmark field');
     const r = rng(seed ^ 0x5bd1e995),
       R = (a, b) => a + r() * (b - a),
       out = [],
@@ -6303,6 +6528,7 @@
       h.r0 = h.r;
       out.push(h);
     }
+    clearLandmarkRocks(seed, cfg, field, out);
     return out;
   }
   const hulkSeg = (c, swap, L, W, H) => {
@@ -6721,14 +6947,18 @@
     }
     let dock = null;
     if (s.hub) {
+      // Browser prediction passes its server-adjusted clock here; the server
+      // falls back to its own wall clock. Art, collision and docking then use
+      // the same disc phase even when the pilot's computer clock is skewed.
+      const hubSeconds = Number.isFinite(gravityWorld?.hubSeconds) ? gravityWorld.hubSeconds : hubClockSeconds();
       if (s.park > 0 && Number.isInteger(s.dockDiscIdx) && s.dockDiscIdx >= 0 && s.dockDiscIdx < HUB_DISC_COUNT) {
-        const d = hubDiscPos(s.dockDiscIdx);
-        const v = hubDiscVel(s.dockDiscIdx);
+        const d = hubDiscPos(s.dockDiscIdx, hubSeconds);
+        const v = hubDiscVel(s.dockDiscIdx, hubSeconds);
         dock = { index: s.dockDiscIdx, x: d.x, y: d.y, z: d.z, vx: v.x, vy: v.y, vz: v.z };
       } else {
-        const found = hubDockInfo(s.pos);
+        const found = hubDockInfo(s.pos, hubSeconds);
         if (found) {
-          const d = hubDiscPos(found.index);
+          const d = hubDiscPos(found.index, hubSeconds);
           dock = { ...found, x: d.x, z: d.z };
         }
       }

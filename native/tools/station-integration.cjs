@@ -166,7 +166,7 @@ async function flyToDock(o) {
   // The station now docks on six orbiting discs, not the retired static ring.
   // Choose the closest physical deck, then follow shared authoritative orbit position/velocity.
   const position = new T.Vector3(...[...o.messages].reverse().find(x => x.t === 'm').p);
-  const clock = () => (Date.now() % 86400000) / 1000;
+  const clock = () => Date.now() / 1000;
   let disc = 0,
     closest = Infinity;
   for (let i = 0; i < 6; i++) {

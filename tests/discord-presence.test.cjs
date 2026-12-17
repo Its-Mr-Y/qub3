@@ -24,15 +24,13 @@ test('Discord activity retains a single opt-in authenticated installation', () =
   assert(ui.includes('Show my sector on Discord') && ui.includes('requested ? 1 : 0'));
 });
 
-test('Playing QUB3 uses a separate application from the unchanged Dockbot OAuth flow', () => {
+test('Playing QUB3 and Discord sign-in use the QUB3 application', () => {
   const presence = read('Runtime/NativeDiscordPresence.cs');
   const oauth = read('Core/DiscordOAuth.cs');
   const activityApp = /const string ApplicationId = "(\d+)"/.exec(presence);
   const loginApp = /const string ClientId = "(\d+)"/.exec(oauth);
-  assert(
-    activityApp && loginApp && activityApp[1] !== loginApp[1],
-    'activity and consent application roles must stay separate',
-  );
+  assert.equal(activityApp?.[1], '1582802308234743961');
+  assert.equal(loginApp?.[1], activityApp[1]);
   assert(!presence.includes('["assets"]'), 'unverified artwork must not prevent activity publication');
   assert(presence.includes('Application.isBatchMode'));
   assert(

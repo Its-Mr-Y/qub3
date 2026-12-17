@@ -300,8 +300,8 @@ namespace Qub3.UnityClient.Editor
         static void NoOldHub(bool inHub)
         {
             var objects = SceneObjects();
-            Require(objects.Count(o => o.name == "hub") == (inHub ? 1 : 0),
-                "old Hub station absent/present in wrong sector");
+            Require(objects.Count(o => o.name == "hub" && o.activeInHierarchy) == (inHub ? 1 : 0),
+                "old Hub station active in wrong sector");
             Require(objects.Count(o => o.name == "whale") == 0,
                 "retired whale object present in scene");
         }
@@ -343,6 +343,16 @@ namespace Qub3.UnityClient.Editor
                 var borrowedTextures = data.Panoramas.Concat(new[] { data.Stars })
                     .Concat(Resources.LoadAll<Texture2D>("WorldSkies")).Distinct().ToArray();
                 view = NewView("Sector lifecycle actual WorldView");
+                for (int step = 0; step < WorldView.StaticArtPreloadTotal; step++)
+                    view.WarmStaticArtStep();
+                Require(view.StaticArtPreloadReady && view.StaticArtPreloadCompleted == 3,
+                    "Hub and greenhouse static art did not finish startup prewarm: "
+                    + view.StaticArtPreloadError);
+                var cachedHubObject = SceneObjects().Single(o => o.name == "hub");
+                var cachedGardens = SceneObjects().Where(o => o.name == "Greenhouse").ToArray();
+                Require(cachedGardens.Length == 2 && !cachedHubObject.activeInHierarchy
+                    && cachedGardens.All(o => !o.activeInHierarchy),
+                    "prewarmed Hub/greenhouse art visible before a world is admitted");
                 // Warm every actual template, gear mesh, sector asset and shader used below before counting.
                 foreach (string sector in Sectors)
                 {
@@ -374,6 +384,14 @@ namespace Qub3.UnityClient.Editor
                     DrawReady(view, game);
                     AssertActors(game, sector);
                     NoOldHub(sector == "hub");
+                    Require(SceneObjects().Single(o => o.name == "hub") == cachedHubObject,
+                        "Hub structure rebuilt instead of reusing the startup cache");
+                    var visibleObjects = SceneObjects();
+                    Require(cachedGardens.All(g => visibleObjects.Contains(g)),
+                        "greenhouse structure rebuilt instead of reusing the startup cache");
+                    Require(cachedGardens.Count(g => g.activeInHierarchy)
+                        == (sector == "hub" || sector == "greenhouse" ? 1 : 0),
+                        "greenhouse art active in the wrong sector");
                     Require(RenderSettings.skybox && RenderSettings.skybox.GetTexture("_MainTex")
                         == data.Panoramas[Array.IndexOf(Sectors, sector)],
                         sector + " view sky not using an imported original panorama");
@@ -421,6 +439,8 @@ namespace Qub3.UnityClient.Editor
                 DestroyView(ref view);
                 Require(lastUnique.All(o => !o) && !camera && !ownedSky && lamps.All(l => !l),
                     "destroying a built WorldView retained unique geometry, camera, sky or light");
+                Require(!cachedHubObject && cachedGardens.All(g => !g),
+                    "destroying WorldView retained preloaded Hub or greenhouse art");
                 AssertBorrowed(template, borrowedMaterials, borrowedTextures);
                 return new JObject { ["baselineAfterWarmup"] = baseline.Json(), ["cycles"] = cycles };
             }

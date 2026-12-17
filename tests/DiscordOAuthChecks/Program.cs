@@ -60,7 +60,7 @@ static class Checks
         Check(parsed.GetLeftPart(UriPartial.Path) == "https://discord.com/oauth2/authorize");
         var values = parsed.Query.Substring(1).Split('&').Select(s => s.Split('='))
             .ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1]));
-        Check(values["client_id"] == "1582573579428434043" && values["scope"] == "identify"
+        Check(values["client_id"] == "1582802308234743961" && values["scope"] == "identify"
             && values["response_type"] == "code" && values["redirect_uri"] == ReturnUrl
             && values["state"] == state && values["code_challenge_method"] == "S256"
             && values["code_challenge"] == Challenge && !url.Contains(Ticket));

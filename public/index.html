@@ -198,7 +198,7 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
   <details class="menudetail" id="partymenu"><summary>Fly with friends <span>Party</span></summary><div class="detailbody party"><p class="note" id="pcode">Share a party code to fly together.</p><div class="pcodebox" id="pcodebox" hidden><b id="pcodeval"></b><button class="btn" id="pcopy" type="button">Copy code</button><span class="note">Your friend enters it under Fly with friends.</span></div><div id="pmembers"></div><div class="row" id="pnone"><button class="btn" id="pcreate">Create party</button><input id="pjoincode" type="text" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Party code"><button class="btn" id="pjoin">Join</button></div><button class="btn" id="pleave" hidden>Leave party</button></div></details>
   </div></div>
   <p class="note" id="pilotsk" hidden></p>
-  <footer class="mfoot"><p class="note" id="msgnote"></p><div class="mlinks"><button class="btn" id="opensuggestion" aria-haspopup="dialog">Feedback</button><span class="menukey"><kbd>Esc</kbd> Return to flight</span><button class="btn" id="extra"></button><button class="btn" id="signout" hidden>Sign out</button></div></footer>
+   <footer class="mfoot"><p class="note" id="msgnote" role="status" aria-live="polite"></p><div class="mlinks"><button class="btn" id="opensuggestion" aria-haspopup="dialog">Feedback</button><button class="btn" id="unstuck-menu" type="button" disabled>Unstuck</button><span class="menukey"><kbd>Esc</kbd> Return to flight</span><button class="btn" id="extra"></button><button class="btn" id="signout" hidden>Sign out</button></div></footer>
  </div>
  <div class="rcol"><details class="panel devnotes"><summary>Development notes</summary><aside class="todo" id="todo" hidden><b id="todot"></b><span id="todos"></span><ul id="todol"></ul></aside><p class="note">Thanks for flying with us. Use Feedback to report a problem or suggest a change.</p><a href="/tribute/" target="_blank" rel="noopener">AI Village tribute</a></details></div><div class="loadtag" id="loadtag"></div>
 </section>
@@ -528,7 +528,7 @@ tr.me td{background:#0f2726}
 .teams h3{margin-bottom:4px}
 @media(max-width:640px){.teams{grid-template-columns:1fr}.big{font-size:40px}}
 </style>
-<div class="overlay" id="pause"><div class="panel pausepanel"><span class="eyebrow">QUB3 <span class="stationdivider">/</span> PILOT MENU</span><h2>Flight deck<span class="menudot">.</span></h2><p class="note">Controls released. The match keeps running.</p><button class="btn pri" id="resume">Resume flying · Esc</button><button class="btn" id="opensettings2">Settings</button><div class="matchleave"><p class="note" id="leavenote"></p><button class="btn" id="forfeit">Leave match</button></div></div></div>
+<div class="overlay" id="pause"><div class="panel pausepanel"><span class="eyebrow">QUB3 <span class="stationdivider">/</span> PILOT MENU</span><h2>Flight deck<span class="menudot">.</span></h2><p class="note">Controls released. The match keeps running.</p><button class="btn pri" id="resume">Resume flying · Esc</button><button class="btn" id="opensettings2">Settings</button><button class="btn" id="unstuck-pause" type="button" disabled>Unstuck</button><p class="note" id="pause-unstuck-status" role="status" aria-live="polite"></p><div class="matchleave"><p class="note" id="leavenote"></p><button class="btn" id="forfeit">Leave match</button></div></div></div>
 <div class="overlay" id="hackov"><div class="panel hackp"><div class="hhead"><h2 id="hktitle">Hack</h2><span class="note" id="hktime"></span></div><div class="hkbar"><i id="hkbar"></i></div>
   <p class="note" id="hkhelp">Click tiles to rotate them. Route power from the source (left) to the data nodes. Each powered node is one stack of loot. Extract when you're happy; if nothing is powered when you extract or time runs out, part of the loot burns.</p>
   <div class="hkgrid" id="hkgrid"></div><div class="hklegend" id="hklegend"></div>
@@ -690,6 +690,7 @@ button.dock-line{min-height:52px;background:#132632;border:1px solid #304856;col
 #menu .rcol,#menu .loadtag{display:none}
 #pause .pausepanel,#setov .panel{padding:28px;background:linear-gradient(125deg,#152630f7,#0b131dfc);border:1px solid #3c555c;border-top:3px solid var(--accent);border-radius:12px;box-shadow:0 30px 100px #0009}
 #pause .pausepanel{width:min(460px,100%);gap:16px}#pause h2{font-size:32px;letter-spacing:-.035em;text-transform:uppercase}#pause .note{font-size:13px;color:#a8bdc7}#pause .matchleave{border-top:1px solid #304550;padding-top:18px;margin-top:6px;display:grid;gap:10px}#pause #forfeit{border-color:#6c4d4b;color:#e3b3ab;background:#37272860;font-size:13px}
+#menu #unstuck-menu{border:1px solid #3f716e;background:#142b2c;color:#a8e6da}#menu #unstuck-menu:disabled,#pause #unstuck-pause:disabled{opacity:.5}#pause #pause-unstuck-status:empty{display:none}
 #setov .panel{max-height:calc(100dvh - 48px)}#setov .tabs{gap:10px;border-color:#304550}#setov .tab{font-size:14px}#setov .tab[aria-selected=true]{color:#d6fff4;box-shadow:inset 0 -2px 0 var(--accent)}
 @media(max-width:760px){
  #menu,#pause,#setov{padding:12px;justify-content:center;align-items:center}#menu .menu{max-height:calc(100dvh - 24px);padding:0 16px 14px;gap:18px;border-radius:8px;scroll-padding-top:255px}#menu .menuhead{padding-top:18px}#menu .mhead{gap:14px;margin-bottom:14px;align-items:flex-start}#menu .mhead h1{font-size:28px}#menu .menupilot{flex-direction:column;align-items:stretch;gap:8px}#menu .mhead .cs{width:10em}#menu #haven{font-size:12px;padding:8px 12px;min-height:38px}#menu .menubody{grid-template-columns:1fr;gap:20px}#menu .flightstart{padding:18px}#menu .flightstart h2{font-size:24px}#menu .mnav{grid-template-columns:repeat(3,minmax(0,1fr))}#menu .mnav .btn{min-height:54px;padding:10px 4px;justify-items:center;text-align:center}#menu .mnav b{font:600 11px 'Chakra Petch',sans-serif}#menu .mnav span{display:none}#menu .mlinks{gap:6px;flex-wrap:wrap}#menu .menukey{display:none}#menu .menulesson{gap:10px}#setov .panel{max-height:calc(100dvh - 24px);padding:18px}#pause .pausepanel{padding:22px}
@@ -746,7 +747,7 @@ import * as THREE from '/vendor/three/0.187.0/three.module.js';
 const THREE_VENDOR='/vendor/three/0.187.0/';
 window.THREE=THREE;
 await import('/shared.js');
-const BUILD='eccb35312f';
+const BUILD='1d57060bee';
 // Shared original creature catalogue, based on the six approved references.
 (function (root, factory) {
   const api = factory();
@@ -1629,10 +1630,11 @@ const BUILD='eccb35312f';
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.QUB3_GUIDANCE = api;
 })(globalThis, function () {
-  function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff }) {
+  function docking(S, { pos, velocity, orientation, gear, park, cargo, requested, engineOff, hubSeconds }) {
     const { outer, ceiling, speed: limit } = S.HUB_DOCK;
     // Advise relative to the same moving decks used by authoritative flight.
-    const decks = S.HUB_DISCS.map((_, index) => ({ index, ...S.hubDiscPos(index) }));
+    const t = Number.isFinite(hubSeconds) ? hubSeconds : S.hubClockSeconds();
+    const decks = S.HUB_DISCS.map((_, index) => ({ index, ...S.hubDiscPos(index, t) }));
     const deck = decks.reduce((a, b) =>
       Math.hypot(pos.x - a.x, pos.y - a.y, pos.z - a.z) < Math.hypot(pos.x - b.x, pos.y - b.y, pos.z - b.z) ? a : b,
     );
@@ -1642,7 +1644,7 @@ const BUILD='eccb35312f';
     const radius = Math.hypot(dx, dz);
     const gap = Math.max(60 - radius, 0, radius - outer); // Keep the approach clear of the central spire.
     if (!cargo && !requested && !park && (gap >= 110 || altitude <= -5 || altitude >= 130)) return null;
-    const drift = S.hubDiscVel(deck.index);
+    const drift = S.hubDiscVel(deck.index, t);
     const speed = Math.hypot(velocity.x - drift.x, velocity.y - drift.y, velocity.z - drift.z);
     const targetRadius = gap ? 100 : radius;
     const p = [
@@ -2345,6 +2347,10 @@ const TINT = [
 ];
 let rocks = [],
   rockGroup = null;
+function syncLocalHubRocks() {
+  G.hubSeconds = G.sector === 'hub' ? srvNow() / 1000 : null;
+  if (G.hubSeconds !== null) S.syncHubDiscs(rocks, G.hubSeconds);
+}
 // ranked arena: static voxel cover rocks (no ore), plus the derelict capital ship under the ring.
 // The same shapes the server collides with, so tunnels and hollows can be flown through.
 function buildRocks(seed, training = false) {
@@ -2710,6 +2716,7 @@ function buildHaven(name, mined, wrecks) {
   G.hulks = sd.hulks;
   for (const h of G.hulks) hulkBuild(h);
   rocks = G.field.concat(G.hulks, cfg.station ? S.hubBodies() : []);
+  syncLocalHubRocks();
   // the jump gates: standing voxel rings with a glowing inner edge (red for a gate into Black Rim)
   for (const gt of cfg.gates) {
     const red = S.SECTORS[gt.to].pvp,
@@ -4012,6 +4019,7 @@ function beamHold(s, slot, dir) {
   }
 }
 function beamTrace(s, slot, o, dir) {
+  syncLocalHubRocks();
   const L = S.beamWorld(o, dir, S.srange(s, slot), rocks, G.sector ? G.mined : null),
     h = S.beamShips(o, dir, L, G.ships, s.team, s, x => (x.hid ? null : x.pos));
   for (const item of G.obj?.values() || []) {
@@ -4517,13 +4525,16 @@ function buildLivingHub() {
   // Thin ribs, observation windows and lift cars establish the overwhelming scale.
   const box = new T.BoxGeometry(1, 1, 1),
     buckets = {};
-  const put = (x, y, z, w, h, d, k, rot = 0, parent = spindle) => {
-    const key = k + (parent === hub ? 'static' : 'spin');
-    (buckets[key] || (buckets[key] = { mat: mats[k], parent, items: [] })).items.push({
+  const put = (x, y, z, w, h, d, k, rot = 0, parent = spindle, shape = '') => {
+    const key = k + (parent === hub ? 'static' : 'spin') + shape;
+    const bucket = buckets[key] || (buckets[key] = { mat: mats[k], parent, items: [] });
+    const index = bucket.items.length;
+    bucket.items.push({
       p: [x, y, z],
       s: [w, h, d],
       rot,
     });
+    return { bucket, index };
   };
   for (let i = 0; i < 32; i++) {
     const a = (i * Math.PI) / 16;
@@ -4579,9 +4590,29 @@ function buildLivingHub() {
   }
   dockMechanic = buildDockMechanic(hub, mats, put);
   const partMaterials = { cube: 'hull', disc: 'deck', spire: 'gold', pylon: 'dark' };
-  for (const part of S.HUB_PARTS) put(...part.p, ...part.size, partMaterials[part.style] || part.style, 0, hub);
-  for (const { mat, parent, items } of Object.values(buckets)) {
-    const im = new T.InstancedMesh(box, mat, items.length),
+  const discPartBase = S.HUB_PARTS.length - S.HUB_DISCS.length * 3;
+  const movingDiscParts = [];
+  S.HUB_PARTS.forEach((part, partIndex) => {
+    const placed = put(
+      ...part.p,
+      ...part.size,
+      partMaterials[part.style] || part.style,
+      0,
+      hub,
+      part.style === 'pylon' ? 'pylon' : '',
+    );
+    if (partIndex < discPartBase) return;
+    const discIndex = Math.floor((partIndex - discPartBase) / 3);
+    movingDiscParts.push({
+      ...placed,
+      discIndex,
+      yOffset: part.p[1] - S.HUB_DISCS[discIndex].y,
+      size: part.size,
+    });
+  });
+  for (const [key, bucket] of Object.entries(buckets)) {
+    const { mat, parent, items } = bucket;
+    const im = new T.InstancedMesh(hubPartGeometry(key, box), mat, items.length),
       obj = new T.Object3D();
     items.forEach((b, i) => {
       obj.position.set(...b.p);
@@ -4593,13 +4624,39 @@ function buildLivingHub() {
     im.frustumCulled = false;
     im.userData.visualSurface = !mat.isMeshBasicMaterial;
     parent.add(im);
+    bucket.mesh = im;
   }
+  const discMotion = { discs: movingDiscParts, transform: new T.Object3D() };
+  hubMotion.push(discMotion);
+  updateHubDiscInstances(discMotion.discs, srvNow() / 1000, discMotion.transform);
+}
+function hubPartGeometry(key, box) {
+  // Moving decks and pylons use the same circular cross sections as server ship collision.
+  return key === 'deckstatic' || key === 'darkstaticpylon' ? new T.CylinderGeometry(0.5, 0.5, 1, 48) : box;
+}
+function updateHubDiscInstances(parts, serverSeconds, transform) {
+  const positions = S.HUB_DISCS.map((_, i) => S.hubDiscPos(i, serverSeconds));
+  const touched = new Set();
+  for (const part of parts) {
+    const disc = positions[part.discIndex];
+    transform.position.set(disc.x, disc.y + part.yOffset, disc.z);
+    transform.scale.set(...part.size);
+    transform.rotation.y = 0;
+    transform.updateMatrix();
+    part.bucket.mesh.setMatrixAt(part.index, transform.matrix);
+    touched.add(part.bucket.mesh);
+  }
+  for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
 }
 function livingFrame(dt) {
   if (G.sector === 'hub') {
     dockMechanic?.tick(dt);
     const t = srvNow() / 1000;
     for (const m of hubMotion) {
+      if (m.discs) {
+        updateHubDiscInstances(m.discs, t, m.transform);
+        continue;
+      }
       if (m.speed) m.o.rotation.y = t * m.speed;
       else {
         const y = -420 + ((t * 14 + m.lift * 110) % 1320),
@@ -5247,6 +5304,7 @@ function dockingGuidance() {
     park: P.park,
     cargo,
     requested: G.gearDown,
+    hubSeconds: srvNow() / 1000,
   });
   if (!d) return null;
   const key = a => (PAD.active ? padName(BP[a]) : keyName(BK[a]));
@@ -6814,6 +6872,9 @@ function cleanup() {
   peachFieldClear();
   stopFreecam(false);
   const b = $('#forfeit');
+  G.mid = 0;
+  G.unstuckPending = false;
+  $('#pause-unstuck-status').textContent = '';
   setConfirmedDock(0);
   G.postBook = null;
   G.postRead = 0;
@@ -7110,6 +7171,12 @@ function onMsg(m) {
       if (G.state === 'menu') rebuildPreview();
       break;
     case 'note':
+      if (m.unstuck) {
+        G.unstuckPending = false;
+        notice(m.msg);
+        $('#pause-unstuck-status').textContent = m.msg;
+        refreshUnstuckButtons();
+      }
       if (m.loss) {
         me.lastRimLoss = m.loss;
         renderRimReceipt();
@@ -7288,6 +7355,7 @@ function netStatus() {
       ? `Online · ${N.online} pilot${N.online === 1 ? '' : 's'} connected${st}${N.acct ? ' · signed in as ' + N.acct.user : ''}`
       : 'Server unreachable, retrying…';
   n.style.setProperty('--c', N.ok ? ALLYC : ENEMYC);
+  refreshUnstuckButtons();
   const follower = N.party && !N.party.lead && N.party.members.length > 1;
   $('#haven').textContent = inSector() ? 'Resume flying (Esc)' : 'Fly to the Hub';
   const drift = G.state === 'match' && !!G.sector && S.SECTORS[G.sector].pve,
@@ -7364,6 +7432,55 @@ function lobbyStatus() {
 function notice(t) {
   $('#msgnote').textContent = t;
 }
+const UNSTUCK_SECTORS = new Set([
+  'hub',
+  'greenhouse',
+  'gravlab',
+  'haven',
+  'quarry',
+  'abyss',
+  'drift',
+  'foundry',
+  'reach',
+]);
+function unstuckAvailable() {
+  return (
+    N.ok &&
+    N.ws?.readyState === 1 &&
+    G.state === 'match' &&
+    UNSTUCK_SECTORS.has(G.sector) &&
+    !N.queued &&
+    !!P?.alive &&
+    Number.isSafeInteger(G.mid) &&
+    G.mid > 0
+  );
+}
+function refreshUnstuckButtons() {
+  const available = unstuckAvailable();
+  for (const id of ['#unstuck-menu', '#unstuck-pause']) {
+    const button = $(id);
+    button.disabled = !available || !!G.unstuckPending;
+    button.title = available
+      ? 'Move to a safe entry point when flight is blocked'
+      : 'Available while flying in a free-flight sector';
+  }
+}
+function requestUnstuck() {
+  if (!unstuckAvailable() || G.unstuckPending) return;
+  G.unstuckPending = true;
+  const requestAt = (G.unstuckRequestAt = performance.now());
+  notice('Checking a safe recovery point…');
+  $('#pause-unstuck-status').textContent = 'Checking a safe recovery point…';
+  refreshUnstuckButtons();
+  send({ t: 'unstuck', mid: G.mid });
+  setTimeout(() => {
+    if (!G.unstuckPending || G.unstuckRequestAt !== requestAt) return;
+    G.unstuckPending = false;
+    notice('No response from the server. Please try again.');
+    $('#pause-unstuck-status').textContent = 'No response from the server. Please try again.';
+    refreshUnstuckButtons();
+  }, 10000);
+}
 
 // ---------- match flow
 function startMatch(m) {
@@ -7394,6 +7511,7 @@ function startMatch(m) {
   G.havenRouteStep = 0;
   G.havenRouteSide = null;
   G.mode = m.mode;
+  G.mid = m.mid;
   G.trial = m.trial || null;
   G.practice = m.practice;
   G.skirmish = !!m.skirmish;
@@ -7532,6 +7650,7 @@ const _aimC = new T.Vector3(),
   _moC = new T.Vector3(),
   _mvC = new T.Vector3();
 function applyCmd(s, c, replay) {
+  syncLocalHubRocks();
   if (c[8] & 28)
     for (let i = 0; i < 3; i++)
       if (c[8] & (4 << i)) {
@@ -7554,7 +7673,7 @@ function applyCmd(s, c, replay) {
       gearDown: !!(c[8] & 256),
       throttleStop: !!(c[8] & S.THROTTLE_STOP_FLAG),
     },
-    { sector: G.sector, rocks, mined: G.mined },
+    { sector: G.sector, rocks, mined: G.mined, hubSeconds: G.hubSeconds },
   );
   S.collide(
     s,
@@ -8332,6 +8451,7 @@ function release() {
   for (const k in K) K[k] = false;
   unlockPointer();
   $('#pause').classList.add('on');
+  refreshUnstuckButtons();
 }
 function toggleGear() {
   if (!P || !P.alive || G.state !== 'match' || G.cd > 0) return;
@@ -9025,6 +9145,7 @@ function interp(s, rt) {
 }
 function update(dt) {
   G.t += dt;
+  syncLocalHubRocks();
   livingFrame(dt);
   obFrame(dt);
   if (G.cd > COUNTDOWN) {
@@ -15173,6 +15294,10 @@ document.addEventListener('click', e => {
     }
     if (N.queued) send({ t: 'cancel' });
     send({ t: 'sector', s: 'haven' });
+  }
+  if (id === 'unstuck-menu' || id === 'unstuck-pause') {
+    requestUnstuck();
+    return;
   }
   if (id === 'tutnext') {
     nextTut();
