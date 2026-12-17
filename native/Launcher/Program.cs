@@ -23,7 +23,7 @@ namespace Qub3.Launcher
     static class Program
     {
         public const string DefaultServer = "https://qub3.dev/";
-        public const string LauncherVersion = "2.6.1";
+        public const string LauncherVersion = "2.6.2";
 
         [STAThread]
         static int Main(string[] args)
@@ -1578,7 +1578,7 @@ namespace Qub3.Launcher
                 return;
             }
             const int port = 43821;
-            const string clientId = "1582573579428434043";
+            const string clientId = "1582802308234743961";
             const string redirectUri = "http://127.0.0.1:43821/discord/callback";
             var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             discordCts = cts;

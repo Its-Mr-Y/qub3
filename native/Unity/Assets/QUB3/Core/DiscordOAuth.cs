@@ -53,7 +53,7 @@ namespace Qub3.Native
         const string Callback = "/discord/callback";
         const string Authority = "127.0.0.1:43821";
         const string Redirect = "http://" + Authority + Callback;
-        const string ClientId = "1582573579428434043";
+        const string ClientId = "1582802308234743961";
 
         static string Token(JObject packet, string property)
         {

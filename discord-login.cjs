@@ -5,7 +5,7 @@ const net = require('node:net');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
-const clientId = '1582573579428434043';
+const clientId = '1582802308234743961';
 const redirectUri = 'http://127.0.0.1:43821/discord/callback';
 const random = () => crypto.randomBytes(32).toString('base64url');
 const valid = input => typeof input === 'string' && /^[\w-]{43}$/.test(input);
