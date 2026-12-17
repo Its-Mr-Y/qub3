@@ -19,6 +19,7 @@ namespace Qub3.UnityClient
         CancellationTokenSource discordRequest;
         DiscordAuthorization pendingDiscordLink;
         DiscordAuthorization preauthorizedDiscord;
+        string launcherSessionCookie;
         DateTime discordLinkUntil;
 
         void DiscardDiscord()
@@ -203,7 +204,13 @@ namespace Qub3.UnityClient
                     session.EnableCorrelationForSmoke();
 #endif
                 AccountResult result;
-                if (remembered != null)
+                if (!string.IsNullOrEmpty(launcherSessionCookie))
+                {
+                    string sid = launcherSessionCookie;
+                    launcherSessionCookie = null;
+                    result = await session.RestoreSession(sid);
+                }
+                else if (remembered != null)
                 {
                     try { result = await session.RestoreSession(remembered.Token); }
                     catch (AccountException)

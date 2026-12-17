@@ -263,6 +263,7 @@ function pub(a) {
     named: !!a.named,
     tester: a.testerLabel || null,
     steam: !!a.steam,
+    discord: !!a.discordKey,
     equippedLivery: equippedLivery(a),
     testerLiveries: TESTER_LIVERIES.filter(t => a.testerLiveries?.includes(t.id)).map(({ id, name }) => ({ id, name })),
   };
@@ -441,18 +442,23 @@ const API = {
     const owner = () => Object.values(DB.accounts).find(a => a.discordKey === proof.key);
     let a;
     if (link || unlink) {
-      const user = typeof b.user === 'string' ? b.user.trim().toLowerCase() : '';
-      if (!USER_RE.test(user) || typeof b.pass !== 'string' || b.pass.length > PASS_MAX)
-        return json(res, 400, { error: 'Enter your QUB3 username and password.' });
-      if (blocked('ip:' + ip, LIM.ipFail[0]) || blocked('user:' + user, LIM.userFail[0]))
-        return json(res, 429, { error: 'Too many failed sign-ins.' });
-      a = findUser(user);
-      const original = a ? a.hash : await dummy();
-      const ok = await checkPass(b.pass, original);
-      if (!ok || !a || a.hash !== original || a !== findUser(user)) {
-        hit('ip:' + ip, ...LIM.ipFail);
-        hit('user:' + user, ...LIM.userFail);
-        return json(res, 401, { error: 'Wrong username or password.' });
+      const authed = account(req);
+      if (authed && !b.user && !b.pass) {
+        a = authed;
+      } else {
+        const user = typeof b.user === 'string' ? b.user.trim().toLowerCase() : '';
+        if (!USER_RE.test(user) || typeof b.pass !== 'string' || b.pass.length > PASS_MAX)
+          return json(res, 400, { error: 'Enter your QUB3 username and password.' });
+        if (blocked('ip:' + ip, LIM.ipFail[0]) || blocked('user:' + user, LIM.userFail[0]))
+          return json(res, 429, { error: 'Too many failed sign-ins.' });
+        a = findUser(user);
+        const original = a ? a.hash : await dummy();
+        const ok = await checkPass(b.pass, original);
+        if (!ok || !a || a.hash !== original || a !== findUser(user)) {
+          hit('ip:' + ip, ...LIM.ipFail);
+          hit('user:' + user, ...LIM.userFail);
+          return json(res, 401, { error: 'Wrong username or password.' });
+        }
       }
       if (
         link &&

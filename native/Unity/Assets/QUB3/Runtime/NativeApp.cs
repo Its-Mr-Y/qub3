@@ -1073,23 +1073,36 @@ namespace Qub3.UnityClient
                 SignIn();
             }
 #endif
-            string launcherProof = Environment.GetEnvironmentVariable("QUB3_DISCORD_PROOF");
-            string launcherHandle = Environment.GetEnvironmentVariable("QUB3_DISCORD_HANDLE") ?? "discord";
-            if (!string.IsNullOrEmpty(launcherProof))
+            string launcherSession = Environment.GetEnvironmentVariable("QUB3_SESSION_COOKIE");
+            if (!string.IsNullOrEmpty(launcherSession))
             {
-                Environment.SetEnvironmentVariable("QUB3_DISCORD_PROOF", null);
-                Environment.SetEnvironmentVariable("QUB3_DISCORD_HANDLE", null);
-                if (serverChosen && endpoint == ServerEndpoint.OfficialServer)
+                Environment.SetEnvironmentVariable("QUB3_SESSION_COOKIE", null);
+                if (serverChosen)
                 {
-                    preauthorizedDiscord = new DiscordAuthorization(launcherHandle, true, launcherProof);
-                    accounts.Switch(NativeAccountUI.Form.Discord);
+                    launcherSessionCookie = launcherSession;
                     SignIn();
                 }
             }
-            else if (serverChosen && endpoint == ServerEndpoint.OfficialServer && Array.IndexOf(args, "--discord-login") >= 0)
+            else
             {
-                accounts.Switch(NativeAccountUI.Form.Discord);
-                SignIn();
+                string launcherProof = Environment.GetEnvironmentVariable("QUB3_DISCORD_PROOF");
+                string launcherHandle = Environment.GetEnvironmentVariable("QUB3_DISCORD_HANDLE") ?? "discord";
+                if (!string.IsNullOrEmpty(launcherProof))
+                {
+                    Environment.SetEnvironmentVariable("QUB3_DISCORD_PROOF", null);
+                    Environment.SetEnvironmentVariable("QUB3_DISCORD_HANDLE", null);
+                    if (serverChosen && endpoint == ServerEndpoint.OfficialServer)
+                    {
+                        preauthorizedDiscord = new DiscordAuthorization(launcherHandle, true, launcherProof);
+                        accounts.Switch(NativeAccountUI.Form.Discord);
+                        SignIn();
+                    }
+                }
+                else if (serverChosen && endpoint == ServerEndpoint.OfficialServer && Array.IndexOf(args, "--discord-login") >= 0)
+                {
+                    accounts.Switch(NativeAccountUI.Form.Discord);
+                    SignIn();
+                }
             }
         }
 
