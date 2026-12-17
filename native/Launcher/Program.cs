@@ -23,7 +23,7 @@ namespace Qub3.Launcher
     static class Program
     {
         public const string DefaultServer = "https://qub3.dev/";
-        public const string LauncherVersion = "2.6.0";
+        public const string LauncherVersion = "2.6.1";
 
         [STAThread]
         static int Main(string[] args)
@@ -1594,7 +1594,7 @@ namespace Qub3.Launcher
 
                 using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
                 {
-                    var startResp = await http.PostAsync(Program.DefaultServer + "api/discord/start",
+                    var startResp = await http.PostAsync(Program.DefaultServer + "api/account/discord/start",
                         new StringContent("{}", Encoding.UTF8, "application/json"), cts.Token);
                     if (!startResp.IsSuccessStatusCode)
                         throw new Exception("Discord sign-in is unavailable (" + (int)startResp.StatusCode + ").");
@@ -1676,7 +1676,7 @@ namespace Qub3.Launcher
                         throw new OperationCanceledException("Discord sign-in cancelled.");
 
                     string finishBody = "{\"ticket\":\"" + JsonEscape(ticket) + "\",\"state\":\"" + JsonEscape(state) + "\",\"code\":\"" + JsonEscape(code) + "\"}";
-                    var finishResp = await http.PostAsync(Program.DefaultServer + "api/discord/finish",
+                    var finishResp = await http.PostAsync(Program.DefaultServer + "api/account/discord/finish",
                         new StringContent(finishBody, Encoding.UTF8, "application/json"), cts.Token);
                     if (!finishResp.IsSuccessStatusCode)
                         throw new Exception("Could not verify Discord approval (" + (int)finishResp.StatusCode + ").");
@@ -1698,7 +1698,7 @@ namespace Qub3.Launcher
                             return;
                         }
                         string linkBody = "{\"proof\":\"" + JsonEscape(proof) + "\",\"action\":\"link\",\"user\":\"" + JsonEscape(linkUser) + "\",\"pass\":\"" + JsonEscape(linkPass) + "\"}";
-                        var linkResp = await http.PostAsync(Program.DefaultServer + "api/discord/complete",
+                        var linkResp = await http.PostAsync(Program.DefaultServer + "api/account/discord",
                             new StringContent(linkBody, Encoding.UTF8, "application/json"), cts.Token);
                         if (!linkResp.IsSuccessStatusCode)
                             throw new Exception("Could not link Discord to that QUB3 account. Check username/password.");
