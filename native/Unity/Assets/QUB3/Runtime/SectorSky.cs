@@ -66,6 +66,26 @@ namespace Qub3.UnityClient
 
         Globals prior, desired;
         Material material;
+        // The Hub clock and its original texture remain the reference for menus and training.
+        const double HubPeriod = 1800;
+        double starPeriod = HubPeriod;
+        static JObject worldSkies;
+
+        static JObject StarProfile(string sector)
+        {
+            if (sector == "hub" || sector == "tut") return null;
+            if (worldSkies == null)
+            {
+                var data = Resources.Load<TextAsset>("WorldSkies/profiles");
+                if (!data) throw new InvalidOperationException("Missing sector star profiles");
+                worldSkies = JObject.Parse(data.text);
+            }
+            var profile = worldSkies[sector] as JObject;
+            if (profile == null || profile["period"]?.Type != JTokenType.Integer
+                || (int)profile["period"] <= 0 || profile["panorama"]?.Type != JTokenType.Integer)
+                throw new InvalidOperationException("Missing or invalid star profile for " + sector);
+            return profile;
+        }
         Light sunlight;
         public string Sector { get; private set; }
         public bool IsBuilt => material;
@@ -130,9 +150,13 @@ namespace Qub3.UnityClient
             if (string.IsNullOrEmpty(resource) || resource.IndexOf('/') >= 0
                 || resource.IndexOf('\\') >= 0 || file != resource + ".jpg")
                 throw new InvalidOperationException("Invalid source panorama resource: " + sector);
-            var panorama = Resources.Load<Texture2D>(sector == "tut"
-                ? "OriginalArt/stars" : CurrentSectorResources.Path(resource));
-            var stars = Resources.Load<Texture2D>("OriginalArt/stars");
+            var profile = StarProfile(sector);
+            int skyId = (int?)profile?["panorama"] ?? 0;
+            var backdrop = skyId != 0 ? "WorldSkies/sky-" + skyId
+                : sector == "tut" ? "OriginalArt/stars" : CurrentSectorResources.Path(resource);
+            var panorama = Resources.Load<Texture2D>(backdrop);
+            var stars = Resources.Load<Texture2D>(profile == null
+                ? "OriginalArt/stars" : "WorldSkies/" + sector + "-stars");
             var shader = Shader.Find("QUB3/OriginalSky");
             if (!panorama || !stars || !shader)
                 throw new InvalidOperationException("Missing original panorama, stars or sky shader: " + sector);
@@ -172,6 +196,7 @@ namespace Qub3.UnityClient
             }
             material.SetTexture("_MainTex", panorama);
             material.SetTexture("_StarMap", stars);
+            starPeriod = (double?)profile?["period"] ?? HubPeriod;
             sunlight.color = sun;
             // Match Three's real light. OriginalVertexLit separately cancels PI in its BRDF.
             sunlight.intensity = intensity * Mathf.PI;
@@ -207,8 +232,8 @@ namespace Qub3.UnityClient
                 throw new ArgumentOutOfRangeException(nameof(realtimeSeconds));
             if (material)
             {
-                double phase = ((realtimeSeconds % 1800) + 1800) % 1800;
-                material.SetFloat("_Angle", (float)(phase / 1800 * Math.PI * 2));
+                double phase = ((realtimeSeconds % starPeriod) + starPeriod) % starPeriod;
+                material.SetFloat("_Angle", (float)(phase / starPeriod * Math.PI * 2));
             }
         }
 

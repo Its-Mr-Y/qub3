@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Dockbot — QUB3's Grand Hub Ship-Repair Droid Discord Bot (Discord gateway service)
+// Dockbot — QUB3's Grand Hub Ship-Repair Droid Discord Bot (CT 108)
 // Runs live Gateway presence, #patch-notes automatic release feed, #server-status live card,
 // automatic Tester role assignment on join, and /status /patch /launcher /dockbot slash commands.
 // Secrets live ONLY in /etc/qub3/discord.env (mode 0600); never logged.
@@ -13,10 +13,10 @@ const { execFileSync } = require('node:child_process');
 const { Client, GatewayIntentBits, ActivityType, EmbedBuilder, PermissionsBitField } = require('discord.js');
 
 const BOT_TOKEN = (process.env.DISCORD_BOT_TOKEN || '').trim();
-const GUILD_ID = (process.env.DISCORD_GUILD_ID || '').trim();
-const PATCH_CHANNEL_ID = (process.env.DISCORD_PATCH_CHANNEL_ID || '').trim();
-const STATUS_CHANNEL_ID = (process.env.DISCORD_STATUS_CHANNEL_ID || '').trim();
-const TESTER_ROLE_ID = (process.env.DISCORD_TESTER_ROLE_ID || '').trim();
+const GUILD_ID = (process.env.DISCORD_GUILD_ID || '1582432894549368978').trim();
+const PATCH_CHANNEL_ID = (process.env.DISCORD_PATCH_CHANNEL_ID || '1582469848175214642').trim();
+const STATUS_CHANNEL_ID = (process.env.DISCORD_STATUS_CHANNEL_ID || '1582486927465128098').trim();
+const TESTER_ROLE_ID = (process.env.DISCORD_TESTER_ROLE_ID || '1582468429187645650').trim();
 const EMOJI_DOCKBOT = process.env.EMOJI_DOCKBOT || '1582569618353168556';
 const EMOJI_CUBE = process.env.EMOJI_CUBE || '1582465641380839495';
 const EMOJI_CRUMBPOD = process.env.EMOJI_CRUMBPOD || '1582467186629288067';

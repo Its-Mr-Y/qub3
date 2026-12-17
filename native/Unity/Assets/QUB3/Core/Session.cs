@@ -65,6 +65,10 @@ namespace Qub3.Native
         // or when explicit local station/collection smoke opts in.
         public bool OfferCorrelation => RequestedMinor == 12 || forceCorrelationForSmoke;
         public int HelloMinor => OfferTrial ? 13 : RequestedMinor;
+        // Only ordinary sessions offer the market. Lower-minor station smokes still ask
+        // for correlation alone. Keep the final capability in its original position.
+        internal static JArray StationCapabilities(int minor) => minor >= 12
+            ? new JArray("pilot-style", "hub-market", "station-correlation") : new JArray("station-correlation");
         public int Generation;
         public long BytesReceived,
             BytesSent;
@@ -186,7 +190,8 @@ namespace Qub3.Native
                     var hello = new JObject
                     {
                         ["t"] = "hello",
-                        ["clientVersion"] = "v32.5",
+                        ["workshopSeq"] = true,
+                        ["clientVersion"] = "v33.0",
                         ["protocol"] = new JObject
                         {
                             ["name"] = "qub3-native",
@@ -194,8 +199,9 @@ namespace Qub3.Native
                             ["minor"] = HelloMinor,
                         },
                     };
-                    if (OfferCorrelation)
-                        ((JObject)hello["protocol"])["capabilities"] = new JArray("station-correlation");
+                    var capabilities = OfferCorrelation ? Session.StationCapabilities(HelloMinor) : new JArray();
+                    capabilities.Add("greenhouse");
+                    ((JObject)hello["protocol"])["capabilities"] = capabilities;
                     await SteamHello.WaitReady(attempt.Token);
                     SteamHello.Apply(hello); // optional Steam ticket; guest when no provider
                     await Write(ws, hello.ToString(Formatting.None), attempt.Token);
@@ -433,9 +439,15 @@ namespace Qub3.Native
             if ((string)frame?["t"] != "welcome" || (int?)p?["minor"] != 12
                 || !CompetitiveWelcome(frame) || !SalvageWelcome(frame)) return false;
             var features = p["features"] as JArray;
+            bool tutorial = false;
             foreach (var feature in features)
-                if (feature.Type == JTokenType.String && (string)feature == "tutorial-intent") return true;
-            return false;
+            {
+                if (feature.Type != JTokenType.String) return false;
+                // A leftover market token was not an admitted, uniquely paired suffix.
+                if ((string)feature == "hub-market" || (string)feature == "pilot-style") return false;
+                if ((string)feature == "tutorial-intent") tutorial = true;
+            }
+            return tutorial;
         }
 
         // A 1.13 welcome (12 plus the final ship-trial feature) is reduced to the exact 1.12 shape the
@@ -459,20 +471,37 @@ namespace Qub3.Native
             frame["trialAdmitted"] = true;
         }
 
-        // Strips the final "station-correlation" feature before the exact-shape checks and records
-        // the admission as a local "correlationAdmitted" marker (a server-supplied one is discarded).
+        // Strip only negotiated suffixes, before trial normalization. Never infer a
+        // market from an unsolicited marker, duplicate, or uncorrelated capability.
         internal static void NormalizeCorrelationWelcome(JObject frame, bool offered)
         {
-            if (frame == null || (string)frame["t"] != "welcome") return;
+            if (frame?["t"]?.Type != JTokenType.String || (string)frame["t"] != "welcome") return;
             frame.Remove("correlationAdmitted");
-            var features = (frame["protocol"] as JObject)?["features"] as JArray;
-            if (!offered || features == null) return;
-            JToken hit = null;
-            foreach (var feature in features)
-                if (feature.Type == JTokenType.String && (string)feature == "station-correlation") hit = feature;
-            if (hit == null) return;
-            hit.Remove();
+            frame.Remove("marketAdmitted");
+            frame.Remove("pilotAdmitted");
+            var p = frame["protocol"] as JObject;
+            if (!offered || !(p?["features"] is JArray features) || features.Count == 0
+                || features.Last.Type != JTokenType.String || (string)features.Last != "station-correlation") return;
+            // Only a unique, ordered suffix is an admission. Both features are
+            // optional: retained servers may echo the market or correlation alone.
+            int end = features.Count - 1;
+            bool Take(string id)
+            {
+                if (end == 0 || features[end - 1].Type != JTokenType.String || (string)features[end - 1] != id)
+                    return false;
+                end--;
+                return true;
+            }
+            bool market = Take("hub-market"), pilot = Take("pilot-style");
+            if ((market || pilot) && (p["minor"]?.Type != JTokenType.Integer
+                || !int.TryParse(p["minor"].ToString(), out int minor) || (minor != 12 && minor != 13))) return;
+            for (int i = 0; i < end; i++)
+                if (features[i].Type != JTokenType.String || (string)features[i] == "station-correlation"
+                    || (string)features[i] == "hub-market" || (string)features[i] == "pilot-style") return;
+            while (features.Count > end) features.Last.Remove();
             frame["correlationAdmitted"] = true;
+            if (market) frame["marketAdmitted"] = true;
+            if (pilot) frame["pilotAdmitted"] = true;
         }
 
         async Task Read(ClientWebSocket ws, int generation, CancellationToken token)
@@ -527,6 +556,20 @@ namespace Qub3.Native
                         if (UnsupportedClientRefusal(frame)) UnsupportedClient = true;
                         NetLinkPresentation.Observe(frame, this);
                         if ((string)frame["t"] == "welcome") SteamHello.Record(frame["steam"]);
+                        // Normalize the optional gate capability before the exact-shape welcome checks.
+                        if ((string)frame["t"] == "welcome")
+                        {
+                            frame.Remove("gardenAdmitted");
+                            var features = frame["protocol"]?["features"] as JArray;
+                            if (features != null)
+                                for (int i = 0; i < features.Count; i++)
+                                    if (features[i].Type == JTokenType.String && (string)features[i] == "greenhouse")
+                                    {
+                                        features.RemoveAt(i);
+                                        frame["gardenAdmitted"] = true;
+                                        break;
+                                    }
+                        }
                         NormalizeCorrelationWelcome(frame, OfferCorrelation);
                         NormalizeTrialWelcome(frame, OfferTrial);
                         if ((RequestedMinor == 6 || RequestedMinor == 8) && (string)frame["t"] == "welcome"

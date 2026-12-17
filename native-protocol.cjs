@@ -1,5 +1,6 @@
 // Opt-in additive native Hub protocol. Accounts, simulation and persistence stay in server.js.
 'use strict';
+const { gasForCloud } = require('./mmo/bio.js');
 const NAME = 'qub3-native',
   MAJOR = 1,
   MINOR = 13;
@@ -24,6 +25,9 @@ const serviceOperations = new Set([
   'project',
   'license',
 ]);
+// Not baseline 1.2 services: each group requires its own opt-in and correlation.
+const marketOperations = new Set(['dockQuote', 'dockTrade']);
+const pilotOperations = new Set(['setPilot', 'equipDashboard']);
 const fishingOperations = new Set(['fishx', 'fishTag', 'fishKeep', 'fishMark']);
 // Real mining7, social8, matches9, salvage10 and races11 inherit prior features.
 const socialOperations = new Set(['chat', 'pcreate', 'pjoin', 'pleave', 'pinvite']);
@@ -113,6 +117,16 @@ function commandId(value) {
 }
 function allows(protocol, operation) {
   if (!protocol || !Array.isArray(protocol.features)) return ['ping', 'sector', 'in', 'leave'].includes(operation);
+  if (pilotOperations.has(operation))
+    return (
+      protocol.minor >= 12 &&
+      protocol.minor <= MINOR &&
+      correlation(protocol) &&
+      protocol.features.includes('account-cookie') &&
+      protocol.features.includes('account-naming') &&
+      protocol.features.includes('pilot-style')
+    );
+  if (marketOperations.has(operation)) return correlation(protocol) && protocol.features.includes('hub-market');
   return (
     ['ping', 'sector', 'in', 'leave', 'bio'].includes(operation) ||
     (operation === 'pname' &&
@@ -154,6 +168,9 @@ function negotiate(request, enabled) {
         ...(request.minor >= 1 ? ['hub-docking'] : []),
         ...(request.minor >= 2 ? ['hub-services', 'account-naming'] : []),
         ...(request.minor >= 3 ? ['sector-travel'] : []),
+        ...(request.minor >= 3 && Array.isArray(request.capabilities) && request.capabilities.includes('greenhouse')
+          ? ['greenhouse']
+          : []),
         ...(request.minor >= 4 ? ['combat-fire'] : []),
         ...(request.minor >= 5 ? ['skill-requests'] : []),
         ...(request.minor >= 6 ? ['fishing-intent'] : []),
@@ -165,7 +182,11 @@ function negotiate(request, enabled) {
         ...(request.minor >= 12 ? ['tutorial-intent'] : []),
         ...(request.minor >= 13 ? ['ship-trial'] : []),
         ...(request.minor >= 2 && Array.isArray(request.capabilities) && request.capabilities.includes(CORRELATION)
-          ? [CORRELATION]
+          ? [
+              ...(request.minor >= 12 && request.capabilities.includes('pilot-style') ? ['pilot-style'] : []),
+              ...(request.capabilities.includes('hub-market') ? ['hub-market'] : []),
+              CORRELATION,
+            ]
           : []),
       ],
     },
@@ -196,6 +217,7 @@ function flight(S, s, protocol) {
   const handling = s.mount ? S.mountHandling(s.lo.hull, s.mount, s.cargoUnits) : { brake: 1, turn: 1 };
   return {
     gravity: s.gravity ? s.gravity.toArray() : [0, 0, 0],
+    ...(s.gravityCarry ? { gravityCarry: true } : {}),
     speed: s.st.spd,
     turn: s.st.turn,
     radius: s.r,
@@ -285,9 +307,20 @@ function* world(S, M, protocol) {
   const lesson = tutorial(protocol) && M.tut === true && M.mode === 'tut' && !M.sector;
   if (
     travel &&
-    !['hub', 'haven', 'quarry', 'abyss', 'drift', 'foundry', 'reach', 'rim', 'crucible', 'strike', 'gravlab'].includes(
-      M.sector,
-    ) &&
+    ![
+      'hub',
+      'haven',
+      'quarry',
+      'abyss',
+      'drift',
+      'foundry',
+      'reach',
+      'rim',
+      'crucible',
+      'strike',
+      'gravlab',
+      'greenhouse',
+    ].includes(M.sector) &&
     !arena &&
     !lesson
   )
@@ -303,7 +336,18 @@ function* world(S, M, protocol) {
           sector: M.sector || (arena ? M.mode : undefined),
           bodyCount: M.rocks.length,
           voxelIntegers: M.rocks.reduce((sum, a) => sum + (a.vox?.length || 0), 0),
-          clouds: arena ? [] : M.clouds.map(c => ({ id: c.id, p: c.c.toArray(), r: c.r, kind: c.kind })),
+          clouds: arena
+            ? []
+            : M.clouds.map(c => {
+                const gas = gasForCloud(M.sector, c.id);
+                return {
+                  id: c.id,
+                  p: c.c.toArray(),
+                  r: c.r,
+                  kind: c.kind,
+                  ...(gas ? { gasId: gas.id, gasName: gas.name } : {}),
+                };
+              }),
         }
       : {}),
     bound: arena || lesson ? S.ARENA : M.bound,
@@ -311,7 +355,12 @@ function* world(S, M, protocol) {
     gravity: !!M.cfg?.gravity,
     gravityScale: M.cfg?.gravity ? (M.cfg.gravityScale ?? 1) : 0,
     torus: S.RING,
-    gates: arena || lesson ? [] : M.gates.map(g => ({ p: g.p.toArray(), to: g.to })),
+    gates:
+      arena || lesson
+        ? []
+        : M.gates
+            .filter(g => g.to !== 'greenhouse' || protocol?.features.includes('greenhouse'))
+            .map(g => ({ p: g.p.toArray(), to: g.to })),
     // The original track is cleared against rocks in Match; never synthesize rings here.
     ...(race(protocol) && M.track && M.sector
       ? {
@@ -420,4 +469,6 @@ module.exports = {
   world,
   allows,
   serviceOperations,
+  marketOperations,
+  pilotOperations,
 };

@@ -443,3 +443,476 @@ $('#station').addEventListener('click', e => {
     });
   }
 });
+
+// Instant trades never post to the Exchange. Prices, limits and receipts come only
+// from Dockbot; the normal cg profile message remains the sole inventory update.
+const dockMarket = (() => {
+  const panel = $('#stpane-sell'),
+    board = $('#dock-board'),
+    review = $('#dock-review'),
+    receipt = $('#dock-trade-receipt'),
+    status = $('#dock-status'),
+    refresh = $('#dock-refresh'),
+    quantity = $('#dock-n'),
+    action = $('#dock-action'),
+    bulk = $('[data-sell="all"]'),
+    confirm = $('#dock-confirm');
+  const num = n => n.toLocaleString(),
+    cr = n => num(n) + ' cr',
+    pair = (label, value) => `<div class="dock-pair"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+  $('#dock-fish-rate').textContent = `Fish pay ${Math.round(S.FISH_SELL * 100)}% of reference value.`;
+  let session, unsettled, quoteInFlight;
+  const live = () =>
+    session &&
+    session.ws === N.ws &&
+    N.ws?.readyState === 1 &&
+    session.pid === N.pid &&
+    dockedAtHub() &&
+    $('#station.on') &&
+    G.stab === 'sell';
+  const focus = el => {
+    $$('.pf').forEach(e => e.classList.remove('pf'));
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'nearest' });
+  };
+  function leave() {
+    if (!session) return;
+    if (quoteInFlight === session && (session.ws !== N.ws || N.ws?.readyState !== 1)) quoteInFlight = null;
+    clearInterval(session.timer);
+    clearTimeout(session.cooldown);
+    session = null;
+    board.hidden = review.hidden = receipt.hidden = true;
+    $('#dock-rows').replaceChildren();
+    $('#dock-species').replaceChildren();
+    status.textContent = '';
+  }
+  function clearTerms(message) {
+    session.offer = session.review = session.pending = null;
+    board.hidden = review.hidden = true;
+    refresh.disabled = false;
+    $('#dock-clock').textContent = '';
+    status.textContent = message;
+  }
+  function fail(message) {
+    if (quoteInFlight === session) quoteInFlight = null;
+    const restore = panel.contains(document.activeElement);
+    clearTerms(message);
+    if (restore) focus(refresh);
+  }
+  function request() {
+    if (!live() || session.pending || session.review) return;
+    clearTerms('Checking prices and vault…');
+    if (document.activeElement === refresh) focus(status);
+    session.pending = 'quote';
+    session.sent = Date.now();
+    refresh.disabled = true;
+    // Browser quotes have no correlation field. If we just left and reopened
+    // this tab on the same socket, drain its ordered reply before asking again.
+    if (
+      quoteInFlight &&
+      quoteInFlight !== session &&
+      quoteInFlight.ws === N.ws &&
+      Date.now() - quoteInFlight.sent < 10000
+    )
+      return;
+    quoteInFlight = session;
+    send({ t: 'dockQuote' });
+  }
+  function sync() {
+    if (session && live()) return tick();
+    leave();
+    session = { ws: N.ws, pid: N.pid, kind: 'all', timer: setInterval(tick, 250) };
+    $('#station .stationpanel').scrollTop = 0;
+    request();
+  }
+  // Spend only against the exact profile quoted by the server. Start the TTL at
+  // request time (conservative even with latency); never auto-accept replacement terms.
+  function tick() {
+    if (!live()) return leave();
+    const { pending, sent, offer } = session;
+    if (pending && Date.now() - sent > 10000) {
+      fail(
+        pending === 'trade'
+          ? 'No receipt yet. Refresh to check your last trade before trying again.'
+          : 'Dockbot did not reply. Refresh prices to reconnect.',
+      );
+    }
+    if (!offer) return false;
+    const left = sent + offer.ttlMs - Date.now();
+    if (!(left > 0)) return fail('Quote expired. Refresh prices and check the new terms.');
+    if (
+      offer.seq !== (me.tradeSeq || 0) ||
+      offer.credits !== me.credits ||
+      offer.fishCount !== S.FISH_KEYS.reduce((n, k) => n + (me.vault?.[k] || 0), 0) ||
+      offer.rows.some(r => r.stock !== (me.vault?.[r.item] || 0))
+    )
+      return fail('Your vault or balance changed. Refresh prices to trade.');
+    const time = `Quote · ${Math.ceil(left / 1000)}s`;
+    if ($('#dock-clock').textContent !== time) $('#dock-clock').textContent = time;
+    return true;
+  }
+  function showReceipt(r, current) {
+    receipt.hidden = false;
+    const buy = r.side === 'buy';
+    receipt.querySelector('span').textContent =
+      `${current ? 'Trade complete' : 'Last Dockbot trade'} · ${buy ? 'Bought' : 'Sold'} ${num(r.n)} ${r.item === 'all' ? 'fish' : '× ' + r.name + ' at ' + cr(r.unit)} · ${buy ? '−' : '+'}${cr(r.total)} · ${cr(r.credits)} left · ${num(r.stock)} in vault`;
+  }
+  function reply(m) {
+    if (m.op === 'quote') {
+      const owner = quoteInFlight;
+      quoteInFlight = null;
+      if (owner !== session) {
+        if (live() && session.pending === 'quote') {
+          session.pending = null;
+          request();
+        }
+        return;
+      }
+    }
+    if (!live() || !session.pending || session.pending !== m.op) return;
+    session.pending = null;
+    if (!m.ok) {
+      if (m.op === 'trade') unsettled = null;
+      return fail(m.msg || 'Dockbot refused the request. Refresh prices.');
+    }
+    if (m.op === 'trade') {
+      if (m.receipt?.id !== unsettled?.id || !m.receipt)
+        return fail('Receipt missing. Refresh to check your last trade.');
+      unsettled = null;
+      session.completed = m.receipt.id;
+      showReceipt(m.receipt, true);
+      request();
+      return;
+    }
+    const q = m.offer;
+    if (!q?.id || !Array.isArray(q.rows) || !Number.isSafeInteger(q.seq) || !Number.isSafeInteger(q.credits))
+      return fail('No valid quote. Refresh prices.');
+    session.offer = q;
+    if (!tick()) return;
+    const restore = document.activeElement === status;
+    status.textContent = '';
+    if (unsettled?.pid === session.pid) {
+      if (m.last?.id === unsettled.id) session.completed = unsettled.id;
+      else status.textContent = 'No matching receipt. Check your vault and balance before trading again.';
+      unsettled = null;
+    }
+    if (m.last) showReceipt(m.last, m.last.id === session.completed);
+    refresh.disabled = false;
+    board.hidden = false;
+    session.side ||= q.fishCount ? 'sell' : 'buy';
+    render();
+    if (restore) focus(receipt.hidden ? refresh : receipt.querySelector('button'));
+  }
+  const buying = () => session.side === 'buy';
+  const unit = row => (buying() ? row.ask : row.bid);
+  const limit = row => (buying() ? row.maxBuy : row.maxSell);
+  function render() {
+    const { offer, side, kind } = session;
+    const rows = offer.rows
+      .filter(r => (buying() ? r.ask > 0 : r.bid > 0 && r.stock > 0) && (kind === 'all' || r.kind === kind))
+      .sort((a, b) => Number(b.kind === 'fish') - Number(a.kind === 'fish'));
+    for (const b of $$('[data-dock-side]')) b.setAttribute('aria-pressed', String(b.dataset.dockSide === side));
+    for (const b of $$('[data-dock-kind]')) {
+      b.hidden = buying() && b.dataset.dockKind === 'fish';
+      b.setAttribute('aria-pressed', String(b.dataset.dockKind === kind));
+    }
+    $('#dock-catch').hidden = buying() || !['all', 'fish'].includes(kind);
+    bulk.hidden = !offer.fishCount;
+    bulk.disabled = !offer.canSellAll || !!session.cooldown;
+    bulk.textContent = offer.canSellAll
+      ? `Sell all fish · ${num(offer.fishCount)} for ${cr(offer.fishTotal)} →`
+      : 'Over bulk limit · sell smaller batches';
+    $('#dock-price-label').textContent = buying() ? 'You pay' : 'You get';
+    $('#dock-rows').innerHTML =
+      rows
+        .map(r => {
+          const icon = r.kind === 'fish' ? fishSprite(r.item, 30) : stationGlyph(r.kind === 'ore' ? 'util' : 'part');
+          return `<button class="dock-line" data-dock-item="${esc(r.item)}"><span>${icon}${esc(r.name)}</span><span>${num(r.stock)}</span><b>${cr(unit(r))}</b></button>`;
+        })
+        .join('') ||
+      (kind === 'fish'
+        ? 'No fish in your vault. Fit a Fishing Rig, tow your hook through gas clouds, then dock to unload.'
+        : buying()
+          ? 'No matching supplies.'
+          : 'Nothing here to sell. Dock with a catch, ore or salvage to fill your vault.');
+    select(session.item ? rows.find(r => r.item === session.item) : rows[0]);
+    if (!session.row && rows.length) status.textContent = 'That item is no longer available. Select another to trade.';
+  }
+  function select(row) {
+    session.row = row;
+    $('#dock-ticket').hidden = !row;
+    for (const b of $$('[data-dock-item]')) b.setAttribute('aria-pressed', String(b.dataset.dockItem === row?.item));
+    if (!row) return;
+    session.item = row.item;
+    $('#dock-item').textContent = row.name;
+    $('#dock-unit').textContent = cr(unit(row)) + ' each';
+    $('#dock-use').textContent = row.use;
+    $('#dock-reason').textContent =
+      buying() || row.kind === 'fish'
+        ? row.reason
+        : `Dockbot charges ${cr(row.ask)} to buy one back. Pilots may pay more on the Exchange.`;
+    $('#dock-reason').classList.toggle('scarce', buying() && ['thin', 'empty'].includes(row.supply));
+    $('#dock-limit').textContent = `${num(row.stock)} in vault · Max ${num(limit(row))}`;
+    quantity.max = limit(row);
+    quantity.value = 1;
+    quantity.disabled = !limit(row);
+    preview();
+  }
+  function terms(all = false) {
+    const { row, offer, side } = session;
+    if (all && (buying() || !offer.canSellAll)) return;
+    if (!all && (!row || !/^\d+$/.test(quantity.value))) return;
+    const n = all ? offer.fishCount : quantity.valueAsNumber;
+    if (!Number.isSafeInteger(n) || n < 1 || (!all && n > limit(row))) return;
+    const total = all ? offer.fishTotal : n * unit(row);
+    const after = offer.credits + (buying() ? -total : total);
+    if (!Number.isSafeInteger(total) || total <= 0 || !Number.isSafeInteger(after) || after < 0) return;
+    const summary =
+      pair('Vault', `${num(all ? offer.fishCount : row.stock)} → ${num(all ? 0 : row.stock + (buying() ? n : -n))}`) +
+      pair(buying() ? 'You pay' : 'You get', cr(total)) +
+      pair('Balance', `${cr(offer.credits)} → ${cr(after)}`);
+    const check = all || (!buying() && n > 1) || (buying() && (total >= 100 || total >= offer.credits / 4));
+    const order = { t: 'dockTrade', quote: offer.id, side, item: all ? 'all' : row.item, n, seq: offer.seq + 1 };
+    return { order, summary, check, total };
+  }
+  function preview() {
+    const row = session.row,
+      max = limit(row),
+      trade = terms();
+    $('#dock-less').disabled = !max || quantity.valueAsNumber <= 1;
+    $('#dock-more').disabled = !max || quantity.valueAsNumber >= max;
+    $('#dock-max').disabled = !max;
+    quantity.setAttribute('aria-invalid', String(!!max && !trade));
+    $('#dock-totals').innerHTML =
+      trade?.summary ||
+      (max
+        ? `Enter a whole quantity from 1 to ${num(max)}.`
+        : buying() && row.ask > session.offer.credits
+          ? `Need ${cr(row.ask - session.offer.credits)} more for one.`
+          : 'Unavailable at this balance or vault limit.');
+    action.disabled = !trade || !!session.cooldown;
+    session.preview = trade?.order;
+    action.textContent = trade
+      ? `${trade.check ? 'Review · ' : ''}${buying() ? 'Buy' : 'Sell'} ${num(trade.order.n)} · ${cr(trade.total)}`
+      : 'Unavailable';
+  }
+  function begin(all) {
+    if (!tick() || session.review || session.cooldown) return;
+    const trade = terms(all);
+    if (!all && (!trade || session.preview?.n !== trade.order.n)) return preview();
+    if (!trade) return;
+    if (!trade.check) return submit(trade.order);
+    session.review = trade;
+    const { row, offer } = session;
+    $('#dock-review-title').textContent = buying() ? 'Buy from Dockbot?' : 'Sell to Dockbot?';
+    $('#dock-summary').innerHTML =
+      pair(
+        all ? 'All fish only' : row.name,
+        all ? `${num(offer.fishCount)} fish` : `${num(trade.order.n)} × ${cr(unit(row))}`,
+      ) +
+      trade.summary +
+      (buying() ? `<span>${esc(row.reason)}</span>` : '');
+    $('#dock-species').scrollTop = 0;
+    $('#dock-species').innerHTML = all
+      ? offer.rows
+          .filter(r => r.kind === 'fish' && r.stock && r.bid)
+          .map(r => pair(r.name, `${num(r.stock)} × ${cr(r.bid)}`))
+          .join('')
+      : '';
+    confirm.textContent = `Confirm ${buying() ? 'purchase' : 'sale'} · ${cr(trade.total)}`;
+    board.hidden = refresh.disabled = true;
+    review.hidden = false;
+    focus($('#dock-cancel'));
+    // A second pointer event from a double click cannot confirm the new surface.
+    confirm.disabled = true;
+    setTimeout(() => {
+      if (session?.review === trade) confirm.disabled = false;
+    }, 400);
+  }
+  function back() {
+    if (!session?.review || !live()) return false;
+    const all = session.review.order.item === 'all';
+    session.review = null;
+    review.hidden = true;
+    board.hidden = refresh.disabled = false;
+    focus(all ? bulk : action);
+    return true;
+  }
+  function submit(order) {
+    if (!tick() || session.pending) return;
+    clearTerms('Settling with Dockbot…');
+    receipt.hidden = true;
+    session.completed = null;
+    // Avoid a fast round trip turning a double click into a second order.
+    const owner = session;
+    session.cooldown = setTimeout(() => {
+      if (owner !== session) return;
+      session.cooldown = null;
+      if (session.offer) {
+        bulk.disabled = !session.offer.canSellAll;
+        if (session.row) preview();
+      }
+    }, 500);
+    session.sent = Date.now();
+    session.pending = 'trade';
+    unsettled = { id: order.quote, pid: session.pid };
+    refresh.disabled = true;
+    focus(status);
+    send(order);
+  }
+  refresh.onclick = request;
+  $('#dock-cancel').onclick = back;
+  confirm.onclick = () => {
+    if (!session?.review || confirm.disabled || !tick()) return;
+    const { order } = session.review;
+    if (terms(order.item === 'all')?.order.n !== order.n) return back();
+    submit(order);
+  };
+  receipt.querySelector('button').onclick = () => {
+    if (!live()) return;
+    stationTab('vault');
+    $('#station .stationpanel').scrollTop = 0;
+    focus($('#sttab-vault'));
+  };
+  quantity.oninput = () => {
+    if (tick() && !session.review) preview();
+  };
+  panel.addEventListener('keydown', e => {
+    if (e.repeat && ['Enter', 'NumpadEnter', 'Space'].includes(e.code)) e.preventDefault();
+  });
+  board.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button || button.disabled || !tick() || session.review) return;
+    const { dockSide, dockKind, dockItem } = button.dataset;
+    if (dockSide || dockKind) {
+      session.side = dockSide || session.side;
+      session.kind = dockKind || 'all';
+      session.item = null;
+      render();
+    } else if (dockItem) {
+      select(session.offer.rows.find(r => r.item === dockItem));
+      focus(quantity.disabled ? $('#dock-compare') : quantity);
+    } else if (button === bulk || button === action) begin(button === bulk);
+    else if (button.id === 'dock-compare') {
+      stationTab('post', false, { side: session.side, item: session.item });
+      focus($('#sttab-post'));
+    } else if (['dock-less', 'dock-more', 'dock-max'].includes(button.id)) {
+      const max = limit(session.row);
+      quantity.value =
+        button.id === 'dock-max'
+          ? max
+          : Math.min(
+              max,
+              Math.max(1, (Math.floor(quantity.valueAsNumber) || 0) + (button.id === 'dock-less' ? -1 : 1)),
+            );
+      preview();
+      if (button.disabled) focus(quantity);
+    }
+  });
+  return { sync, leave, reply, back };
+})();
+
+// The server's exact route, not a browser-side ingredient substitution. Open on demand.
+const galleyPanel = (() => {
+  const panel = $('#galley-panel'),
+    pick = $('#galley-route'),
+    batches = $('#galley-batches');
+  let snapshot,
+    pending = false;
+  function update(m) {
+    pending = false;
+    if (m.galley && m.plots) {
+      snapshot = m;
+      const selected = pick.value;
+      pick.replaceChildren(...m.galley.map(r => new Option(`${r.name} · ${r.route} · Lv ${r.reqLv}`, r.key)));
+      if (m.galley.some(r => r.key === selected)) pick.value = selected;
+    }
+    $('#galley-notice').textContent = m.note || '';
+    render();
+  }
+  function request(action, extra = {}) {
+    if (!dockedAtHub() || (pending && action !== 'snapshot')) return;
+    pending = true;
+    send({
+      t: 'bio',
+      action,
+      mid: snapshot?.consoleMid,
+      revision: snapshot?.revision,
+      stockId: snapshot?.stockId,
+      ...extra,
+    });
+    render();
+  }
+  function render() {
+    const r = snapshot?.galley?.find(r => r.key === pick.value);
+    const area = $('#galley-preview');
+    const eat = $('#galley-eat'),
+      cook = $('#galley-cook'),
+      compost = $('#galley-compost');
+    eat.disabled = cook.disabled = compost.disabled = true;
+    area.replaceChildren();
+    function line(text) {
+      const el = document.createElement('div');
+      el.textContent = text;
+      area.append(el);
+    }
+    if (!r) {
+      line('Refresh the Hub vault to load available recipes.');
+      return;
+    }
+    const n = Number(batches.value),
+      level = snapshot.skills.cooking;
+    let ready = level >= r.reqLv;
+    line(`Cooking ${level} / ${r.reqLv} required · ${r.blurb}`);
+    line(
+      `${n} batch${n > 1 ? 'es' : ''} → ${n * r.yieldQty} × ${r.name} · +${n * r.xp} XP · ${snapshot.stock[r.id] || 0} owned`,
+    );
+    for (const [k, v] of Object.entries(r.cost)) {
+      const stock = snapshot.vaultStock[k] || 0,
+        missing = Math.max(n * v - stock, 0),
+        info = snapshot.ingredients[k];
+      if (missing) ready = false;
+      line(`${info.name} · ${stock} / ${n * v} in vault${missing ? ' · missing ' + missing : ''} · ${info.source}`);
+    }
+    let need = n * r.fish,
+      loss = n * r.cropValue;
+    for (const f of snapshot.pantry) {
+      const used = Math.min(f.n, need);
+      loss += used * f.price;
+      need -= used;
+    }
+    line(
+      `Common / uncommon fish · ${snapshot.fishTotal} / ${n * r.fish}${need ? ' · missing ' + need : ''} · lowest sale price first. Rare and legendary kept.`,
+    );
+    if (!need) line(`Crop + fish sale value: ${loss} cr. Gas and compost not priced.`);
+    line(
+      snapshot.buff
+        ? `Active at refresh: ${snapshot.buff.name} · ${Math.ceil(snapshot.buff.remSec / 60)} min left`
+        : 'One ration at a time · runs offline · not in arenas or the range.',
+    );
+    cook.disabled = pending || !dockedAtHub() || !ready || need > 0;
+    cook.textContent = `Cook ${n} → ${n * r.yieldQty}`;
+    eat.hidden = r.kind !== 'buff';
+    eat.textContent = snapshot.buff ? 'Replace ration' : 'Eat one';
+    eat.disabled = pending || !dockedAtHub() || !snapshot.stock[r.id] || snapshot.buff?.id === r.id;
+    compost.disabled = pending || !dockedAtHub() || !snapshot.fishTotal;
+  }
+  panel.ontoggle = () => {
+    if (panel.open) request('snapshot');
+  };
+  pick.onchange = batches.onchange = render;
+  $('#galley-refresh').onclick = () => request('snapshot');
+  $('#galley-cook').onclick = () => request('cook', { recipeId: pick.value, qty: Number(batches.value) });
+  $('#galley-compost').onclick = () => request('compostFish', { bulk: false });
+  $('#galley-eat').onclick = () => request('eatBuff', { recipeId: snapshot.galley.find(r => r.key === pick.value).id });
+  return {
+    update,
+    reset() {
+      snapshot = null;
+      pending = false;
+      panel.open = false;
+      pick.replaceChildren();
+      render();
+    },
+  };
+})();

@@ -15,6 +15,7 @@ namespace Qub3.UnityClient
     public sealed partial class NativeApp : MonoBehaviour
     {
         public Game CurrentGame => game;
+        int shownGardenMid = -1;
         public bool MenuOpenForSocial => menu;
         readonly NativeMatchPanel matchPanel = new NativeMatchPanel();
         readonly NativeFlightManifest flightManifest = new NativeFlightManifest();
@@ -33,6 +34,7 @@ namespace Qub3.UnityClient
             || !game.Playing
             || game.Fatal
             || menu
+            || StudioOwnsInput
             || freecam.Active // original #hud.freecam hides flight HUD/cockpit/UI overlays
             || (socialPanel?.OwnsInput ?? false)
             || (salvageView?.Open ?? false)
@@ -144,6 +146,7 @@ namespace Qub3.UnityClient
             && (Loading.Snapshot.Phase == SectorLoadingPhase.Inactive || Loading.Snapshot.IsReady);
         public bool StationInputBlocked =>
             !FlightControlsReady
+            || StudioOwnsInput
             || game == null
             || !game.LocalAlive
             || menu
@@ -173,6 +176,7 @@ namespace Qub3.UnityClient
             && !game.Fatal
             && game.Docked
             && !menu
+            && !StudioOwnsInput
             && !SettingsOpen
             && !(starMap != null && starMap.Open)
             && !(pilotGuide != null && pilotGuide.Open)
@@ -752,6 +756,7 @@ namespace Qub3.UnityClient
 
         public bool SkillsInputBlocked =>
             game == null
+            || StudioOwnsInput
             || !game.Welcomed
             || !game.Station.Supported
             || game.Fatal
@@ -1225,6 +1230,7 @@ namespace Qub3.UnityClient
 
         void RetireToSignedOutAccountScreen()
         {
+            RetirePilotStudio();
             string preservedMessage = !string.IsNullOrEmpty(accounts.Message)
                 ? accounts.Message
                 : game?.Note;
@@ -1342,6 +1348,7 @@ namespace Qub3.UnityClient
 
         void OnWorldLoading()
         {
+            RetirePilotStudio();
             outsideMatchMenu=false;
             deathSpectator.Clear(); spectatorSceneSeconds = 0; spectatorPhysicalReleased = false;
             RetireAcceptedEffects();
@@ -1790,7 +1797,14 @@ namespace Qub3.UnityClient
             ApplyAudioPolicy();
             ApplyHapticPolicy();
             if (!MenuPresentationCurrent) RetireMenuFleet();
-            if (!menu) ForgetMenuRows();
+            // A mouse close happens in OnGUI, a key close in Update. Restore the
+            // launcher only after its child has really closed, never on a new session.
+            bool returning = RestoreDeckParent();
+            if (!menu)
+            {
+                ForgetMenuRows();
+                cargoOpen = false;
+            }
             bool settingsAtFrameStart = SettingsOpen;
             bool boardAtFrameStart = humanBoards.Opened;
             bool servicesAtFrameStart = stationUI != null && stationUI.Open;
@@ -1814,6 +1828,10 @@ namespace Qub3.UnityClient
             previousPad = pad;
             flightInput.ObserveActionFrame(pad, Time.frameCount);
             ReadMenuPad(pad);
+            // A controller connected on the account screen has not seen a flight Poll
+            // yet. Observe neutral before accepting a fresh A for sign-in or naming.
+            if (!flightInput.PadInputReady && game?.Playing != true)
+                flightInput.Poll(false, true, focused && !appPaused, Screen.width, Screen.height);
             if (settingsAtFrameStart)
             {
                 if (focused || settingsSmokeMode)
@@ -1916,6 +1934,7 @@ namespace Qub3.UnityClient
             // cannot override a current socket profile that still needs naming.
             if (game.Welcomed && game.NameRequired && game.Generation == session.Generation)
                 accountNeedsNaming = true;
+            if (pilotEntry != PilotEntry.None && !StudioCurrent) RetirePilotStudio();
             if (accountNeedsNaming && !game.Fatal && !hostFailed)
             {
                 // This is an overlay/input barrier, NOT an optimistic named pilot.
@@ -2048,8 +2067,15 @@ namespace Qub3.UnityClient
                 targetAdapter?.Suspend();
             }
             // Social capture precedes menu/flight dispatch; the opening edge is entirely neutral.
+            // Share the feedback form's exclusive input lane through the closing frame.
+            // Continue pumping/stepping a docked world, but never sample the editor as flight.
+            feedbackOwned |= UpdatePilotStudio(k, pad, remoteFrameSeconds,
+                feedbackOwned || riskInput || boardAtFrameStart || settingsAtFrameStart || tutorialInputOwned);
             bool socialOwned = !feedbackOwned && !freecam.Active && nativeSocialRequested && socialPanel.Capture(game,
-                boardAtFrameStart || humanBoards.Opened || servicesAtFrameStart || settingsAtFrameStart || tutorialInputOwned || riskInput || hostFailed || !focused || appPaused || (menu && menuTextFocused) || (salvageView?.Open ?? false) || (feedback != null && feedback.Draft.Open),
+                boardAtFrameStart || humanBoards.Opened || servicesAtFrameStart || settingsAtFrameStart
+                    || StarMapOpen || MmoOpen || PilotGuideOpen || returning || tutorialInputOwned || riskInput
+                    || hostFailed || !focused || appPaused || (menu && menuTextFocused)
+                    || (salvageView?.Open ?? false) || (feedback != null && feedback.Draft.Open),
                 k, pad, remoteFrameSeconds, flightInput);
             if (socialOwned)
             {
@@ -2089,6 +2115,9 @@ namespace Qub3.UnityClient
                 menuAtFrameStart = true;
                 ResetOverlayInput();
             }
+            bool overlayBack = (k?.escapeKey.wasPressedThisFrame ?? false)
+                || (flightInput.PadInputReady && (pad?.buttonEast.wasPressedThisFrame ?? false));
+            bool mapPressed = k?.mKey.wasPressedThisFrame ?? false;
             bool pilotGuideOwned = false;
             if (pilotGuide != null && pilotGuide.Open)
             {
@@ -2096,7 +2125,7 @@ namespace Qub3.UnityClient
                 menuAtFrameStart = true;
                 if (Cursor.lockState != CursorLockMode.None) Cursor.lockState = CursorLockMode.None;
                 if (!Cursor.visible) Cursor.visible = true;
-                if (focused && !appPaused && (k?.escapeKey.wasPressedThisFrame ?? false))
+                if (focused && !appPaused && overlayBack)
                 {
                     pilotGuide.DismissCurrent();
                     ResetOverlayInput();
@@ -2149,16 +2178,26 @@ namespace Qub3.UnityClient
                 menuAtFrameStart = true;
             }
 
+            // Once per arrival. Closing the console lets the pilot look around; J or pad
+            // south opens it again. Never steal focus from another active input owner.
+            if (!game.GardenDocked && shownGardenMid >= 0)
+            {
+                if (mmoPanel?.IsBioLabOpen == true) { mmoPanel.Close(); ResetOverlayInput(); }
+                shownGardenMid = -1;
+            }
+            bool openBerth = game.GardenDocked && shownGardenMid != game.MatchMid;
             bool mmoOwned = false;
             bool pvpKeyPressed = (k?.lKey.wasPressedThisFrame ?? false)
                 || ((k?.vKey.wasPressedThisFrame ?? false) && (game.Docked || !settings.Input.KeyOwnedByOtherAction("KeyV")));
-            bool bioKeyPressed = k?.jKey.wasPressedThisFrame ?? false;
+            bool bioKeyPressed = (k?.jKey.wasPressedThisFrame ?? false)
+                || (game.GardenDocked && !(mmoPanel?.Open ?? false) && flightInput.PadInputReady
+                    && (pad?.buttonSouth.wasPressedThisFrame ?? false));
             if (mmoPanel != null && mmoPanel.Open)
             {
                 mmoOwned = true;
                 menuAtFrameStart = true;
                 if (focused && !appPaused && (
-                    (k?.escapeKey.wasPressedThisFrame ?? false)
+                    overlayBack
                     || (!mmoPanel.TextFocused && (k?.gKey.wasPressedThisFrame ?? false))
                     || (!mmoPanel.TextFocused && mmoPanel.IsRankedPvpOpen && pvpKeyPressed)
                     || (!mmoPanel.TextFocused && mmoPanel.IsBioLabOpen && bioKeyPressed)))
@@ -2206,7 +2245,7 @@ namespace Qub3.UnityClient
                 && game.Playing
                 && !game.Fatal
                 && !accountNeedsNaming
-                && ((k?.gKey.wasPressedThisFrame ?? false) || pvpKeyPressed || bioKeyPressed)
+                && !overlayBack && ((k?.gKey.wasPressedThisFrame ?? false) || pvpKeyPressed || bioKeyPressed || openBerth)
             )
             {
                 if (dockedFreecam)
@@ -2217,8 +2256,11 @@ namespace Qub3.UnityClient
                 stationUI?.Close();
                 if (pvpKeyPressed)
                     mmoPanel.OpenRankedPvp(game);
-                else if (bioKeyPressed)
+                else if (bioKeyPressed || openBerth)
+                {
                     mmoPanel.OpenBioLab(game);
+                    if (game.GardenDocked) shownGardenMid = game.MatchMid;
+                }
                 else
                     mmoPanel.SetOpen(true, game);
                 mmoOwned = true;
@@ -2230,12 +2272,14 @@ namespace Qub3.UnityClient
             {
                 starMapOwned = true;
                 menuAtFrameStart = true;
-                if (focused && !appPaused && (
-                    (k?.escapeKey.wasPressedThisFrame ?? false)
-                    || (k?.mKey.wasPressedThisFrame ?? false)))
+                if (focused && !appPaused)
                 {
-                    starMap.Close();
-                    ResetOverlayInput();
+                    if (overlayBack || mapPressed)
+                    {
+                        starMap.Close();
+                        ResetOverlayInput();
+                    }
+                    else starMap.Navigate(k, flightInput.PadInputReady ? pad : null, MenuPad);
                 }
             }
             else if (
@@ -2268,7 +2312,7 @@ namespace Qub3.UnityClient
                 && game.Playing
                 && !game.Fatal
                 && !accountNeedsNaming
-                && (k?.mKey.wasPressedThisFrame ?? false)
+                && mapPressed && !overlayBack
             )
             {
                 if (dockedFreecam)
@@ -2282,9 +2326,20 @@ namespace Qub3.UnityClient
                 menuAtFrameStart = true;
                 ResetOverlayInput();
             }
+            if (RestoreDeckParent()) returning = true;
             bool preMatchLoadout = game.Matches.InMatch && game.Matches.Countdown > MatchLoadoutPreview.CountdownBoundary;
             bool menuToggleBlocked = menu ? (!game.Playing || game.Matches.Finished != null) : preMatchLoadout;
-            bool menuOpenedThisFrame = false;
+            // Give Back precedence over a simultaneous Confirm. The cargo page
+            // is a child, not a second path to resume or a second inventory.
+            bool back = focused && !appPaused && !settingsAtFrameStart && !feedbackOwned
+                && !socialOwned && !riskInput && !boardAtFrameStart && !servicesAtFrameStart && !hackModal
+                && menu && !returning && overlayBack;
+            if (back && cargoOpen)
+            {
+                BackFromCargo();
+                returning = true;
+            }
+            bool menuOpenedThisFrame = returning;
             if (
                 !pilotGuideOwned
                 && !mmoOwned
@@ -2300,6 +2355,7 @@ namespace Qub3.UnityClient
                 && !riskInput
                 && !hackModal
                 && !menuToggleBlocked
+                && !returning && (focused || SmokeMode) && !appPaused
                 && (
                     (k?.escapeKey.wasPressedThisFrame ?? false) // reserved physical safety exit
                     || (!(menu && menuTextFocused) && flightInput.Pressed("menu", k, Mouse.current))
@@ -2307,6 +2363,7 @@ namespace Qub3.UnityClient
                     || (!(menu && menuTextFocused) && (k?.pKey.wasPressedThisFrame ?? false)
                         && !settings.Input.KeyOwnedByOtherAction("KeyP"))
                     || flightInput.PadPressed("menu", pad)
+                    || back
                     || (!game.LocalAlive && game.Playing && (pad?.buttonEast.wasPressedThisFrame ?? false))
                 )
             )
@@ -2316,11 +2373,11 @@ namespace Qub3.UnityClient
                     menu = true;
                     menuOpenedThisFrame = true;
                     menuFocusRequested = menuClearFocus = true;
-                    if (!game.LocalAlive)
-                    {
-                        selected = 0;
-                        selectedRowId = null;
-                    }
+                    // A fresh pause must always be safe to confirm. A child return
+                    // instead preserves its originating row and reading position.
+                    selected = 0;
+                    selectedRowId = null;
+                    menuScroll = Vector2.zero;
                     ResetOverlayInput();
                 }
                 else
@@ -2341,12 +2398,19 @@ namespace Qub3.UnityClient
             {
                 // Live moveFocus(dy || dx): sideways steps the same list.
                 bool padNav = pad != null && !pad.selectButton.isPressed;
+                if (cargoOpen)
+                {
+                    if ((k?.pageUpKey.wasPressedThisFrame ?? false) || (padNav && MenuPad.Left))
+                        menuScroll.y = Mathf.Max(0, menuScroll.y - cargoPageHeight);
+                    if ((k?.pageDownKey.wasPressedThisFrame ?? false) || (padNav && MenuPad.Right))
+                        menuScroll.y += cargoPageHeight;
+                }
                 bool up =
                     (k?.upArrowKey.wasPressedThisFrame ?? false)
-                    || (padNav && (MenuPad.Up || MenuPad.Left));
+                    || (padNav && (MenuPad.Up || (!cargoOpen && MenuPad.Left)));
                 bool down =
                     (k?.downArrowKey.wasPressedThisFrame ?? false)
-                    || (padNav && (MenuPad.Down || MenuPad.Right));
+                    || (padNav && (MenuPad.Down || (!cargoOpen && MenuPad.Right)));
                 if (up || down) menuFocusRequested = true;
                 int menuCount = menuRows.Count; // rows of the last repaint, disabled ones skipped
                 if (menuCount > 0)
@@ -2359,17 +2423,15 @@ namespace Qub3.UnityClient
                     selectedRowId = menuRows[selected].Id;
                     if (up || down) menuClearFocus = true;
                     // Enter belongs to a focused text field (rename, party code, password).
-                    if ((((k?.enterKey.wasPressedThisFrame ?? false)
+                    else if ((((k?.enterKey.wasPressedThisFrame ?? false)
                             || (k?.numpadEnterKey.wasPressedThisFrame ?? false)) && !menuTextFocused)
                         || ((pad?.buttonSouth.wasPressedThisFrame ?? false)
                             && accounts.Current != NativeAccountUI.Form.Password))
                     {
-                        menuRows[selected].Activate();
+                        RunDeckAction(menuRows[selected].Activate);
                         if (game == null) { ReleasePointerCapture(); return; } // Sign out retires the session at once
                     }
                 }
-                if (game.Playing && game.Matches.Finished == null && (pad?.buttonEast.wasPressedThisFrame ?? false))
-                    CloseMenu();
             }
             if (!freecam.Active && !freecamFrameOwned && !feedbackOwned && !socialOwned && !boardAtFrameStart && !humanBoards.Opened
                 && (menu || !game.SkillRequestsSupported)
@@ -2440,10 +2502,10 @@ namespace Qub3.UnityClient
             {
                 bool cockpit = !view.CockpitPreference;
                 settings.SetCockpit(cockpit);
-                // Live togglePov: step sound, then the view hint (its V text is literal in live).
+                string pov = InputCardHint("pov");
                 sourceNotices?.ControlStep(Time.realtimeSinceStartupAsDouble);
                 sourceNotices?.ControlMessage("", cockpit
-                    ? "Cockpit view · V switches back" : "Chase view · V for cockpit", 1.6);
+                    ? $"Cockpit view · {pov} switches back" : $"Chase view · {pov} for cockpit", 1.6);
             }
             if (
                 (
@@ -2464,8 +2526,9 @@ namespace Qub3.UnityClient
                 engineOff = !engineOff;
                 // Live toggleEngine centerMsg, 2.5 s.
                 sourceNotices?.ControlMessage(engineOff ? "Engines off" : "Engines online",
-                    engineOff ? "Untargetable · coasting · " + CockpitKey("gear") + " gear down to land"
-                        : "Throttle up to fly", 2.5);
+                    !engineOff ? "Throttle up to fly"
+                        : game.Sector == "gravlab" ? "Coasting · gravity bends your path · " + CockpitKey("engine") + " to restart"
+                        : "Untargetable · coasting · " + CockpitKey("gear") + " gear down to land", 2.5);
             }
             if (!game.Playing || hostFailed)
             {
@@ -2531,7 +2594,7 @@ namespace Qub3.UnityClient
                     if (game.FuelScoopFitted)
                     {
                         double nowSkim = Time.realtimeSinceStartupAsDouble;
-                        if (nowSkim >= nextSkimSendAt)
+                        if (!game.ScoopHoldFull && nowSkim >= nextSkimSendAt)
                         {
                             game.SendBio("skim");
                             nextSkimSendAt = nowSkim + game.FuelScoopIntervalSec;
@@ -3680,6 +3743,11 @@ namespace Qub3.UnityClient
             // Risk owns all UI while open; keep station/HUD/menu buttons from taking its inputs.
             if (riskPanel != null && riskPanel.OwnsInput)
                 return;
+            if (StudioOwnsInput)
+            {
+                DrawPilotStudio();
+                return;
+            }
             // Overlay owns all UI while open: do not draw flight HUD or world labels over services.
             if (stationUI != null && stationUI.Open)
             {
@@ -3979,8 +4047,114 @@ namespace Qub3.UnityClient
             if (menuClicked == null) return;
             var clicked = menuClicked;
             menuClicked = null;
-            clicked();
+            RunDeckAction(clicked);
             if (!menu || game == null) RetireMenuFleet();
+        }
+
+        // Only an action launched on the deck pushes a parent. Closing a direct
+        // flight shortcut must never unexpectedly reopen the menu.
+        Game deckParent;
+        int deckGeneration;
+        bool cargoOpen;
+        float cargoPageHeight;
+        Vector2 beforeCargo, lastDeckViewport;
+
+        void RunDeckAction(Action action)
+        {
+            action();
+            if (!menu && game != null && (StarMapOpen || MmoOpen || PilotGuideOpen))
+            {
+                deckParent = game;
+                deckGeneration = game.Generation;
+            }
+        }
+
+        bool RestoreDeckParent()
+        {
+            if (deckParent == null) return false;
+            if (deckParent != game || deckGeneration != session?.Generation || game.Generation != deckGeneration
+                || !session.Connected || hostFailed || game.Fatal
+                || !game.Playing || menu || (stationUI?.Open ?? false) || busy)
+            {
+                deckParent = null;
+                return false;
+            }
+            if (StarMapOpen || MmoOpen || PilotGuideOpen) return false;
+            deckParent = null;
+            ReturnToMenu();
+            return true;
+        }
+
+        void OpenCargo()
+        {
+            beforeCargo = menuScroll;
+            menuScroll = Vector2.zero;
+            cargoOpen = true;
+            selectedRowId = "cargo-back";
+            selected = 0;
+            menuClearFocus = true;
+            ForgetMenuRows();
+        }
+
+        void BackFromCargo()
+        {
+            cargoOpen = false;
+            menuScroll = beforeCargo;
+            selectedRowId = "cargo";
+            ForgetMenuRows();
+            ReturnToMenu();
+        }
+
+        void DrawCargoPage(float height)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("CARGO", NativeMenuSkin.Heading);
+            GUILayout.FlexibleSpace();
+            MenuRowButton("cargo-back", "Back to Flight Deck", NativeMenuSkin.Button, true, BackFromCargo,
+                GUILayout.Width(190), GUILayout.Height(38));
+            GUILayout.EndHorizontal();
+            MenuNote("Esc / B   Back     ·     PgUp / PgDn or D-pad left / right   Scroll");
+            cargoPageHeight = Mathf.Max(40f, height - 104f);
+            menuScroll = GUILayout.BeginScrollView(menuScroll);
+            menuMeasureRows = true;
+            menuSelectionMeasured = false;
+            DrawManifest();
+            GUILayout.EndScrollView();
+            if (Event.current.type != EventType.Repaint) return;
+            if (menuFocusRequested && selectedRowId == "cargo-back") menuScroll.y = 0;
+            else if (menuSelectionMeasured && menuFocusRequested)
+                menuScroll.y = NativePanelLayout.KeepVisible(menuScroll.y, menuSelectionRect.yMin,
+                    menuSelectionRect.yMax, GUILayoutUtility.GetLastRect().height);
+            menuFocusRequested = false;
+        }
+
+        void DrawManifest()
+        {
+            var owner = game;
+            int generation = owner.Generation;
+            bool visible = flightManifest.Draw(owner, StationUI.Catalog, intent =>
+                {
+                    if (intent.Kind != FlightManifestPresentation.IntentKind.OpenStorage || game != owner
+                        || generation != session?.Generation || generation != owner.Generation
+                        || !game.Docked || game.Station.Receipt == null || stationUI == null) return;
+                    CloseMenu(); // StationUI.ShowPage checks StationInputBlocked (includes menu).
+                    stationUI.ShowPage(3); // Vault, never a second station transport.
+                    if (!stationUI.Open) { menu = true; return; }
+                    if (intent.IdentifyItem == null) return;
+                    var current = game.Station.Profile;
+                    if (game.Station.Supported && (long?)current?["vault"]?[intent.IdentifyItem] > 0
+                        && StationUI.Catalog?["PAINT_CASES"]?[intent.IdentifyItem] != null)
+                        game.Service(new JObject { ["t"] = "workshopItem", ["action"] = "identify",
+                            ["item"] = intent.IdentifyItem }, Time.realtimeSinceStartupAsDouble);
+                    // Failure/unknown result does NOT resubmit: use the existing Vault UI
+                    // only after authoritative profile/Station policy permits a manual action.
+                }, (id, caption, enabled, activate) =>
+                    MenuRowButton(id, caption, NativeMenuSkin.Button, enabled, () =>
+                    {
+                        if (owner == game && generation == owner.Generation && generation == session?.Generation
+                            && session.Connected && !owner.Fatal && owner.Playing && owner.LocalAlive) activate();
+                    }));
+            if (!visible && cargoOpen) MenuNote("Manifest unavailable · requires a live ship and station data.");
         }
 
         void DrawFlightDeckPanel()
@@ -4041,9 +4215,11 @@ namespace Qub3.UnityClient
                 if (Event.current.type == EventType.Repaint && menuSelectionMeasured)
                 {
                     var viewport = GUILayoutUtility.GetLastRect();
-                    menuScroll.y = NativePanelLayout.MenuScroll(menuScroll.y,
+                    bool resized = lastDeckViewport != viewport.size;
+                lastDeckViewport = viewport.size;
+                menuScroll.y = NativePanelLayout.MenuScroll(menuScroll.y,
                         menuSelectionRect.yMin - menuContentOrigin.yMin,
-                        menuSelectionRect.yMax - menuContentOrigin.yMin, viewport.height, menuFocusRequested);
+                        menuSelectionRect.yMax - menuContentOrigin.yMin, viewport.height, menuFocusRequested || resized);
                 }
                 if (Event.current.type == EventType.Repaint) menuFocusRequested = false;
                 PublishMenuRows();
@@ -4052,6 +4228,16 @@ namespace Qub3.UnityClient
                 menuTextFocused = false;
                 return;
             }
+            if (cargoOpen && !hostFailed && !game.Fatal && game.Playing && game.Matches.Finished == null)
+            {
+                RetireMenuFleet();
+                DrawCargoPage(content.Height);
+                PublishMenuRows();
+                GUILayout.EndArea();
+                menuTextFocused = false;
+                return;
+            }
+            cargoOpen = false;
             // Server text stays inside the scroll when it is unusable as a one-line status.
             bool longStatus = linkDot == null && menuMessage != null && menuMessage.Length > 90;
             // Sticky header like the browser; short windows scroll it with the body instead.
@@ -4103,35 +4289,16 @@ namespace Qub3.UnityClient
                 GUILayout.EndVertical();
             }
             if (!hostFailed && !game.Fatal) DrawJourneyCard();
+            if (StudioSession && game.Playing && game.LocalAlive)
+            {
+                if (game.Docked && FlightControlsReady)
+                    MenuRowButton("pilot-look", game.Station.PilotConfirmed ? "Edit pilot" : "Create your pilot",
+                        NativeMenuSkin.Button, true, () => RequestStudio(PilotEntry.Deck));
+                else if (!game.Station.PilotConfirmed) MenuNote("Dock at the Hub to create your pilot in Hangar / Cosmetics.");
+            }
             DrawPinnedOrderCard();
             DrawMenuPresentation(small, title);
-            // Read-only manifest is visible during live sector flight, not just while docked.
-            // The menu already owns input. A receipt click is one-shot in the presenter;
-            // only StationUI/Game.Service owns the docked identify transaction.
-            if (!hostFailed && !game.Fatal)
-                flightManifest.Draw(game, StationUI.Catalog, intent =>
-                {
-                    if (intent.Kind != FlightManifestPresentation.IntentKind.OpenStorage
-                        || !ReferenceEquals(game, CurrentGame) || game.Generation != session?.Generation
-                        || !game.Docked || game.Station.Receipt == null) return;
-                    CloseMenu(); // StationUI.ShowPage checks StationInputBlocked (includes menu).
-                    stationUI.ShowPage(3); // Vault, never a second station transport.
-                    if (!stationUI.Open) { menu = true; return; }
-                    if (intent.IdentifyItem == null) return;
-                    var current = game.Station.Profile;
-                    if (game.Station.Supported && (long?)current?["vault"]?[intent.IdentifyItem] > 0
-                        && StationUI.Catalog?["PAINT_CASES"]?[intent.IdentifyItem] != null)
-                        game.Service(new JObject { ["t"] = "workshopItem", ["action"] = "identify",
-                            ["item"] = intent.IdentifyItem }, Time.realtimeSinceStartupAsDouble);
-                    // Failure/unknown result does NOT resubmit: use the existing Vault UI
-                    // only after authoritative profile/Station policy permits a manual action.
-                },
-                (id, caption, enabled) =>
-                {
-                    bool clicked = false;
-                    MenuRowButton(id, caption, NativeMenuSkin.Button, enabled, () => clicked = true);
-                    return clicked;
-                });
+            if (!hostFailed && !game.Fatal) DrawManifest();
             if (!hostFailed && !game.Fatal) DrawProjectsCard();
             DrawFlightSchool();
             GUILayout.EndVertical();
@@ -4155,9 +4322,11 @@ namespace Qub3.UnityClient
             if (Event.current.type == EventType.Repaint && menuSelectionMeasured)
             {
                 var viewport = GUILayoutUtility.GetLastRect();
+                bool resized = lastDeckViewport != viewport.size;
+                lastDeckViewport = viewport.size;
                 menuScroll.y = NativePanelLayout.MenuScroll(menuScroll.y,
                     menuSelectionRect.yMin - menuContentOrigin.yMin,
-                    menuSelectionRect.yMax - menuContentOrigin.yMin, viewport.height, menuFocusRequested);
+                    menuSelectionRect.yMax - menuContentOrigin.yMin, viewport.height, menuFocusRequested || resized);
             }
             if (Event.current.type == EventType.Repaint) menuFocusRequested = false;
             PublishMenuRows();
@@ -4339,6 +4508,7 @@ namespace Qub3.UnityClient
                     return "THE CRUCIBLE";
                 case "strike":
                     return "STRIKE ARENA";
+                case "greenhouse": return "GREENHOUSE";
                 case "gravlab":
                     return "GRAVITY TEST RANGE";
                 default:
@@ -4357,6 +4527,7 @@ namespace Qub3.UnityClient
 
         void OnDestroy()
         {
+            RetirePilotStudio();
             accounts.ClearSecrets();
             ReleasePointerCapture();
             if (game!=null) game.OwnSkillActivationFeedback-=OnOwnSkillActivation;

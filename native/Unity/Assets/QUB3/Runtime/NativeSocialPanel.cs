@@ -73,7 +73,16 @@ namespace Qub3.UnityClient
             }
         }
         void OnDestroy() { if (hookedGame != null) hookedGame.NoticeAccepted -= OnNote; }
-        void Close() { open = chatEntry = boardHeld = chatDirect = callsignFocused = joinCodeFocused = chatEntryFocused = clearChatFocus = false; message = joinCode = ""; callsignEdit = null; selected = 0; pendingReveal = -1; outerScroll = scroll = Vector2.zero; }
+        void Close()
+        {
+            clearChatFocus |= chatDirect || chatEntryFocused || callsignFocused || joinCodeFocused;
+            open = chatEntry = boardHeld = chatDirect = callsignFocused = joinCodeFocused = chatEntryFocused = false;
+            message = joinCode = "";
+            callsignEdit = null;
+            selected = 0;
+            pendingReveal = -1;
+            outerScroll = scroll = Vector2.zero;
+        }
         void JoinByCode(Game game)
         {
             string clean = System.Text.RegularExpressions.Regex.Replace(joinCode.ToUpperInvariant(), "[^A-Z0-9]", "");
@@ -603,6 +612,14 @@ namespace Qub3.UnityClient
         void OnGUI()
         {
             var game = app?.CurrentGame;
+            // A direct chat closes in Update and never reaches the full panel's
+            // focus cleanup below. Retire its text editor before the next hotkey.
+            if (clearChatFocus && !open)
+            {
+                clearChatFocus = false;
+                GUI.FocusControl(null);
+                GUIUtility.keyboardControl = 0;
+            }
             bool overlayAllowed = (!app.IsOverlayOpen && !lastBlocked) || (open && chatDirect && !lastBlocked);
             if (game != null && game.Social.Supported && game.Session.Connected && game.Playing
                 && overlayAllowed) DrawOverlay(game);

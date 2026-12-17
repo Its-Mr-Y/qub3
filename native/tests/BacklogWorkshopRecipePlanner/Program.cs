@@ -44,6 +44,24 @@ static class Check
         Is(laser.CanRefineMissing && laser.Status == "Materials needed" && !laser.CraftableHere, "refine shortcut not automatic craft");
         Is(!missing.CanCraft("invented") && !missing.CanQuickFit("invented", "gun1") && !missing.CanRefine("invented", 1), "unknown request denial");
         Is(!new WorkshopRecipePlanner(catalog, Profile((long)xp[5], JObject.Parse("{\"plate\":12,\"lens\":4}")), false).CanCraft("mlaser2"), "undocked cannot craft");
+        // A full hold does not fund a Workshop job. Test live recipe data, not a duplicate cost table.
+        var parts = (JObject)catalog["CRAFT"]["cargo2"]["cost"].DeepClone();
+        parts.Remove("liquidNitrogen");
+        parts["gas_nitrogen"] = 2;
+        var coolant = Profile((long)xp[15], parts);
+        coolant["cargo"] = new JObject { ["gas_nitrogen"] = 7, ["liquidNitrogen"] = 1 };
+        var cold = new WorkshopRecipePlanner(catalog, coolant, true);
+        var modules = cold.Plan("modules", false, new Dictionary<string, int> { ["cargo"] = 2 });
+        var pod = modules.Cards.Single(c => c.Id == "cargo2");
+        Is(!cold.CanCraft("cargo2") && !cold.CanRefine("liquidNitrogen", 1), "no credit for undocked cargo");
+        Is(modules.GasRefiningHint(pod) == "3 Nitrogen → 1 Liquid Nitrogen", "show conversion before first batch");
+        parts["gas_nitrogen"] = 6;
+        var ready = new WorkshopRecipePlanner(catalog, coolant, true);
+        Is(ready.CanRefine("liquidNitrogen", 2) && !ready.CanRefine("liquidNitrogen", 3), "nitrogen batch limit");
+        parts["liquidNitrogen"] = 1;
+        Is(new WorkshopRecipePlanner(catalog, coolant, true).CanCraft("cargo2"), "pod available after refining");
+        Is(new WorkshopRecipePlanner(catalog, Profile(0, new JObject { ["plate"] = 2, ["lens"] = 1 }), true).CanCraft("scoop1"),
+            "starter scoop has no gas dependency");
         var owned = new WorkshopRecipePlanner(catalog, Profile((long)xp[60], vault, new JObject()), true);
         Is(owned.CanQuickFit("rig1", "tool") && !owned.CanQuickFit("rig1", "gun1"), "quick-fit compatible slot only");
         var guns = owned.Plan("weapons", false).Cards.First(c => c.FitSlots.Count == 2);

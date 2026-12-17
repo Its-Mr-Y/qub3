@@ -330,6 +330,27 @@ if (!Array.isArray(DB.bots) || DB.bots.length !== S.NAMES.length) {
     return old.get(n) || f;
   });
 }
+// A look is three shape slots followed by three palette slots. A fallback is
+// never consent: only a previously valid, explicitly confirmed look stays confirmed.
+const validPilotLook = look => typeof look === 'string' && /^[0-2]{3}[0-5]{3}$/.test(look);
+const DASHBOARDS = ['crumbpod', 'whale', 'hub', 'hula'];
+function migratePilotStyle(p) {
+  const valid = validPilotLook(p.pilotLook);
+  p.pilotConfirmed = valid && p.pilotConfirmed === true;
+  if (!valid) p.pilotLook = '000023';
+
+  // Entitlements come only from the saved collection, never fish or an equipped ID.
+  const owned = Array.isArray(p.dashboardOwned) ? p.dashboardOwned : [];
+  p.dashboardOwned = DASHBOARDS.filter(id => id === 'crumbpod' || owned.includes(id));
+  const equipped = {};
+  if (p.dashboardByHull && typeof p.dashboardByHull === 'object' && !Array.isArray(p.dashboardByHull)) {
+    for (const hull of p.owned.hull) {
+      const id = own(p.dashboardByHull, hull);
+      if (id === 'none' || p.dashboardOwned.includes(id)) equipped[hull] = id;
+    }
+  }
+  p.dashboardByHull = equipped; // Missing means Crumbpod; 'none' is an explicit choice.
+}
 function migrate(p) {
   const veteran =
     p.matches > 0 ||
@@ -373,6 +394,7 @@ function migrate(p) {
   for (const wk of Object.keys(S.WEAPONS)) {
     if (!p.owned.wep.includes(wk)) p.owned.wep.push(wk);
   }
+  migratePilotStyle(p);
   p.picked = true; // no starter choice any more: everyone has the Fighter
   p.owned.trails = Object.keys(S.TRAILS).filter(k => Array.isArray(p.owned.trails) && p.owned.trails.includes(k));
   p.up = S.cleanUp(p.up);
@@ -732,7 +754,54 @@ function awardPilotXp(c, amount, source) {
   }
 }
 
-function tryAwardLootDrop(c, sectorId, source, extraLuck = 0, opts = {}) {
+function grantLootItemToConn(c, item, secName) {
+  if (!c || !c.prof || !item) return null;
+  ensureProgression(c.prof);
+  ensureGear(c.prof);
+  const owner = c.prof.callsign || (c.acct && c.acct.user) || 'Pilot';
+  const addRes = addLootToProfile(c.prof, item);
+  if (c.tok) save(c.tok);
+  const isRelic = !!item.oneOfOne;
+  const snap = gearSnapshot(c.prof);
+  send(c, {
+    t: 'lootDrop',
+    item,
+    isRelic,
+    owner,
+    autoSalvaged: !!addRes.autoSalvaged,
+    salvageCredits: addRes.credits || 0,
+  });
+  send(c, { t: 'gear', gear: snap });
+  if (addRes.autoSalvaged) {
+    send(c, { t: 'prof', prof: pubProf(c.prof) });
+    send(c, { t: 'note', msg: `Gear bag full — ${item.name} auto-salvaged for +${addRes.credits} cr.` });
+  }
+  if (isRelic || item.rarity === 'unique') {
+    const m = SECT[secName];
+    const announcement = isRelic
+      ? `SERVER RELIC CLAIMED! ${owner} recovered the 1-of-1 ${item.name} in ${secName}!`
+      : `${owner} recovered a Unique drop: ${item.name} in ${secName}!`;
+    if (m) {
+      for (const sh of m.humans()) {
+        if (sh.human && sh.human !== c) {
+          send(sh.human, {
+            t: 'lootDrop',
+            item,
+            isRelic,
+            owner,
+            sectorAnnouncement: true,
+          });
+        }
+        if (sh.human) send(sh.human, { t: 'note', msg: announcement });
+      }
+    } else {
+      send(c, { t: 'note', msg: announcement });
+    }
+  }
+  return { item, addRes, gear: snap };
+}
+
+function rollLootForConn(c, sectorId, source, extraLuck = 0, opts = {}) {
   try {
     if (!c || !c.prof) return null;
     ensureProgression(c.prof);
@@ -742,9 +811,6 @@ function tryAwardLootDrop(c, sectorId, source, extraLuck = 0, opts = {}) {
     const mods = computeGearModifiers(c.prof);
     const guildLuck = Math.max(0, (gBuffs.rareDropLuckMult || 1) - 1);
     const secName = sectorId || (c.match && c.match.sector) || 'haven';
-    // Signature PvE zone luck bonuses:
-    // - Shattered Reach (Ghost-Signal Anomaly): +25% Exotic loot drop luck from salvage & NPCs
-    // - Black Rim (Endgame Singularity Surge): +35% Ascended/Unique/1-of-1 Relic drop weight
     const zoneLuckBonus =
       secName === 'reach' && (source === 'salvage' || source === 'npc') ? 0.25 : secName === 'rim' ? 0.35 : 0;
     const luckBonus = Math.max(
@@ -759,6 +825,8 @@ function tryAwardLootDrop(c, sectorId, source, extraLuck = 0, opts = {}) {
       source: source || 'npc',
       pilotLevel: c.prof.pilotLevel || 1,
       luckBonus,
+      forceSlot: opts.forceSlot || null,
+      excludeSlot: opts.excludeSlot || null,
       walDb: mmoDb,
       ownerName: owner,
     });
@@ -769,6 +837,8 @@ function tryAwardLootDrop(c, sectorId, source, extraLuck = 0, opts = {}) {
           source: 'boss',
           pilotLevel: Math.max(c.prof.pilotLevel || 1, 55),
           luckBonus: luckBonus + 1 + attempt * 0.35,
+          forceSlot: opts.forceSlot || null,
+          excludeSlot: opts.excludeSlot || null,
           walDb: mmoDb,
           ownerName: owner,
         });
@@ -778,47 +848,19 @@ function tryAwardLootDrop(c, sectorId, source, extraLuck = 0, opts = {}) {
         }
       }
     }
+    return item || null;
+  } catch (e) {
+    log('rollLootForConn error', e && e.message);
+    return null;
+  }
+}
+
+function tryAwardLootDrop(c, sectorId, source, extraLuck = 0, opts = {}) {
+  try {
+    const secName = sectorId || (c && c.match && c.match.sector) || 'haven';
+    const item = rollLootForConn(c, secName, source, extraLuck, opts);
     if (!item) return null;
-    const addRes = addLootToProfile(c.prof, item);
-    if (c.tok) save(c.tok);
-    const isRelic = !!item.oneOfOne;
-    const snap = gearSnapshot(c.prof);
-    send(c, {
-      t: 'lootDrop',
-      item,
-      isRelic,
-      owner,
-      autoSalvaged: !!addRes.autoSalvaged,
-      salvageCredits: addRes.credits || 0,
-    });
-    send(c, { t: 'gear', gear: snap });
-    if (addRes.autoSalvaged) {
-      send(c, { t: 'prof', prof: pubProf(c.prof) });
-      send(c, { t: 'note', msg: `Gear bag full — ${item.name} auto-salvaged for +${addRes.credits} cr.` });
-    }
-    if (isRelic || item.rarity === 'unique') {
-      const m = SECT[secName];
-      const announcement = isRelic
-        ? `SERVER RELIC CLAIMED! ${owner} recovered the 1-of-1 ${item.name} in ${secName}!`
-        : `${owner} recovered a Unique drop: ${item.name} in ${secName}!`;
-      if (m) {
-        for (const sh of m.humans()) {
-          if (sh.human && sh.human !== c) {
-            send(sh.human, {
-              t: 'lootDrop',
-              item,
-              isRelic,
-              owner,
-              sectorAnnouncement: true,
-            });
-          }
-          if (sh.human) send(sh.human, { t: 'note', msg: announcement });
-        }
-      } else {
-        send(c, { t: 'note', msg: announcement });
-      }
-    }
-    return { item, addRes, gear: snap };
+    return grantLootItemToConn(c, item, secName);
   } catch (e) {
     log('tryAwardLootDrop error', e && e.message);
     return null;
@@ -1461,6 +1503,10 @@ function pubProf(p) {
     cosmetics: p.cosmetics,
     skillLiveries: p.skillLiveries || [],
     equippedLivery: p.equippedLivery ?? null,
+    pilotLook: p.pilotLook,
+    pilotConfirmed: p.pilotConfirmed,
+    dashboardOwned: p.dashboardOwned,
+    dashboardByHull: p.dashboardByHull,
     project: PROG.status(p),
     cosmeticReceipts: p.cosmeticReceipts || {},
     projectRewards: PROJECT_REWARDS,
@@ -2039,6 +2085,9 @@ class Match {
       (humans.length !== 2 || humans[0].tok === humans[1].tok || humans.some(c => c.ws.readyState !== 1))
     )
       throw Error('1v1 requires two distinct connected pilots');
+    // Reject invalid group admission before interrupting another match or queue.
+    if (opts.mode === 'greenhouse' && (!opts.owner || humans.length))
+      throw Error('Greenhouses require an individual gate crossing');
     this.humanOnly = ['solo', 'duel'].includes(opts.mode);
     this.trial = opts.trial || null;
     for (const c of humans) {
@@ -2055,6 +2104,7 @@ class Match {
       const cfg = this.mode === 'haven' ? Object.assign({}, S.SECTORS[this.mode], { pve: true }) : S.SECTORS[this.mode];
       this.sector = this.mode;
       this.cfg = cfg;
+      if (cfg.privateGarden) this.gardenOwner = opts.owner;
       this.practice = true;
       this.def = { time: 1e12, score: 1e12, kill: 0 };
       this.seed = cfg.seed;
@@ -2108,7 +2158,14 @@ class Match {
         for (const h of this.hulks)
           for (const sp of h.spots)
             if (Math.random() < 0.6)
-              this.conts.push({ id: this.wid++, kind: 'cont', p: sp.clone(), items: {}, respawn: 0 });
+              this.conts.push({
+                id: this.wid++,
+                kind: 'cont',
+                p: sp.clone(),
+                items: {},
+                respawn: 0,
+                naturalWreck: true,
+              });
         for (let i = 0; i < 5; i++) {
           const a = pick(this.field),
             d = new T.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize();
@@ -2121,6 +2178,25 @@ class Match {
           });
         }
         for (const k of this.conts) k.items = contRoll();
+      } else if (this.sector === 'quarry') {
+        // Haven has no hulks, no pirates and only Mining 20 cores. Give beginners
+        // real, shared wreck puzzles along the arrival lane, not free inventory.
+        for (const point of [
+          [210, 90, -1570],
+          [-320, 40, -1460],
+          [140, 250, -1230],
+          [-160, -180, -990],
+          [530, 5, -930],
+          [0, -260, -580],
+        ])
+          this.conts.push({
+            id: this.wid++,
+            kind: 'wreck',
+            naturalWreck: true,
+            p: new T.Vector3(...point),
+            items: { scrap: 2 },
+            respawn: 0,
+          });
       }
       if (this.sector === 'haven') {
         this.peachSites = S.peachHabitats(this.field, this.gates[0].p);
@@ -2595,6 +2671,7 @@ class Match {
       name: c.prof.callsign,
       team,
       livery: pilotLivery(c),
+      pilotLook: c.prof.pilotLook,
       hub: this.sector === 'hub',
       lo: this.trial
         ? S.cleanLo({ ...c.prof.lo, hull: this.trial, wep: 'laser', wep2: 'laser', shd: 'adaptive' })
@@ -2609,6 +2686,13 @@ class Match {
     c.match = this;
     c.ship = s;
     return s;
+  }
+  syncPilotLook(s, look) {
+    for (const ship of [s, ...(s.ghosts || [])]) {
+      if (ship.pilotLook === look) continue;
+      ship.pilotLook = look;
+      this.ev.push(['pilotLook', ship.id, look]);
+    }
   }
   addBot(ref, team, hull) {
     if (this.humanOnly) throw Error('Bots are forbidden in human-only matches');
@@ -2636,6 +2720,7 @@ class Match {
       bossHull: s.bossHull || undefined,
       bossPhase: s.isWorldBoss ? s.bossPhase : undefined,
       livery: s.livery || undefined,
+      pilotLook: s.pilotLook,
       id: s.id,
       name: s.tok ? mmoDisplayName(s.tok, s.name) : s.name,
       team: s.team,
@@ -2654,6 +2739,7 @@ class Match {
       dmg: Math.round(s.dmgDone),
       sp: s.spawnN,
       eo: !!s.engineOff,
+      ...(s.gravityCarry ? { gravityCarry: true } : {}),
       gd: !!s.gearDown,
       park: s.park || 0,
       prot: s.prot,
@@ -2664,6 +2750,7 @@ class Match {
     };
   }
   sendStart(c) {
+    if (this.gardenOwner && !ownsGarden(c, this)) return;
     partyPing(c);
     if (this.track)
       setTimeout(() => {
@@ -2713,7 +2800,7 @@ class Match {
   bcast(o, team) {
     const m = JSON.stringify(o);
     for (const s of this.ships)
-      if (s.human && (team === undefined || s.team === team)) {
+      if (s.human && (!this.gardenOwner || ownsGarden(s.human, this)) && (team === undefined || s.team === team)) {
         const o2 = NATIVE.actorSnapshot(o, this.ships, s.human.native, S);
         const scoped = !this.sector && NATIVE.competitive(s.human.native) && (o.t === 's' || o.t === 'e');
         const published = o.t === 'e' && NATIVE.salvage(s.human.native) ? { ...o2, mid: this.id } : o2;
@@ -2901,6 +2988,7 @@ class Match {
     return false;
   }
   leave(c, why) {
+    if (this.gardenOwner && !ownsGarden(c, this)) return;
     clearDuel(c, 'Challenge cancelled: a pilot left the Hub.');
     const s = c.ship;
     c.match = null;
@@ -2913,6 +3001,16 @@ class Match {
       if (s.fish) this.fishEnd(s, null);
       this.flushMined(s);
       const p = DB.players[s.tok];
+      if (this.gardenOwner) {
+        // Nothing in the world registry persists. Only this pilot's own save can resume it.
+        if (why === 'disconnect' || why === 'replaced') p.loc = { s: this.sector, docked: !!s.park };
+        else delete p.loc;
+        this.ships.length = 0;
+        this.done = true;
+        matches.delete(this.id);
+        save(s.tok);
+        return;
+      }
       // Black Rim: leaving any way but the gate (menu, quit, disconnect) leaves the ship in space for 60 s, still killable
       if (this.ffa && why !== 'gate' && why !== 'dead' && s.alive) {
         s.human = null;
@@ -3091,7 +3189,8 @@ class Match {
           (this.cfg.pve || this.cfg.teamWarfront || this.sector === 'crucible')
         );
         const gearMods = allowStats && shooterProf ? computeGearModifiers(shooterProf) : { healMult: 1 };
-        const bioHealMult = allowStats && shooterProf ? BIO.buffMultiplier(shooterProf, 'heal', false) : 1;
+        const bioHealMult =
+          allowStats && shooterProf ? BIO.buffMultiplier(shooterProf, 'heal', !BIO.canUseRations(this)) : 1;
         if (bioHealMult > 1) gearMods.healMult = (gearMods.healMult || 1) * bioHealMult;
         const hMods = healingMods || {
           healOutputMult: 1,
@@ -3252,6 +3351,10 @@ class Match {
     const fb = S.fitBonus(p.fit, s.mount);
     S.setLoadout(s, S.fitLo(p.lo, p.fit));
     s.fb = fb;
+    // Absolute timer survives reconnects. Cached ship stats must also stop while idle.
+    const rationAllowed = BIO.canUseRations(this);
+    s.rationUntil = rationAllowed ? BIO.getActiveBuff(p)?.expiresAt || 0 : 0;
+    s.rationRecovery = 1;
     let hpMult = fb.hp;
     let shMult = fb.sh;
     let spdMult = 1;
@@ -3261,15 +3364,16 @@ class Match {
       (this.cfg.pve || this.cfg.teamWarfront || this.sector === 'crucible' || this.sector === 'rim')
     ) {
       const gMods = computeGearModifiers(p);
-      const bioDef = BIO.buffMultiplier(p, 'def', false);
-      const bioAgi = BIO.buffMultiplier(p, 'agi', false);
-      const bioRof = BIO.buffMultiplier(p, 'rof', false);
-      const bioDmg = BIO.buffMultiplier(p, 'dmg', false);
-      const bioHeal = BIO.buffMultiplier(p, 'heal', false);
+      const bioDef = BIO.buffMultiplier(p, 'def', !rationAllowed);
+      const bioAgi = BIO.buffMultiplier(p, 'agi', !rationAllowed);
+      const bioRof = BIO.buffMultiplier(p, 'rof', !rationAllowed);
+      const bioDmg = BIO.buffMultiplier(p, 'dmg', !rationAllowed);
+      const bioHeal = BIO.buffMultiplier(p, 'heal', !rationAllowed);
       hpMult *= (gMods.hullCapMult || 1) * bioDef;
       shMult *= (gMods.shieldCapMult || 1) * bioDef;
       spdMult *= (gMods.speedMult || 1) * bioAgi;
       s.rofMult = (gMods.rofMult || 1) * bioRof;
+      s.rationRecovery = bioAgi;
       s.heatVentMult = gMods.heatVentMult || 1;
       s.boostEffMult = gMods.boostEffMult || 1;
       s.gearShieldRegenMult = gMods.shieldRegenMult || 1;
@@ -3289,7 +3393,24 @@ class Match {
       spd: s.st.spd * spdMult,
     });
   }
+  refreshRation(s) {
+    this.refit(s);
+    // Changing meals never repairs the ship. Removing capacity clamps the old totals.
+    s.hp = Math.min(s.hp, s.st.hp);
+    s.sh = Math.min(s.sh, s.st.sh);
+  }
   enter(c, via, at, teamOverride) {
+    if (
+      this.gardenOwner &&
+      (this.done ||
+        this.gardenOwner !== c.tok ||
+        c.prof !== DB.players[c.tok] ||
+        c.match ||
+        this.ships.length ||
+        !['hub', 'resume'].includes(via) ||
+        !gardenClient(c))
+    )
+      return;
     // v29: a ranked search carries on into the Drift and Black Rim; the match pulls the pilot out (Match constructor -> outOfSector)
     const block = flightBlock(c);
     if (block) return send(c, { t: 'note', msg: block });
@@ -3303,6 +3424,7 @@ class Match {
         g.livery = livery;
         this.ev.push(['livery', g.id, livery]);
       }
+      this.syncPilotLook(g, c.prof.pilotLook);
       c.match = this;
       c.ship = g;
       g.inQ = [];
@@ -3330,12 +3452,31 @@ class Match {
     this.refit(s);
     s.alive = false;
     this.spawn(s, true);
+    if (this.gardenOwner) {
+      s.privateGarden = true;
+      unqueue(c);
+      if (via === 'resume' && c.prof.loc?.docked) this.berth(s);
+      c.prof.loc = { s: this.sector, docked: !!s.park };
+      save(c.tok);
+    }
     this.ev.push(['add', this.info(s)]);
     this.sendStart(c);
+    if (this.sector === 'quarry')
+      this.note(
+        s,
+        'Haven · Hack the wrecks ahead for seeds. Save room in your hold. H2O clouds supply the greenhouse.',
+      );
+    if (this.gardenOwner) {
+      sendBio(c);
+      this.note(
+        s,
+        s.park ? 'Greenhouse docked · hold intact' : 'Private Greenhouse · Fly straight to the centre to auto-dock.',
+      );
+    }
     if (this.sector === 'drift' && c.prof.wreckTrip) {
       delete c.prof.wreckTrip;
       const pos = s.pos.clone().addScaledVector(S.fwdOf(s, _x1), 180);
-      this.wreck(pos, { ...contRoll(), mineralCase: 1 }, null, null);
+      this.wreck(pos, { ...contRoll(), mineralCase: 1 }, null, null, true);
       this.note(s, 'Coordinates resolved · a salvage wreck lies 180 m ahead. Approach and hack its cargo.');
       save(c.tok);
     }
@@ -3466,7 +3607,7 @@ class Match {
     const yieldMult =
       (qMods.miningYield || 1) *
       (secMods.miningYieldMultiplier || 1) *
-      BIO.buffMultiplier(p, 'gather', false) *
+      BIO.buffMultiplier(p, 'gather', this.cfg.gravityLab || this.tut) *
       (fleetAura.miningMult || 1) *
       (gearMods.miningYieldMult || 1) *
       (guildBuffs.miningYieldMult || 1) *
@@ -3516,6 +3657,11 @@ class Match {
     }
     mmoRecordActivity(s.tok, this.sector, 'mine', minedCount, { target: ore });
     if (s.human) awardPilotXp(s.human, this.sector === 'foundry' ? Math.round(15 * 1.25) : 15, 'mine');
+    const rock = h.a;
+    if (s.human && !rock.coreSearched && rock.coreRadiusSq > 0 && x * x + y * y + z * z <= rock.coreRadiusSq) {
+      rock.coreSearched = true;
+      discoverSeed(s, 'core');
+    }
     this.cargo(s);
     save();
   }
@@ -3727,7 +3873,9 @@ class Match {
         }
       }
     }
+    // Tracked Peachskips can still be released. Wait for the pilot's keep decision.
     if (F.site && F.id === 'haven_peachskip') s.peachOffer = { tag: ++this.peachSeq, site: F.site, kept };
+    else if (kept && s.human && !this.cfg.gravityLab) discoverSeed(s, 'fish');
     if (s.human) {
       send(s.human, { t: 'fs', ph: null });
       send(s.human, {
@@ -3845,6 +3993,7 @@ class Match {
     if (!s.alive || !s.human || !offer || offer.tag !== tag) return;
     if (!release) {
       s.peachOffer = null;
+      if (offer.kept && DB.players[s.tok]?.cargo.haven_peachskip > 0 && discoverSeed(s, 'fish')) this.cargo(s);
       return;
     }
     const p = DB.players[s.tok],
@@ -3912,6 +4061,19 @@ class Match {
     if (!p || !s.alive || s.hack) return;
     const L = this.lootable(id);
     if (!L) return this.note(s, 'Nothing to hack there.');
+    if (L.kind === 'drop') {
+      if (s.pos.distanceTo(L.p) > S.HACK_R + 12) return this.note(s, `Get within ${S.HACK_R} m to collect ${L.lootItem?.name || 'that drop'}.`);
+      if (L.dropOwner && L.dropOwner !== s.tok && this.t < (L.publicAt || 0))
+        return this.note(s, 'That drop is reserved for the pilot who scored the kill.');
+      const idx = this.wrecks.indexOf(L);
+      if (idx >= 0) this.wrecks.splice(idx, 1);
+      this.ev.push(['wr', L.id]);
+      if (s.human && L.lootItem) {
+        grantLootItemToConn(s.human, L.lootItem, this.sector || 'haven');
+        this.note(s, `Collected ${L.lootItem.name}.`);
+      }
+      return;
+    }
     if (L.owner === s.tok) return this.note(s, 'That is your own wreck: fly through it to scoop it up.');
     if (s.pos.distanceTo(L.p) > S.HACK_R + 8) return this.note(s, `Get within ${S.HACK_R} m to hack it.`);
     const cont = L.kind === 'cont',
@@ -3988,7 +4150,8 @@ class Match {
     } else {
       let room = S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount) - cargoUsed(p);
       const got = {};
-      let sxp = 0;
+      let sxp = 0,
+        fresh = 0;
       const slv = S.levelOf(p.skills.salvage);
       let held = false;
       h.stacks.forEach(([k], i) => {
@@ -4003,7 +4166,9 @@ class Match {
             this.sector === 'drift' && room > n ? Math.min(room - n, Math.max(1, Math.floor(n * 0.25))) : 0;
           const totalAdd = n + driftBonusMat;
           p.cargo[k] += totalAdd;
-          MILESTONES.collect(p, this.sector, 'salvage', k, MILESTONES.takeWreckField(L, k, n));
+          const recovered = MILESTONES.takeWreckField(L, k, n);
+          fresh += recovered;
+          MILESTONES.collect(p, this.sector, 'salvage', k, recovered);
           L.items[k] -= n;
           room -= totalAdd;
           got[k] = (got[k] || 0) + totalAdd;
@@ -4034,8 +4199,14 @@ class Match {
           const bonusCr = Math.max(10, Math.round(salvVal * 0.25));
           p.credits += bonusCr;
         }
+        // Only fresh salvage counts, never a hunter's stolen cargo. A miss also exhausts this wreck.
+        if (fresh && L.naturalWreck && !L.seedSearched) {
+          L.seedSearched = true;
+          if (discoverSeed(s, 'wreck')) room--;
+        }
         awardPilotXp(c, driftSalvXp, 'salvage');
-        if (Math.random() < 0.5) tryAwardLootDrop(c, this.sector, 'salvage');
+        // Containers never hold weapons; non-weapon modules only inside salvage containers.
+        if (Math.random() < 0.5) tryAwardLootDrop(c, this.sector, 'salvage', 0, { excludeSlot: 'weapon' });
       }
       res = { ok: true, got, nodes: on.length, of: h.pz.nodes.length, full: room <= 0, sxp };
       if (held)
@@ -4052,7 +4223,7 @@ class Match {
     res.lvl = after > before ? after : 0;
     // update or clear the wreck / container
     if (!wN(L)) {
-      if (L.kind === 'cont') {
+      if (this.conts?.includes(L)) {
         L.respawn = this.t + 480 + Math.random() * 240;
       } else this.wrecks.splice(this.wrecks.indexOf(L), 1);
       this.ev.push(['wr', L.id]);
@@ -4253,18 +4424,45 @@ class Match {
     return it;
   }
   // wrecks: a pilot's own drop scoops up by flying through it; anything else has to be hacked
-  wreck(p, items, looter, owner) {
+  wreck(p, items, looter, owner, naturalWreck = false) {
     for (const k in items) if (!items[k]) delete items[k];
     if (!Object.keys(items).length) return null;
     const w = {
       id: this.wid++,
       kind: 'wreck',
+      naturalWreck,
       p: p.clone(),
       items,
       until: this.t + (this.cfg.wreckT || 180),
       looter,
       lootAt: this.t + 8,
       owner: owner || null,
+    };
+    this.wrecks.push(w);
+    this.ev.push(wkEv(w));
+    return w;
+  }
+  // Floating 3D world loot drop (weapons & gear): floats in space beside the wreck/canister, collected instantly with [X].
+  spawnLootDrop(pos, item, dropOwner = null, offsetBeside = true) {
+    if (!item || !pos) return null;
+    const p = pos.clone();
+    if (offsetBeside) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 16 + Math.random() * 8;
+      p.x += Math.cos(ang) * dist;
+      p.y += (Math.random() - 0.5) * 8;
+      p.z += Math.sin(ang) * dist;
+    }
+    const w = {
+      id: this.wid++,
+      kind: 'drop',
+      p,
+      items: { [item.id || 'drop']: 1 },
+      lootItem: item,
+      until: this.t + 240,
+      owner: null,
+      dropOwner: dropOwner || null,
+      publicAt: this.t + 45,
     };
     this.wrecks.push(w);
     this.ev.push(wkEv(w));
@@ -4424,11 +4622,33 @@ class Match {
         break;
       }
   }
+  berth(s) {
+    if (!ownsGarden(s.human, this)) return;
+    s.park = 1;
+    s.pos.set(0, 0, 0);
+    s.q.set(0, 1, 0, 0);
+    s.vel.set(0, 0, 0);
+    s.av.set(0, 0, 0);
+    s.thr = 0;
+    s.human.prof.loc = { s: this.sector, docked: true };
+    save(s.tok);
+  }
   jump(s, to) {
     const c = s.human,
       from = this.sector;
+    if (!c || c.match !== this || c.ship !== s || !s.alive) return;
+    if (this.gardenOwner && (to !== 'hub' || !ownsGarden(c, this))) return;
+    if (to === 'greenhouse' && (from !== 'hub' || !gardenClient(c) || flightBlock(c))) {
+      this.note(s, 'Use a Greenhouse-capable client to enter.');
+      return;
+    }
     this.leave(c, 'gate');
-    sector(to).enter(c, from);
+    if (to === 'greenhouse') enterGarden(c, from);
+    else sector(to).enter(c, from);
+    if (from === 'greenhouse') {
+      sendBio(c);
+      this.note(c.ship, 'Back at the Hub · Dock on a landing disc to unload your hold.');
+    }
     log(`${c.prof.callsign} jumped ${this.sector} -> ${to}`);
   }
   sectorIdle(dt) {
@@ -4454,7 +4674,10 @@ class Match {
             ch = true;
           }
         if (ch) S.astRadius(this.field[aid], gone);
-        if (!gone.size) this.mined.delete(aid);
+        if (!gone.size) {
+          this.mined.delete(aid);
+          this.field[aid].coreSearched = false; // Only a fully regrown rock gets another roll.
+        }
       }
     }
   }
@@ -4466,13 +4689,30 @@ class Match {
         S.gravityDebris(w.p, w.v || (w.v = new T.Vector3()), dt, this);
         if (this.tick % 12 === 0) this.ev.push(wkEv(w));
       }
+    if (this.gardenOwner) {
+      const pilot = this.ships[0];
+      if (!pilot?.alive || !ownsGarden(pilot.human, this)) return;
+      if (!pilot.park && pilot.pos.lengthSq() <= 65 ** 2) {
+        this.berth(pilot);
+        this.note(pilot, 'Greenhouse docked · Hold intact · Open Bio-Lab to tend pods or return.');
+        sendBio(pilot.human);
+      } else if (pilot.park && this.t >= (this.nextCareCheck || 0)) {
+        this.nextCareCheck = this.t + 5;
+        // Refresh even without a click: a visible pod can ripen or run dry at the console.
+        if (pilot.human.prof.bio.plots.some(Boolean)) sendBio(pilot.human, false);
+      }
+    }
     this.fishStep(dt);
     if (this.peachSites) this.peachFollows();
     if (this.track) this.raceTick(dt);
     // gates: the Hub's and Haven's are instant; the Drift and Black Rim spool 3 s, and any hit restarts the spool (Piloting 20/40 shortens it)
     for (const s of this.ships.slice()) {
       if (!s.human || !s.alive) continue;
-      const g = this.gates.find(x => s.pos.distanceTo(x.p) <= (x.to === 'quarry' ? S.GATE_R * 2.1 : S.GATE_R));
+      const g = this.gates.find(
+        x =>
+          (x.to !== 'greenhouse' || gardenClient(s.human)) &&
+          s.pos.distanceTo(x.p) <= (x.to === 'quarry' ? S.GATE_R * 2.1 : S.GATE_R),
+      );
       if (!g) {
         s.spool = 0;
         s.gateAt = null;
@@ -4565,7 +4805,10 @@ class Match {
     }
     for (const k of this.conts || [])
       if (!wN(k) && k.respawn && this.t >= k.respawn) {
-        k.items = contRoll();
+        k.items = k.kind === 'wreck' ? { scrap: 2 } : contRoll();
+        // A delayed answer from the last puzzle must not touch the next generation.
+        k.id = this.wid++;
+        k.seedSearched = false;
         k.respawn = 0;
         this.ev.push(wkEv(k));
       }
@@ -4609,7 +4852,7 @@ class Match {
       if (!s.human || !dockedAtHub(s.human)) continue;
       const p = DB.players[s.tok];
       if (!p) continue;
-      // everything in the hold unloads: ore and salvage
+      // The whole hold unloads, including skimmed materials and bonus seeds.
       const moved = S.VAULT_KEYS.filter(k => p.cargo[k] > 0);
       if (!moved.length) continue;
       const km = p.haulAcc,
@@ -4648,6 +4891,7 @@ class Match {
       );
       if (after > before) this.ev.push(['lvl', s.id, 'hauling', after]);
       this.cargo(s, { items: mv, xp });
+      if (moved.some(k => BIO.ALL_BIO_ITEMS.includes(k))) sendBio(s.human);
       save(s.tok);
     }
     this.regrow(dt);
@@ -4764,6 +5008,7 @@ class Match {
         human: null,
         decoy: true,
         livery: s.livery,
+        pilotLook: s.pilotLook,
         owner: s,
         side,
         skill: 0,
@@ -5271,7 +5516,7 @@ class Match {
         const dm =
           (gMods.weaponDmgMult || 1) *
           (isBossTgt ? gBuffs.bossDamageMult || 1 : 1) *
-          BIO.buffMultiplier(sp, 'dmg', false);
+          BIO.buffMultiplier(sp, 'dmg', !BIO.canUseRations(this));
         if (dm > 1) pkt = { l: (pkt.l || 0) * dm, k: (pkt.k || 0) * dm, x: (pkt.x || 0) * dm, hull: pkt.hull };
       }
     }
@@ -5446,7 +5691,8 @@ class Match {
             : s.hunter
               ? this.hunterRoll()
               : this.salvageRoll(s);
-        if (s.hunter || s.pirate || s.npcKind === 'dreadnought' || s.isWorldBoss) {
+        const hostile = s.hunter || s.pirate || s.npcKind === 'dreadnought' || s.isWorldBoss;
+        if (hostile) {
           if (Math.random() < (s.hunter ? 0.18 : 0.07)) it.salvageCase = 1;
           if (Math.random() < 0.04) it.wreckLead = 1;
           if (s.hunter && Math.random() < 0.05) it[Math.random() < 0.5 ? 'squadStencil' : 'hunterGlow'] = 1;
@@ -5467,8 +5713,42 @@ class Match {
         s.carry = {};
         s.bTier = 0;
         s.leaving = false;
-        const w = this.wreck(s.pos, it, null, null);
-        if (w) w.fieldItems = fieldItems;
+        // Elites, hunters, dreadnoughts, and world bosses ALWAYS drop a hackable salvage canister;
+        // regular PvE NPCs have a 25% chance to drop a canister (and still award direct salvage loot otherwise).
+        const guaranteedCanister = !!(s.elite || s.hunter || s.isWorldBoss || s.npcKind === 'dreadnought');
+        const spawnCanister = guaranteedCanister || Math.random() < 0.25;
+        let w = null;
+        if (spawnCanister) {
+          w = this.wreck(s.pos, it, null, null, hostile);
+          if (w) w.fieldItems = fieldItems;
+        } else if (k && k.tok && DB.players[k.tok]) {
+          // Direct salvage pickup so every NPC kill always drops loot even without a hackable canister.
+          const kp = DB.players[k.tok];
+          const cap = S.hullCap(kp.hull, kp.fit);
+          let room = Math.max(0, cap - S.used(kp.cargo));
+          const gotParts = [];
+          let bonusCr = 0;
+          for (const [key, qty] of Object.entries(it)) {
+            if (!qty || qty <= 0) continue;
+            const take = Math.min(room, qty);
+            if (take > 0) {
+              kp.cargo[key] = (kp.cargo[key] || 0) + take;
+              room -= take;
+              gotParts.push(`${take} ${S.NAMES2[key] || key}`);
+            } else {
+              bonusCr += Math.max(2, Math.round((S.VALUE[key] || 4) * 0.35 * qty));
+            }
+          }
+          if (bonusCr > 0) kp.credits = (kp.credits || 0) + bonusCr;
+          if (k.human) {
+            this.cargo(k);
+            if (bonusCr > 0) send(k.human, { t: 'prof', prof: pubProf(kp) });
+            if (gotParts.length || bonusCr > 0) {
+              const summary = [...gotParts, ...(bonusCr > 0 ? [`+${bonusCr} cr`] : [])].join(', ');
+              this.note(k, `Salvage recovered: ${summary}.`);
+            }
+          }
+        }
         if (s.isWorldBoss) {
           const idx = this.ships.indexOf(s);
           if (idx >= 0) this.ships.splice(idx, 1);
@@ -5495,18 +5775,25 @@ class Match {
           if (after > before) this.ev.push(['lvl', k.id, 'piloting', after]);
           if (k.human) this.cargo(k);
           mmoRecordActivity(k.tok, this.sector, 'kill', 1, {
-            isBoss: s.npcKind === 'dreadnought',
+            isBoss: s.npcKind === 'dreadnought' || !!s.isWorldBoss,
             damage: s.st ? s.st.hp + s.st.sh : 2500,
             target: s.hunter ? 'hunter' : 'pirate',
           });
           if (k.human) {
-            const isBoss = s.npcKind === 'dreadnought';
+            const isBoss = s.npcKind === 'dreadnought' || !!s.isWorldBoss;
+            const isElite = !!(s.elite || s.hunter);
             const pilotXpAmt = isBoss ? 120 : s.hunter ? 85 : s.elite ? 60 : 35;
             awardPilotXp(k.human, pilotXpAmt, isBoss ? 'boss' : 'npc');
+            // Weapons and gear drop as 3D translucent items floating in space beside the wreck/canister (never inside a container).
             if (isBoss) {
-              tryAwardLootDrop(k.human, this.sector, 'boss');
-            } else if (Math.random() < 0.35) {
-              tryAwardLootDrop(k.human, this.sector, 'npc');
+              const bossWeapon = rollLootForConn(k.human, this.sector, 'boss', 0.25, { forceSlot: 'weapon' });
+              if (bossWeapon) this.spawnLootDrop(s.pos, bossWeapon, k.tok, true);
+            } else if (isElite && Math.random() < 0.72) {
+              const eliteDrop = rollLootForConn(k.human, this.sector, 'npc', 0.2);
+              if (eliteDrop) this.spawnLootDrop(s.pos, eliteDrop, k.tok, true);
+            } else if (Math.random() < 0.48) {
+              const npcDrop = rollLootForConn(k.human, this.sector, 'npc', 0);
+              if (npcDrop) this.spawnLootDrop(s.pos, npcDrop, k.tok, true);
             }
           }
           save();
@@ -5701,7 +5988,7 @@ class Match {
     this.M.t = this.t;
     for (const s of this.ships) if (s.alive) (s.pp || (s.pp = new T.Vector3())).copy(s.pos);
     // Keep a separate start position: recall resets pp, but hauling must reject the whole teleport tick.
-    if (this.sector && !this.cfg.gravityLab)
+    if (this.sector && !this.cfg.gravityLab && !this.gardenOwner)
       for (const s of this.ships) {
         if (s.human && s.alive) (s.haulPos || (s.haulPos = new T.Vector3())).copy(s.pos);
         else s.haulPos = null;
@@ -5738,6 +6025,11 @@ class Match {
           else this.spawn(s);
         }
         continue;
+      }
+      if (s.tok && s.rationUntil && Date.now() >= s.rationUntil) {
+        BIO.expireRation(DB.players[s.tok], Date.now(), () => save(s.tok));
+        this.refreshRation(s);
+        if (s.human) sendBio(s.human, false);
       }
       if (!s.human && s.ghost > 0) {
         s.ghost -= dt;
@@ -5781,7 +6073,12 @@ class Match {
           s.inBud -= STEP;
           if (c[0] !== s.ack + 1) s.overloadSince = null;
           s.ack = c[0];
-          if (this.cd > 0) continue;
+          if (this.cd > 0 || (this.gardenOwner && (!ownsGarden(s.human, this) || s.park))) continue;
+          // No tools, abilities, overload or fish in a private berth. Flight and braking still work.
+          if (this.gardenOwner) {
+            c[8] &= 64 | 128 | 256 | S.THROTTLE_STOP_FLAG;
+            if (c[8] & 64) c[7] = false;
+          }
           // Time the held controls on the server, independent of the pilot's frame rate and available boost.
           if (c[7] && c[8] & 64) {
             const now = performance.now();
@@ -5828,7 +6125,10 @@ class Match {
             }),
             this,
           );
+          if (!s.park && s.human?.dockQuote) s.human.dockQuote = null;
           if (odActive) s.st.spd = baseSpd;
+          if (s.rationRecovery > 1 && s.boostE > prevBoostE)
+            s.boostE = Math.min(1, prevBoostE + (s.boostE - prevBoostE) * s.rationRecovery);
           if (s.boostEffMult > 1 && s.boostE < prevBoostE) {
             s.boostE = Math.min(1, s.boostE + (prevBoostE - s.boostE) * (1 - 1 / s.boostEffMult));
           }
@@ -5861,6 +6161,7 @@ class Match {
               }
             }
             if (s.mineT > 0) s.mineT -= STEP;
+            if (this.gardenOwner) continue;
             const rig = s.fb && s.fb.fish;
             const scoop = s.fb && s.fb.scoop;
             if (rig) this.fishIn(s, c, rig, !!(c[8] & 32 && c[8] & 3));
@@ -6120,6 +6421,7 @@ class Match {
             cargoUnits: s.mount ? s.cargoUnits : undefined,
             thr: s.thr,
             eo: !!s.engineOff,
+            ...(s.gravityCarry ? { gravityCarry: true } : {}),
             gd: !!s.gearDown,
             park: s.park || 0,
             w: [s.heat, s.heat2, (s.oh ? 1 : 0) | (s.oh2 ? 2 : 0), s.fireT, s.fireT2, s.side, s.side2],
@@ -6278,9 +6580,68 @@ function applyResult(tok, res, d, s) {
 const CHAT_MAX = 140,
   SECT = {},
   sector = n => {
+    if (n === 'greenhouse') throw Error('No shared greenhouse');
     if (!SECT[n] || SECT[n].done) SECT[n] = new Match([], { mode: n });
     return SECT[n];
   };
+// Never use a client-specified instance, target, coordinates or owner. The Match exists
+// only while its authenticated pilot is present; its token never goes on the wire.
+const gardenClient = c => (c.native ? c.native.features.includes('greenhouse') : c.greenhouse === true);
+function enterGarden(c, via) {
+  if (!c.tok || c.prof !== DB.players[c.tok] || c.match || !gardenClient(c) || flightBlock(c)) return;
+  new Match([], { mode: 'greenhouse', owner: c.tok }).enter(c, via);
+}
+function ownsGarden(c, match) {
+  return !!(
+    c &&
+    match?.gardenOwner &&
+    match === c.match &&
+    match.gardenOwner === c.tok &&
+    c.prof === DB.players[c.tok] &&
+    !match.done &&
+    match.ships.length === 1 &&
+    match.ships[0] === c.ship &&
+    c.ship.tok === c.tok &&
+    c.ship.human === c
+  );
+}
+function dockedInGarden(c) {
+  return ownsGarden(c, c.match) && c.ship.alive && c.ship.park === 1 && c.ship.pos.lengthSq() < 1;
+}
+function sendBio(c, catalog = true) {
+  if (c.match?.gardenOwner && !ownsGarden(c, c.match)) return;
+  send(
+    c,
+    BIO.buildBioSnapshot(c.prof, S, Date.now(), {
+      docked: dockedInGarden(c),
+      catalog,
+      save: () => save(c.tok),
+    }),
+  );
+}
+function discoverSeed(s, source) {
+  const c = s.human,
+    match = c?.match;
+  if (
+    !s.alive ||
+    !match?.sector ||
+    match.cfg.gravityLab ||
+    match.tut ||
+    c.ship !== s ||
+    s.tok !== c.tok ||
+    DB.players[s.tok] !== c.prof ||
+    !match.ships.includes(s)
+  )
+    return null;
+  const p = c.prof;
+  if (cargoUsed(p) >= S.cargoCap(s.lo.hull, p.skills.hauling, p.fit, s.mount)) return null;
+  const id = BIO.findSeed(p, S, match.sector, source);
+  if (id) {
+    match.note(s, `Seed found · ${S.NAMES2[id]} in hold. Unload at the Hub, then fly to the green Greenhouse gate.`);
+    save(s.tok);
+  }
+  return id;
+}
 const wN = w => Object.values(w.items).reduce((a, b) => a + b, 0);
 // a loot container: materials, sometimes a pirate core, and now and then one Tier 1 module
 function contRoll() {
@@ -6296,7 +6657,21 @@ function contRoll() {
 const T1_MODS = Object.keys(S.CRAFT).filter(
   k => S.CRAFT[k].tier === 1 && ['tool', 'util', 'mod'].includes(S.CRAFT[k].slot),
 ); // containers only ever hold Tier I modules (never weapons)
-const wkEv = w => ['wk', w.id, ...v3(w.p), wN(w), w.owner ? pidOf(w.owner) : '', w.kind === 'cont' ? 1 : 0];
+const wkEv = w =>
+  w.kind === 'drop'
+    ? [
+        'wk',
+        w.id,
+        ...v3(w.p),
+        1,
+        '',
+        2,
+        w.lootItem?.rarity || 'common',
+        w.lootItem?.weaponFamily || w.lootItem?.slot || 'weapon',
+        w.lootItem?.slot || 'weapon',
+        w.lootItem?.name || 'Loot Drop',
+      ]
+    : ['wk', w.id, ...v3(w.p), wN(w), w.owner ? pidOf(w.owner) : '', w.kind === 'cont' ? 1 : 0];
 const HUNTER_NAMES = [
     'Red Wake',
     'Ashgrave',
@@ -6438,6 +6813,7 @@ function partyState(pt) {
     hull: c.prof.lo.hull,
     lo: S.cleanLo(c.prof.lo),
     livery: pilotLivery(c),
+    pilotLook: c.prof.pilotLook,
     leader: c === pt.leader,
     busy: c.match ? (c.match.sector ? 'in ' + c.match.cfg.name : 'in a match') : lobby.conns.has(c) ? 'searching' : '',
   }));
@@ -6468,7 +6844,8 @@ function partyLeave(c) {
   partyState(pt);
 }
 // who a party action applies to: the members sitting in the menu (all of them must be free for ranked)
-const partyFree = pt => [...pt.members].filter(c => !inMatch(c) && c.ws.readyState === 1 && c.prof); // v29: pilots in the Drift or Black Rim may queue for ranked
+const partyFree = pt =>
+  [...pt.members].filter(c => !inMatch(c) && !c.match?.gardenOwner && c.ws.readyState === 1 && c.prof); // v29: pilots in the Drift or Black Rim may queue for ranked
 function sendLobby() {
   const left = lobby.at ? Math.max(0, Math.ceil((lobby.at - Date.now()) / 1000)) : 0;
   for (const c of lobby.conns) send(c, { t: 'lobby', n: lobby.conns.size, in: left, online: conns.size, mode: c.pref });
@@ -6538,6 +6915,30 @@ function startLobby() {
 // ---------- sockets
 const conns = new Set();
 const market = require('./trading').tradingPost(S, DB, save, ledger);
+const { dockbot, craftSalvageLimit, ownsPilot } = require('./dockbot');
+const hubMarket = dockbot(S, DB, save, ledger, ACCOUNTS);
+function currentPilot(c) {
+  return conns.has(c) && c.ws.readyState === 1 && ownsPilot(DB, c, ACCOUNTS, Date.now());
+}
+// A client with a v32.5 catalog may not approve a different bill. Keep legacy
+// manufacturing separate from tradeSeq (which older clients use for Exchange only).
+const revisedWorkshop = new Set([
+  'liquidNitrogen',
+  'mlaser3',
+  'cargo2',
+  'cargo3',
+  'cargo4',
+  'cargo5',
+  'sboost2',
+  'rig2',
+  'rig3',
+  'rig4',
+  'rig5',
+  'scoop2',
+  'scoop3',
+  'scoop4',
+  'scoop5',
+]);
 const dockServices = new Set([
   'starter',
   'buy',
@@ -6554,6 +6955,67 @@ const dockServices = new Set([
 ]);
 function dockedAtHub(c) {
   return c.match?.sector === 'hub' && c.ship?.alive && c.ship.park > 0;
+}
+// currentPilot requires an attached ship. Before first launch there is none,
+// so verify the live account, session and profile independently of docking.
+// Match.enter can reclaim an exposed ship after a disconnect. Don't delay
+// its rejoin, permit preflight edits, or instantiate a sector for this check.
+function hasPilotToReclaim(c) {
+  const resume = own(SECT, c.prof.loc?.s);
+  return resume?.ffa && !resume.done && resume.ships.some(s => s.ghost > 0 && s.tok === c.tok && s.alive);
+}
+function pilotStyleCommand(c, m) {
+  const note = msg => send(c, { t: 'note', msg });
+  if (!NATIVE.allows(c.native, m.t)) return note('Pilot customization requires a supported native client.');
+  const a = c.acct,
+    p = c.prof,
+    session = DB.sessions[c.sess];
+  if (
+    c.refused ||
+    !conns.has(c) ||
+    c.ws.readyState !== 1 ||
+    !a ||
+    a.disabled ||
+    DB.accounts[a.id] !== a ||
+    !c.sess ||
+    !session ||
+    session.a !== a.id ||
+    !Number.isSafeInteger(session.exp) ||
+    session.exp <= Date.now() ||
+    !c.tok ||
+    a.pilot !== c.tok ||
+    DB.players[c.tok] !== p
+  )
+    return note('Sign in again with your current pilot.');
+  if (a.named !== true || p.named !== true) return note('Choose a pilot name first.');
+  const preflight = m.t === 'setPilot' && !c.match && !c.ship && !hasPilotToReclaim(c);
+  if (
+    !preflight &&
+    (!dockedAtHub(c) || c.match.done || c.ship.human !== c || c.ship.tok !== c.tok || !c.match.ships.includes(c.ship))
+  )
+    return note('Dock on the Hub ring to customize your pilot or dashboard.');
+
+  // handle() validated the cid. Reject extra fields, including attempted grants.
+  if (m.t === 'setPilot') {
+    if (Object.keys(m).length !== 3 || !validPilotLook(m.look)) return note('Choose a valid pilot appearance.');
+    if (!p.pilotConfirmed || p.pilotLook !== m.look) {
+      p.pilotLook = m.look;
+      p.pilotConfirmed = true;
+      save(c.tok);
+      if (c.ship) c.match.syncPilotLook(c.ship, m.look);
+      partyPing(c);
+    }
+  } else {
+    if (m.hull !== p.lo.hull || m.hull !== c.ship.lo.hull || !p.owned.hull.includes(m.hull))
+      return note('Choose your currently docked hull.');
+    if (Object.keys(m).length !== 4 || (m.id !== 'none' && !p.dashboardOwned.includes(m.id)))
+      return note('Choose a dashboard figure you own, or none.');
+    if (p.dashboardByHull[m.hull] !== m.id) {
+      p.dashboardByHull[m.hull] = m.id;
+      save(c.tok);
+    }
+  }
+  return send(c, { t: 'prof', prof: pubProf(p) });
 }
 function flushMarketChanges() {
   if (!market.changed.size) return;
@@ -6701,6 +7163,7 @@ function banOf(keys) {
   return null;
 }
 function refuse(c, msg, ban, kind) {
+  c.refused = true; // The socket can still receive commands during the close delay.
   send(c, {
     t: 'refused',
     msg,
@@ -6780,6 +7243,10 @@ async function hello(c, m) {
     }
   }
   c.native = negotiation.protocol || null;
+  c.workshopSeq = m.workshopSeq === true;
+  // An older browser has no console or exit. It can still dock at the Hub and
+  // inspect its plots. The opt-in selects a UI, never an identity or a location.
+  c.greenhouse = !c.native && Array.isArray(m.capabilities) && m.capabilities.includes('greenhouse');
   let sid = null,
     sname = null,
     serr = null,
@@ -6870,6 +7337,7 @@ async function hello(c, m) {
   ensureHealing(p);
   send(c, {
     t: 'welcome',
+    pilotResume: (NATIVE.allows(c.native, 'setPilot') && hasPilotToReclaim(c)) || undefined,
     protocol: c.native || undefined,
     chatDisabled: !chatAllowed(c),
     token: A ? null : tok,
@@ -6887,7 +7355,7 @@ async function hello(c, m) {
   });
   send(c, { t: 'guild', ...guildService.getClientSnapshot(welcomePid) });
   send(c, { t: 'quests', ...questEngine.buildClientSnapshot(welcomePid) });
-  send(c, BIO.buildBioSnapshot(p, S));
+  sendBio(c);
   mmoSendWorldEventSnapshot(c, c.match && c.match.sector ? c.match.sector : 'haven');
   reconcileTesterLiveries(A);
 }
@@ -6983,7 +7451,12 @@ wss.on('connection', (ws, req) => {
 // Station correlation (native 'station-correlation' only): every reply sent while a station command is
 // handled carries its client id as `cid`, then a final {t:'cdone',cid} marks the command finished.
 function handle(c, m) {
-  if (!c.native || !NATIVE.correlation(c.native) || !NATIVE.serviceOperations.has(m.t)) return handleCommand(c, m);
+  if (
+    !c.native ||
+    !NATIVE.correlation(c.native) ||
+    !(NATIVE.serviceOperations.has(m.t) || NATIVE.marketOperations.has(m.t) || NATIVE.pilotOperations.has(m.t))
+  )
+    return handleCommand(c, m);
   const cid = NATIVE.commandId(m.cid);
   if (cid === undefined)
     return send(c, { t: 'note', msg: 'Station command needs a valid command id.', err: 'bad-cid', op: m.t });
@@ -7010,6 +7483,8 @@ function handleCommand(c, m) {
     return;
   }
   if (!c.prof) return;
+  if (c.match?.gardenOwner && !ownsGarden(c, c.match)) return;
+  if (NATIVE.pilotOperations.has(m.t)) return pilotStyleCommand(c, m);
   // Additive native capabilities only. Combat 1.4 is input-only; respawn stays server-timed.
   const isMmoOp =
     m.t === 'guild' ||
@@ -7034,6 +7509,23 @@ function handleCommand(c, m) {
     m.t === 'mmoLeaderboard';
   if (c.native && !isMmoOp && !NATIVE.allows(c.native, m.t))
     return send(c, { t: 'note', msg: 'This native preview supports Hub flight only, plus negotiated Hub services.' });
+  if (NATIVE.marketOperations.has(m.t)) {
+    if (!dockedAtHub(c) || !currentPilot(c)) {
+      c.dockQuote = null;
+      return send(c, {
+        t: 'dockMarket',
+        op: m.t === 'dockQuote' ? 'quote' : 'trade',
+        ok: false,
+        msg: 'Dock on the Hub ring with your current pilot.',
+      });
+    }
+    const response = hubMarket(c, m);
+    if (m.t === 'dockTrade') {
+      if (response.ok) refreshCosmetics(c.prof, c.tok);
+      send(c, cgMsg(c.prof));
+    }
+    return send(c, response);
+  }
   const plottingRoute =
     m.t === 'workshopItem' && m.action === 'plot' && m.item === 'wreckLead' && c.match?.sector && c.ship?.alive;
   if (c.native && NATIVE.serviceOperations.has(m.t) && !plottingRoute && !dockedAtHub(c))
@@ -7300,7 +7792,10 @@ function handleCommand(c, m) {
                     bestCloud = cl;
                   }
                 }
-                if (bestCloud) cloudMsg = `gas cloud at ${Math.round(bestDist)} m`;
+                if (bestCloud) {
+                  const gas = BIO.gasForCloud(M.sector, bestCloud.id);
+                  cloudMsg = `${gas?.name || 'Gas cloud'} at ${Math.round(bestDist)} m`;
+                }
               }
             }
             send(c, { t: 'note', msg: `Deep-Scan Probe: ${rockMsg}; ${cloudMsg}.` });
@@ -7475,10 +7970,19 @@ function handleCommand(c, m) {
   if (m.t === 'bio') {
     if (!allowMmo(c)) return send(c, { t: 'bio_state', ok: false, note: 'Slow down a moment.' });
     try {
-      BIO.handleBioAction(c, m, { S, send, save, cgMsg, cargoUsed, dockedAtHub });
-      if (m.action === 'eatBuff' && c.match && c.ship && c.match.refit) {
-        c.match.refit(c.ship);
-      }
+      if (['cook', 'compostFish', 'eatBuff', 'sellCrop', 'useConsumable'].includes(m.action) && !currentPilot(c))
+        return send(c, { t: 'bio_state', ok: false, note: 'Reconnect with your current pilot.' });
+      BIO.handleBioAction(c, m, {
+        S,
+        send,
+        save,
+        cgMsg,
+        cargoUsed,
+        dockedAtHub,
+        dockedInGarden,
+        ledger,
+        refreshRation: () => c.match.refreshRation(c.ship),
+      });
     } catch (err) {
       send(c, { t: 'bio_state', ok: false, note: err.message || 'Bio action failed.' });
     }
@@ -9017,10 +9521,15 @@ function handleCommand(c, m) {
   if (m.t === 'queue') return queue(c, m.mode);
   if (m.t === 'sector') {
     if (c.match) return;
+    if (p.loc?.s === 'greenhouse' && !gardenClient(c)) {
+      delete p.loc; // No client-side exit; return to flight without unloading or changing pods.
+      save(c.tok);
+    }
     if (c.native && !(c.native.minor >= 3 && c.native.features.includes('sector-travel')) && p.loc && p.loc.s !== 'hub')
       return send(c, { t: 'note', msg: 'This pilot is outside the Hub. Return using the browser client first.' });
     ready(c); // a ranked search keeps running while you fly
     const L = p.loc && own(S.SECTORS, p.loc.s) && p.loc.s !== 'crucible' && p.loc.s !== 'strike' ? p.loc : null;
+    if (L?.s === 'greenhouse') return enterGarden(c, 'resume');
     delete p.loc; // left the Drift or Black Rim without the gate last time: back to that spot (or to the ship, if it's still in space)
     return L ? sector(L.s).enter(c, 'resume', L.p) : sector('hub').enter(c, 'menu');
   }
@@ -9074,12 +9583,48 @@ function handleCommand(c, m) {
   }
   if (m.t === 'refine' || m.t === 'craft' || m.t === 'fit' || m.t === 'sell') {
     const note = msg => send(c, { t: 'note', msg });
+    // Once a connection uses sequence numbers it can never downgrade to legacy.
+    let legacyKey;
+    if (m.t === 'craft' || m.t === 'refine') {
+      if (!currentPilot(c)) return note('Reconnect with your current pilot.');
+      if (m.seq !== undefined) c.workshopSeq = true;
+      if (c.workshopSeq) {
+        if (!Number.isSafeInteger(m.seq) || m.seq !== p.tradeSeq + 1) {
+          note('Workshop request out of date. Check stock and use a current client.');
+          return send(c, cgMsg(p));
+        }
+      } else {
+        const id = m.t === 'craft' ? m.item : m.r;
+        if (revisedWorkshop.has(id)) return note('This recipe has changed. Review the new costs in a current client.');
+        // Without a request id the same intent cannot be distinguished from retry.
+        // Bound this compatibility lane per connection. Never guess a fresh sequence.
+        c.legacyWorkshop ??= new Set();
+        legacyKey = JSON.stringify([m.t, id, m.t === 'refine' ? m.n : 1, c.cid ?? null]);
+      }
+    }
+    const acceptBatch = () => {
+      if (!legacyKey) {
+        p.tradeSeq++;
+        return true;
+      }
+      if (c.legacyWorkshop.has(legacyKey) || c.legacyWorkshop.size >= 256) {
+        note('Repeated legacy request. Check your vault and use a current client.');
+        send(c, cgMsg(p));
+        return false;
+      }
+      c.legacyWorkshop.add(legacyKey);
+      return true;
+    };
     if (m.t === 'refine') {
       const r = own(S.REFINE, m.r);
       if (!r) return;
-      const n = Math.max(1, Math.min(10000, m.n | 0)),
-        can = Math.min(n, Math.floor(p.vault[r.from] / r.n));
-      if (can <= 0) return note(`Refining needs ${r.n} ${S.NAMES2[r.from]} per ${S.NAMES2[m.r]}.`);
+      const can = m.n;
+      if (!Number.isSafeInteger(can) || can < 1 || can > 10000) return note('Refine 1–10,000 whole units.');
+      if (!Number.isSafeInteger(p.vault[r.from]) || p.vault[r.from] < can * r.n)
+        return note(`Refining needs ${can * r.n} ${S.NAMES2[r.from]} for ${can} ${S.NAMES2[m.r]}.`);
+      if (!Number.isSafeInteger(p.vault[m.r] + can) || !Number.isSafeInteger(p.skills.engineering + can * r.xp))
+        return note('Refinery stock limit.');
+      if (!acceptBatch()) return;
       p.vault[r.from] -= can * r.n;
       p.vault[m.r] += can;
       ledger(c.tok, 'refine', { vault: { [r.from]: -can * r.n, [m.r]: can } });
@@ -9094,16 +9639,24 @@ function handleCommand(c, m) {
       const trail = own(S.TRAIL_RECIPES, m.item);
       const it = trail || own(S.CRAFT, m.item);
       if (!it) return;
+      if (m.n !== undefined || m.qty !== undefined) return note('Craft one batch per request.');
+      if (
+        !trail &&
+        (!Number.isSafeInteger(p.vault[m.item] + (it.yield || 1)) ||
+          !Number.isSafeInteger(p.skills.engineering + it.xp))
+      )
+        return note('Crafting stock limit.');
       if (trail && p.owned.trails.includes(m.item)) return note(`${it.name} is already unlocked.`);
       const lv = S.levelOf(p.skills.engineering);
       if (lv < it.eng) return note(`${it.name} needs Engineering ${it.eng} (you're ${lv}).`);
       for (const [k, n] of Object.entries(it.cost))
-        if (p.vault[k] < n)
+        if (!Number.isSafeInteger(p.vault[k]) || p.vault[k] < n)
           return note(
             `${it.name} needs ${Object.entries(it.cost)
               .map(([k2, n2]) => `${n2} ${S.NAMES2[k2]}`)
               .join(', ')}.`,
           );
+      if (!acceptBatch()) return;
       for (const [k, n] of Object.entries(it.cost)) p.vault[k] -= n;
       if (trail) {
         p.owned.trails.push(m.item);
@@ -9146,7 +9699,10 @@ function handleCommand(c, m) {
           tier: it.tier || 1,
           engineeringLevel: lv,
         });
-        addLootToProfile(p, rolled);
+        const limit = craftSalvageLimit(S, it);
+        if (limit !== undefined) rolled.salvageLimit = limit;
+        const bonus = addLootToProfile(p, rolled);
+        if (bonus.autoSalvaged) ledger(c.tok, 'craft-auto-salvage', { item: m.item, cr: bonus.credits });
         if (it.slot === 'tool') {
           if (!p.toolRarities || typeof p.toolRarities !== 'object') p.toolRarities = {};
           const prevRar = p.toolRarities[m.item] || 'common';
@@ -9154,7 +9710,7 @@ function handleCommand(c, m) {
             p.toolRarities[m.item] = rolled.rarity;
           }
           if (it.fam === 'scoop') {
-            send(c, BIO.buildBioSnapshot(p, S));
+            sendBio(c);
           }
         }
         send(c, {
@@ -9165,6 +9721,8 @@ function handleCommand(c, m) {
           notice: `Rolled [${rolled.rarity.toUpperCase()}] ${rolled.name} (Eng Lv ${lv})!`,
         });
         craftRollNote = ` · Rolled [${rolled.rarity.toUpperCase()}]!`;
+        if (bonus.autoSalvaged) craftRollNote += ` Bag full: salvaged for ${bonus.credits} cr.`;
+        else if (limit !== undefined) craftRollNote += ` Bonus salvage capped at ${limit} cr.`;
       }
       note(
         `Crafted ${it.yield ? it.yield + ' × ' : ''}${it.name} (+${it.xp} Engineering XP)${after > before ? ` · Engineering level ${after}!` : ''}${craftRollNote}`,
@@ -9188,7 +9746,7 @@ function handleCommand(c, m) {
       if (want) p.vault[want]--;
       p.fit[m.slot] = want;
       if (want && m.slot === 'tool') PROG.event(p, 'fitted');
-      if (m.slot === 'tool') send(c, BIO.buildBioSnapshot(p, S));
+      if (m.slot === 'tool') sendBio(c);
       ledger(c.tok, 'fit', {
         slot: m.slot,
         vault: Object.assign(old ? { [old]: 1 } : {}, want ? { [want]: -1 } : {}),
@@ -9197,6 +9755,7 @@ function handleCommand(c, m) {
     }
     // v30: the Hub station buys fish from the vault (k: one creature, or 'all'; n: how many of it)
     if (m.t === 'sell') {
+      if (!currentPilot(c)) return note('Sign in again before selling.');
       const all = m.k === 'all';
       if (!all && (!Number.isSafeInteger(m.n) || m.n < 1))
         return note('Choose a positive whole number of fish to sell.');
@@ -9207,12 +9766,15 @@ function handleCommand(c, m) {
       for (const k of keys) {
         const n = all ? p.vault[k] : Math.min(p.vault[k], Math.min(10000, m.n));
         if (!(n > 0)) continue;
-        p.vault[k] -= n;
+        if (!Number.isSafeInteger(p.vault[k])) return note('Check the fish in your vault.');
         mv[k] = -n;
         cr += S.fishPrice(k) * n;
         cnt += n;
       }
       if (!cnt) return note('No fish in your vault to sell.');
+      if (cnt > 10_000 || cr > 1_000_000) return note('Sell fewer fish at a time.');
+      if (!Number.isSafeInteger(p.credits + cr)) return note('Check your credit balance before selling.');
+      for (const [k, delta] of Object.entries(mv)) p.vault[k] += delta;
       p.credits += cr;
       ledger(c.tok, 'sell', { cr, vault: mv });
       note(`Sold ${cnt} ${cnt === 1 ? S.FISH[keys.find(k => mv[k])].n : 'fish'} for ${cr} cr`);
@@ -9220,7 +9782,7 @@ function handleCommand(c, m) {
     }
     refreshCosmetics(p, c.tok);
     if (m.t === 'fit' && c.match && c.ship) c.match.reship(c.ship);
-    save();
+    save(c.tok);
     return send(c, cgMsg(p));
   }
   if (m.t === 'practice' || m.t === 'tutorial') {
@@ -9449,8 +10011,8 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 // v29: build every sector at startup. Building one on first entry froze the whole server (~1.2 s for Black Rim since v26).
 {
   const t0 = Date.now();
-  for (const n of Object.keys(S.SECTORS)) sector(n);
-  log(`sectors built at startup in ${Date.now() - t0} ms: ${Object.keys(S.SECTORS).join(', ')}`);
+  for (const n of Object.keys(S.SECTORS)) if (!S.SECTORS[n].privateGarden) sector(n);
+  log(`sectors built at startup in ${Date.now() - t0} ms: ${Object.keys(SECT).join(', ')}`);
 }
 // Recover enrolled accounts after a receipt reached disk before its grant was saved.
 if (testerGrantsOpen) for (const account of Object.values(DB.accounts)) reconcileTesterLiveries(account);

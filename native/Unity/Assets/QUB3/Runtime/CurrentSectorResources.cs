@@ -13,7 +13,7 @@ namespace Qub3.UnityClient
         public const string Root = "CurrentSectorsV325/";
         public const string Format = "QUB3-current-sectors-v325";
         public static readonly IReadOnlyList<string> Names = Array.AsReadOnly(new[] {
-            "hub", "gravlab", "haven", "quarry", "abyss", "drift", "foundry", "reach", "rim", "crucible", "strike"
+            "hub", "greenhouse", "gravlab", "haven", "quarry", "abyss", "drift", "foundry", "reach", "rim", "crucible", "strike"
         });
         static bool Known(string sector)
         {

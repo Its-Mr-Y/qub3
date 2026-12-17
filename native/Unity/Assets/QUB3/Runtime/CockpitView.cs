@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using Qub3.Native;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -17,9 +18,15 @@ namespace Qub3.UnityClient
         readonly List<Mesh> orderedMeshes = new List<Mesh>();
         readonly List<bool> preCompositeEnabled = new List<bool>();
         bool withheldForComposite;
-        Transform pilotStickRoot;
-        Transform pilotStickPivot;
-        Vector3 stickEuler;
+        readonly DashboardMotion motion = new DashboardMotion();
+        Transform controls, leftRail, rightRail, leftGrip, rightGrip;
+        Transform mount, shelf, figure, spring, hips;
+        DashboardMotionLayout.Envelope envelope;
+        Material gripMaterial, enamelMaterial;
+        string currentLook, currentFigure;
+        float layoutAspect;
+        int flightFrame = -1;
+        bool fittingsFailed;
         readonly Dictionary<string, Material> screens = new Dictionary<string, Material>();
         readonly Dictionary<string, Material> lamps = new Dictionary<string, Material>();
         bool initialized;
@@ -138,65 +145,164 @@ namespace Qub3.UnityClient
                     orderedMeshes.Insert(insert, mesh);
                 }
             }
-            BuildFirstPersonPilotStick();
             deck.gameObject.SetActive(false);
-            if (pilotStickRoot) pilotStickRoot.gameObject.SetActive(false);
         }
 
-        // Sleek 1st-person HOTAS flight stick + gloved pilot hand anchored low in the cockpit
-        // (sibling of deck so original 124-mesh deck geometry stays untouched, below all 5 MFD screens)
-        // that tilts smoothly with live pitch/yaw/roll telemetry.
-        void BuildFirstPersonPilotStick()
+        // Siblings of the frozen 124-mesh deck. The shader and queues are private:
+        // never modify OriginalArt.Lit/Glow (shared with every ship in the world).
+        void InitializeControls()
         {
-            var rootObj = new GameObject("Cockpit Pilot Stick Root");
-            rootObj.transform.SetParent(transform, false);
-            pilotStickRoot = rootObj.transform;
+            var shader = Resources.Load<Shader>("Shaders/DashboardMotion");
+            if (!shader) throw new InvalidOperationException("Dashboard shader unavailable");
+            int queue = orderedRenderers[orderedRenderers.Count - 1].sharedMaterial.renderQueue + 1;
+            gripMaterial = new Material(shader) { renderQueue = queue };
+            materials.Add(gripMaterial);
+            enamelMaterial = new Material(shader) { renderQueue = queue + 1 };
+            materials.Add(enamelMaterial);
+            enamelMaterial.SetFloat("_Enamel", 1);
+            controls = new GameObject("Cockpit pilot controls").transform;
+            controls.SetParent(transform, false);
+            leftRail = Rail("Port grip", -45);
+            rightRail = Rail("Starboard grip", 45);
+            mount = Rail("Dashboard mount", 45);
+        }
 
-            var pivotObj = new GameObject("Cockpit Pilot Stick Pivot");
-            pivotObj.transform.SetParent(pilotStickRoot, false);
-            pivotObj.transform.localPosition = new Vector3(0f, -1.28f, 1.62f);
-            pilotStickPivot = pivotObj.transform;
+        Transform Rail(string name, float yaw)
+        {
+            var rail = new GameObject(name).transform;
+            rail.SetParent(controls, false);
+            rail.localRotation = Quaternion.Euler(0, yaw, 0);
+            return rail;
+        }
 
-            var cells = new List<OriginalArt.Cell>();
-            Color gripCol = new Color(0.11f, 0.14f, 0.19f, 1f);
-            Color gloveCol = new Color(0.18f, 0.22f, 0.29f, 1f);
-            Color cuffCol = new Color(0.32f, 0.39f, 0.48f, 1f);
-            Color trimGlow = new Color(0.24f, 0.94f, 1f, 1f);
-            void Put(int x, int y, int z, Color c, bool glow = false) =>
-                cells.Add(new OriginalArt.Cell { X = x, Y = y, Z = z, Color = c, Glow = glow });
-
-            // Stick shaft & ergonomic grip
-            for (int y = 0; y <= 5; y++)
+        void Register(Transform root, Material material)
+        {
+            if (!root) return;
+            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
             {
-                Put(0, y, 0, gripCol);
-                if (y >= 2 && y <= 4) Put(0, y, -1, gripCol);
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                orderedRenderers.Add(renderer);
+                orderedMeshes.Add(renderer.GetComponent<MeshFilter>().sharedMesh);
             }
-            Put(0, 5, -1, trimGlow, true); // thumb trigger LED
-            // Pilot gloved hand wrapping grip + forearm cuff angling down-right
-            for (int y = 1; y <= 3; y++)
-            {
-                Put(1, y, 0, gloveCol);
-                Put(-1, y, 0, gloveCol);
-                Put(1, y, -1, gloveCol);
-            }
-            Put(2, 0, 1, gloveCol);
-            Put(3, -1, 2, cuffCol);
-            Put(4, -2, 3, cuffCol);
-            Put(3, -1, 1, trimGlow, true); // wrist telemetry strip
+        }
 
-            var stickObj = OriginalArt.Voxels("Cockpit pilot hand", cells, 0.055f, Vector3.zero, pilotStickPivot);
-            foreach (var r in stickObj.GetComponentsInChildren<MeshRenderer>(true))
+        static void Retire(Transform part)
+        {
+            if (!part) return;
+            part.gameObject.SetActive(false); // Destroy is deferred during play
+            OwnedUnityResources.Release(part.gameObject);
+        }
+
+        void UnregisterFittings()
+        {
+            RestoreAfterComposite();
+            preCompositeEnabled.Clear();
+            orderedRenderers.RemoveRange(meshes.Count, orderedRenderers.Count - meshes.Count);
+            orderedMeshes.RemoveRange(meshes.Count, orderedMeshes.Count - meshes.Count);
+        }
+
+        void Equip(string look, string dashboard)
+        {
+            if (!controls) InitializeControls();
+            if (!PilotStyle.Valid(look)) look = PilotStyle.DefaultLook;
+            if (currentLook == look && currentFigure == dashboard) return;
+            UnregisterFittings();
+            if (currentLook != look)
             {
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                r.receiveShadows = false;
-                var mf = r.GetComponent<MeshFilter>();
-                if (mf && mf.sharedMesh)
+                Retire(leftGrip);
+                Retire(rightGrip);
+                leftGrip = DashboardMotionHands.Grip(leftRail, look, -1);
+                rightGrip = DashboardMotionHands.Grip(rightRail, look, 1);
+                currentLook = look;
+            }
+            if (currentFigure != dashboard)
+            {
+                Retire(figure);
+                Retire(shelf);
+                figure = shelf = spring = hips = null;
+                if (dashboard != PilotStyle.None)
                 {
-                    if (r.sharedMaterial) r.sharedMaterial.renderQueue = 3090;
-                    orderedRenderers.Add(r);
-                    orderedMeshes.Add(mf.sharedMesh);
+                    var model = DashboardArt.Build(mount, dashboard);
+                    if (model)
+                    {
+                        figure = model.transform;
+                        spring = figure.Find("Spring");
+                        hips = spring.Find("Hips");
+                        shelf = DashboardMotionHands.Shelf(mount);
+                        float yaw = dashboard == "whale" ? -9 : dashboard == "hub" ? 12
+                            : dashboard == "hula" ? -5 : 21;
+                        figure.localRotation = Quaternion.Euler(0, 180 + yaw, 0);
+                        MeasureFigure();
+                    }
+                }
+                currentFigure = dashboard;
+            }
+            Register(leftGrip, gripMaterial);
+            Register(rightGrip, gripMaterial);
+            Register(shelf, gripMaterial);
+            Register(figure, enamelMaterial);
+            layoutAspect = -1;
+        }
+
+        void MeasureFigure()
+        {
+            envelope = default;
+            // Rigid pieces in DashboardArt have translation-only pivots at rest.
+            var points = new List<Vector3>();
+            foreach (var filter in figure.GetComponentsInChildren<MeshFilter>(true))
+            {
+                bool waist = filter.transform == hips;
+                bool sprung = waist || filter.transform == spring;
+                filter.sharedMesh.GetVertices(points);
+                foreach (var point in points)
+                {
+                    var offset = waist ? point + hips.localPosition : point;
+                    var p = figure.localRotation * (sprung ? offset + spring.localPosition : offset);
+                    envelope.Include(new V3(p.x, p.y, p.z), sprung ? offset.magnitude : 0,
+                        waist ? point.magnitude : 0);
                 }
             }
+        }
+
+        static void PositionRail(Transform rail, double x, double y, float depth)
+        {
+            rail.localPosition = new Vector3((float)x, (float)y, 1) * depth;
+            rail.localScale = new Vector3(.70710678f, 1, .70710678f) * depth;
+        }
+
+        void Layout(float aspect)
+        {
+            if (layoutAspect == aspect) return;
+            layoutAspect = aspect;
+            var layout = new DashboardMotionLayout(aspect);
+            PositionRail(leftRail, -layout.GripX, DashboardMotionLayout.GripY, 1.4f);
+            PositionRail(rightRail, layout.GripX, DashboardMotionLayout.GripY, 1.4f);
+            leftGrip.localScale = rightGrip.localScale = Vector3.one * (float)layout.GripScale;
+            if (!figure) return;
+            PositionRail(mount, layout.MountX, DashboardMotionLayout.Deck, 1.8f);
+            figure.localScale = Vector3.one * (float)envelope.Scale(layout.Width);
+            float width = (float)layout.Width * .066f;
+            shelf.localScale = new Vector3(width, .02f, width);
+            shelf.localPosition = Vector3.down * .01f;
+        }
+
+        static Quaternion Rotation(V3 degrees)
+        {
+            var axis = new Vector3((float)degrees.X, (float)degrees.Y, (float)degrees.Z);
+            return axis.sqrMagnitude > 1e-8f ? Quaternion.AngleAxis(axis.magnitude, axis) : Quaternion.identity;
+        }
+
+        void Pose(V3 grip)
+        {
+            var pose = Rotation(grip);
+            leftGrip.localRotation = Quaternion.Inverse(leftRail.localRotation) * pose * leftRail.localRotation;
+            rightGrip.localRotation = Quaternion.Inverse(rightRail.localRotation) * pose * rightRail.localRotation;
+            if (!spring) return;
+            var facing = mount.localRotation * figure.localRotation;
+            spring.localRotation = Quaternion.Inverse(facing) * Rotation(motion.Tilt) * facing;
+            if (hips) hips.localRotation = Rotation(motion.Hips);
         }
 
         // Browser _visuals.js hides COCK for base+mask and draws it only AFTER
@@ -227,7 +333,7 @@ namespace Qub3.UnityClient
         public int OverlayRendererCount => orderedRenderers.Count;
         public MeshRenderer OverlayRenderer(int index) =>
             deck && deck.gameObject.activeInHierarchy && preCompositeEnabled.Count == orderedRenderers.Count
-                && preCompositeEnabled[index] && orderedRenderers[index]
+                && preCompositeEnabled[index] && orderedRenderers[index] && orderedRenderers[index].gameObject.activeInHierarchy
                 ? orderedRenderers[index] : null;
         public Mesh OverlayMesh(int index) =>
             OverlayRenderer(index) && index < orderedMeshes.Count ? orderedMeshes[index] : null;
@@ -235,35 +341,64 @@ namespace Qub3.UnityClient
         public static float Fit(float fov, float aspect)
         {
             float half = Mathf.Tan(fov * Mathf.PI / 360) * 2.55f;
-            return Mathf.Min(1, half / 1.78f, half * aspect / 2.55f);
+            return Mathf.Min(1, Mathf.Min(half / 1.78f, half * aspect / 2.55f));
         }
 
-        public void Draw(bool visible, Camera camera, bool engineOff, bool gearDown,
-            float pitchRate = 0f, float yawRate = 0f, float rollRate = 0f)
+        public void Draw(bool visible, Camera camera, Game game, double now, bool motionPaused)
         {
-            if (!visible && !initialized)
-                return;
+            if (!visible || game == null) { Hide(); return; }
+            flightFrame = Time.frameCount;
+            var state = game.Predictor.State;
+            string hull = game.Ships.TryGetValue(game.You, out var own) ? own.Hull : null;
+            string dashboard = game.Station.Dashboard(hull);
+            bool active = !fittingsFailed && !motionPaused && game.WorldPresentationCurrent && game.LocalAlive
+                && !game.Docked && !state.Parked && Time.timeScale > 0;
+            motion.Frame(active ? game.Predictor : null, game.Generation, game.WorldEpoch,
+                game.MatchMid, game.You, hull, dashboard, now);
+            Present(camera, state.EngineOff, state.GearDown, game.Station.PilotLook, dashboard, motion.Grip);
+        }
+
+        // Standalone editor / instrument checks have no live prediction timeline.
+        public void Draw(bool visible, Camera camera, bool engineOff, bool gearDown,
+            float pitchRate = 0f, float yawRate = 0f, float rollRate = 0f,
+            string look = PilotStyle.DefaultLook, string dashboard = PilotStyle.None)
+        {
+            if (!visible) { Hide(); return; }
+            flightFrame = -1;
+            motion.Stop();
+            Present(camera, engineOff, gearDown, look, dashboard,
+                DashboardMotion.GripTarget(new V3(pitchRate, yawRate, rollRate)));
+        }
+
+        void Present(Camera camera, bool engineOff, bool gearDown, string look, string dashboard, V3 grip)
+        {
             Initialize();
-            deck.gameObject.SetActive(visible);
-            if (pilotStickRoot) pilotStickRoot.gameObject.SetActive(visible);
-            if (!visible)
-                return;
+            deck.gameObject.SetActive(true);
             float fit = Fit(camera.fieldOfView, camera.aspect);
             deck.localScale = new Vector3(fit, fit, 1);
-            if (pilotStickRoot) pilotStickRoot.localScale = new Vector3(fit, fit, 1);
-            if (pilotStickPivot)
-            {
-                Vector3 target = new Vector3(
-                    Mathf.Clamp(-pitchRate * 14f, -18f, 18f),
-                    Mathf.Clamp(yawRate * 10f, -14f, 14f),
-                    Mathf.Clamp(-rollRate * 16f, -22f, 22f));
-                stickEuler = Vector3.Lerp(stickEuler, target, Mathf.Clamp01(Time.unscaledDeltaTime * 12f));
-                pilotStickPivot.localEulerAngles = stickEuler;
-            }
             lamps["engine"]
                 .SetColor("_Color", engineOff ? NativeUiTheme.Danger : NativeUiTheme.Secondary);
             lamps["gear"]
                 .SetColor("_Color", gearDown ? NativeUiTheme.Gold : NativeUiTheme.BorderSubtle);
+            if (fittingsFailed) return;
+            try
+            {
+                Equip(look, dashboard);
+                controls.gameObject.SetActive(true);
+                controls.localScale = deck.localScale;
+                Layout(camera.aspect);
+                Pose(grip);
+            }
+            catch (Exception error)
+            {
+                // A bad art resource must not fault WorldView.Draw or the original instruments.
+                fittingsFailed = true;
+                motion.Stop();
+                UnregisterFittings();
+                Retire(controls);
+                controls = null;
+                Debug.LogWarning("Cockpit fittings disabled: " + error.Message);
+            }
         }
 
         public void BindScreen(string id, Texture texture)
@@ -274,18 +409,26 @@ namespace Qub3.UnityClient
             material.mainTexture = texture ? texture : Texture2D.blackTexture;
         }
 
+        void LateUpdate()
+        {
+            // No further Draw after leaving a match or losing the transport.
+            if (flightFrame >= 0 && flightFrame != Time.frameCount) Hide();
+        }
+
         public void Hide()
         {
-            if (deck)
-                deck.gameObject.SetActive(false);
-            if (pilotStickRoot)
-                pilotStickRoot.gameObject.SetActive(false);
+            flightFrame = -1;
+            motion.Stop();
+            RestoreAfterComposite();
+            if (deck) deck.gameObject.SetActive(false);
+            if (controls) controls.gameObject.SetActive(false);
         }
 
         public void Release()
         {
             RestoreAfterComposite();
             preCompositeEnabled.Clear();
+            motion.Stop();
             orderedRenderers.Clear();
             orderedMeshes.Clear();
             foreach (var mesh in meshes)
@@ -296,16 +439,17 @@ namespace Qub3.UnityClient
             materials.Clear();
             screens.Clear();
             lamps.Clear();
-            if (deck)
-                OwnedUnityResources.Release(deck.gameObject);
-            if (pilotStickRoot)
-                OwnedUnityResources.Release(pilotStickRoot.gameObject);
-            deck = null;
-            pilotStickRoot = null;
-            pilotStickPivot = null;
-            initialized = false;
+            Retire(deck);
+            Retire(controls);
+            deck = controls = leftRail = rightRail = leftGrip = rightGrip = null;
+            mount = shelf = figure = spring = hips = null;
+            gripMaterial = enamelMaterial = null;
+            currentLook = currentFigure = null;
+            flightFrame = -1;
+            initialized = fittingsFailed = false;
         }
 
+        void OnDisable() => Hide();
         void OnDestroy() => Release();
     }
 }

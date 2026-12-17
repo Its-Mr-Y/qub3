@@ -118,8 +118,18 @@ test(
       assert.equal(match.gravityScale, 1);
       assert.equal(match.ships.filter(s => !s.human && s.alive).length, 2, 'practice targets arrived with the match');
       assert(match.wrecks.length >= 2, 'salvage test targets');
-      const field = S.genField(S.SECTORS.gravlab.seed, S.SECTORS.gravlab),
-        a = field[2];
+      const cfg = S.SECTORS.gravlab,
+        field = S.genField(cfg.seed, cfg),
+        a = field[2],
+        rocks = field.concat(S.genHulks(cfg.seed, cfg, field)),
+        world = { sector: 'gravlab', rocks, mined: new Map() };
+      // The ACK contains post-step position and velocity but pre-step acceleration.
+      const checkPull = m => {
+        const p = new T.Vector3(...m.p).addScaledVector(new T.Vector3(...m.v), -S.STEP),
+          g = new T.Vector3(...m.gravity);
+        assert(g.distanceTo(S.gravityAt(p, world)) < 1e-9, `authority field mismatch at input ${m.ack}`);
+        return g.length();
+      };
       const start = a.c.clone().add(new T.Vector3(0, 0, -35)),
         own = match.ships.find(s => s.id === match.you);
       send({ t: 'tp', p: start.toArray(), q: [0, 1, 0, 0] });
@@ -135,11 +145,8 @@ test(
       input(128, 10);
       const coast = await wait(m => m.t === 'm' && m.ack >= 10, 'engine-off ack');
       assert(coast.v[2] > 0.1 && coast.p[2] > start.z, 'server ship falls toward the wells');
-      assert(
-        coast.gravity.some(n => Math.abs(n) > 0.1),
-        'server exposes gravity vector',
-      );
-      assert(coast.gravity.every(Number.isFinite));
+      const pull = checkPull(coast);
+      assert(pull > 0.1 && pull < 58.5, 'uncapped server field');
       const before = S.gravityMass(a, null, 'gravlab').mass;
       input(128 | 32 | 1);
       const mined = await wait(
@@ -148,6 +155,7 @@ test(
       );
       const vx = mined.e.find(e => e[0] === 'vx' && e[1] === a.id),
         removed = new Set([vx[2]]);
+      world.mined.set(a.id, removed);
       S.gravityEdit(a, vx[2], true, 'gravlab');
       S.astRadius(a, removed);
       assert(S.gravityMass(a, removed, 'gravlab').mass < before, 'real server mining decreases exact voxel mass');
@@ -157,6 +165,14 @@ test(
         m => m.t === 'e' && m.e.some(e => ['f', 'b', 'bz'].includes(e[0]) && e[1] === match.you),
         'pilot fired in gravity range',
       );
+      checkPull(await wait(m => m.t === 'm' && m.ack === seq, 'post-mining field'));
+      const near = field[4].c.clone().add(new T.Vector3(90, 0, 0));
+      send({ t: 'tp', p: near.toArray() });
+      input(128);
+      const close = await wait(m => m.t === 'm' && m.ack === seq, 'close field');
+      assert(Math.abs(checkPull(close) - 58.5) < 1e-9, 'server applies the new cap');
+      // The test teleport resets velocity, so this is exactly one kick.
+      assert(new T.Vector3(...close.v).divideScalar(S.STEP).distanceTo(new T.Vector3(...close.gravity)) < 1e-9);
       const wreck = await wait(m => m.t === 'e' && m.e.some(e => e[0] === 'wk'), 'moving salvage update');
       const updates = wreck.e.filter(e => e[0] === 'wk');
       assert(updates.every(e => e.slice(2, 5).every(Number.isFinite)));

@@ -6,6 +6,8 @@ namespace Qub3.UnityClient
     // binding table and tool-mode flags without touching the main file. Read-only accessors.
     public sealed partial class NativeApp
     {
+        public bool CockpitMotionPaused => appPaused || !focused || IsOverlayOpen;
+
         // Browser cockpitReadouts key(): PAD.active ? padName(BP[a]) : keyName(BK[a]).
         public string CockpitKey(string action)
         {

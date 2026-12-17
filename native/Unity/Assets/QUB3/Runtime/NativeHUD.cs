@@ -289,6 +289,8 @@ namespace Qub3.UnityClient
                     arenaMeters[0] = arenaMeters[1] = arenaMeters[2] = -1;
                     arenaClockSeconds = arenaTitleGoal = arenaOwnScore = arenaEnemyScore = -1;
                     Array.Clear(gateLabels, 0, gateLabels.Length);
+                    cargoRevision = -1;
+                    scoopTitle = null;
                 }
                 cachedGame = app.CurrentGame;
                 cached = HudReadout.From(cachedGame);
@@ -1345,7 +1347,8 @@ namespace Qub3.UnityClient
                 }
                 bool danger = gate.Destination == "rim";
                 bool grand = gate.Destination == "quarry";
-                Color gateCol = gate.Destination == "gravlab" ? SectorGateVisual.GravityBeacon
+                Color gateCol = gate.Destination == "greenhouse" ? SectorGateVisual.GreenhouseBeacon
+                    : gate.Destination == "gravlab" ? SectorGateVisual.GravityBeacon
                     : danger ? GateRed : grand ? RouteColor : GateBlue;
                 Mark(app.View.Relative(gate.Position), gateLabels[i],
                     gateCol, danger ? gateDanger : grand ? routeText : gateText,
@@ -1370,7 +1373,16 @@ namespace Qub3.UnityClient
                     }
                     break;
                 }
+            if (game.Sector == "greenhouse")
+            {
+                if (!game.GardenDocked)
+                    Mark(app.View.Relative(new V3()), "AUTO-DOCK · FLY TO CENTRE", SectorGateVisual.GreenhouseBeacon,
+                        routeText, cam, scale, w, h);
+                else if (app.View != null)
+                    GUI.Label(new Rect(w * .5f - 151f, h - 128f, 302f, 30f), "DOCKED   ·   CONSOLE  [J / A]", routeText);
+            }
             DrawGasCloudMark(game, cam, scale, w, h);
+            DrawScoopMarks(game, cam, scale, w, h);
             DrawPeachFieldMarks(game, cam, scale, w, h);
             DrawTutorialMark(game, cam, scale, w, h);
             DrawWreckMarks(game, cam, scale, w, h);
@@ -1385,8 +1397,18 @@ namespace Qub3.UnityClient
             {
                 double d = (wreck.Position - from).Length;
                 if (!HudWorldMarks.WreckVisible(d)) continue;
-                Mark(app.View.Relative(wreck.Position), HudWorldMarks.WreckLabel(wreck.Items, d),
-                    WreckColor, gateText, cam, scale, w, h, false);
+                if (wreck.Drop)
+                {
+                    string label = (string.IsNullOrEmpty(wreck.DropName) ? "Loot Drop" : wreck.DropName)
+                        + " · " + Math.Round(d) + " m";
+                    Mark(app.View.Relative(wreck.Position), label,
+                        NativeSalvageView.RarityColor(wreck.Rarity), gateText, cam, scale, w, h, false);
+                }
+                else
+                {
+                    Mark(app.View.Relative(wreck.Position), HudWorldMarks.WreckLabel(wreck.Items, d),
+                        WreckColor, gateText, cam, scale, w, h, false);
+                }
             }
         }
         static Color WreckColor => NativeUiTheme.Gold;
@@ -1485,27 +1507,81 @@ namespace Qub3.UnityClient
             PeachLabel("Tutorial", app.View.Relative(t.Marker), Color.white, cam, scale, w, h);
         }
 
+        // At most three distinct materials in a sector. Keep the marker on the cloud
+        // center, but show distance to the boundary where the pilot can start skimming.
+        struct ScoopMark
+        {
+            public string Name, Label;
+            public V3 Position;
+            public double Distance;
+            public int Meters;
+        }
+        readonly ScoopMark[] scoopMarks = new ScoopMark[3];
+
+        void DrawScoopMarks(Game game, Camera cam, float scale, float w, float h)
+        {
+            if (!game.ScoopFlight || !game.FuelScoopFitted) return;
+            var clouds = game.World.Clouds;
+            if (clouds == null) return;
+            var from = game.Predictor.State.Position;
+            int count = 0;
+            for (int i = 0; i < clouds.Count; i++)
+            {
+                if (!game.TryScoopCloud(clouds[i], out var pos, out double radius, out string name)) continue;
+                double distance = (pos - from).Length - radius;
+                if (double.IsNaN(distance) || double.IsInfinity(distance)) continue;
+                int slot = 0;
+                while (slot < count && scoopMarks[slot].Name != name) slot++;
+                if (slot == scoopMarks.Length) continue;
+                ref var mark = ref scoopMarks[slot];
+                if (slot == count)
+                {
+                    count++;
+                    if (mark.Name != name) { mark.Name = name; mark.Label = null; }
+                }
+                else if (distance >= mark.Distance) continue;
+                mark.Distance = distance;
+                mark.Position = pos;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                ref var mark = ref scoopMarks[i];
+                if (mark.Distance < 0) continue; // the prompt identifies the active cloud
+                int meters = Math.Max(1, TargetHudGeometry.DistanceLabel(mark.Distance));
+                if (mark.Label == null || mark.Meters != meters)
+                {
+                    mark.Meters = meters;
+                    mark.Label = mark.Name + " · " + meters + " m";
+                }
+                Color tint = mark.Name == "H2O" ? Ally : mark.Name == "Nitrogen" ? ShieldColor : GasCloudColor;
+                Mark(app.View.Relative(mark.Position), mark.Label, tint, gateText, cam, scale, w, h);
+            }
+        }
+
         // Browser: with a fishing rig in tool mode outside the Hub, mark the nearest gas cloud.
-        int gasMeters = -1; string gasLabel;
+        int gasMeters = -1; string gasLabel, gasMaterial;
         static Color GasCloudColor => NativeUiTheme.AccentSoft;
         void DrawGasCloudMark(Game game, Camera cam, float scale, float w, float h)
         {
-            if (game.Sector == "hub" || !app.FishingToolMode || !game.FishingRigFitted) return;
+            if (game.Sector == "hub" || (!game.FuelScoopFitted && (!app.FishingToolMode || !game.FishingRigFitted))) return;
             var clouds = game.World?.Clouds;
             if (clouds == null) return;
             var from = game.Predictor.State.Position;
-            double best = double.MaxValue; V3 bestPos = default; bool found = false;
+            double best = double.MaxValue; V3 bestPos = default; string nearestGas = null;
             foreach (var token in clouds)
             {
                 if (!(token is Newtonsoft.Json.Linq.JObject c) || !(c["p"] is Newtonsoft.Json.Linq.JArray a) || a.Count != 3) continue;
                 var p = new V3((double)a[0], (double)a[1], (double)a[2]);
                 double d = (p - from).Length;
                 if (!(d < best)) continue;
-                best = d; bestPos = p; found = true;
+                best = d; bestPos = p; nearestGas = (string)c["gasName"] ?? "Gas cloud";
             }
-            if (!found) return;
+            if (nearestGas == null) return;
             int meters = TargetHudGeometry.DistanceLabel(best);
-            if (gasLabel == null || meters != gasMeters) { gasMeters = meters; gasLabel = "Gas cloud · " + meters + " m"; }
+            if (nearestGas != gasMaterial || meters != gasMeters)
+            {
+                gasMaterial = nearestGas; gasMeters = meters; gasLabel = nearestGas + " · " + meters + " m";
+            }
             Mark(app.View.Relative(bestPos), gasLabel, GasCloudColor, gateText, cam, scale, w, h);
         }
 
@@ -1800,14 +1876,24 @@ namespace Qub3.UnityClient
             Label(new Rect(rect.x + 9, top + 23.5f, rect.width - 18, nameHeight), caption, skillName);
         }
 
+        // Profile is a detached deep clone. Rebuild the material list and skill line
+        // on accepted inventory updates, not every repaint while holding the scoop.
+        int cargoRevision = -1;
+        string cargoMaterial, cargoSkills;
+
         // .cargo: min 300 wide, padding 8/16, 14px title, 6px bar (margin 6), two 12px dim lines.
         void Cargo(Game game, HudReadout r, float cx)
         {
-            string material = game.TryMiningCargoText(out var accepted) ? accepted : null;
-            string held = material ?? r.CargoState;
+            if (cargoRevision != game.Station.Revision)
+            {
+                cargoRevision = game.Station.Revision;
+                cargoMaterial = game.TryMiningCargoText(out var accepted) ? accepted : null;
+                cargoSkills = SkillLine(game);
+            }
+            string held = cargoMaterial ?? r.CargoState;
             if (held == "Hold empty" && game.FishingRigFitted) held = "Hold empty · fishing rig fitted";
             else if (held == "Hold empty" && game.FuelScoopFitted) held = "Hold empty · fuel scoop fitted";
-            string skills = SkillLine(game);
+            string skills = cargoSkills;
             string goal = null;
             try { goal = app.Services?.PinnedGoalText(game.Docked, game.Station.Profile); }
             catch (Exception) { goal = null; }
@@ -2084,47 +2170,79 @@ namespace Qub3.UnityClient
             ("0", "SURGE", "cons_overdrive_cell", new Color(1f, 0.38f, 0.52f, 1f)),
         };
 
+        string scoopTitle, scoopDetail, scoopGas, scoopTool, scoopYield, scoopHold;
+        int scoopRevision;
+        bool scoopMouse, scoopRetry;
+
+        void DrawScoopPrompt(Game game, float w, float h, bool cockpit)
+        {
+            if (!game.ScoopFlight || game.FishingRigFitted) return;
+            bool inside = game.IsInsideGasCloud(out string gasName);
+            double now = Time.realtimeSinceStartupAsDouble;
+            string tool = game.FittedFuelScoopId;
+            // A quick crossing into a different cloud must switch the prompt immediately.
+            bool retry = inside && tool != null && now < game.BioNoticeUntil
+                && game.BioNotice?.StartsWith("No yield", StringComparison.Ordinal) == true
+                && game.BioNotice.IndexOf(gasName, StringComparison.Ordinal) >= 0;
+            string result = tool != null && !retry && (!inside || game.LastSkimmedGas == gasName)
+                && now - game.LastSkimmedAt < 2.6
+                ? game.LastSkimmedText : null;
+            if (!inside && result == null) return;
+            bool mouse = app.CockpitToolMode() == 3;
+            if (scoopTitle == null || scoopGas != gasName || scoopTool != tool || scoopMouse != mouse
+                || scoopRetry != retry || scoopRevision != game.Station.Revision
+                || scoopYield != result || scoopHold != game.ScoopHoldText)
+            {
+                scoopGas = gasName; scoopTool = tool; scoopMouse = mouse; scoopRetry = retry;
+                scoopRevision = game.Station.Revision;
+                scoopYield = result; scoopHold = game.ScoopHoldText;
+                if (tool == null)
+                {
+                    scoopTitle = gasName + " · Fit a Fuel Scoop";
+                    scoopDetail = "Hub Workshop · Tools";
+                }
+                else
+                {
+                    scoopTitle = result ?? (gasName + (game.ScoopHoldFull ? ""
+                        : retry ? " · No yield · Keep holding"
+                        : mouse ? " · Hold [K], LMB or RMB" : " · Hold [K] to skim"));
+                    string detail = game.LastSkimmedSeed;
+                    if (result == null)
+                    {
+                        int tier = game.FittedFuelScoopTier;
+                        string roman = tier == 5 ? "V" : tier == 4 ? "IV" : tier == 3 ? "III" : tier == 2 ? "II" : "I";
+                        string rarity = game.FittedFuelScoopRarity;
+                        detail = "Scoop Mk " + roman + (string.IsNullOrEmpty(rarity)
+                            || string.Equals(rarity, "common", StringComparison.OrdinalIgnoreCase) ? "" : " · " + rarity.ToUpperInvariant());
+                    }
+                    scoopDetail = detail == null ? scoopHold : scoopHold == null ? detail : detail + " · " + scoopHold;
+                }
+            }
+            float width = Mathf.Min(w - 32, Mathf.Max(300, 28 + Mathf.Max(
+                TextWidth(scoopTitle, center), TextWidth(scoopDetail, cargoSub))));
+            float height = string.IsNullOrEmpty(scoopDetail) ? 28 : 46;
+            // NativeXpToast occupies the band 164–199 units from the bottom.
+            // Keep the right-hand tactical cells clear even at compact HUD widths.
+            float x = Mathf.Max(16, Mathf.Min((w - width) * .5f, w - 320 - width));
+            var box = new Rect(x, h - (cockpit ? 28 : 208) - height, width, height);
+            Color accent = tool == null || game.ScoopHoldFull ? BoostColor : Ally;
+            Fill(box, NativeUiTheme.WithAlpha(NativeUiTheme.Surface, .94f));
+            Edges(box, NativeUiTheme.WithAlpha(accent, .8f));
+            Label(new Rect(x + 8, box.y + 5, width - 16, 18), scoopTitle, center);
+            if (!string.IsNullOrEmpty(scoopDetail))
+            {
+                var prev = cargoSub.normal.textColor;
+                cargoSub.normal.textColor = accent;
+                Label(new Rect(x + 8, box.y + 23, width - 16, 18), scoopDetail, cargoSub);
+                cargoSub.normal.textColor = prev;
+            }
+        }
+
         void DrawFlightBioHud(Game game, float w, float h, bool cockpit, bool safe)
         {
             if (game == null || game.Docked || !game.Playing || game.Sector == "tut") return;
 
-            // 1. Nebula Gas Cloud Skimmer prompt (bottom-center above XP strip)
-            bool inCloud = game.IsInsideGasCloud(out string gasName);
-            bool skimFlash = !string.IsNullOrEmpty(game.LastSkimmedText)
-                && (Time.realtimeSinceStartupAsDouble - game.LastSkimmedAt) < 2.6;
-            if (inCloud || skimFlash)
-            {
-                bool hasScoop = game.FuelScoopFitted;
-                float pw = Mathf.Min(w - 40f, 470f);
-                float ph = 28f;
-                float py = h - (cockpit ? 56f : 112f);
-                Rect cloudRect = new Rect((w - pw) * 0.5f, py, pw, ph);
-                Fill(cloudRect, hasScoop || skimFlash
-                    ? new Color(0.04f, 0.16f, 0.22f, 0.88f)
-                    : new Color(0.20f, 0.13f, 0.04f, 0.90f));
-                Edges(cloudRect, hasScoop || skimFlash
-                    ? new Color(0.28f, 0.92f, 0.86f, 0.85f)
-                    : new Color(0.95f, 0.72f, 0.26f, 0.88f));
-                string scoopLabel = "";
-                if (hasScoop)
-                {
-                    int tier = game.FittedFuelScoopTier;
-                    string roman = tier == 5 ? "V" : tier == 4 ? "IV" : tier == 3 ? "III" : tier == 2 ? "II" : "I";
-                    string rar = game.FittedFuelScoopRarity;
-                    scoopLabel = " · Scoop Mk " + roman + (!string.IsNullOrEmpty(rar) && !string.Equals(rar, "common", StringComparison.OrdinalIgnoreCase) ? " [" + rar.ToUpperInvariant() + "]" : "");
-                }
-                string msg = skimFlash && !string.IsNullOrEmpty(game.LastSkimmedText)
-                    ? "☁ " + game.LastSkimmedText
-                    : hasScoop
-                        ? "☁ GAS CLOUD: " + (gasName ?? "Nebula Vapor") + " · Hold [K] or LMB (Tool)" + scoopLabel
-                        : "☁ GAS CLOUD: " + (gasName ?? "Nebula Vapor") + " · Equip a Fuel Scoop (Hub Workshop → Tools) to Skim";
-                var prev = hintText.normal.textColor;
-                hintText.normal.textColor = hasScoop || skimFlash
-                    ? new Color(0.68f, 0.98f, 0.95f, 1f)
-                    : new Color(1.00f, 0.86f, 0.52f, 1f);
-                Label(new Rect(cloudRect.x + 8f, cloudRect.y + 5f, cloudRect.width - 16f, 18f), msg, hintText);
-                hintText.normal.textColor = prev;
-            }
+            DrawScoopPrompt(game, w, h, cockpit);
 
             // 2. Active Ration Buff Pill + 4-Slot Tactical Consumables Bar ([7]-[0])
             var bio = game.BioState;

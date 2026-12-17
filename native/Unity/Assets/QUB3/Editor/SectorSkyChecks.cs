@@ -93,7 +93,7 @@ namespace Qub3.UnityClient.Editor
                     ["fog"] = fallback.Groups["fog"].Value, ["sun"] = fallback.Groups["sun"].Value,
                     ["intensity"] = float.Parse(fallback.Groups["i"].Value, CultureInfo.InvariantCulture),
                 });
-            Require(entries.Count == 11, "current sector sky coverage");
+            Require(entries.Count == CurrentSectorResources.Names.Count, "current sector sky coverage");
             return entries;
         }
 
@@ -137,6 +137,19 @@ namespace Qub3.UnityClient.Editor
             foreach (var entry in source.Values)
                 textures.Add(Import("Assets/Resources/CurrentSectorsV325/" + (string)entry["file"]));
             textures.Add(Import("Assets/Resources/OriginalArt/stars.png"));
+            var skyOverrides = new Dictionary<string, int>
+            {
+                ["foundry"] = 6, ["reach"] = 7, ["abyss"] = 8, ["strike"] = 9, ["quarry"] = 10
+            };
+            var periods = new Dictionary<string, int>
+            {
+                ["hub"] = 1800, ["haven"] = 2400, ["quarry"] = 4800, ["abyss"] = 3900,
+                ["drift"] = 1320, ["foundry"] = 1440, ["reach"] = 4500, ["rim"] = 5400,
+                ["gravlab"] = 3000, ["greenhouse"] = 7200, ["crucible"] = 1560, ["strike"] = 2700
+            };
+            foreach (int id in skyOverrides.Values) Import("Assets/Resources/WorldSkies/sky-" + id + ".jpg");
+            foreach (string id in CurrentSectorResources.Names)
+                if (id != "hub") Import("Assets/Resources/WorldSkies/" + id + "-stars.png");
             foreach (string sector in new[] { "hub", "haven", "drift", "rim" })
                 Import("Assets/Resources/OriginalArt/" + sector + "-sky.jpg");
             Require(!SectorSkyImport.IsSkyTexture("Assets/Resources/OriginalSectors/not-a-sky.jpg")
@@ -160,7 +173,17 @@ namespace Qub3.UnityClient.Editor
                     Require(sky.Sector == pair.Key && sky.SkyMaterial == uniqueMaterial,
                         "sector switch replaced owned material or lost identity");
                     string file = (string)pair.Value["file"];
-                    string resource = CurrentSectorResources.Path(Path.GetFileNameWithoutExtension(file));
+                    string resource = skyOverrides.TryGetValue(pair.Key, out int skyId)
+                        ? "WorldSkies/sky-" + skyId
+                        : CurrentSectorResources.Path(Path.GetFileNameWithoutExtension(file));
+                    string map = pair.Key == "hub" ? "OriginalArt/stars" : "WorldSkies/" + pair.Key + "-stars";
+                    Require(uniqueMaterial.GetTexture("_StarMap") == Resources.Load<Texture2D>(map),
+                        "wrong star map " + pair.Key);
+                    sky.Tick(periods[pair.Key] * .25);
+                    Require(Mathf.Abs(uniqueMaterial.GetFloat("_Angle") - Mathf.PI / 2) < 1e-6f,
+                        "sector quarter turn " + pair.Key);
+                    sky.Tick(periods[pair.Key]);
+                    Require(uniqueMaterial.GetFloat("_Angle") == 0, "sector wrap " + pair.Key);
                     Require(sky.SkyMaterial.GetTexture("_MainTex") == Resources.Load<Texture2D>(resource),
                         "actual component selected wrong source panorama: " + pair.Key);
                     Equal(Shader.GetGlobalColor("_Qub3Fog"), Hex((string)pair.Value["fog"]), "fog " + pair.Key);
@@ -176,6 +199,9 @@ namespace Qub3.UnityClient.Editor
                 Equal(Shader.GetGlobalColor("_Qub3Ambient"), Hex((string)constants["ambient"]) * (float)constants["ambientIntensity"], "source ambient");
                 Require(Vector3.Dot(-sky.Sunlight.transform.forward, new Vector3(.6f,.7f,.4f).normalized) > .99999f,
                     "directional light handedness");
+                sky.SetSector("hub");
+                Require(uniqueMaterial.GetTexture("_StarMap") == Resources.Load<Texture2D>("OriginalArt/stars"),
+                    "Hub did not restore original star map");
                 sky.Tick(450);
                 Require(Mathf.Abs(uniqueMaterial.GetFloat("_Angle") - Mathf.PI / 2) < 1e-6f, "star quarter turn");
                 sky.Tick(1800);
@@ -251,7 +277,7 @@ namespace Qub3.UnityClient.Editor
                 report["source"] = "public/_partA.js (read directly; no generated golden refresh)";
                 report["sectors"] = new JArray(source.Keys);
                 report["checks"] = "source look/mapping; imports; rotation/rebase; invalid identity; 4 rebuilds; out-of-order and external ownership";
-                Debug.Log("PASS sector sky: eleven current source looks/imports, star clock, rebase and global/resource ownership");
+                Debug.Log("PASS sector sky: all world looks/imports, star clocks, rebase and global/resource ownership");
             }
             catch (Exception error)
             {

@@ -44,13 +44,13 @@ namespace Qub3.UnityClient
             if (navigate("workshop:refine", Refining ? "Refinery ✓" : "Refinery", 140)) Refining = true;
             if (Refining)
             {
-                label("Ore in accepted vault → one refined material per batch", false);
+                label("Refine ore and gas from your vault. Quantity selects the output.", false);
                 foreach (var row in plan.Refineries())
                 {
                     var choices = row.Choices;
                     int selected = quantities.TryGetValue(row.Id, out int saved) && choices.Contains(saved)
                         ? saved : Math.Max(1, row.Maximum);
-                    label(row.Name + " · " + row.OrePerUnit + " " + row.OreName + " → 1 · " + row.OreOwned + " ore in vault · +" + row.XpPerUnit + " Engineering XP", false);
+                    label(row.Conversion + " · " + row.BatchDetails(selected), false);
                     foreach (int n in choices)
                     {
                         var caption = n == row.Maximum && n > 1 ? (row.AllIsCapped ? "Up to " : "All · ") + n : "×" + n;
@@ -95,9 +95,12 @@ namespace Qub3.UnityClient
                     label(recipe.Yield > 1 ? "Batch of " + recipe.Yield : Category == "finishes" ? "Collectible finish" : "Component", false);
                 if (recipe.Trail) label("Permanent thruster trail", false);
                 label("In vault / needed", false);
+                if (!recipe.Trail) label("Makes " + recipe.Yield + " · +" + recipe.Xp + " Engineering XP", false);
                 foreach (var material in recipe.Materials)
                     label(material.Name + "  " + material.Owned + " / " + material.Needed +
-                        (material.Missing > 0 ? " · missing " + material.Missing : ""), false);
+                        (material.Missing > 0 ? " · missing " + material.Missing + " · " + material.Origin : ""), false);
+                if (page.GasRefiningHint(recipe) is string conversion)
+                    label("Refine: " + conversion, false);
                 label("Engineering " + recipe.Engineering + (recipe.Owned > 0 ? " · " + recipe.Owned + " in vault" : ""), false);
                 if (recipe.CanRefineMissing && navigate("workshop:to-refine:" + recipe.Id, "Refine materials →", 180))
                     Refining = true;

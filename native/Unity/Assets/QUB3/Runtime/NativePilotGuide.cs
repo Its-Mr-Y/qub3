@@ -4,8 +4,7 @@ using UnityEngine;
 namespace Qub3.UnityClient
 {
     // First-time-docked Flight Deck & Station Directory modal.
-    // Highlights every docked station tab ([1]-[6]), [G] MMO Hub, and [M] Star Map
-    // with one-click OPEN -> navigation. Managed and rendered by NativePilotGuide.
+    // NativeApp handles these physical shortcuts after the guide closes, not via flight bindings.
     public sealed class NativeDockGuide
     {
         public const string PrefKey = "qub3.native.dockGuide.v1";
@@ -33,7 +32,7 @@ namespace Qub3.UnityClient
             {
                 Hotkey = "[2]",
                 Title = "Workshop",
-                Summary = "Craft hulls, weapons & rigs; fit modules; refine ore; load fishing bait.",
+                Summary = "Craft, equip and refine. Hub Market: buy supplies or sell fish and materials to Dockbot.",
                 StationPage = 2,
                 BadgeColor = new Color(0.24f, 0.94f, 1.00f, 1f),
             },
@@ -57,7 +56,7 @@ namespace Qub3.UnityClient
             {
                 Hotkey = "[5]",
                 Title = "Exchange",
-                Summary = "Player commodity & ore market (buy/sell orders).",
+                Summary = "Buy and sell with other pilots. Compare their orders with Dockbot’s prices.",
                 StationPage = 4,
                 BadgeColor = new Color(1.00f, 0.72f, 0.36f, 1f),
             },
@@ -65,7 +64,7 @@ namespace Qub3.UnityClient
             {
                 Hotkey = "[6]",
                 Title = "Skills",
-                Summary = "7 Skill Masteries, perks, & your 36-species Creature Collection.",
+                Summary = "Career skills, perks and your Creature Collection under Fishing.",
                 StationPage = 5,
                 BadgeColor = new Color(0.79f, 0.56f, 1.00f, 1f),
             },
@@ -73,7 +72,7 @@ namespace Qub3.UnityClient
             {
                 Hotkey = "[G]",
                 Title = "Galactic Command",
-                Summary = "4 pillars: <b>Pilot</b> (Gear & Level, T2 Roles), <b>Activities</b> (Quests, Nova Shop, Contracts), <b>Endgame</b> (Warfront, Strikes/Raid, Ladder), <b>Community</b> (Guild & Hall, Gear Market, Hub Social).",
+                Summary = "Pilot & Gear, Activities, Social & Guild, Bio-Lab [J] and PvP Hub [L].",
                 StationPage = -1,
                 BadgeColor = new Color(1.00f, 0.30f, 0.72f, 1f),
             },
@@ -81,7 +80,7 @@ namespace Qub3.UnityClient
             {
                 Hotkey = "[M]",
                 Title = "Star Map",
-                Summary = "Live 7-sector map, World Boss beacons, pilot counts & jump routes.",
+                Summary = "Pilot counts, World Boss beacons and jump-gate routes.",
                 StationPage = -2,
                 BadgeColor = new Color(1.00f, 0.30f, 0.72f, 1f),
             },
@@ -154,10 +153,16 @@ namespace Qub3.UnityClient
             GUI.Label(new Rect(x, y, innerW, 28f), "Flight Deck & Station Directory", titleStyle);
             y += 28f;
 
-            GUI.Label(
-                new Rect(x, y, innerW, 20f),
-                "Docked on a Hub disc — use hotkeys or click OPEN to jump straight into any service.",
-                subStyle);
+            var game = app?.CurrentGame;
+            bool playing = game != null && game.Welcomed && game.Playing && !game.Fatal;
+            bool docked = game?.Docked == true;
+            // All six OPEN buttons use OpenDockedStationPage, including Skills.
+            bool stationReady = docked && game.Station?.Supported == true && app.Services != null
+                && app.FlightControlsReady && game.LocalAlive;
+            string status = stationReady ? "Choose OPEN now or use the shortcuts after closing this guide."
+                : docked ? "Station tabs unavailable. Shortcuts work after closing this guide."
+                : "Dock at the Hub for tabs 1–6. Use shortcuts after closing this guide.";
+            GUI.Label(new Rect(x, y, innerW, 20f), status, subStyle);
             y += 26f;
 
             NativeMenuSkin.DrawSectionHeader(new Rect(x, y, innerW, 20f), "STATION TABS & GALAXY SCREENS", NativeUiTheme.Secondary);
@@ -177,7 +182,6 @@ namespace Qub3.UnityClient
                 GUILayout.Width(innerW),
                 GUILayout.Height(listH));
 
-            bool docked = app != null && app.CurrentGame != null && app.CurrentGame.Docked;
             int jumpTarget = int.MinValue;
 
             for (int i = 0; i < Entries.Length; i++)
@@ -202,10 +206,11 @@ namespace Qub3.UnityClient
                 GUILayout.Space(10f);
 
                 // Action button
-                bool canOpen = entry.StationPage < 0 || entry.StationPage == 5 || docked;
+                bool canOpen = playing && (entry.StationPage < 0 || stationReady);
+                string action = canOpen ? "OPEN →" : playing && !docked ? "DOCK FIRST" : "LOCKED";
                 bool prevEnabled = GUI.enabled;
                 GUI.enabled = prevEnabled && canOpen;
-                if (GUILayout.Button("OPEN →", NativeMenuSkin.Secondary, GUILayout.Width(86f), GUILayout.Height(32f)))
+                if (GUILayout.Button(action, NativeMenuSkin.Secondary, GUILayout.Width(108f), GUILayout.Height(34f)))
                     jumpTarget = entry.StationPage;
                 GUI.enabled = prevEnabled;
 
@@ -222,8 +227,8 @@ namespace Qub3.UnityClient
 
             float btnY = footerY + 10f;
             GUI.Label(
-                new Rect(x, btnY + 6f, Mathf.Max(120f, innerW - 260f), 22f),
-                "Re-open anytime from Flight Deck → Station & Tab Guide.",
+                new Rect(x, btnY, innerW - 260f, 34f),
+                "Docked: [1] Flight Deck → Station & Tab Guide",
                 subStyle);
 
             if (openPilotBriefing != null)
@@ -275,6 +280,7 @@ namespace Qub3.UnityClient
         public bool ChecklistActive { get; private set; }
 
         int step;
+        Vector2 briefingScroll;
         bool wasDocked;
         bool briefingAutoChecked;
         bool dockAutoChecked;
@@ -312,89 +318,116 @@ namespace Qub3.UnityClient
             public Color AccentColor;
         }
 
-        static readonly GuideStep[] Steps =
+        // Only the flight step has per-pilot text. Keep it local to this guide instance.
+        readonly GuideStep[] Steps =
         {
             new GuideStep
             {
                 PillLabel = "1 · Flight",
                 SectionTag = "STEP 1 — FLIGHT & MOVING HUB PADS",
                 Title = "Flight & Moving Hub Pads",
-                Lead = "Master thruster control and touch down on any of the 6 orbiting Hub discs to access station services.",
-                Highlights = new[]
-                {
-                    "<b>W / S</b> adjusts throttle, <b>Q / E</b> rolls your hull, <b>Shift</b> fires boost, and <b>X</b> engages air brake.",
-                    "Press <b>V</b> to toggle between first-person cockpit and chase camera.",
-                    "Press <b>N</b> to lower landing gear and approach any of the <b>6 orbiting Hub discs</b> below 45 m/s to dock.",
-                    "Weapons stay <b>safely locked in The Hub</b> so you can fly, dock, and trade in peace."
-                },
-                KeyHints = new[] { "W/S Throttle", "Q/E Roll", "Shift Boost", "X Brake", "V View", "N Gear" },
+                Lead = "Use these controls in flight. Change bindings in Settings → Controls.",
+                Highlights = new string[4],
+                KeyHints = new string[6],
                 AccentColor = new Color(0.24f, 0.94f, 1.00f, 1f),
             },
             new GuideStep
             {
                 PillLabel = "2 · Gates",
-                SectionTag = "STEP 2 — PILOT LEVEL 1–60 & 6 PVE-SAFE GATES",
-                Title = "Pilot Level 1–60 & 6 PvE-Safe Gates",
-                Lead = "Every activity grows your Pilot Level, and every open-world sector gate is PvE-safe.",
+                SectionTag = "STEP 2 — PILOT LEVEL & GATES",
+                Title = "Pilot Level 1–60 & Jump Gates",
+                Lead = "Choose a destination on the Star Map to check its level range and jump-gate route.",
                 Highlights = new[]
                 {
                     "<b>Earn Pilot XP</b> from combat, mining, fishing, salvage, racing, public events, and quests.",
-                    "Press <b>M</b> to open the <b>Star Map</b> for live pilot counts and route plotting.",
+                    "After closing the guide, press <b>M</b> to open the <b>Star Map</b> for live pilot counts and routes.",
                     "Progress from <b>Solara Belt (Lv 1–10)</b> to <b>Black Rim (Lv 50–60)</b>. These six PvE sectors let you <b>keep your cargo on death</b>.",
                     "Check World Boss beacons directly on the Star Map before jumping through a gate."
                 },
-                KeyHints = new[] { "M Star Map", "Lv 1–60 XP", "6 PvE-Safe Gates", "Zero Cargo Loss" },
+                KeyHints = new[] { "M Star Map", "Lv 1–60 XP", "Jump Routes", "Boss Beacons" },
                 AccentColor = new Color(0.45f, 0.88f, 1.00f, 1f),
             },
             new GuideStep
             {
                 PillLabel = "3 · Gear",
-                SectionTag = "STEP 3 — TIERED & GOD-ROLL GEAR (G → PILOT)",
+                SectionTag = "STEP 3 — PILOT & GEAR",
                 Title = "Tiered & God-Roll Gear",
                 Lead = "Hunt build-defining drops across a bounded GW2-style power curve — no endless treadmill.",
                 Highlights = new[]
                 {
-                    "Open <b>G → Pilot</b> to inspect your equipped loadout, Pilot Level, and T2 role specialization.",
+                    "In <b>Galactic Command [G] → Pilot & Gear</b>, check your loadout in <b>Gear & Stats</b> and specialization in <b>Roles & T2</b>.",
                     "Enemies, World Bosses, salvage wrecks, and rare catches drop <b>Common → Ascended</b> gear with build-defining perks.",
                     "Chase <b>sector-boss Uniques</b> and ultra-rare <b>1-of-1 Server Relics</b> that stand out across the galaxy.",
                     "Equip upgrades immediately or <b>salvage extras</b> for Credits and <b>Nova Tokens</b>."
                 },
-                KeyHints = new[] { "G → Pilot", "Common → Ascended", "Boss Uniques", "1-of-1 Relics" },
+                KeyHints = new[] { "G → Pilot & Gear", "Common → Ascended", "Boss Uniques", "1-of-1 Relics" },
                 AccentColor = new Color(1.00f, 0.72f, 0.36f, 1f),
             },
             new GuideStep
             {
                 PillLabel = "4 · Endgame",
-                SectionTag = "STEP 4 — WORLD BOSSES, STRIKES/RAID & WARFRONT (G → ENDGAME)",
+                SectionTag = "STEP 4 — ENDGAME ACTIVITIES",
                 Title = "World Bosses, Strikes/Raid & Warfront",
                 Lead = "Team up for escalating sector battles, instanced boss runs, or opt-in team Warfront action.",
                 Highlights = new[]
                 {
-                    "Join 3-stage public <b>Meta-Events & World Bosses</b> in any gate — no party required to earn full credit.",
-                    "Open <b>G → Endgame</b> to queue for <b>3–5p Strikes</b> and the <b>8–10p Raid</b> for pinnacle rewards.",
-                    "Enter <b>The Crucible</b>: a 2-team auto-balanced Warfront (separate from Guilds) with a <b>10-tier personal reward track</b>.",
-                    "Track your standings and seasonal milestones right inside the Endgame pillar."
+                    "Find public <b>Meta-Events & World Bosses</b> on the Star Map.",
+                    "In <b>Galactic Command [G] → Activities → Strikes & Raid</b>, find group runs and rewards.",
+                    "Choose <b>PvP Hub → Warfront</b> to enter <b>The Crucible</b>, a two-team battle separate from Guilds.",
+                    "Track your standings in <b>PvP Hub → Ladder</b>."
                 },
-                KeyHints = new[] { "G → Endgame", "3-Stage Bosses", "3–5p Strikes / 8–10p Raid", "The Crucible" },
+                KeyHints = new[] { "G → Activities", "L → PvP Hub", "Warfront", "Ladder" },
                 AccentColor = new Color(1.00f, 0.30f, 0.72f, 1f),
             },
             new GuideStep
             {
                 PillLabel = "5 · Social",
-                SectionTag = "STEP 5 — QUESTS, GUILDS, MARKET & DOCK HOTKEYS",
+                SectionTag = "STEP 5 — SOCIAL & DOCK SHORTCUTS",
                 Title = "Quests, Guilds, Market & Dock Hotkeys",
-                Lead = "Play your way with daily rewards, player guilds, open-market gear trading, and instant dock hotkeys.",
+                Lead = "Docked: [2] Workshop → Hub Market for instant trades with Dockbot. [5] Exchange for player orders.",
                 Highlights = new[]
                 {
                     "Complete play-your-way Daily & Weekly <b>Quests</b> (<b>G → Activities</b>) for <b>Nova Tokens</b> & <b>30-min Boons</b>.",
-                    "Join or found a <b>[TAG] Guild</b> (<b>G → Community</b>) with a shared <b>Guild Vault</b> and <b>Guild Hall buffs</b>.",
-                    "Buy and sell god-roll drops with other pilots on the <b>Gear Market</b>.",
-                    "When docked, press <b>[1]–[6]</b> for Station tabs, <b>[G]</b> for Galactic Command, and <b>[M]</b> for Star Map!"
+                    "Join or found a <b>[TAG] Guild</b> (<b>G → Social & Guild → Guild & Hall</b>) with a shared <b>Guild Vault</b> and <b>Guild Hall buffs</b>.",
+                    "Buy and sell god-roll drops with other pilots in <b>Social & Guild → Gear Market</b>.",
+                    "After closing the guide: <b>[G]</b> Galactic Command, <b>[M]</b> Star Map. Docked: <b>[1]–[6]</b> station tabs, <b>[V]</b> PvP Hub."
                 },
                 KeyHints = new[] { "[1]–[6] Station", "[G] Command", "[M] Star Map", "Quests & Guilds" },
                 AccentColor = new Color(0.79f, 0.56f, 1.00f, 1f),
             },
         };
+
+        // Match the HUD's active device, including swapped sticks and controller chords.
+        // Restore modifier sides that the compact HUD omits. Never substitute a default.
+        string FlightHint(string action)
+        {
+            string key = App?.InputCardHint(action);
+            if (key == "Shift" || key == "Ctrl") key = App.CockpitKey(action);
+            if (string.IsNullOrEmpty(key) || key == "—" || key == "UNBOUND") return "Unbound";
+            // These physical shortcuts take the opening frame before flight dispatch.
+            if (key == "Esc" || key == "G" || key == "M" || key == "J" || key == "L")
+                return key + " (shortcut conflict)";
+            return key.Length > 16 ? key.Replace("+", " + ") : key;
+        }
+
+        void RefreshFlightHints()
+        {
+            var flight = Steps[0];
+            string up = FlightHint("thrUp"), down = FlightHint("thrDown");
+            string left = FlightHint("rollL"), right = FlightHint("rollR");
+            string boost = FlightHint("boost"), brake = FlightHint("brake");
+            string view = FlightHint("pov"), gear = FlightHint("gear");
+            flight.Highlights[0] = $"Throttle: up <b>{up}</b>, down <b>{down}</b>. Roll: left <b>{left}</b>, right <b>{right}</b>.";
+            flight.Highlights[1] = $"Boost: <b>{boost}</b>. Air brake: <b>{brake}</b> (hold). Cockpit / chase view: <b>{view}</b>.";
+            flight.Highlights[2] = $"Landing gear: <b>{gear}</b>. Approach a Hub disc from above, level with the deck, gear down and below 45 m/s relative to the disc.";
+            flight.Highlights[3] = "To lift off, close services and raise gear. Dock shortcuts <b>[F]</b>, <b>[1]–[6]</b> and <b>[V]</b> take priority.";
+            flight.KeyHints[0] = $"{up}/{down} Throttle";
+            flight.KeyHints[1] = $"{left}/{right} Roll";
+            flight.KeyHints[2] = boost + " Boost";
+            flight.KeyHints[3] = brake + " Brake";
+            flight.KeyHints[4] = view + " View";
+            flight.KeyHints[5] = gear + " Gear";
+        }
 
         public static bool HasSeenBriefing() => PlayerPrefs.GetInt(PilotGuidePrefKey, 0) != 0;
 
@@ -413,6 +446,9 @@ namespace Qub3.UnityClient
 
         public void StartInteractiveChecklist()
         {
+            // Resume partial progress, but give a replay of a finished checklist a fresh start.
+            if (ckAllDoneAt >= 0f)
+                ckMoved = ckViewToggled = ckStarMap = ckMmoHub = ckDocked = false;
             ChecklistActive = true;
             ckAllDoneAt = -1f;
             if (App != null)
@@ -426,6 +462,7 @@ namespace Qub3.UnityClient
         {
             DockGuide.Dismiss(false);
             step = Mathf.Clamp(startStep, 0, Steps.Length - 1);
+            briefingScroll = Vector2.zero;
             BriefingOpen = true;
         }
 
@@ -587,7 +624,7 @@ namespace Qub3.UnityClient
             {
                 fontSize = 14,
                 alignment = TextAnchor.MiddleLeft,
-                wordWrap = false,
+                wordWrap = true,
                 padding = new RectOffset(0, 0, 0, 0),
             }, NativeFonts.Face.OxaniumExtraBold);
             entryTitleStyle.normal.textColor = NativeUiTheme.InkBright;
@@ -612,7 +649,7 @@ namespace Qub3.UnityClient
 
         void OnGUI()
         {
-            if (!Open && !ChecklistActive) return;
+            if ((!Open && !ChecklistActive) || Screen.width <= 0 || Screen.height <= 0) return;
 
             var prevMatrix = GUI.matrix;
             var prevSkin = GUI.skin;
@@ -621,6 +658,8 @@ namespace Qub3.UnityClient
             GUI.depth = Open ? -250 : -80;
 
             float uiScale = Mathf.Clamp(NativeUiTheme.UiScale, 0.75f, 1.5f);
+            // Keep all five pills and the four footer actions reachable at high UI scale.
+            uiScale = Mathf.Min(uiScale, Mathf.Min(Screen.width / 600f, Screen.height / 400f));
             if (Mathf.Abs(uiScale - 1f) > 0.001f)
                 GUI.matrix = Matrix4x4.Scale(new Vector3(uiScale, uiScale, 1f)) * prevMatrix;
 
@@ -657,42 +696,47 @@ namespace Qub3.UnityClient
             }
         }
 
+        bool TutorialAvailable => App?.CurrentGame?.TutorialSupported == true && App.CurrentGame.Sector != "tut";
+
         void DrawInteractiveChecklist(float sw, float sh)
         {
             float cardW = 286f;
-            float cardH = 216f;
-            Rect card = new Rect(sw - cardW - 18f, 118f, cardW, cardH);
+            float w = cardW - 24f;
+            float RowHeight(string text) => Mathf.Max(24f,
+                NativeFonts.ForText(entryBodyStyle, text).CalcHeight(new GUIContent(text), w - 20f) + 4f);
+            string move = $"Fly above 6 m/s ({FlightHint("thrUp")}) · Boost ({FlightHint("boost")})";
+            string view = $"Switch view in flight ({FlightHint("pov")})";
+            string dock = $"Dock at Hub · Gear ({FlightHint("gear")})";
+            float moveH = RowHeight(move), viewH = RowHeight(view), dockH = RowHeight(dock);
+            float cardH = 32f + moveH + viewH + 2 * 24f + dockH + 64f;
+            Rect card = new Rect(sw - cardW - 18f, Mathf.Min(118f, sh - cardH - 12f), cardW, cardH);
+
             GUI.Box(card, GUIContent.none, NativeMenuSkin.RoundedPanel);
             NativeMenuSkin.Fill(new Rect(card.x + 10f, card.y + 1f, card.width - 20f, 2f), NativeUiTheme.Secondary);
 
             float x = card.x + 12f;
             float y = card.y + 10f;
-            float w = card.width - 24f;
 
             int doneCount = (ckMoved ? 1 : 0) + (ckViewToggled ? 1 : 0) + (ckStarMap ? 1 : 0) + (ckMmoHub ? 1 : 0) + (ckDocked ? 1 : 0);
             GUI.Label(new Rect(x, y, w - 34f, 16f), $"INTERACTIVE TUTORIAL ({doneCount}/5)", NativeMenuSkin.Eyebrow);
-            if (GUI.Button(new Rect(card.xMax - 36f, y - 2f, 24f, 20f), "×", NativeMenuSkin.PillButton))
+            if (GUI.Button(new Rect(card.xMax - 44f, y - 3f, 32f, 24f), "×", NativeMenuSkin.PillButton))
             {
                 ChecklistActive = false;
                 return;
             }
             y += 22f;
 
-            DrawChecklistRow(x, ref y, w, ckMoved, "Fly & Boost (W / Shift)");
-            DrawChecklistRow(x, ref y, w, ckViewToggled, "Toggle Cockpit View (V)");
+            DrawChecklistRow(x, ref y, w, ckMoved, move, moveH);
+            DrawChecklistRow(x, ref y, w, ckViewToggled, view, viewH);
             DrawChecklistRow(x, ref y, w, ckStarMap, "Open Star Map (M)");
             DrawChecklistRow(x, ref y, w, ckMmoHub, "Open Galactic Command (G)");
-            DrawChecklistRow(x, ref y, w, ckDocked, "Dock on a Hub Disc (N)");
+            DrawChecklistRow(x, ref y, w, ckDocked, dock, dockH);
 
-            y += 6f;
-            bool canFlightTut = App != null && App.CurrentGame != null && App.CurrentGame.TutorialSupported && App.CurrentGame.Sector != "tut";
-            if (canFlightTut)
+            if (TutorialAvailable)
             {
-                if (GUI.Button(new Rect(x, card.yMax - 36f, w, 26f), "LAUNCH FLIGHT TUTORIAL →", NativeMenuSkin.Primary(false)))
-                {
+                if (GUI.Button(new Rect(x, card.yMax - 40f, w, 34f), "LAUNCH FLIGHT TUTORIAL →", NativeMenuSkin.Primary(false))
+                    && App.StartFlightTutorialFromGuide())
                     ChecklistActive = false;
-                    App.StartFlightTutorialFromGuide();
-                }
             }
             else if (doneCount == 5)
             {
@@ -700,13 +744,15 @@ namespace Qub3.UnityClient
             }
         }
 
-        void DrawChecklistRow(float x, ref float y, float w, bool done, string label)
+        void DrawChecklistRow(float x, ref float y, float w, bool done, string label, float height = 24f)
         {
             var prev = GUI.color;
             GUI.color = done ? new Color(0.37f, 1.0f, 0.78f, 1f) : NativeUiTheme.Ink;
-            GUI.Label(new Rect(x, y, w, 22f), (done ? "✓  " : "○  ") + label, entryBodyStyle);
+            string mark = done ? "✓" : "○";
+            GUI.Label(new Rect(x, y, 18f, height), mark, NativeFonts.ForText(entryBodyStyle, mark));
+            GUI.Label(new Rect(x + 20f, y, w - 20f, height), label, NativeFonts.ForText(entryBodyStyle, label));
             GUI.color = prev;
-            y += 24f;
+            y += height;
         }
 
         void DrawBriefing(float sw, float sh)
@@ -722,8 +768,7 @@ namespace Qub3.UnityClient
                 panelW,
                 panelH);
 
-            var current = Steps[Mathf.Clamp(step, 0, Steps.Length - 1)];
-
+            var current = Steps[step];
             GUI.Box(panel, GUIContent.none, NativeMenuSkin.RoundedPanel);
             float inset = Mathf.Min(12f, panel.width * 0.25f);
             NativeMenuSkin.Fill(new Rect(panel.x + inset, panel.y + 1f, Mathf.Max(0f, panel.width - inset * 2f), 2.5f), current.AccentColor);
@@ -734,11 +779,12 @@ namespace Qub3.UnityClient
             float y = panel.y + 16f;
 
             // Header row
-            GUI.Label(new Rect(x, y, innerW - 90f, 16f), "QUB3  /  INTERACTIVE PILOT BRIEFING", NativeMenuSkin.Eyebrow);
-            GUI.Label(new Rect(panel.xMax - pad - 80f, y - 2f, 80f, 18f), (step + 1) + " / " + Steps.Length, progressStyle);
+            GUI.Label(new Rect(x, y, innerW - 150f, 16f), "QUB3  /  INTERACTIVE PILOT BRIEFING", NativeMenuSkin.Eyebrow);
+            GUI.Label(new Rect(panel.xMax - pad - 140f, y - 2f, 140f, 18f), "ESC CLOSE  ·  " + (step + 1) + " / " + Steps.Length, progressStyle);
             y += 18f;
 
-            GUI.Label(new Rect(x, y, innerW, 28f), "Welcome to The Hub, Pilot", modalTitleStyle);
+            string heading = App?.CurrentGame?.Sector == "hub" ? "Welcome to The Hub, Pilot" : "Pilot Briefing";
+            GUI.Label(new Rect(x, y, innerW, 28f), heading, modalTitleStyle);
             y += 32f;
 
             // Step selector pills
@@ -749,10 +795,15 @@ namespace Qub3.UnityClient
                 Rect pillRect = new Rect(x + i * (pillW + pillGap), y, pillW, 26f);
                 var pillStyle = i == step ? NativeMenuSkin.PillActive : NativeMenuSkin.PillButton;
                 if (GUI.Button(pillRect, Steps[i].PillLabel, pillStyle))
+                {
                     step = i;
+                    briefingScroll = Vector2.zero;
+                    return;
+                }
             }
             y += 32f;
 
+            if (step == 0) RefreshFlightHints();
             // Thin progress bar
             Rect barBg = new Rect(x, y, innerW, 4f);
             NativeMenuSkin.Fill(barBg, NativeUiTheme.WithAlpha(NativeUiTheme.Border, 0.55f));
@@ -773,66 +824,66 @@ namespace Qub3.UnityClient
             NativeMenuSkin.DrawSectionHeader(new Rect(cx, cy, cw, 20f), current.SectionTag, current.AccentColor);
             cy += 26f;
 
-            GUI.Label(new Rect(cx, cy, cw, 28f), current.Title, stepTitleStyle);
-            cy += 30f;
-
-            GUI.Label(new Rect(cx, cy, cw, 34f), current.Lead, stepBodyStyle);
-            cy += 36f;
-
-            // Highlights list
-            float keysReserve = 42f;
-            float bulletsAreaH = Mathf.Max(80f, cardRect.yMax - cy - keysReserve - 10f);
-            GUILayout.BeginArea(new Rect(cx, cy, cw, bulletsAreaH));
-            for (int i = 0; i < current.Highlights.Length; i++)
+            // Long bindings, wrapped titles and short windows share a scrollable body.
+            // Keep the action and step navigation outside it, always in reach.
+            GUILayout.BeginArea(new Rect(cx, cy, cw, cardRect.yMax - cy - 48f));
+            briefingScroll = GUILayout.BeginScrollView(briefingScroll, false, false,
+                GUIStyle.none, NativeMenuSkin.Skin.verticalScrollbar);
+            GUILayout.Label(current.Title, stepTitleStyle);
+            GUILayout.Label(current.Lead, NativeFonts.ForText(stepBodyStyle, current.Lead));
+            GUILayout.Space(6f);
+            foreach (string text in current.Highlights)
             {
                 GUILayout.BeginHorizontal();
                 var oldCol = GUI.color;
                 GUI.color = current.AccentColor;
-                GUILayout.Label("▸", bulletStyle, GUILayout.Width(16f));
+                GUILayout.Label("▸", NativeFonts.ForText(bulletStyle, "▸"), GUILayout.Width(16f));
                 GUI.color = oldCol;
-                GUILayout.Label(current.Highlights[i], bulletStyle, GUILayout.ExpandWidth(true));
+                GUILayout.Label(text, NativeFonts.ForText(bulletStyle, text), GUILayout.ExpandWidth(true));
                 GUILayout.EndHorizontal();
                 GUILayout.Space(4f);
             }
+            GUILayout.EndScrollView();
             GUILayout.EndArea();
 
             // Keycap hints row + per-step interactive "Try It Now" action button at bottom of card
-            float keyY = cardRect.yMax - 36f;
+            float keyY = cardRect.yMax - 38f;
             string tryLabel = step == 0
-                ? "PLAY FLIGHT TUTORIAL →"
+                ? (TutorialAvailable ? "PLAY FLIGHT TUTORIAL →" : null)
                 : step == 1
                     ? "OPEN STAR MAP [M] →"
                     : step == 2
-                        ? "OPEN PILOT & GEAR [G] →"
+                        ? "OPEN PILOT & GEAR →"
                         : step == 3
-                            ? "OPEN ENDGAME [G] →"
+                            ? "OPEN COMMAND [G] →"
                             : "STATION DIRECTORY →";
-            float tryW = 192f;
+            float tryW = tryLabel == null ? 0f : 192f;
             float keyMaxX = cardRect.xMax - 18f - tryW - 10f;
             float keyX = cx;
             for (int i = 0; i < current.KeyHints.Length; i++)
             {
                 string hint = current.KeyHints[i];
-                Vector2 sz = keyBadgeStyle.CalcSize(new GUIContent(hint));
-                float kw = Mathf.Min(sz.x + 6f, keyMaxX - keyX);
-                if (kw < 36f) break;
-                GUI.Label(new Rect(keyX, keyY, kw, 24f), hint, keyBadgeStyle);
+                var style = NativeFonts.ForText(keyBadgeStyle, hint);
+                float kw = style.CalcSize(new GUIContent(hint)).x + 6f;
+                if (keyX + kw > keyMaxX) continue; // Never show a partial key; full hints are in the body.
+                GUI.Label(new Rect(keyX, keyY, kw, 24f), hint, style);
                 keyX += kw + 6f;
             }
 
-            if (GUI.Button(new Rect(cardRect.xMax - 18f - tryW, keyY - 2f, tryW, 28f), tryLabel, NativeMenuSkin.Secondary))
+            if (tryLabel != null && GUI.Button(new Rect(cardRect.xMax - 18f - tryW, keyY - 4f, tryW, 34f), tryLabel, NativeMenuSkin.Secondary))
             {
                 DismissBriefing(true);
                 if (step == 0)
                 {
-                    if (App == null || !App.StartFlightTutorialFromGuide())
+                    if (!App.StartFlightTutorialFromGuide())
                     {
                         StartInteractiveChecklist();
                         App?.ResetOverlayInputFromGuide();
                     }
                 }
                 else if (step == 1) App?.OpenStarMapFromGuide();
-                else if (step == 2 || step == 3) App?.OpenMmoFromGuide();
+                else if (step == 2) App?.OpenPilotGearFromMenu();
+                else if (step == 3) App?.OpenMmoFromGuide();
                 else OpenDockDirectory();
                 return;
             }
@@ -854,14 +905,15 @@ namespace Qub3.UnityClient
                 if (GUI.Button(new Rect(x + 92f, btnY, 92f, 34f), "← BACK", NativeMenuSkin.Secondary))
                 {
                     step--;
+                    briefingScroll = Vector2.zero;
                     return;
                 }
             }
 
             bool lastStep = step >= Steps.Length - 1;
             string nextLabel = lastStep ? "START CHECKLIST!" : "NEXT →";
-            float nextW = lastStep ? 156f : 114f;
-            float checklistBtnW = 162f;
+            float nextW = lastStep ? 180f : 114f;
+            float checklistBtnW = 180f;
             if (!lastStep)
             {
                 if (GUI.Button(new Rect(panel.xMax - pad - nextW - checklistBtnW - 8f, btnY, checklistBtnW, 34f), "HANDS-ON CHECKLIST", NativeMenuSkin.Secondary))
@@ -884,6 +936,7 @@ namespace Qub3.UnityClient
                 else
                 {
                     step++;
+                    briefingScroll = Vector2.zero;
                 }
                 return;
             }

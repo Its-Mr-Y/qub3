@@ -13,7 +13,8 @@ namespace Qub3.UnityClient
     [ExecuteAlways]
     public sealed class SectorGateVisual : MonoBehaviour
     {
-        public const int MaxGates = 8;
+        public const int MaxGates = SectorNavigation.MaxGates;
+        public static readonly Color GreenhouseBeacon = new Color(.48f, 1f, .52f, 1f);
         public static readonly Color GravityBeacon = new Color(.79f, .62f, 1f, 1f);
         readonly List<Transform> gates = new List<Transform>();
         readonly List<V3> positions = new List<V3>();
@@ -111,12 +112,13 @@ namespace Qub3.UnityClient
                         obj.AddComponent<MeshFilter>().sharedMesh = parts[part];
                         var renderer = obj.AddComponent<MeshRenderer>();
                         renderer.sharedMaterial = part == 0 ? OriginalArt.Lit : OriginalArt.Glow;
-                        if (part == 1 && to == "gravlab")
+                        if (part == 1 && (to == "gravlab" || to == "greenhouse"))
                         {
                             // Tint only this gate's cyan vertex lights. Keep the normal ring
                             // mesh and borrowed glow material shared by every other gate.
+                            Color beacon = to == "greenhouse" ? GreenhouseBeacon : GravityBeacon;
                             var tint = new MaterialPropertyBlock();
-                            tint.SetVector("_Color", new Vector4(GravityBeacon.r / .35f, GravityBeacon.g / .9f, 1f, 1f));
+                            tint.SetVector("_Color", new Vector4(beacon.r / .35f, beacon.g / .9f, beacon.b, 1f));
                             renderer.SetPropertyBlock(tint);
                         }
                         // Source gates use default Three Mesh castShadow=false, receiveShadow=false.

@@ -47,6 +47,12 @@ namespace Qub3.UnityClient
             NativeSettings.Prefix + "themeSurfaceTone",
             NativeSettings.Prefix + "themeDangerHue",
             NativeSettings.Prefix + "resolution",
+            NativeSettings.Prefix + "windowMode",
+            NativeSettings.Prefix + "uiScale",
+            NativeSettings.VisualPrefix + "ssr",
+            NativeSettings.VisualPrefix + "ssao",
+            NativeSettings.VisualPrefix + "godRays",
+            NativeSettings.VisualPrefix + "lensFx",
         };
 
         sealed class Prefs : ISettingsStore
@@ -175,6 +181,10 @@ namespace Qub3.UnityClient
             new StepSpec(StepKind.Adjust, 2, 16, "Ship finishes adjusted"),
             new StepSpec(StepKind.MoveDown, 2, 17, "Surface detail selected"),
             new StepSpec(StepKind.Adjust, 2, 17, "Surface detail adjusted"),
+            new StepSpec(StepKind.MoveDown, 2, 100, "Reflections selected"),
+            new StepSpec(StepKind.MoveDown, 2, 101, "Ambient occlusion selected"),
+            new StepSpec(StepKind.MoveDown, 2, 102, "Light shafts selected"),
+            new StepSpec(StepKind.MoveDown, 2, 103, "Lens effects selected"),
             new StepSpec(StepKind.MoveDown, 2, 0, "Fullscreen selected"),
             new StepSpec(StepKind.Adjust, 2, 0, "Fullscreen toggled"),
             new StepSpec(StepKind.RestoreWindow, 2, 0, "Window mode restored"),

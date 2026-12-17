@@ -111,6 +111,11 @@ namespace Qub3.UnityClient
 
         void Workshop()
         {
+            if (workshopTab == 1 && !(profile["lo"] is JObject))
+            {
+                Text("Waiting for ship loadout…", note);
+                return;
+            }
             var plan = new WorkshopRecipePlanner(Catalog, profile, game.Docked);
             if (workshopTab == 1) EquipPane(plan);
             else if (workshopTab == 2) RefinePane(plan);
@@ -126,6 +131,15 @@ namespace Qub3.UnityClient
             Text(detailText, small);
             if (wide) RowEnd();
             Gap(10);
+        }
+
+        void BrowseRecipes(string category)
+        {
+            SetTab(2);
+            workshopTab = 0;
+            craftCategory = category;
+            focusedId = "workshop:category:" + category;
+            revealFocus = padFocus;
         }
 
         void CraftPane(WorkshopRecipePlanner plan)
@@ -187,14 +201,14 @@ namespace Qub3.UnityClient
                 for (int c = 0; c < columns && i + c < page.Cards.Count; c++)
                 {
                     if (c > 0) Gap(18);
-                    CraftCard(plan, page.Cards[i + c], width);
+                    CraftCard(plan, page, page.Cards[i + c], width);
                 }
                 RowEnd();
                 Gap(18);
             }
         }
 
-        void CraftCard(WorkshopRecipePlanner plan, WorkshopRecipePlanner.Recipe recipe, float width)
+        void CraftCard(WorkshopRecipePlanner plan, WorkshopRecipePlanner.Page page, WorkshopRecipePlanner.Recipe recipe, float width)
         {
             GUIStyle cardStyle = recipe.Fitted ? cardFit : card;
             GUILayout.BeginVertical(cardStyle, GUILayout.Width(width), GUILayout.ExpandHeight(true));
@@ -273,6 +287,7 @@ namespace Qub3.UnityClient
             Gap(8);
             Divider(NativeUiTheme.Border);
             Gap(6);
+            if (!recipe.Trail) Text("Makes " + recipe.Yield + " · +" + recipe.Xp + " Engineering XP", small);
             Text("IN VAULT / NEEDED", tiny);
             foreach (var m in recipe.Materials)
             {
@@ -283,8 +298,11 @@ namespace Qub3.UnityClient
                 Text("<color=" + tint + ">" + m.Name + "</color>", MaterialStyle, GUILayout.ExpandWidth(true));
                 Text("<color=" + tint + ">" + m.Owned + " / " + m.Needed + "</color>", MaterialStyle, GUILayout.ExpandWidth(false));
                 GUILayout.EndHorizontal();
+                if (m.Missing > 0) Text("Missing " + m.Missing + " · " + m.Origin, small);
                 Gap(3);
             }
+            if (page.GasRefiningHint(recipe) is string conversion)
+                Text("Refine: " + conversion, small);
             RowStart();
             Text("Engineering " + recipe.Engineering, small);
             GUILayout.FlexibleSpace();
@@ -299,7 +317,11 @@ namespace Qub3.UnityClient
                 Text(recipe.Owned + " in vault", right);
             RowEnd();
             if (recipe.CanRefineMissing && Button("workshop:to-refine:" + recipe.Id, "Refine materials →", btnText, true, false))
-                Defer(() => workshopTab = 2);
+                Defer(() =>
+                {
+                    SetTab(2);
+                    workshopTab = 2;
+                });
             string lore = NativeItemFlavor.Examine(recipe.Id, recipe.Family);
             if (lore.Length > 0)
             {
@@ -322,7 +344,8 @@ namespace Qub3.UnityClient
 
         void RefinePane(WorkshopRecipePlanner plan)
         {
-            Intro("Turn ore into parts", "5 ore make 1 refined material. Start with Ferrite plates.");
+            Intro("Refine ore and gas", "Use materials from your vault. Quantity selects the output.");
+            bool compact = contentWidth < 600;
             foreach (var row in plan.Refineries())
             {
                 var choices = row.Choices;
@@ -330,7 +353,8 @@ namespace Qub3.UnityClient
                     ? saved : Math.Max(1, row.Maximum);
                 Func<int, string> label = n => n == row.Maximum && n > 1
                     ? (row.AllIsCapped ? "Up to " : "All · ") + n : n.ToString();
-                GUILayout.BeginHorizontal(rrow);
+                GUILayout.BeginVertical(rrow);
+                RowStart();
                 Rect refIconRect = GUILayoutUtility.GetRect(38, 38, GUILayout.Width(38), GUILayout.Height(38));
                 if (Event.current.type == EventType.Repaint)
                 {
@@ -340,11 +364,11 @@ namespace Qub3.UnityClient
                 }
                 Gap(10);
                 GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
-                Text(row.Name, bold);
-                Text(row.OrePerUnit + " " + row.OreName + " → 1 · " + row.OreOwned + " ore in vault · +"
-                    + row.XpPerUnit + " Engineering XP", small);
+                Text(row.Conversion, bold);
+                Text(row.BatchDetails(chosen), small);
                 GUILayout.EndVertical();
-                Gap(16);
+                if (compact) { RowEnd(); RowStart(); }
+                else Gap(16);
                 GUILayout.BeginVertical(GUILayout.Width(110));
                 Text("Quantity", tiny);
                 Select("workshop:qty:" + row.Id, label(chosen),
@@ -359,7 +383,8 @@ namespace Qub3.UnityClient
                     GUILayout.Width(90)))
                     Act("refine", "r", row.Id, "n", chosen);
                 GUILayout.EndVertical();
-                GUILayout.EndHorizontal();
+                RowEnd();
+                GUILayout.EndVertical();
                 Gap(12);
             }
         }
@@ -390,7 +415,7 @@ namespace Qub3.UnityClient
 
         void FitCard(WorkshopRecipePlanner plan, string slot, float width)
         {
-            string current = (string)profile["fit"]?[slot];
+            string current = (string)(profile["fit"] as JObject)?[slot];
             bool isGunSlot = slot.StartsWith("gun", StringComparison.Ordinal);
             string loWepKey = isGunSlot ? ((string)profile["lo"]?[slot == "gun1" ? "wep" : "wep2"] ?? "laser") : null;
             string fallback = slot == "tool" ? "Standard mining laser"
@@ -470,12 +495,7 @@ namespace Qub3.UnityClient
                 : "Craft an upgrade to fit this slot.", small);
             string category = slot == "tool" ? "tools" : slot.StartsWith("gun", StringComparison.Ordinal) ? "weapons" : "modules";
             if (Button("workshop:browse:" + slot, "Browse " + category + " →", btnText, true, false))
-                Defer(() =>
-                {
-                    workshopTab = 0;
-                    craftCategory = category;
-                    scroll = Vector2.zero;
-                });
+                Defer(() => BrowseRecipes(category));
             GUILayout.EndVertical();
         }
 
@@ -558,12 +578,7 @@ namespace Qub3.UnityClient
                 Act("workshopItem", "action", "unloadBait");
             Gap(8);
             if (Button("browsebait", "Craft bait →", btnText, true, false))
-                Defer(() =>
-                {
-                    workshopTab = 0;
-                    craftCategory = "bait";
-                    scroll = Vector2.zero;
-                });
+                Defer(() => BrowseRecipes("bait"));
             GUILayout.FlexibleSpace();
             RowEnd();
             if (option == null)

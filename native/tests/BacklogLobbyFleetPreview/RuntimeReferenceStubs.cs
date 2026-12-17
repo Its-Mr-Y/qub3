@@ -5,6 +5,7 @@ using Newtonsoft.Json.Linq;
 using UnityEngine;
 namespace Qub3.UnityClient {
     public static class OwnedUnityResources { public static void Release(UnityEngine.Object o) {} }
+    public static class PilotArt { public static void Apply(GameObject model,string look) {} }
     public static class OriginalArt {
         public static JObject Catalog => null;
         public static Color ColorOf(string hex) => default;

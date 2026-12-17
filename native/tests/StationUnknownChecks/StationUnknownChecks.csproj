@@ -5,7 +5,7 @@
     <StationSource Condition="'$(StationSource)' == ''">../../Unity/Assets/QUB3/Core/Station.cs</StationSource>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(StationSource)"/><Compile Include="../../Unity/Assets/QUB3/Core/FittedPresentation.cs"/><Compile Include="../../Unity/Assets/QUB3/Core/VerifiedFitCatalog.cs"/><Compile Include="Program.cs"/>
+    <Compile Include="$(StationSource)"/><Compile Include="../../Unity/Assets/QUB3/Core/PilotStyle.cs"/><Compile Include="../../Unity/Assets/QUB3/Core/FittedPresentation.cs"/><Compile Include="../../Unity/Assets/QUB3/Core/VerifiedFitCatalog.cs"/><Compile Include="Program.cs"/>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
   </ItemGroup>
 </Project>

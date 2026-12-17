@@ -101,13 +101,14 @@ namespace Qub3.UnityClient
             if (k == "voidstone") { p = Hex(0xe63946); a = Hex(0xc77dff); return "ore"; }
             if (k == "prism") { p = Hex(0xff59d6); a = Hex(0x72efdd); return "prism"; }
 
-            // 4. Refined Bars / Ingots / Opticals
+            // 4. Refined materials
             if (k == "plate") { p = Hex(0x8d99ae); a = Hex(0xedf2f4); return "ingot"; }
             if (k == "lens") { p = Hex(0x48bfe3); a = Hex(0xe0fbfc); return "lens"; }
             if (k == "charge") { p = Hex(0xf9c74f); a = Hex(0x90be6d); return "cell"; }
             if (k == "aetheringot") { p = Hex(0x2ec4b6); a = Hex(0xcbf3f0); return "ingot"; }
             if (k == "solarbar") { p = Hex(0xffb703); a = Hex(0xfff1a8); return "ingot"; }
             if (k == "voidprism") { p = Hex(0x9b5de5); a = Hex(0xf15bb5); return "prism"; }
+            if (k == "liquidnitrogen") { p = Hex(0x97afff); a = Hex(0xeefcff); return "flask"; }
 
             // 5. Salvage & High-Zone Enemy Drops
             if (k == "salvage") { p = Hex(0x8a939e); a = Hex(0xd4a373); return "salvage"; }
@@ -139,7 +140,8 @@ namespace Qub3.UnityClient
             }
             if (k.StartsWith("gas_"))
             {
-                p = k.Contains("void") ? Hex(0xd65db1) : k.Contains("aether") ? Hex(0x4cc9f0)
+                p = k == "gas_h2o" ? Hex(0x267cff) : k == "gas_nitrogen" ? Hex(0x97afff)
+                    : k.Contains("void") ? Hex(0xd65db1) : k.Contains("aether") ? Hex(0x4cc9f0)
                     : k.Contains("slag") ? Hex(0xff6b35) : k.Contains("amber") ? Hex(0xffc857)
                     : k.Contains("velvet") ? Hex(0xc77dff) : Hex(0x48e5c2);
                 a = Hex(0xeefcff);

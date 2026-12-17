@@ -412,6 +412,7 @@ namespace Qub3.UnityClient
         {
             switch (id)
             {
+                case "greenhouse": return "Greenhouse";
                 case "gravlab": return "Gravity Test Range";
                 case "hub": return "The Hub";
                 case "quarry": return "Haven";

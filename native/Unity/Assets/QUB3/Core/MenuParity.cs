@@ -98,6 +98,7 @@ namespace Qub3.Native
         public const string ChangelogDate = "DECEMBER 16, 2026";
         public static readonly string[][] Changelog =
         {
+            new[] { "v33.0 · Megastructures & New Worlds", "Ten monumental voxel megastructures, bespoke sector skies, orbital botany, crafting, pilot studio, armored salvage canisters, 3D floating weapon drops with light beams ([X] to collect), and higher fish sell prices." },
             new[] { "v32.5 · Gravity Test Range", "Fly through the violet gate below Haven in the Hub. Fight two practice drones, coast past 40 asteroids or fly through the derelict Meridian. Training gives no cargo or XP. Black Rim is PvE and your cargo stays safe." },
             new[] { "v32.5 · Discord sign-in", "Choose Sign in with Discord to approve access in your browser. The first time, confirm your Discord handle and sign in to your QUB3 account in the game. Sharing your sector remains optional." },
             new[] { "v32.3 · Haven Gas Clouds & Fishing, Weapon Convergence & L/R Mounts", "Added all 16 visible gas clouds to Haven (quarry) and fixed Haven fishing catches so both fishing and gas scooping work together in every sector's clouds. Added wing-mount aim convergence and fair projectile proximity (including Plasma Mortar splash detonation) so every weapon hits reliably on target/lead pip, and bound Left Click to the left wing mount and Right Click to the right wing mount." },

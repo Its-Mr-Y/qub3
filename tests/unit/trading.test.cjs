@@ -228,3 +228,28 @@ test('rig bait changes luck, strain or wait without changing the base rig', () =
     assert.ok(S.VAULT_KEYS.includes(key));
   }
 });
+
+test('skimmed materials are searchable by exact name and must unload before sale', () => {
+  for (const [item, name, category] of [
+    ['gas_h2o', 'H2O', 'Bio & Cooking'],
+    ['gas_nitrogen', 'Nitrogen', 'Bio & Cooking'],
+    ['liquidNitrogen', 'Liquid Nitrogen', 'Materials'],
+  ]) {
+    const { db, market } = fixture();
+    const { a, b } = db.players;
+    a.vault[item] = b.vault[item] = 0;
+    a.cargo = { [item]: 2 };
+    const offer = { action: 'post', item, side: 'sell', n: 2, price: 10 };
+    assert.match(market.act('a', offer), /insufficient stock/i);
+    assert.equal(market.book('b').rows.length, 0);
+    a.vault[item] = a.cargo[item];
+    a.cargo[item] = 0;
+    market.act('a', offer);
+    const [order] = market.book('b', { search: name, category }).rows;
+    assert.equal(order.item, item);
+    assert.equal(a.vault[item], 0);
+    market.act('b', { action: 'fill', id: order.id, n: 2 });
+    assert.equal(b.vault[item], 2);
+    assert.equal(market.book('a').rows.length, 0);
+  }
+});

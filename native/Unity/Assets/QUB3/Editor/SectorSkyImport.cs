@@ -10,6 +10,22 @@ namespace Qub3.UnityClient.Editor
         {
             switch (path)
             {
+                case "Assets/Resources/WorldSkies/haven-stars.png":
+                case "Assets/Resources/WorldSkies/quarry-stars.png":
+                case "Assets/Resources/WorldSkies/abyss-stars.png":
+                case "Assets/Resources/WorldSkies/drift-stars.png":
+                case "Assets/Resources/WorldSkies/foundry-stars.png":
+                case "Assets/Resources/WorldSkies/reach-stars.png":
+                case "Assets/Resources/WorldSkies/rim-stars.png":
+                case "Assets/Resources/WorldSkies/gravlab-stars.png":
+                case "Assets/Resources/WorldSkies/greenhouse-stars.png":
+                case "Assets/Resources/WorldSkies/crucible-stars.png":
+                case "Assets/Resources/WorldSkies/strike-stars.png":
+                case "Assets/Resources/WorldSkies/sky-6.jpg":
+                case "Assets/Resources/WorldSkies/sky-7.jpg":
+                case "Assets/Resources/WorldSkies/sky-8.jpg":
+                case "Assets/Resources/WorldSkies/sky-9.jpg":
+                case "Assets/Resources/WorldSkies/sky-10.jpg":
                 case "Assets/Resources/CurrentSectorsV325/qub3-skybox-4-b9d05f58.jpg":
                 case "Assets/Resources/CurrentSectorsV325/qub3-skybox-1-starless-d0aab598.jpg":
                 case "Assets/Resources/CurrentSectorsV325/qub3-skybox-3-unsmooth-315aa31f.jpg":

@@ -50,11 +50,13 @@ namespace Qub3.UnityClient
         static readonly int[] Bindable = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 };
         int binding = -1;
         string bindingMessage;
+        string[] controllerReference;
         string bindingQuery = "";
         // Filter in force for the current IMGUI frame: it may only change on Layout, or the row count
         // differs between the Layout and key passes and GUILayout throws.
         string appliedQuery = "";
-        bool searchFocused, clearFocus;
+        bool searchFocused, focusSearch, clearFocus;
+        int capturedMouseFrame = -1;
         bool bindingPad, waitRelease;
         bool[] initialButtons, capturedButtons;
         GUIStyle text,
@@ -92,6 +94,7 @@ namespace Qub3.UnityClient
             viewport;
         bool measuredSelection,
             measuredViewport,
+            scrolledAway,
             revealSelection;
         public int SelectedIndex => selected;
         int tab; // live setTab: 0 Controls, 1 Audio, 2 Video, 3 Theme
@@ -130,9 +133,10 @@ namespace Qub3.UnityClient
         {
             pendingTab = -1;
             tab = (value % 4 + 4) % 4;
-            searchFocused = false; // the search box is only drawn (and re-reports focus) on Controls
+            searchFocused = focusSearch = false; // the search box is only drawn (and re-reports focus) on Controls
             clearFocus = true;
             selected = Order()[0];
+            bindingMessage = null;
             scroll = Vector2.zero;
             revealSelection = true;
             CancelCapture();
@@ -456,9 +460,10 @@ namespace Qub3.UnityClient
             Model.ThemeDangerHue = fresh.ThemeDangerHue;
             NativeUiTheme.Apply(Model);
             Open = true;
-            searchFocused = false;
+            searchFocused = focusSearch = false;
             clearFocus = true;
             bindingQuery = appliedQuery = "";
+            controllerReference = null;
             CancelCapture();
             bindingMessage = null;
             tab = 0;
@@ -474,7 +479,7 @@ namespace Qub3.UnityClient
         {
             Open = false;
             pendingTab = -1;
-            searchFocused = false;
+            searchFocused = focusSearch = false;
             clearFocus = true;
             revealSelection = false;
             CancelCapture();
@@ -500,6 +505,12 @@ namespace Qub3.UnityClient
             if (!Open)
                 return;
             if (binding >= 0) { Capture(keyboard, pad); return; }
+            // Back owns the frame, even if a held stick repeats or Confirm arrives with it.
+            if (keyboard?.escapeKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true)
+            {
+                ClosePanel();
+                return;
+            }
             bool up =
                 (keyboard?.upArrowKey.wasPressedThisFrame ?? false)
                 || MenuPad.Up;
@@ -510,6 +521,27 @@ namespace Qub3.UnityClient
                 - ((!searchFocused && (keyboard?.qKey.wasPressedThisFrame ?? false)) || (pad?.leftShoulder.wasPressedThisFrame ?? false) ? 1 : 0);
             // While the bindings search has focus, typed letters (E, Q) must not switch tabs.
             if (tabStep != 0 && !FlatSmokeLayout) { SetTab(tab + tabStep); return; }
+            bool confirm = keyboard?.enterKey.wasPressedThisFrame == true
+                || keyboard?.numpadEnterKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true;
+            if (!FlatSmokeLayout && tab == 0)
+            {
+                if (keyboard?.ctrlKey.isPressed == true && keyboard.fKey.wasPressedThisFrame)
+                {
+                    focusSearch = revealSelection = true;
+                    return;
+                }
+                if (searchFocused)
+                {
+                    // The text field owns both devices. Never adjust or activate the old row.
+                    if (!up && !down && !confirm) return;
+                    int first = Array.FindIndex(Bindable, BindingVisible);
+                    if (!up && first < 0) return; // no match: don't fall through to Reset
+                    selected = up ? 11 : 27 + first * 2;
+                    searchFocused = false;
+                    clearFocus = revealSelection = true;
+                    return;
+                }
+            }
             if (FlatSmokeLayout)
             {
                 if (up || down) { searchFocused = false; clearFocus = true; revealSelection = true; }
@@ -524,6 +556,7 @@ namespace Qub3.UnityClient
             }
             else if (up || down)
             {
+                bindingMessage = null;
                 searchFocused = false;
                 clearFocus = true;
                 var order = Order();
@@ -532,6 +565,7 @@ namespace Qub3.UnityClient
                 at = (at + (down ? 1 : 0) - (up ? 1 : 0) + order.Length) % order.Length;
                 selected = order[at];
                 revealSelection = true;
+                return; // a stick repeat must not move onto Reset and activate it in one frame
             }
             int direction =
                 (
@@ -546,6 +580,13 @@ namespace Qub3.UnityClient
                         ? 1
                         : 0
                 );
+            if (!FlatSmokeLayout && (direction != 0 || confirm))
+            {
+                // After manual scrolling, show the target before changing a hidden preference.
+                bool revealOnly = scrolledAway && !revealSelection;
+                revealSelection = true;
+                if (revealOnly) return;
+            }
             if (direction != 0 && selected >= 100 && selected <= 103) { if (!EnhancedChildLocked(selected)) { Model.Adjust(selected, direction); Changed(); } return; }
             if (direction != 0 && selected == 98) { StepResolution(direction); return; }
             if (direction != 0 && selected == 99) { Model.Adjust(99, direction); Changed(false, false); return; }
@@ -577,11 +618,7 @@ namespace Qub3.UnityClient
                 }
                 Changed(selected == 0, selected == 2);
             }
-            if (
-                (!searchFocused && ((keyboard?.enterKey.wasPressedThisFrame ?? false)
-                    || (keyboard?.numpadEnterKey.wasPressedThisFrame ?? false)))
-                || (pad?.buttonSouth.wasPressedThisFrame ?? false)
-            )
+            if (confirm && (!searchFocused || pad?.buttonSouth.wasPressedThisFrame == true))
             {
                 bool wasFs = Model.Fullscreen;
                 if (selected >= 100 && selected <= 103) { if (!EnhancedChildLocked(selected)) { Model.Adjust(selected, ModelValue(selected) ? -1 : 1); Changed(); } }
@@ -628,11 +665,6 @@ namespace Qub3.UnityClient
                 else if (selected < 27 + Bindable.Length * 2) StartCapture(Bindable[(selected - 27) / 2], (selected - 27) % 2 != 0, keyboard, pad);
                 else { Input.Reset(); bindingMessage = null; SaveInput(); }
             }
-            if (
-                (keyboard?.escapeKey.wasPressedThisFrame ?? false)
-                || (pad?.buttonEast.wasPressedThisFrame ?? false)
-            )
-                ClosePanel();
         }
 
         // Filters by action label, keyboard key name or controller button name (case-insensitive).
@@ -665,6 +697,7 @@ namespace Qub3.UnityClient
 
         void SaveInput()
         {
+            controllerReference = null;
             Input.Save(store.Write);
             PlayerPrefs.Save();
             OnInputChanged?.Invoke();
@@ -687,19 +720,39 @@ namespace Qub3.UnityClient
         void CancelCapture() { binding = -1; initialButtons = capturedButtons = null; waitRelease = false; }
         void StartCapture(int row, bool pad, Keyboard keyboard, Gamepad gamepad)
         {
-            searchFocused = false;
+            searchFocused = focusSearch = false;
             clearFocus = true;
-            if (pad && gamepad == null) { CancelCapture(); return; }
+            revealSelection = true;
             bindingMessage = null;
-            binding = row; bindingPad = pad; waitRelease = true;
-            initialButtons = NativeFlightInput.PadButtons(gamepad);
-            capturedButtons = new bool[17];
-            // A button used to enter capture cannot be rebound until it is released.
-
+            if (pad && gamepad == null) { CancelCapture(); return; }
+            binding = row; bindingPad = pad; waitRelease = pad;
+            if (pad)
+            {
+                // Pad capture samples held state. Don't bind the button that opened it.
+                initialButtons = NativeFlightInput.PadButtons(gamepad);
+                capturedButtons = new bool[17];
+            }
         }
+
+        void CommitBinding()
+        {
+            // Searching by an old key can hide the very row just rebound. Keep it in view
+            // and drop only a now-incompatible filter, at the next Layout as usual.
+            if (!FlatSmokeLayout && !BindingVisible(binding)) bindingQuery = "";
+            revealSelection = true;
+            CancelCapture();
+            SaveInput();
+        }
+
         void Capture(Keyboard keyboard, Gamepad pad)
         {
-            if (keyboard?.escapeKey.wasPressedThisFrame == true || (pad?.selectButton.isPressed == true && pad?.buttonEast.wasPressedThisFrame == true)) { CancelCapture(); return; }
+            if (keyboard?.escapeKey.wasPressedThisFrame == true
+                || (!bindingPad && pad?.buttonEast.wasPressedThisFrame == true)
+                || (pad?.selectButton.isPressed == true && pad?.buttonEast.wasPressedThisFrame == true))
+            {
+                CancelCapture();
+                return;
+            }
             if (bindingPad) {
                 var buttons = NativeFlightInput.PadButtons(pad);
                 if (buttons == null) { CancelCapture(); return; }
@@ -716,30 +769,29 @@ namespace Qub3.UnityClient
                     for (int i = 0; i < capturedButtons.Length; i++) if (capturedButtons[i]) value += (value.Length > 0 ? "+" : "") + i;
                     if (Input.PadMenuReserved(binding, value)) {
                         bindingMessage = "Move the Menu controller binding first, then reassign its former button.";
+                        revealSelection = true;
                         CancelCapture(); return;
                     }
-                    Input.SetPad(binding, value); bindingMessage = null; CancelCapture(); SaveInput();
+                    Input.SetPad(binding, value); CommitBinding();
                 }
                 return;
             }
-            if (waitRelease) {
-                if (keyboard?.anyKey.isPressed == true || Mouse.current?.leftButton.isPressed == true || Mouse.current?.rightButton.isPressed == true) return;
-                waitRelease = false; return;
-            }
-            // Physical key codes (not localized character labels). Escape or View+B cancels.
+            // Keyboard and mouse use fresh edges in a later Update, not held state.
+            // Waiting for a blank frame here swallows the first quick key press.
             if (keyboard != null) {
                 foreach (var key in keyboard.allKeys) {
                     if (!key.wasPressedThisFrame) continue;
                     string code = NativeFlightInput.CaptureCode(key.keyCode);
                     if (code == null) continue;
-                    Input.SetKey(binding, code); CancelCapture(); SaveInput(); return;
+                    Input.SetKey(binding, code); CommitBinding(); return;
                 }
             }
             var mouse = Mouse.current;
             if (mouse != null) {
                 var buttons = new[] { mouse.leftButton, mouse.middleButton, mouse.rightButton, mouse.backButton, mouse.forwardButton };
                 for (int i = 0; i < buttons.Length; i++) if (buttons[i].wasPressedThisFrame) {
-                    Input.SetKey(binding, "Mouse" + i); CancelCapture(); SaveInput(); return;
+                    capturedMouseFrame = Time.frameCount;
+                    Input.SetKey(binding, "Mouse" + i); CommitBinding(); return;
                 }
             }
         }
@@ -785,6 +837,9 @@ namespace Qub3.UnityClient
             FlushFocus();
             if (Event.current.type == EventType.Layout && pendingTab >= 0) { int next = pendingTab; pendingTab = -1; SetTab(next); }
             bool mouseDown = Event.current.type == EventType.MouseDown;
+            // A mouse button just bound in Update must not also click the control underneath.
+            if (mouseDown && capturedMouseFrame == Time.frameCount) { Event.current.Use(); return; }
+            if (mouseDown && Capturing) CancelCapture();
             if (text == null || (themeRevision != NativeUiTheme.Revision && Event.current.type == EventType.Layout))
             {
                 themeRevision = NativeUiTheme.Revision;
@@ -926,7 +981,7 @@ namespace Qub3.UnityClient
             Gradient(rect, NativeUiTheme.WithAlpha(NativeUiTheme.SurfaceHi, .97f), NativeUiTheme.WithAlpha(NativeUiTheme.Surface, .99f));
             Outline(rect, NativeUiTheme.Border, 1);
             Fill(new Rect(rect.x, rect.y, rect.width, 3), NativeUiTheme.Accent);
-            float pad = narrow ? 18f : 28f;
+            float pad = !FlatSmokeLayout && sh < 400f ? 10f : narrow ? 18f : 28f;
             GUILayout.BeginArea(
                 new Rect(rect.x + pad, rect.y + pad, rect.width - pad * 2, rect.height - pad * 2)
             );
@@ -938,14 +993,8 @@ namespace Qub3.UnityClient
             if (selected == 19 && Event.current.type == EventType.Repaint)
                 Outline(GUILayoutUtility.GetLastRect(), NativeUiTheme.Accent, 2);
             GUILayout.EndHorizontal();
-            scroll = GUILayout.BeginScrollView(scroll);
-            // These are measured by GUILayout, inside the actual scroll content.
-            GUILayoutUtility.GetRect(0, 0, GUILayout.Height(0));
-            if (Event.current.type == EventType.Repaint)
-            {
-                contentOrigin = GUILayoutUtility.GetLastRect();
-                measuredSelection = false;
-            }
+            // Keep the tab strip reachable even at the bottom of a long list.
+            if (FlatSmokeLayout) BeginSettingsScroll();
             GUILayout.Space(10);
             {
                 GUILayout.BeginHorizontal();
@@ -967,8 +1016,11 @@ namespace Qub3.UnityClient
                     var rule = GUILayoutUtility.GetLastRect();
                     Fill(new Rect(rule.x, rule.yMax - 1, rule.width, 1), NativeUiTheme.BorderSubtle);
                 }
-                GUILayout.Label("Q / E or LB / RB switch tabs", noteStyle);
             }
+            if (!FlatSmokeLayout) BeginSettingsScroll();
+            GUILayout.Label(!FlatSmokeLayout && tab == 0
+                ? "Q / E or LB / RB switch tabs  ·  Ctrl+F searches bindings"
+                : "Q / E or LB / RB switch tabs", noteStyle);
             if (FlatSmokeLayout || tab == 2)
             {
             if (!FlatSmokeLayout) GUILayout.Label("Graphics effects", subhead);
@@ -1084,11 +1136,12 @@ namespace Qub3.UnityClient
             Row(11, "Vibration", Model.Vibration ? "On" : "Off");
             if (!FlatSmokeLayout) GUILayout.Label("Bindings", subhead);
             if (!FlatSmokeLayout) DrawControllerQuickReference();
-            if (bindingMessage != null) GUILayout.Label(bindingMessage, NativeFonts.ForText(text, bindingMessage));
+            if (FlatSmokeLayout && bindingMessage != null) GUILayout.Label(bindingMessage, NativeFonts.ForText(text, bindingMessage));
             if (Event.current.type == EventType.Layout && appliedQuery != bindingQuery)
             {
                 appliedQuery = bindingQuery;
-                if (Array.IndexOf(Order(), selected) < 0)
+                if (!FlatSmokeLayout && searchFocused) revealSelection = true;
+                else if (Array.IndexOf(Order(), selected) < 0)
                 {
                     selected = Order()[0];
                     revealSelection = true;
@@ -1100,9 +1153,29 @@ namespace Qub3.UnityClient
             GUI.SetNextControlName("binding-search");
             bindingQuery = GUILayout.TextField(bindingQuery, NativeFonts.ForText(searchField, bindingQuery));
             GUI.backgroundColor = priorBg;
+            if (focusSearch && Event.current.type == EventType.Repaint)
+            {
+                GUI.FocusControl("binding-search");
+                focusSearch = false;
+            }
+            bool wasFocused = searchFocused;
             searchFocused = GUI.GetNameOfFocusedControl() == "binding-search";
+            if (!FlatSmokeLayout && searchFocused && !wasFocused)
+            {
+                selected = 11; // anchor just above the results, never retain a stale Reset or Close
+                bindingMessage = null;
+                revealSelection = true;
+            }
             if (Event.current.type == EventType.Repaint)
-                Outline(GUILayoutUtility.GetLastRect(), searchFocused ? NativeUiTheme.Accent : NativeUiTheme.Border, searchFocused ? 2 : 1);
+            {
+                var searchRect = GUILayoutUtility.GetLastRect();
+                if (searchFocused && !FlatSmokeLayout)
+                {
+                    selectedRect = searchRect;
+                    measuredSelection = true;
+                }
+                Outline(searchRect, searchFocused ? NativeUiTheme.Accent : NativeUiTheme.Border, searchFocused ? 2 : 1);
+            }
             bool anyBindingVisible = false;
             for (int row = 0; row < Bindable.Length; row++) {
                 int i = Bindable[row];
@@ -1112,21 +1185,30 @@ namespace Qub3.UnityClient
                 // native 520px panel width; a single three-column row clips chords.
                 string actionLabel = SourceControlLabels.Action(i);
                 GUILayout.Label(actionLabel, NativeFonts.ForText(text, actionLabel));
+                float actionTop = Event.current.type == EventType.Repaint ? GUILayoutUtility.GetLastRect().yMin : 0;
                 GUILayout.BeginHorizontal();
                 int kIndex = 27 + row * 2, pIndex = kIndex + 1;
                 bool waitKey = binding == i && !bindingPad;
-                string keyCap = waitKey ? "Press a key or mouse button…" : SourceControlLabels.Key(Input.Key(i));
+                string keyCap = waitKey ? "Press key or mouse button · Esc or pad B cancels" : SourceControlLabels.Key(Input.Key(i));
                 if (GUILayout.Button(keyCap, NativeFonts.ForText(waitKey ? waitControl : control, keyCap), GUILayout.MinHeight(36))) {
                     selected = kIndex; StartCapture(i, false, Keyboard.current, Gamepad.current);
                 }
                 MeasureSelection(kIndex);
                 bool waitPad = binding == i && bindingPad;
-                string padCap = waitPad ? "Press buttons together, then release…" : SourceControlLabels.PadAction(Input, NativeInputOptions.Actions[i]);
+                string padCap = waitPad ? "Hold buttons, then release · Esc or View+B cancels" : SourceControlLabels.PadAction(Input, NativeInputOptions.Actions[i]);
+                if (!FlatSmokeLayout && !waitPad && selected == pIndex)
+                {
+                    if (currentPad == null) padCap += " · Connect a controller";
+                    else if (bindingMessage != null) padCap += " · " + bindingMessage;
+                }
                 if (GUILayout.Button(padCap, NativeFonts.ForText(waitPad ? waitControl : control, padCap), GUILayout.MinHeight(36))) {
                     selected = pIndex; StartCapture(i, true, Keyboard.current, Gamepad.current);
                 }
                 MeasureSelection(pIndex);
                 GUILayout.EndHorizontal();
+                // Scroll the action name with its key/button, not just an anonymous keycap.
+                if (!FlatSmokeLayout && !searchFocused && Event.current.type == EventType.Repaint
+                    && (selected == kIndex || selected == pIndex)) selectedRect.yMin = actionTop;
             }
             if (!anyBindingVisible) GUILayout.Label("No matching bindings.", noteStyle);
             GUILayout.Label("Steering is always the mouse or the " + (Input.PadSwap ? "left" : "right") + " stick. Mouse wheel also changes throttle. To rebind, press a button or combination together, then release all buttons.", noteStyle);
@@ -1151,9 +1233,7 @@ namespace Qub3.UnityClient
             GUILayout.EndScrollView();
             if (Event.current.type == EventType.Repaint)
             {
-                viewport = GUILayoutUtility.GetLastRect(); // actual allocated scroll viewport
-                measuredViewport = true;
-                KeepSelectionVisible();
+                MeasureViewport(GUILayoutUtility.GetLastRect());
             }
             GUILayout.EndArea();
             // Clicking outside the search box (buttons, tabs, or background) releases text focus.
@@ -1162,6 +1242,18 @@ namespace Qub3.UnityClient
             {
                 GUIUtility.keyboardControl = 0;
                 searchFocused = false;
+            }
+        }
+
+        void BeginSettingsScroll()
+        {
+            scroll = GUILayout.BeginScrollView(scroll);
+            // These are measured by GUILayout, inside the actual scroll content.
+            GUILayoutUtility.GetRect(0, 0, GUILayout.Height(0));
+            if (Event.current.type == EventType.Repaint)
+            {
+                contentOrigin = GUILayoutUtility.GetLastRect();
+                measuredSelection = false;
             }
         }
 
@@ -1230,11 +1322,24 @@ namespace Qub3.UnityClient
 
         void MeasureSelection(int index)
         {
-            if (selected != index || Event.current.type != EventType.Repaint)
+            if (selected != index || Event.current.type != EventType.Repaint || (searchFocused && !FlatSmokeLayout))
                 return;
             selectedRect = GUILayoutUtility.GetLastRect();
             measuredSelection = true;
             Outline(selectedRect, NativeUiTheme.Accent, 2);
+        }
+
+        string[] ControllerReference()
+        {
+            string Pad(string action) => SourceControlLabels.PadAction(Input, action, true);
+            return new[]
+            {
+                Input.PadSwap ? "Sticks: Right = Throttle/Strafe · Left = Steer" : "Sticks: Left = Throttle/Strafe · Right = Steer",
+                $"Fire: {Pad("fire1")} / {Pad("fire2")} · Roll: {Pad("rollL")} / {Pad("rollR")} · Boost: {Pad("boost")} · View: {Pad("pov")} · Pause: {Pad("menu")}",
+                $"Up/Down: {Pad("up")} / {Pad("down")} · Brake: {Pad("brake")} · Flares: {Pad("flare")} · Station when docked: Y",
+                $"Repair: {Pad("repair")} · Skill: {Pad("skill")} · Tools: {Pad("mode")} · Hack: {Pad("hack")} · Invite: {Pad("invite")} · Accept: {Pad("accept")}",
+                $"Engines: {Pad("engine")} · Gear: {Pad("gear")} · Freecam: {Pad("freecam")} · Chat: {Pad("chat")}",
+            };
         }
 
         void DrawControllerQuickReference()
@@ -1243,13 +1348,7 @@ namespace Qub3.UnityClient
             var hdr = new GUIStyle(noteStyle) { fontStyle = FontStyle.Bold };
             hdr.normal.textColor = NativeUiTheme.Secondary;
             GUILayout.Label("Controller Quick-Reference", hdr);
-            string[] lines =
-            {
-                "Sticks: Left = Throttle/Strafe · Right = Steer",
-                "Triggers/Bumpers: RT/LT = Fire · LB/RB = Roll · L3 = Boost · R3 = View",
-                "Face/D-pad: A/B = Up/Down · X = Brake · Y = Flares/Dock · D-pad = Repair/Skill/Tools/Hack",
-                "Hold View +: D-pad = Engines/Gear/Freecam/Chat · Y/A = Invite/Accept · Menu = Pause",
-            };
+            var lines = controllerReference ??= ControllerReference();
             for (int i = 0; i < lines.Length; i++)
                 GUILayout.Label(lines[i], NativeFonts.ForText(noteStyle, lines[i]));
             GUILayout.EndVertical();
@@ -1508,13 +1607,22 @@ namespace Qub3.UnityClient
             Fill(new Rect(r.xMax - width, r.y, width, r.height), color);
         }
 
+        void MeasureViewport(Rect next)
+        {
+            // UI scale, display mode or window size may change without another navigation step.
+            if (!FlatSmokeLayout && measuredViewport && next.size != viewport.size) revealSelection = true;
+            viewport = next;
+            measuredViewport = true;
+            KeepSelectionVisible();
+        }
+
         void KeepSelectionVisible()
         {
-            SelectedVisible = false;
+            SelectedVisible = scrolledAway = false;
             if (!Open)
                 return;
             // Close (row 19) is rendered in the fixed top header outside the scroll view.
-            if (selected == 19)
+            if (selected == 19 && !searchFocused)
             {
                 SelectedVisible = true;
                 revealSelection = false;
@@ -1529,15 +1637,20 @@ namespace Qub3.UnityClient
             float height = viewport.height;
             if (height <= 0)
                 return;
+            // This repaint used the previous offset. A requested scroll takes effect next pass.
+            SelectedVisible = top >= scroll.y - .5f && bottom <= scroll.y + height + .5f;
+            scrolledAway = !SelectedVisible && !revealSelection && bottom - top <= height;
             if (revealSelection)
             {
-                if (top < scroll.y)
-                    scroll.y = Mathf.Max(0, top);
-                else if (bottom > scroll.y + height)
+                // Leave room for a result below the search field. If a wrapped binding is
+                // taller than this window, prioritize its button over the action label.
+                if (searchFocused && !FlatSmokeLayout) bottom = Mathf.Min(top + height, bottom + 80f);
+                if (bottom > scroll.y + height || bottom - top > height)
                     scroll.y = Mathf.Max(0, bottom - height);
+                else if (top < scroll.y)
+                    scroll.y = Mathf.Max(0, top);
                 revealSelection = false;
             }
-            SelectedVisible = top >= scroll.y - .5f && bottom <= scroll.y + height + .5f;
         }
     }
 }

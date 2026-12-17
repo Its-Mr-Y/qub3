@@ -731,6 +731,7 @@ function addShip(info) {
   if (info.st) Object.assign(s.st, info.st);
   s.hub = G.sector === 'hub';
   s.engineOff = !!info.eo;
+  s.gravityCarry = !!info.gravityCarry;
   s.gearDown = !!info.gd;
   s.park = info.park || 0;
   s.kills = info.k || 0;
@@ -1141,7 +1142,7 @@ function connect() {
     N.ok = true;
     N.retry = 0;
     netStatus();
-    const h = { t: 'hello', token: N.tok, callsign: me.callsign };
+    const h = { t: 'hello', workshopSeq: true, token: N.tok, callsign: me.callsign };
     // in the desktop app, sign in with Steam: a fresh ticket per connection, checked by the server with Valve
     if (NATIVE && NATIVE.steam) {
       try {
@@ -1221,6 +1222,12 @@ function onMsg(m) {
         centerMsg('Duel challenge', m.offer.from + ' · Esc → Hub duels to respond', 4);
       }
       if (m.msg) notice(m.msg);
+      break;
+    case 'bio_state':
+      galleyPanel.update(m);
+      break;
+    case 'dockMarket':
+      dockMarket.reply(m);
       break;
     case 'orderBook':
       if (!dockedAtHub() || (m.orderId || null) !== (exchangeView === 'pinned' ? G.pinnedOrder?.id : null)) break;
@@ -1831,6 +1838,7 @@ function reconcile(m) {
   P.boostCooldown = m.bcd || 0;
   P.thr = m.thr;
   P.engineOff = !!m.eo;
+  P.gravityCarry = !!m.gravityCarry;
   P.gearDown = !!m.gd;
   P.park = m.park || 0;
   if (G.confirmedDock !== P.park) {
@@ -2590,15 +2598,20 @@ function toggleEngine() {
   audioOn();
   centerMsg(
     G.engineOff ? 'Engines off' : 'Engines online',
-    G.engineOff
-      ? 'Untargetable · coasting · ' + (PAD.active ? padName(BP.gear) : keyName(BK.gear)) + ' gear down to land'
-      : 'Throttle up to fly',
+    !G.engineOff
+      ? 'Throttle up to fly'
+      : G.sector === 'gravlab'
+        ? 'Coasting · gravity bends your path · ' +
+          (PAD.active ? padName(BP.engine) : keyName(BK.engine)) +
+          ' to restart'
+        : 'Untargetable · coasting · ' + (PAD.active ? padName(BP.gear) : keyName(BK.gear)) + ' gear down to land',
     2.5,
   );
 }
 function takeStick(captureMouse = true) {
   stopFreecam(false);
   if (tutorialComplete()) return;
+  dockMarket.leave();
   audioOn();
   $('#pause').classList.remove('on');
   if (inSector()) $$('.screen').forEach(s => s.classList.remove('on', 'ov'));
@@ -4578,7 +4591,11 @@ function dockedAtHub() {
 function setConfirmedDock(docked) {
   if (docked && !G.confirmedDock && G.freecam) stopFreecam(false);
   G.confirmedDock = docked;
-  if (!docked) G.dockReceipt = null;
+  if (!docked) {
+    G.dockReceipt = null;
+    dockMarket.leave();
+    galleyPanel.reset();
+  }
 }
 function renderDockReceipt() {
   const receipt = G.dockReceipt;
@@ -4612,6 +4629,7 @@ function refreshDockServices() {
   }
 }
 function show(id) {
+  if (id !== 'station') dockMarket.leave();
   if ((id === 'station' || id === 'hangar') && !dockedAtHub()) return;
   G.previewLivery = null;
   $('#livery-status').textContent = '';
@@ -4676,9 +4694,9 @@ const SKINFO = {
   },
   engineering: {
     n: 'Engineering',
-    how: 'Refine ore and craft modules.',
+    how: 'Refine ore and Nitrogen, then craft modules from vault stock.',
     perks: [
-      [1, 'Refine Ferrite plates, Focusing lenses and Shaped charges'],
+      [1, 'Refine Ferrite plates, Focusing lenses, Shaped charges and Liquid Nitrogen'],
       [5, 'Craft Mining Laser Mk II, Cargo Pod I, Weapon Tuning Kit I and Mk I weapons'],
       [10, 'Craft Armor Plating I and Shield Booster I'],
       [15, 'Craft Tier II modules and Mk II weapons'],
@@ -5021,7 +5039,6 @@ function renderStation(opening = false) {
   $('#stnote').textContent = G.stationNote || '';
   $('#stationfly').hidden = G.state !== 'match';
   renderMountControls();
-  renderFishMarket(v, esc);
   renderPostInventory();
   $('#stvault').innerHTML =
     S.VAULT_KEYS.filter(k => v[k])
@@ -5033,10 +5050,10 @@ function renderStation(opening = false) {
     '<span class="note">Empty. Mine in Haven or salvage pirate wrecks in the Drift, then bring it to the Hub station.</span>';
   $('#strefine').innerHTML = Object.entries(S.REFINE)
     .map(([k, r]) => {
-      const can = Math.floor((v[r.from] || 0) / r.n),
+      const can = Math.min(10000, Math.floor((v[r.from] || 0) / r.n)),
         choices = [1, ...(can >= 10 ? [10] : []), ...(can > 1 && can !== 10 ? [can] : [])],
         selected = choices.includes(G.refineQty?.[k]) ? G.refineQty[k] : Math.max(1, can);
-      return `<div class="rrow"><div><b>${esc(nm(k))}</b><small>${r.n} ${esc(nm(r.from))} → 1 · ${v[r.from] || 0} ore in vault</small></div><label>Quantity<select data-refine-qty="${k}" aria-label="${esc(nm(k))} quantity"${can < 1 ? ' disabled' : ''}>${choices.map(n => `<option value="${n}"${n === selected ? ' selected' : ''}>${n === can && n > 1 ? 'All · ' : ''}${n}</option>`).join('')}</select></label><button class="btn" data-refine="${k}" data-n="${selected}"${can < 1 ? ' disabled' : ''}>Refine</button></div>`;
+      return `<div class="rrow"><div><b>${esc(nm(k))}</b><small>${r.n} ${esc(nm(r.from))} → 1 · ${v[r.from] || 0} in vault · ${selected * r.n} needed · +${selected * r.xp} XP · ${esc(S.MATERIAL_ORIGIN[r.from])}</small></div><label>Quantity<select data-refine-qty="${k}" aria-label="${esc(nm(k))} quantity"${can < 1 ? ' disabled' : ''}>${choices.map(n => `<option value="${n}"${n === selected ? ' selected' : ''}>${n === can && n > 1 ? 'All · ' : ''}${n}</option>`).join('')}</select></label><button class="btn" data-refine="${k}" data-n="${selected}"${can < 1 ? ' disabled' : ''}>Refine</button></div>`;
     })
     .join('');
   // v23: one card per module family with tier tabs (I to V), plus components. Each tab shows what you have against what it needs.
@@ -5045,7 +5062,7 @@ function renderStation(opening = false) {
       Object.entries(it.cost)
         .map(
           ([c, n]) =>
-            `<div class="material${(v[c] || 0) < n ? ' short' : ''}"><span>${esc(nm(c))}</span><b>${v[c] || 0} / ${n}</b></div>`,
+            `<div class="material${(v[c] || 0) < n ? ' short' : ''}"><span>${esc(nm(c))}${(v[c] || 0) < n ? `<small> · missing ${n - (v[c] || 0)} · ${esc(S.MATERIAL_ORIGIN[c])}</small>` : ''}</span><b>${v[c] || 0} / ${n}</b></div>`,
         )
         .join('');
   const craftableOnly = $('#craftable-only').checked;
@@ -5074,7 +5091,7 @@ function renderStation(opening = false) {
       v[k] && slots.length
         ? `<div class="quickfit">${slots.length > 1 ? `<select data-equip-slot="${k}" aria-label="Equip ${esc(it.name)} to"><option value="gun1">Primary gun</option><option value="gun2">Secondary gun</option></select>` : ''}<button class="btn pri" data-equip="${k}" data-slot="${slots[0]}">Equip${slots.length === 1 ? ' ' + { tool: 'tool', util: 'utility', mod: 'module' }[slots[0]] : ''}</button></div>`
         : '';
-    return `<article data-kind="${it.part ? 'part' : it.slot}" class="opt craftcard${fitted ? ' isfitted' : ''}"><div class="craftheading${stationArt(it, k) ? ' hasart' : ''}"><div class="equipmentart" aria-hidden="true">${stationArt(it, k)}</div><div class="itemdrawing">${stationGlyph(it.fam === 'rig' ? 'rig' : it.part ? 'part' : it.slot)}</div><span class="itemstate${ok || fitted || v[k] ? ' available' : ''}">${it.part ? (ok ? 'Ready to craft' : status) : status}</span><b>${esc(it.name)}</b></div><div class="craftactions">${equip}<button class="btn ${equip || fitted ? '' : 'pri'}" data-craft="${k}"${ok ? '' : ' disabled'}>${ok ? (v[k] || fitted ? 'Craft another' : 'Craft') : L('engineering') < it.eng ? `Needs Engineering ${it.eng}` : 'Missing materials'}</button>${fitted && !equip ? '<span class="fittedmark">✓ Equipped</span>' : ''}</div>${tabs || ''}<p class="itemblurb">${it.blurb}</p><div class="recipecost"><span class="recipelabel">IN VAULT / NEEDED</span>${cost(it)}</div><div class="recipefoot"><span class="${L('engineering') < it.eng ? 'short' : ''}">Engineering ${it.eng}${v[k] ? ` · ${v[k]} in vault` : ''}</span>${canRefine ? '<button class="textbtn" data-station-nav="refine">Refine materials →</button>' : ''}</div>${fl ? `<details class="itemlore"><summary>Item notes</summary><p>${esc(fl.f)} ${esc(fl.x)}</p></details>` : ''}</article>`;
+    return `<article data-kind="${it.part ? 'part' : it.slot}" class="opt craftcard${fitted ? ' isfitted' : ''}"><div class="craftheading${stationArt(it, k) ? ' hasart' : ''}"><div class="equipmentart" aria-hidden="true">${stationArt(it, k)}</div><div class="itemdrawing">${stationGlyph(it.fam === 'rig' ? 'rig' : it.part ? 'part' : it.slot)}</div><span class="itemstate${ok || fitted || v[k] ? ' available' : ''}">${it.part ? (ok ? 'Ready to craft' : status) : status}</span><b>${esc(it.name)}</b></div><div class="craftactions">${equip}<button class="btn ${equip || fitted ? '' : 'pri'}" data-craft="${k}"${ok ? '' : ' disabled'}>${ok ? (v[k] || fitted ? 'Craft another' : 'Craft') : L('engineering') < it.eng ? `Needs Engineering ${it.eng}` : 'Missing materials'}</button>${fitted && !equip ? '<span class="fittedmark">✓ Equipped</span>' : ''}</div>${tabs || ''}<p class="itemblurb">${it.blurb}</p><div class="recipecost"><span class="recipelabel">IN VAULT / NEEDED</span>${cost(it)}<small>Makes ${it.yield || 1} · +${it.xp || 0} Engineering XP</small></div><div class="recipefoot"><span class="${L('engineering') < it.eng ? 'short' : ''}">Engineering ${it.eng}${v[k] ? ` · ${v[k]} in vault` : ''}</span>${canRefine ? '<button class="textbtn" data-station-nav="refine">Refine materials →</button>' : ''}</div>${fl ? `<details class="itemlore"><summary>Item notes</summary><p>${esc(fl.f)} ${esc(fl.x)}</p></details>` : ''}</article>`;
   };
   const fams = [
     ...new Set(
@@ -5130,7 +5147,7 @@ function renderStation(opening = false) {
             : meetsRequirements(it)
               ? 'Craft'
               : 'Missing materials';
-        return `<article class="opt craftcard"><h3>${it.name}</h3><p>Permanent thruster trail · Engineering ${it.eng}</p><div class="recipecost">${cost(it)}</div><button class="btn pri" data-craft="${id}"${owned || !meetsRequirements(it) ? ' disabled' : ''}>${label}</button></article>`;
+        return `<article class="opt craftcard"><h3>${it.name}</h3><p>Permanent thruster trail · Engineering ${it.eng}</p><div class="recipecost">${cost(it)}<small>Makes ${it.yield || 1} · +${it.xp || 0} Engineering XP</small></div><button class="btn pri" data-craft="${id}"${owned || !meetsRequirements(it) ? ' disabled' : ''}>${label}</button></article>`;
       })
       .join('');
   }
@@ -5148,9 +5165,7 @@ function renderStation(opening = false) {
   }).join('');
   stationTab(G.stab || 'craft', opening);
   if (!dockedAtHub())
-    for (const b of $$(
-      '#station [data-craft],#station [data-refine],#station [data-fit],#station [data-equip],#station [data-sell]',
-    ))
+    for (const b of $$('#station [data-craft],#station [data-refine],#station [data-fit],#station [data-equip]'))
       b.disabled = true;
 }
 function refreshScreen() {
@@ -5622,11 +5637,15 @@ function hudMode() {
     hint,
     !t
       ? ''
-      : t.w.own
-        ? 'Fly through your wreck to recover your cargo'
-        : t.d <= S.HACK_R
-          ? `${k('hack')} · Hack ${t.w.cont ? 'container' : 'wreck'} (${t.w.n} items)`
-          : `${t.w.cont ? 'Container' : 'Wreck'} · get within ${S.HACK_R} m to hack`,
+      : t.w.drop
+        ? t.d <= S.HACK_R
+          ? `${k('hack')} · Collect ${t.w.dropName || 'Loot Drop'}`
+          : `${t.w.dropName || 'Loot Drop'} · get within ${S.HACK_R} m to collect`
+        : t.w.own
+          ? 'Fly through your wreck to recover your cargo'
+          : t.d <= S.HACK_R
+            ? `${k('hack')} · Hack ${t.w.cont ? 'container' : 'canister'} (${t.w.n} items)`
+            : `${t.w.cont ? 'Container' : 'Canister'} · get within ${S.HACK_R} m to hack`,
   );
 }
 // ---------- fishing (v30): the server runs bites and fights; this shows the line, the gauges, the catch and the fish log
@@ -5836,31 +5855,12 @@ function fishCardTick() {
     card.classList.remove('on');
   }
 }
-// the station's fish buyer
-function renderFishMarket(v, esc) {
-  const box = $('#stfish');
-  if (!box) return;
-  const have = S.FISH_KEYS.filter(k => v[k] > 0);
-  let tot = 0;
-  for (const k of have) tot += S.fishPrice(k) * v[k];
-  box.innerHTML =
-    `<p class="note">Buyer pays ${Math.round(S.FISH_SELL * 100)}% of reference value · ${me.credits || 0} credits</p>` +
-    (have.length
-      ? have
-          .map(k => {
-            const f = S.FISH[k];
-            return `<div class="rrow"><span>${fishSprite(k, 22)} <b style="color:${RARCOL[f.r]}">${esc(f.n)}</b> <small>×${v[k]} · ${S.fishPrice(k)} cr each</small></span><button class="btn sm" data-sell="${k}" data-n="1">Sell 1</button><button class="btn sm" data-sell="${k}" data-n="${v[k]}">All (${S.fishPrice(k) * v[k]} cr)</button></div>`;
-          })
-          .join('') +
-        `<div class="rrow"><span><b>Everything</b> <small>${tot} cr</small></span><button class="btn sm" data-sell="all">Sell all fish</button></div>`
-      : '<span class="note">No fish in your vault. Fit a Fishing Rig from the Craft tab, tow your hook through gas clouds in tool mode, then unload your catch here.</span>');
-}
 // the fish log, under the Fishing skill: every creature you've landed, by sector; the rest stay as silhouettes
 function fishLog() {
   const lg = me.flog || {},
     caught = key => lg[key] > 0,
     n = S.FISH_KEYS.filter(caught).length;
-  return `<div class="flog"><h4>Fish log · ${n} of ${S.FISH_KEYS.length}</h4><p class="note">Craft Mk I at the Hub with 2 Ferrite plates (10 Ferrite ore). Equip it in Tool, fly to Haven and switch to tool mode. Cast in any direction, release fire and tow the hook through a gas cloud. Keep moving for bites, then press fire when you hear one. Hold to reel; release to ease strain. Return through the gate and unload to sell.</p><p class="note">Peachskip · Fishing 6 · Look beneath Haven overhangs for puffs of peach-colored dust. Cast ahead of the sideways hop. Tag and release the catch to follow it to a sheltered pocket you can mark for miners.</p>${[
+  return `<div class="flog"><h4>Fish log · ${n} of ${S.FISH_KEYS.length}</h4><p class="note">Craft Mk I at the Hub with 2 Ferrite plates (10 Ferrite ore). Equip it in Tool, fly to Haven and switch to tool mode. Cast in any direction, release fire and tow the hook through a gas cloud. Keep moving for bites, then press fire when you hear one. Hold to reel; release to ease strain. Dock back at the Hub to unload, then open Workshop → Hub Market → Sell to Dockbot. Pilots may pay more on the Exchange.</p><p class="note">Peachskip · Fishing 6 · Look beneath Haven overhangs for puffs of peach-colored dust. Cast ahead of the sideways hop. Tag and release the catch to follow it to a sheltered pocket you can mark for miners.</p>${[
     'haven',
     'drift',
     'rim',
@@ -6116,11 +6116,16 @@ function targetHUD() {
     e.innerHTML = `<b>${esc(s.name)} · ${s.npcKind === 'dreadnought' ? 'Capital ship' : s.npcKind === 'guardian' ? 'Hub patrol' : s.npcKind === 'civilian' ? 'Civilian' : s.human ? 'Pilot' : 'AI'}</b><span>${esc(S.SHIELDS[s.lo.shd].name)}</span><small>Damage through shield: ${th}% primary · ${th2}% secondary</small>`;
   }
 }
-function stationTab(id, opening = false) {
+function stationTab(id, opening = false, compare = null) {
   const ids = ['craft', 'equip', 'refine', 'vault', 'sell', 'post'];
   if (id === 'post' && dockedAtHub()) {
     const entering = opening || G.stab !== 'post';
     if (entering) resetPostListings();
+    if (compare) {
+      setExchangeView(compare.side === 'buy' ? 'browse' : 'sell');
+      $('#book-item').value = compare.item;
+      $('#book-filters').open = true;
+    }
     if (entering || Date.now() - (G.postRead || 0) > 15000) requestPostBook();
   }
   G.stab = ids.includes(id) ? id : 'craft';
@@ -6130,6 +6135,8 @@ function stationTab(id, opening = false) {
     b.tabIndex = on ? 0 : -1;
   }
   for (const p of $$('[data-stpane]')) p.hidden = p.dataset.stpane !== G.stab;
+  if (G.stab === 'sell' && dockedAtHub()) dockMarket.sync();
+  else dockMarket.leave();
 }
 document.addEventListener('keydown', e => {
   const tab = e.target.closest('[data-stab]');

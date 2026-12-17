@@ -12,6 +12,7 @@ namespace Qub3.UnityClient
         public delegate bool ClickButton(string id, string caption, bool allowed, float width);
         readonly LiveryShowroomState state = new LiveryShowroomState();
         NativeLiveryPreview preview;
+        string pilotLook;
         int shownFrame = -1;
         public string SelectedId => state.SelectedId;
         public string EquippedId => state.EquippedId;
@@ -27,6 +28,7 @@ namespace Qub3.UnityClient
         {
             if (station == null || label == null || click == null || requestEquip == null) return;
             if (!preview) preview = gameObject.AddComponent<NativeLiveryPreview>();
+            pilotLook = station.PilotLook;
             preview.enabled = true;
             shownFrame = Time.frameCount;
             state.Refresh(station.Liveries, profile, acceptedTesterLiveries, acceptedEquippedLivery,
@@ -78,7 +80,7 @@ namespace Qub3.UnityClient
             // in frame N keeps shownFrame == Time.frameCount - 1 at frame N + 1's LateUpdate.
             if (shownFrame < 0) { if (preview.enabled) Hide(); return; }
             if (Time.frameCount - shownFrame > 1) { Hide(); return; }
-            preview.Show(state);
+            preview.Show(state, pilotLook);
         }
         public void Hide()
         {

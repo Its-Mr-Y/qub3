@@ -68,7 +68,8 @@ namespace Qub3.UnityClient
             RowStart();
             for (int i = 0; i < HangarTabs.Ids.Length; i++)
             {
-                if (i > 0) Gap(6);
+                if (contentWidth < 490 && i == 4) { RowEnd(); RowStart(); }
+                else if (i > 0) Gap(6);
                 if (Button("htab:" + HangarTabs.Ids[i], HangarTabs.Labels[i], HangarTabStyle(htab == i),
                     true, false, GUILayout.ExpandWidth(true)))
                 {
@@ -542,6 +543,19 @@ namespace Qub3.UnityClient
 
         void CosmeticsTab(JObject lo)
         {
+            if (game.Station.PilotSupported)
+            {
+                Label("Cockpit", true);
+                float width = Column(contentWidth, 2, 6);
+                RowStart();
+                if (Navigation("pilot-look", game.Station.PilotConfirmed ? "Edit pilot" : "Create your pilot", width))
+                    app.RequestHangarStudio(false);
+                Gap(6);
+                if (Navigation("dashboard", "Dashboard figures", width)) app.RequestHangarStudio(true);
+                RowEnd();
+                Text("One pilot for your fleet. Each ship keeps its own dashboard.", CardBlurb());
+                Gap(8);
+            }
             string acceptedEquipped = game.Station.EquippedLivery ?? game.AcceptedAccountEquippedLivery
                 ?? (game.Station.Profile != null && (game.Station.Liveries != null || game.AcceptedTesterLiveries != null) ? "" : null);
             if (acceptedEquipped == null)

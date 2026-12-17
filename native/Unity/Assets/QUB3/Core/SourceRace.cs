@@ -89,7 +89,7 @@ namespace Qub3.Native
         }
         public static Course ReadCourse(JToken token, string sector, double bound)
         {
-            if (sector == "hub" || sector == "quarry" || sector == "crucible" || sector == "strike" || sector == "gravlab")
+            if (sector == "hub" || sector == "greenhouse" || sector == "quarry" || sector == "crucible" || sector == "strike" || sector == "gravlab")
             {
                 if (token != null) throw new InvalidOperationException("Race course in non-race sector");
                 return null;

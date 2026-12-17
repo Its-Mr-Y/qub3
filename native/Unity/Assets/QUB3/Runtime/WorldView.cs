@@ -41,6 +41,8 @@ namespace Qub3.UnityClient
         NativeDeathParticles deathParticles;
         NativeHubDockMechanic hubDockMechanic;
         NativeHubMegastructure hubMegastructure;
+        NativeMegastructureArenaColosseum arenaMegastructure;
+        GreenhouseView greenhouse;
         NativeUtilityObjects utilityView;
         NativeSpawnProtection spawnShimmer;
         NativeStatusParticles statusParticles;
@@ -469,6 +471,10 @@ namespace Qub3.UnityClient
             hubDockMechanic = null;
             hubMegastructure?.Dispose();
             hubMegastructure = null;
+            arenaMegastructure?.Dispose();
+            arenaMegastructure = null;
+            greenhouse?.Dispose();
+            greenhouse = null;
             RepairCamera = false;
             utilityView?.Dispose(); utilityView = null;
             spawnShimmer?.Dispose(); spawnShimmer = null;
@@ -525,7 +531,8 @@ namespace Qub3.UnityClient
                 sectorName = string.IsNullOrEmpty(world.Sector) ? "hub" : world.Sector;
                 bool arena = world.CompetitiveArena && CompetitiveMatchState.Arena(sectorName);
                 bool lesson = world.AllowTutorial && sectorName == "tut";
-                if (!arena && !lesson && sectorName != "hub" && sectorName != "quarry" && sectorName != "haven" && sectorName != "abyss"
+                bool garden = sectorName == "greenhouse";
+                if (!arena && !lesson && !garden && sectorName != "hub" && sectorName != "quarry" && sectorName != "haven" && sectorName != "abyss"
                     && sectorName != "drift" && sectorName != "foundry" && sectorName != "reach"
                     && sectorName != "rim" && sectorName != "crucible" && sectorName != "strike" && sectorName != "gravlab")
                     throw new InvalidOperationException("Unrecognized authoritative world sector");
@@ -545,6 +552,10 @@ namespace Qub3.UnityClient
                     if (sectorName == "dom") beaconView = new ArenaBeaconView(root.transform);
                     var ring = ArenaRingVisual.Build(root.transform);
                     fixedBodies.Add(ring.transform, new V3());
+                    var colosseumAnchor = new GameObject("ArenaColosseumAnchor");
+                    colosseumAnchor.transform.SetParent(root.transform, false);
+                    fixedBodies.Add(colosseumAnchor.transform, new V3());
+                    arenaMegastructure = new NativeMegastructureArenaColosseum(colosseumAnchor.transform);
                 }
                 // Browser sectorLook(null): Hub panorama and stars, warm arena lighting.
                 if (arena) sky.SetArena();
@@ -599,7 +610,7 @@ namespace Qub3.UnityClient
                     hulk.transform.position = Relative(body.Position);
                     fixedBodies.Add(hulk.transform, body.Position);
                 }
-                if (sectorName != "hub" && sectorName != "crucible" && !arena && !lesson)
+                if (sectorName != "hub" && sectorName != "crucible" && !garden && !arena && !lesson)
                 {
                     sectorView = new SectorView(world, root, sectorName);
                     sectorView.VisualQuality = visualQuality;
@@ -607,6 +618,19 @@ namespace Qub3.UnityClient
                 raceView = new SourceRaceView(world.RaceCourse, transform, Relative);
                 gateView = SectorGateVisual.Build(transform, world.Gates,
                     new V3(OriginX, OriginY, OriginZ));
+                if (garden)
+                {
+                    greenhouse = new GreenhouseView(root.transform);
+                    fixedBodies.Add(greenhouse.Root, new V3());
+                    greenhouse.Interior(world.Gates);
+                }
+                else if (sectorName == "hub" && GreenhouseView.Gate(world.Gates, "greenhouse") is V3 entrance)
+                {
+                    // The Hub root already follows the floating origin. Frame the real ring only.
+                    greenhouse = new GreenhouseView(root.transform);
+                    greenhouse.Root.localPosition = Position(entrance);
+                    greenhouse.Exterior();
+                }
                 JArray exportedClouds;
                 if (arena || lesson)
                 {
@@ -785,6 +809,7 @@ namespace Qub3.UnityClient
             }
             Vector3 local = Relative(visualPosition);
             sectorView?.Tick(p);
+            greenhouse?.Sync(game.BioState);
             if (game.RaceSupported && ReferenceEquals(game.World.RaceCourse, game.Race.Track))
                 raceView?.Tick(game.Race, now);
             // Camera priority is resolved before all camera-dependent beacon, turret,
@@ -952,6 +977,8 @@ namespace Qub3.UnityClient
                     combatAudioDrawSpawns[pair.Key] = info.ScopeSpawn;
                     t.rotation = Rotation(pose.Q);
                 }
+                actor.PresentPilot(isLocal ? game.Station.PilotLook : info.PilotLook,
+                    !ReducedMotion && worldEffectsCurrent && (!isLocal || localBodyVisible), (float)shipFxFrameSeconds);
                 // Freeze only a genuine current live draw; later snapshot mutation must
                 // not change this prior-frame same-life visual source before e:k arrives.
                 if (info.ScopeSpawn >= 0 && !info.Hidden && actor.Model
@@ -1075,9 +1102,8 @@ namespace Qub3.UnityClient
                 drawnDeathSources.Remove(id);
                 combatAudioDrawSpawns.Remove(id);
             }
-            cockpitView.Draw(game.LocalAlive && Cockpit && (Freecam == null || !Freecam.Active), FlightCamera,
-                state.EngineOff, state.GearDown,
-                (float)state.Angular.X, (float)state.Angular.Y, (float)state.Angular.Z);
+            cockpitView.Draw(game.LocalAlive && Cockpit && (Freecam == null || !Freecam.Active),
+                FlightCamera, game, now, ReducedMotion || (damageShakeHost != null && damageShakeHost.CockpitMotionPaused));
             combatView?.Draw(game, visualPosition, now, this, localFire, visualQuality);
             deathParticles?.Draw(this, FlightCamera, Time.unscaledDeltaTime);
             if (worldEffectsCurrent)
@@ -1136,6 +1162,8 @@ namespace Qub3.UnityClient
             }
             if (sectorName == "hub" && hubMegastructure != null)
                 hubMegastructure.Tick(seconds, FlightCamera);
+            if (arenaMegastructure != null)
+                arenaMegastructure.Tick((float)shipFxFrameSeconds);
             // SectorView can replace ore LOD meshes after accepted edits; Hub
             // subgraphs may retire between draws. Refresh owned roots only, not
             // arbitrary scene/UI renderers, after all per-frame ownership changes.

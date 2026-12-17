@@ -131,7 +131,8 @@ const check = (v, n) => {
   await page.locator('#menu [data-go="station"]').click();
   check((await page.locator('[data-stab="skills"]').count()) === 0, 'Workshop duplicate Skills tab removed');
   await page.locator('[data-stab="sell"]').click();
-  check((await page.locator('#stfish img').count()) === 1, 'Fish buyer uses the model portrait');
+  await page.locator('#stfish img').first().waitFor();
+  check((await page.locator('#stfish img').count()) === 1, 'Hub Market uses the fish model portrait');
   await page.locator('[data-stab="refine"]').click();
   check(
     (await page.locator('[data-refine-qty="plate"]').inputValue()) === '3',

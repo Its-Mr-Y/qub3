@@ -352,6 +352,10 @@ namespace Qub3.UnityClient
                 if (cut.Contains(x + "," + y + "," + z))
                     continue;
                 string shade = (string)v[3];
+                // Recon alone has a completely buried glass strip. Glaze its
+                // forward roof in place, without changing the voxel silhouette.
+                if (hull == "recon" && shade == "p" && (x == 0 || x == 1)
+                    && y == 3 && z >= -9 && z <= -7) shade = "g";
                 Color color = pc;
                 switch (shade)
                 {
@@ -412,7 +416,7 @@ namespace Qub3.UnityClient
                             X = x,
                             Y = y,
                             Z = z,
-                            Color = new Color(color.r, color.g, color.b, 0.34f),
+                            Color = new Color(color.r, color.g, color.b, 0.23f),
                             Glow = false,
                         }
                     );
@@ -435,7 +439,7 @@ namespace Qub3.UnityClient
             var model = Voxels(hull, cells, voxel, Vector3.one * (-voxel / 2), null);
             if (canopyCells.Count > 0)
             {
-                BuildTranslucentCanopyAndPilot(model.transform, hull, canopyCells, voxel, pc, dc, team);
+                BuildTranslucentCanopyAndPilot(model.transform, hull, canopyCells, voxel);
             }
             model.transform.localScale = Vector3.one * (float)Catalog["hulls"][hull]["size"];
             model.SetActive(false);
@@ -465,12 +469,8 @@ namespace Qub3.UnityClient
             Transform hullRoot,
             string hull,
             List<Cell> canopyCells,
-            float voxel,
-            Color hullPrimary,
-            Color hullTrim,
-            Color teamColor)
+            float voxel)
         {
-            // 1. Build translucent canopy voxel mesh
             var canopyObj = Voxels(hull + " canopy", canopyCells, voxel, Vector3.one * (-voxel / 2), hullRoot);
             foreach (var r in canopyObj.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -478,72 +478,37 @@ namespace Qub3.UnityClient
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
-            // 2. Compute exact local canopy bounds (matching Voxels' (x-0.5)*v, (y-0.5)*v, -(z-0.5)*v transform)
-            float minX = float.MaxValue, maxX = float.MinValue;
-            float minY = float.MaxValue, maxY = float.MinValue;
-            float minZ = float.MaxValue, maxZ = float.MinValue;
+            // A canopy's enclosing box includes opaque ribs, roof and even
+            // side windows (Engineer/Frigate). Fit the largest clear centre
+            // bay instead. The hull centreline runs between cells X=0 and 1.
+            var glass = new HashSet<(int, int, int)>();
+            int floor = int.MaxValue, front = int.MaxValue, rear = int.MinValue;
             foreach (var c in canopyCells)
             {
-                float ux = (c.X - 0.5f) * voxel;
-                float uy = (c.Y - 0.5f) * voxel;
-                float uz = -(c.Z - 0.5f) * voxel;
-                if (ux < minX) minX = ux; if (ux > maxX) maxX = ux;
-                if (uy < minY) minY = uy; if (uy > maxY) maxY = uy;
-                if (uz < minZ) minZ = uz; if (uz > maxZ) maxZ = uz;
+                glass.Add((c.X, c.Y, c.Z));
+                floor = Math.Min(floor, c.Y);
+                front = Math.Min(front, c.Z);
+                rear = Math.Max(rear, c.Z);
             }
-            float cx = (minX + maxX) * 0.5f;
-            float cy = (minY + maxY) * 0.5f;
-            float cz = (minZ + maxZ) * 0.5f;
-            float spanX = Mathf.Max(voxel, maxX - minX + voxel);
-            float spanY = Mathf.Max(voxel, maxY - minY + voxel);
-            float spanZ = Mathf.Max(voxel, maxZ - minZ + voxel);
-            float pilotScale = Mathf.Clamp(Mathf.Min(spanX * 0.65f, Mathf.Min(spanY * 0.95f, spanZ * 0.55f)) / 0.36f, 0.55f, 1.35f);
-
-            // 3. Build stylized seated voxel pilot inside the canopy
-            var pilotCells = new List<Cell>();
-            Color suitDark = Color.Lerp(new Color(0.11f, 0.14f, 0.19f, 1f), hullPrimary, 0.18f);
-            Color suitTrim = Color.Lerp(hullTrim, new Color(0.75f, 0.84f, 0.92f, 1f), 0.35f);
-            Color helmetCol = Color.Lerp(new Color(0.86f, 0.90f, 0.95f, 1f), hullPrimary, 0.22f);
-            Color visorCol = Color.Lerp(teamColor, new Color(0.24f, 0.94f, 1f, 1f), 0.45f);
-            Color seatCol = new Color(0.08f, 0.10f, 0.14f, 1f);
-
-            void Put(int px, int py, int pz, Color col, bool glow = false)
+            bool Clear(int y, int z) => glass.Contains((0, y, z)) && glass.Contains((1, y, z));
+            for (int size = 2; size >= 1; size--)
             {
-                pilotCells.Add(new Cell { X = px, Y = py, Z = pz, Color = col, Glow = glow });
+                int length = 0, best = 0, end = 0;
+                for (int z = front; z <= rear; z++)
+                {
+                    if (Clear(floor, z) && (size == 1 || Clear(floor + 1, z))) length++;
+                    else length = 0;
+                    if (length > best) { best = length; end = z; }
+                }
+                if (best < size) continue;
+                var seat = new GameObject(hull + " pilot").transform;
+                seat.SetParent(hullRoot, false);
+                // Match Voxels' half-cell offset and source Z reflection.
+                seat.localPosition = new Vector3(0, floor - 1 + size * .5f, best * .5f - end) * voxel;
+                seat.localScale = Vector3.one * (size * voxel * .92f); // allow head and yoke travel
+                PilotArt.Install(hullRoot.gameObject, seat);
+                return;
             }
-
-            // Pilot seat backrest (aft = +z in Three.js voxel coords -> -Z in Unity)
-            for (int sy = -2; sy <= 2; sy++)
-            {
-                Put(-1, sy, 2, seatCol);
-                Put(0, sy, 2, seatCol);
-                Put(1, sy, 2, seatCol);
-            }
-            // Flight-suit torso + shoulder pauldrons
-            for (int ty = -2; ty <= 0; ty++)
-            {
-                Put(-1, ty, 0, ty == 0 ? suitTrim : suitDark);
-                Put(0, ty, 0, suitDark);
-                Put(1, ty, 0, ty == 0 ? suitTrim : suitDark);
-                Put(0, ty, 1, suitDark);
-            }
-            // Arms reaching forward to flight stick (-z in Three.js = +Z forward in Unity)
-            Put(-1, -1, -1, suitDark);
-            Put(1, -1, -1, suitDark);
-            Put(0, -1, -2, suitTrim); // control yoke/stick center
-            // Helmet (2x2x2 sculpted block) + glowing forward visor
-            for (int hx = -1; hx <= 1; hx++)
-            for (int hy = 1; hy <= 2; hy++)
-            for (int hz = -1; hz <= 1; hz++)
-            {
-                if (Mathf.Abs(hx) == 1 && hz == 1 && hy == 2) continue; // chamfered back crown
-                bool isVisor = (hz == -1 && hy == 1);
-                Put(hx, hy, hz, isVisor ? visorCol : helmetCol, isVisor);
-            }
-
-            float pv = 0.072f * pilotScale;
-            var pilotObj = Voxels(hull + " pilot", pilotCells, pv, Vector3.zero, hullRoot);
-            pilotObj.transform.localPosition = new Vector3(cx, cy - spanY * 0.10f, cz - spanZ * 0.05f);
         }
     }
 }

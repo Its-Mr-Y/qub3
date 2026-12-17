@@ -122,8 +122,14 @@ namespace Qub3.UnityClient.Editor
             {
                 VerifySources(Catalog);
                 VerifySources(References);
-                Panoramas = Sectors.Select(s => Resources.Load<Texture2D>(CurrentSectorResources.Root
-                    + (string)Catalog["sectors"][s]["panoramaResource"])).ToArray();
+                var skyProfiles = JObject.Parse(Resources.Load<TextAsset>("WorldSkies/profiles").text);
+                Panoramas = Sectors.Select(s =>
+                {
+                    int custom = (int?)skyProfiles[s]?["panorama"] ?? 0;
+                    return custom > 0
+                        ? Resources.Load<Texture2D>("WorldSkies/sky-" + custom)
+                        : Resources.Load<Texture2D>(CurrentSectorResources.Root + (string)Catalog["sectors"][s]["panoramaResource"]);
+                }).ToArray();
                 Stars = Resources.Load<Texture2D>("OriginalArt/stars");
                 Require(Panoramas.All(t => t) && Stars, "imported original sky textures missing");
                 string hull = ((JObject)OriginalArt.Catalog["hulls"]).Properties().First().Name;
@@ -334,13 +340,15 @@ namespace Qub3.UnityClient.Editor
                     "real ship clones do not share cached template mesh");
                 var borrowedMaterials = clone.GetComponentsInChildren<Renderer>(true)
                     .SelectMany(r => r.sharedMaterials).Where(m => m).Distinct().ToArray();
-                var borrowedTextures = data.Panoramas.Concat(new[] { data.Stars }).ToArray();
+                var borrowedTextures = data.Panoramas.Concat(new[] { data.Stars })
+                    .Concat(Resources.LoadAll<Texture2D>("WorldSkies")).Distinct().ToArray();
                 view = NewView("Sector lifecycle actual WorldView");
                 // Warm every actual template, gear mesh, sector asset and shader used below before counting.
                 foreach (string sector in Sectors)
                 {
                     var world = data.World(sector);
-                    var game = Game(data, world, world.Bodies[0].Position, session);
+                    var focus = world.Bodies.Count > 0 ? world.Bodies[0].Position : new V3();
+                    var game = Game(data, world, focus, session);
                     view.Build(world);
                     DrawReady(view, game);
                     AssertActors(game, sector);
@@ -360,7 +368,8 @@ namespace Qub3.UnityClient.Editor
                     var beforeTextures = new HashSet<Texture>(Registry<Texture>());
                     var beforeObjects = new HashSet<GameObject>(SceneObjects());
                     var world = data.World(sector);
-                    var game = Game(data, world, world.Bodies[0].Position, session);
+                    var focus = world.Bodies.Count > 0 ? world.Bodies[0].Position : new V3();
+                    var game = Game(data, world, focus, session);
                     view.Build(world);
                     DrawReady(view, game);
                     AssertActors(game, sector);

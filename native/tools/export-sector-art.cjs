@@ -25,8 +25,8 @@ const historicalPins = Object.freeze({
 // Retained original resources and all historical/media pins remain immutable.
 const currentPins = Object.freeze({
   ...historicalPins,
-  'shared.js': 'f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18',
-  'public/_partA.js': '33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030',
+  'shared.js': '1299efe382ed0b5913622b0bec7d73371d2b37a90315c49aec779d17d9ee9231',
+  'public/_partA.js': '3c2368e5ac47cff4d540b5b49474936f7e2153c7ac5c566a586ed0b0d3492d70',
 });
 let pins;
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');

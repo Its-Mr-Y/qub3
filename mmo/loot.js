@@ -963,6 +963,8 @@ function rollDrop({
   pilotLevel = 1,
   luckBonus = 0,
   guaranteedRarity = null,
+  forceSlot = null,
+  excludeSlot = null,
   walDb = null,
   ownerName = null,
   rng = Math.random,
@@ -1041,7 +1043,7 @@ function rollDrop({
   let weaponFamily = null;
   let archetype;
 
-  if (uniqueDef) {
+  if (uniqueDef && (!excludeSlot || uniqueDef.slot !== excludeSlot)) {
     slot = uniqueDef.slot;
     name = uniqueDef.name;
     minLevel = SECTOR_MIN_LEVEL[uniqueDef.sectorId] || 1;
@@ -1049,7 +1051,16 @@ function rollDrop({
     weaponFamily = uniqueDef.weaponFamily || (slot === 'weapon' ? 'laser' : null);
     archetype = uniqueDef.archetype || ARCHETYPE_IDS[Math.floor(nextRand(rng) * ARCHETYPE_IDS.length)];
   } else {
-    slot = SLOTS[Math.floor(nextRand(rng) * SLOTS.length)];
+    if (forceSlot && SLOTS.includes(forceSlot)) {
+      slot = forceSlot;
+    } else if (excludeSlot && SLOTS.includes(excludeSlot)) {
+      const allowed = SLOTS.filter(s => s !== excludeSlot);
+      slot = allowed[Math.floor(nextRand(rng) * allowed.length)];
+    } else {
+      // Weighted slot roll: weapons drop noticeably more often (42%) while preserving all 4 slots.
+      const sr = nextRand(rng);
+      slot = sr < 0.42 ? 'weapon' : sr < 0.61 ? 'shield' : sr < 0.80 ? 'thruster' : 'utility';
+    }
     const nouns = SLOT_NOUNS[slot];
     const nounIdx = Math.floor(nextRand(rng) * nouns.length);
     const noun = nouns[nounIdx];
@@ -1084,6 +1095,15 @@ function rollDrop({
   };
 }
 
+// New bonus rolls from fully Dockbot-supplied recipes carry this server limit
+// through equip, transfer and reload. Existing gear and ordinary drops are unchanged.
+function salvageValue(item) {
+  const normal = (RARITIES[item.rarity] || RARITIES.common).salvageCredits;
+  return Number.isSafeInteger(item.salvageLimit) && item.salvageLimit >= 0
+    ? Math.min(normal, item.salvageLimit)
+    : normal;
+}
+
 /**
  * Adds an item to `prof.gear.inventory`, or auto-salvages it for credits if bag is full (40).
  */
@@ -1094,8 +1114,7 @@ function addLootToProfile(prof, item) {
   }
 
   if (gear.inventory.length >= BAG_CAP) {
-    const rarityInfo = RARITIES[item.rarity] || RARITIES.common;
-    const credits = rarityInfo.salvageCredits;
+    const credits = salvageValue(item);
     prof.credits = (Number(prof.credits) || 0) + credits;
     return {
       added: false,
@@ -1217,9 +1236,8 @@ function salvageGear(prof, itemId) {
   }
 
   const [item] = gear.inventory.splice(idx, 1);
-  const rarityInfo = RARITIES[item.rarity] || RARITIES.common;
-  const credits = rarityInfo.salvageCredits;
-  const novaTokens = item.rarity === 'exotic' || item.rarity === 'ascended' || item.rarity === 'unique' ? 1 : 0;
+  const credits = salvageValue(item);
+  const novaTokens = item.salvageLimit === undefined && ['exotic', 'ascended', 'unique'].includes(item.rarity) ? 1 : 0;
 
   prof.credits = (Number(prof.credits) || 0) + credits;
   if (novaTokens > 0) {

@@ -209,6 +209,7 @@ async function peachskipTracking(angler) {
   await a.waitForFunction(() => __q3.me.fit.tool === 'rig1');
   await a.locator('[data-stab="sell"]').click();
   await a.locator('[data-sell="all"]').click();
+  await a.locator('#dock-confirm').click();
   await a.waitForFunction(() => __q3.me.credits === 36);
   console.log('PASS browser craft, equip and sell all');
   // This pilot has no further assertions; release its renderer before fishing.

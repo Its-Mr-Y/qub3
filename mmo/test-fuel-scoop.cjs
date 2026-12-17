@@ -54,7 +54,7 @@ function makeProfile(overrides = {}) {
 const tiers = ['scoop1', 'scoop2', 'scoop3', 'scoop4', 'scoop5'];
 let prevCd = Infinity;
 let prevBonus = -1;
-let prevSeed = -1;
+
 let prevEng = 0;
 
 for (let i = 0; i < tiers.length; i++) {
@@ -82,10 +82,9 @@ for (let i = 0; i < tiers.length; i++) {
   assert.strictEqual(fb.scoop.t, i + 1);
   assert(fb.scoop.cd < prevCd, `${id} cd should decrease per tier`);
   assert(fb.scoop.bonus > prevBonus, `${id} bonus should increase per tier`);
-  assert(fb.scoop.seed > prevSeed, `${id} seed chance should increase per tier`);
+  assert.equal(fb.scoop.seed, undefined, 'gear no longer sets seed odds');
   prevCd = fb.scoop.cd;
   prevBonus = fb.scoop.bonus;
-  prevSeed = fb.scoop.seed;
 }
 console.log('✓ 1. Fuel Scoops Mk I–V catalog, costs, flavor, and fitBonus verified');
 
@@ -204,7 +203,7 @@ console.log('✓ 4b. All 5 Fuel Scoop tiers skim gas clouds and populate bio_sta
 // 4c. Tier + Rarity yield/seed scaling check (Mk V Legendary vs Mk I Common)
 function runSkims(toolId, rarity, trials = 800) {
   let totalGas = 0;
-  let totalSeeds = 0;
+  let seedPct;
   for (let i = 0; i < trials; i++) {
     const p = makeProfile({
       fit: { tool: toolId, util: null, mod: null, gun1: null, gun2: null },
@@ -218,9 +217,9 @@ function runSkims(toolId, rarity, trials = 800) {
     const { ctx } = makeCtx();
     BIO.handleBioAction(c, { action: 'skim' }, ctx);
     totalGas += p.cargo.gas_ion || 0;
-    totalSeeds += p.cargo.seed_glowkelp || 0;
+    seedPct = BIO.buildScoopSummary(p, S).seedPct;
   }
-  return { avgGas: totalGas / trials, seedRate: totalSeeds / trials };
+  return { avgGas: totalGas / trials, seedRate: seedPct / 100 };
 }
 const mk1Common = runSkims('scoop1', 'common', 800);
 const mk1Leg = runSkims('scoop1', 'legendary', 800);
@@ -233,10 +232,8 @@ assert(
   mk5Leg.avgGas > mk1Leg.avgGas * 1.35,
   `Mk V Legendary yield (${mk5Leg.avgGas}) must beat Mk I Legendary (${mk1Leg.avgGas})`,
 );
-assert(
-  mk5Leg.seedRate > mk1Common.seedRate * 2.0,
-  `Mk V Legendary seed rate (${mk5Leg.seedRate}) must beat Mk I Common (${mk1Common.seedRate})`,
-);
+assert.equal(mk1Common.seedRate, 0.001);
+assert.equal(mk5Leg.seedRate, mk1Common.seedRate, 'gear affects output/cooldown, not rare seed chance');
 console.log('✓ 4c. Skim yield & seed scaling verified:', { mk1Common, mk1Leg, mk5Leg });
 
 // 4d. Equipped Utility Gear Scoop rarity ALSO upgrades skim summary & cooldown

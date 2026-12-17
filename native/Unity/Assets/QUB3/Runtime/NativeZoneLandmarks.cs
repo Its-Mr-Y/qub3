@@ -26,6 +26,8 @@ namespace Qub3.UnityClient
         readonly List<Pulser> pulsers = new List<Pulser>();
         readonly List<Floater> floaters = new List<Floater>();
         readonly List<CrucibleObjectiveVisual> crucibleObjectives = new List<CrucibleObjectiveVisual>();
+        IDisposable activeMegastructure;
+        Action<float> activeMegastructureTick;
 
         // Boss aura lifecycle (persists across ticks, torn down cleanly on Clear/OnDestroy).
         BossAuraVisual bossAura;
@@ -131,6 +133,8 @@ namespace Qub3.UnityClient
             animTime += step;
 
             UpdateAnimations(step);
+            if (activeMegastructureTick != null)
+                activeMegastructureTick(step);
             if (normalized == "crucible")
                 UpdateCrucibleObjectives(wvwState);
             UpdateBossAura(metaEventState, step);
@@ -165,6 +169,13 @@ namespace Qub3.UnityClient
 
         void ClearSector()
         {
+            if (activeMegastructure != null)
+            {
+                activeMegastructure.Dispose();
+                activeMegastructure = null;
+            }
+            activeMegastructureTick = null;
+
             spinners.Clear();
             pulsers.Clear();
             floaters.Clear();
@@ -219,31 +230,70 @@ namespace Qub3.UnityClient
 
             switch (sector)
             {
-                case "quarry":
                 case "haven":
-                    BuildHavenSolarisSpire(sectorRoot.transform);
+                {
+                    var m = new NativeMegastructureSolaraRelay(sectorRoot.transform);
+                    activeMegastructure = m;
+                    activeMegastructureTick = m.Tick;
                     break;
+                }
+                case "quarry":
+                {
+                    var m = new NativeMegastructureHavenSanctuary(sectorRoot.transform);
+                    activeMegastructure = m;
+                    activeMegastructureTick = m.Tick;
+                    break;
+                }
                 case "abyss":
-                    BuildAbyssSporeReefs(sectorRoot.transform);
+                {
+                    var m = new NativeMegastructureHarmonicLure(sectorRoot.transform);
+                    activeMegastructure = m;
+                    activeMegastructureTick = m.Tick;
                     break;
+                }
                 case "drift":
-                    BuildDriftSalvageHalo(sectorRoot.transform);
+                {
+                    var m = new NativeMegastructureWreckWall(sectorRoot.transform);
+                    activeMegastructure = m;
+                    activeMegastructureTick = m.Tick;
                     break;
+                }
                 case "foundry":
-                    BuildFoundrySmelterForge(sectorRoot.transform);
+                {
+                    var m = new NativeMegastructureOrbitalSmelter(sectorRoot.transform);
+                    activeMegastructure = m;
+                    activeMegastructureTick = m.Tick;
                     break;
+                }
                 case "reach":
-                    BuildReachDreadnoughtRibcage(sectorRoot.transform);
+                {
+                    var m = new NativeMegastructurePhantomDrydock(sectorRoot.transform);
+                    activeMegastructure = m;
+                    activeMegastructureTick = m.Tick;
                     break;
+                }
                 case "rim":
-                    BuildRimSingularityMonolith(sectorRoot.transform);
+                {
+                    var m = new NativeMegastructureSovereignSlab(sectorRoot.transform);
+                    activeMegastructure = m;
+                    activeMegastructureTick = m.Tick;
                     break;
+                }
                 case "crucible":
+                {
                     BuildCrucibleWarfront(sectorRoot.transform);
+                    var m = new NativeMegastructureCrucibleCrown(sectorRoot.transform);
+                    activeMegastructure = m;
+                    activeMegastructureTick = m.Tick;
                     break;
+                }
                 case "strike":
-                    BuildStrikeContainmentArena(sectorRoot.transform);
+                {
+                    var m = new NativeMegastructureStrikeVault(sectorRoot.transform);
+                    activeMegastructure = m;
+                    activeMegastructureTick = m.Tick;
                     break;
+                }
             }
         }
 

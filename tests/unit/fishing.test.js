@@ -13,7 +13,7 @@ test('catalogue has 36 keepers, 9 junk, unique cargo keys and complete names/val
     assert.equal(S.VAULT_KEYS.includes(id), f.r !== 'junk');
     if (f.r !== 'junk') {
       assert.equal(S.VALUE[id], f.v);
-      assert.equal(S.fishPrice(id), Math.floor(f.v * 0.4));
+      assert.equal(S.fishPrice(id), Math.floor(f.v * S.FISH_SELL));
     } else assert.equal(S.fishPrice(id), 0);
   }
 });

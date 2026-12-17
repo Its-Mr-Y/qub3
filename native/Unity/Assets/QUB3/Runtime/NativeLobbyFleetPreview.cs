@@ -162,6 +162,7 @@ namespace Qub3.UnityClient
                     var mesh=OriginalArt.Ship(ship.Loadout,0,stage.transform,
                         new Color(62f/255f,232f/255f,210f/255f,1));
                     if (!mesh) throw new InvalidOperationException("Missing original fleet hull " + ship.Hull);
+                    PilotArt.Apply(mesh,ship.PilotLook);
                     SetLayer(mesh.transform,PrivateLayer);
                     mesh.transform.localPosition=new Vector3((float)ship.X,0,(float)ship.Z);
                     mesh.transform.localRotation=Quaternion.Euler(0,(float)(ship.InitialYaw*Mathf.Rad2Deg),0);
@@ -307,18 +308,18 @@ namespace Qub3.UnityClient
         {
             if (!target) return;
             if (camera) camera.targetTexture=null;
-            target.Release();UnityEngine.Object.Destroy(target);target=null;
+            target.Release();OwnedUnityResources.Release(target);target=null;
         }
         public void Clear()
         {
             ReleaseTarget();
-            if (stage) UnityEngine.Object.Destroy(stage);
-            if (camera) UnityEngine.Object.Destroy(camera.gameObject);
+            if (stage) OwnedUnityResources.Release(stage);
+            if (camera) OwnedUnityResources.Release(camera.gameObject);
             stage=null;camera=null;ships.Clear();
             livery?.Dispose(); livery=null;
-            if (mountMetal) UnityEngine.Object.Destroy(mountMetal);
-            if (mountBand) UnityEngine.Object.Destroy(mountBand);
-            if (mountStripe) UnityEngine.Object.Destroy(mountStripe);
+            if (mountMetal) OwnedUnityResources.Release(mountMetal);
+            if (mountBand) OwnedUnityResources.Release(mountBand);
+            if (mountStripe) OwnedUnityResources.Release(mountStripe);
             mountMetal=mountBand=mountStripe=null;
             plan=null; identity=null; time=0;
             renderedMainMenu=false; renderedCamera=renderedTexture=0;

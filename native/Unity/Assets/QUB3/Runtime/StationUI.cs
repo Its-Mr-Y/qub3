@@ -11,14 +11,14 @@ namespace Qub3.UnityClient
 {
     // Native presentation of existing Node services. All buttons send requests; no local grants/debits.
     // Screens follow the browser client: Flight deck, Hangar, The workshop (Craft/Equip/Refine/Storage/
-    // Sell fish/Exchange) and Skills.
+    // Hub Market/Exchange) and Skills.
     public sealed partial class StationUI : MonoBehaviour
     {
         public static JObject Catalog { get; private set; }
         public bool Open { get; private set; }
-        public int CurrentTab => tab;
+        public int CurrentTab => marketOpen ? 2 : tab; // Dock shortcut highlight: Workshop, not Vault.
         public bool TextFocused => textFocused;
-        public string Page => pages[tab];
+        public string Page => marketOpen ? "Hub Market" : pages[tab];
         public bool BuySide => bookSide == "buy";
         static readonly string[] pages =
         {
@@ -41,6 +41,7 @@ namespace Qub3.UnityClient
         public CreatureCollectionPreview CollectionPreview => collectionPreview;
         Game game;
         JObject profile;
+        Station shownStation;
         int shownRevision = -1;
         bool inScroll, padFocus, revealFocus;
         string reveal;
@@ -48,12 +49,12 @@ namespace Qub3.UnityClient
         Rect collectionImageBounds;
         public bool CollectionPreviewVisible =>
             collectionImageBounds.height > 0
-            && collectionImageBounds.y >= scrollViewport.y + 8 - 2
-            && collectionImageBounds.yMax <= scrollViewport.yMax - 8 + 2;
+            && collectionImageBounds.y >= scroll.y + 8 - 2
+            && collectionImageBounds.yMax <= scroll.y + scrollViewport.height - 8 + 2;
         Rect scrollViewport;
         Vector2 scroll;
         float headerHeight, contentHeight;
-        Rect stationHeadScreen; // screen-space band of the workshop header, measured on the last repaint
+        Rect stationHeadScreen; // root GUI units, before the UI scale is applied
         string filter = "",
             quantity = "1",
             price = "1",
@@ -74,6 +75,7 @@ namespace Qub3.UnityClient
             layoutStationStatus;
         readonly List<string> ids = new List<string>();
         readonly List<string> frameIds = new List<string>();
+        readonly HashSet<string> frameActions = new HashSet<string>();
         GUIStyle pagerLabel;
         public string CatalogHash => (string)Catalog["hash"];
 
@@ -171,7 +173,8 @@ namespace Qub3.UnityClient
                 comparedHullId = null;
             }
             tab = value;
-            sellFish = false;
+            deferred.Clear(); // a quick-bar/shoulder jump retires the old panel’s pending edits
+            LeaveMarket();
             editorOpen = false;
             openSelect = null;
             collectionDragging = false;
@@ -183,8 +186,10 @@ namespace Qub3.UnityClient
             contentHeight = 0;
             focus = 0;
             focusedId = null;
+            lastGridClickKey = null;
             ids.Clear();
             frameIds.Clear();
+            frameActions.Clear();
             activate = null;
             buttonRects.Clear();
             revealFocus = false;
@@ -208,7 +213,7 @@ namespace Qub3.UnityClient
         // Uses the very same semantic button path as D-pad/A activation in OnGUI, never calls a service directly.
         public bool ActivateForSmoke(string id)
         {
-            if (app.StationInputBlocked || !Open)
+            if (app.StationInputBlocked || !Open || (frameActions.Contains(id) && !StationActionReady))
                 return false;
             if (!ids.Contains(id))
             {
@@ -265,6 +270,7 @@ namespace Qub3.UnityClient
             collectionPreview.Hide();
             liveryShowroom.Hide();
             finishInventory.Hide();
+            LeaveMarket();
             fishBuyer.Retire(); // never clears the issued-sell latch in this session
             comparedHullId = null; // never retain another pilot's preview across sign-out
             openSelect = null;
@@ -302,6 +308,7 @@ namespace Qub3.UnityClient
 
         void Update()
         {
+            if (app.StudioOwnsInput) return;
             game = app.CurrentGame;
             if (game?.Station.Supported != true || !game.Docked && !(Open && tab == 5))
             {
@@ -328,7 +335,10 @@ namespace Qub3.UnityClient
                         app.ReturnToMenu();
                 }
                 else
+                {
+                    padFocus = pad?.buttonNorth.wasPressedThisFrame ?? false;
                     ShowPage(0);
+                }
             }
             if (!Open || (!Application.isFocused && !app.SmokeMode))
                 return;
@@ -343,8 +353,10 @@ namespace Qub3.UnityClient
                     clearTextFocus = true;
                     textFocused = false;
                 }
+                else if (CancelMarketReview())
+                    return;
                 else if (openSelect != null)
-                    openSelect = null;
+                    CloseSelect();
                 else
                 {
                     bool returnToMenu = !game.Docked || !game.LocalAlive || !game.Playing;
@@ -364,6 +376,15 @@ namespace Qub3.UnityClient
             var mouse = Mouse.current;
             if (mouse != null && mouse.delta.ReadValue().sqrMagnitude > 4)
                 padFocus = false; // focus ring only while the pad drives (browser :focus-visible)
+            // The workshop strip and board use the same semantic cursor as the pad.
+            // Never treat text editing or a held key as consent to a transaction.
+            if ((WorkshopScreen || tab == 1) && !textFocused && k != null)
+            {
+                bool next = k.rightArrowKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame;
+                bool previous = k.leftArrowKey.wasPressedThisFrame || k.upArrowKey.wasPressedThisFrame;
+                NavigateStation((next ? 1 : 0) - (previous ? 1 : 0),
+                    k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame);
+            }
             if (pad != null)
             {
                 if (game.Docked && game.LocalAlive && game.Playing && pad.leftShoulder.wasPressedThisFrame)
@@ -378,23 +399,29 @@ namespace Qub3.UnityClient
                 }
                 var nav = app.MenuPad; // d-pad or left stick, repeating while held
                 int delta = (nav.Down || nav.Right ? 1 : 0) - (nav.Up || nav.Left ? 1 : 0);
-                if (delta != 0 && ids.Count > 0)
-                {
-                    padFocus = true;
-                    focus = (focus + delta + ids.Count) % ids.Count;
-                    focusedId = ids[focus];
-                    revealFocus = true;
-                }
-                if (pad.buttonSouth.wasPressedThisFrame && focusedId != null)
-                {
-                    padFocus = true;
-                    activate = focusedId;
-                }
+                NavigateStation(delta, pad.buttonSouth.wasPressedThisFrame);
                 // Scroll with whichever stick is not navigating; ignore resting stick drift.
                 var scrollStick = app.PadSticksSwapped ? pad.leftStick : pad.rightStick;
                 float stickY = scrollStick.ReadValue().y;
                 if (Mathf.Abs(stickY) > 0.2f)
                     scroll.y = ClampScroll(scroll.y - stickY * Time.unscaledDeltaTime * 600f);
+            }
+        }
+
+        void NavigateStation(int delta, bool accept)
+        {
+            if (delta != 0 && ids.Count > 0)
+            {
+                padFocus = true;
+                focus = (focus + delta + ids.Count) % ids.Count;
+                focusedId = ids[focus];
+                revealFocus = true;
+            }
+            else if (accept && focusedId != null)
+            {
+                padFocus = true;
+                revealFocus = true;
+                activate = focusedId;
             }
         }
 
@@ -405,6 +432,33 @@ namespace Qub3.UnityClient
             if (contentHeight > 0f && scrollViewport.height > 0f)
                 return Mathf.Min(y, Mathf.Max(0f, contentHeight - scrollViewport.height));
             return y;
+        }
+
+        void CloseSelect()
+        {
+            focusedId = openSelect;
+            revealFocus = padFocus;
+            openSelect = null;
+        }
+
+        // The order changes as inventory, pending status and expanded options change.
+        // Keep the semantic target; never inherit a different transaction at its old index.
+        void ReconcileFocus()
+        {
+            if (openSelect != null && !frameIds.Contains(openSelect))
+                openSelect = null;
+            int current = frameIds.IndexOf(focusedId);
+            if (current < 0)
+            {
+                current = Math.Min(focus, frameIds.Count - 1);
+                while (current >= 0 && frameActions.Contains(frameIds[current]))
+                    current--;
+                focusedId = current < 0 ? null : frameIds[current];
+                revealFocus = padFocus;
+            }
+            focus = Math.Max(0, current);
+            ids.Clear();
+            ids.AddRange(frameIds);
         }
 
         // Used by physical controller navigation and development acceptance alike.
@@ -418,12 +472,12 @@ namespace Qub3.UnityClient
         {
             if (scrollViewport.height <= 16)
                 return;
-            float top = scrollViewport.y + 8,
-                bottom = scrollViewport.yMax - 8;
-            if (y < top)
-                scroll.y = ClampScroll(scroll.y - (top - y));
-            else if (y + height > bottom)
-                scroll.y = ClampScroll(scroll.y + (y + height - bottom));
+            // Rects inside BeginScrollView and scroll.y are both in content units, even at 150% UI.
+            float visibleHeight = scrollViewport.height - 16;
+            if (y < scroll.y + 8 || height > visibleHeight)
+                scroll.y = ClampScroll(y - 8);
+            else if (y + height > scroll.y + 8 + visibleHeight)
+                scroll.y = ClampScroll(y + height + 8 - scrollViewport.height);
         }
 
         bool Send(JObject request) =>
@@ -566,6 +620,16 @@ namespace Qub3.UnityClient
 
         void OnGUI()
         {
+            // A press belongs to one Layout only. The target may have vanished or become
+            // disabled since Update; never replay the press when it becomes available again.
+            bool layout = Event.current.type == EventType.Layout;
+            try { DrawStation(); }
+            finally { if (layout) activate = null; }
+        }
+
+        void DrawStation()
+        {
+            if (app.StudioOwnsInput) return;
             if (Open && tab == 5)
             {
                 if (SkillsBlocked(game))
@@ -598,8 +662,10 @@ namespace Qub3.UnityClient
                 deferred.Clear();
                 foreach (var change in changes)
                     change();
-                if (shownRevision != game.Station.Revision || profile == null)
+                // Revisions are local to each station session.
+                if (shownStation != game.Station || shownRevision != game.Station.Revision || profile == null)
                 {
+                    shownStation = game.Station;
                     profile = game.Station.Profile;
                     shownRevision = game.Station.Revision;
                     orderGoal.ApplyBook(game.Station.Book);
@@ -621,6 +687,9 @@ namespace Qub3.UnityClient
             var previousSkin = GUI.skin;
             var previousMatrix = GUI.matrix;
             float uiScale = NativeUiTheme.UiScale;
+            // Keep the Hangar nav and its scroll viewport reachable at 150% on a short display.
+            if (tab == 1 && Screen.width > 0 && Screen.height > 0)
+                uiScale = Mathf.Min(uiScale, Mathf.Min(Screen.width / 470f, Screen.height / 400f));
             EnsureTheme();
             if (pagerLabel == null)
                 pagerLabel = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
@@ -651,8 +720,16 @@ namespace Qub3.UnityClient
 
         void DrawScreen(float uiScale)
         {
+            Rect lastFocus = default;
             if (Event.current.type == EventType.Repaint)
+            {
+                if (padFocus && focusedId != null)
+                    buttonRects.TryGetValue(focusedId, out lastFocus);
                 frameIds.Clear();
+                frameActions.Clear();
+                buttonRects.Clear();
+                collectionImageBounds = default;
+            }
             float sw = Screen.width / uiScale, sh = Screen.height / uiScale;
             float margin = sw < 760 ? 12 : 24;
             float max = WorkshopScreen ? 1120 : tab == 1 ? 560 : 1040;
@@ -683,7 +760,8 @@ namespace Qub3.UnityClient
             // Workshop header backing is drawn from last frame's measured band, before the content that sits on it.
             if (Event.current.type == EventType.Repaint && WorkshopScreen && stationHeadScreen.height > 0)
                 DrawStationHeadBacking(stationHeadScreen);
-            GUILayout.BeginArea(new Rect(area.x + pad, area.y + 3, w - pad * 2, h - 4));
+            var panel = new Rect(area.x + pad, area.y + 3, w - pad * 2, h - 4);
+            GUILayout.BeginArea(panel);
             GUILayout.BeginVertical();
             if (WorkshopScreen)
                 GUILayout.BeginVertical();
@@ -694,7 +772,7 @@ namespace Qub3.UnityClient
                 if (Event.current.type == EventType.Repaint)
                 {
                     var band = GUILayoutUtility.GetLastRect();
-                    stationHeadScreen = new Rect(GUIUtility.GUIToScreenPoint(band.position), band.size);
+                    stationHeadScreen = new Rect(panel.position + band.position, band.size);
                 }
             }
             StationMessages();
@@ -704,7 +782,7 @@ namespace Qub3.UnityClient
                 headerHeight = GUILayoutUtility.GetLastRect().yMax;
             if (Event.current.type == EventType.ScrollWheel
                 && scrollViewport.height > 16f
-                && scrollViewport.Contains(GUIUtility.GUIToScreenPoint(Event.current.mousePosition)))
+                && scrollViewport.Contains(Event.current.mousePosition))
             {
                 scroll.y = ClampScroll(scroll.y + Event.current.delta.y * 42f);
                 Event.current.Use();
@@ -719,7 +797,10 @@ namespace Qub3.UnityClient
                     Deck();
                     break;
                 case 1:
-                    HangarView();
+                    if (profile["lo"] is JObject)
+                        HangarView();
+                    else
+                        Text("Waiting for ship loadout…", note);
                     break;
                 case 2:
                     Workshop();
@@ -735,9 +816,10 @@ namespace Qub3.UnityClient
                     break;
             }
             Gap(14);
+            string scrollHint = app.PadSticksSwapped ? "left stick scroll" : "right stick scroll";
             Text(game.Docked && game.LocalAlive && game.Playing
-                ? "Cargo unload and hull repair are automatic at the dock.  F / Esc close · LB/RB screens · D-pad/A actions · right stick scroll"
-                : "Esc / B back to menu · F close · D-pad/A actions · right stick scroll", tiny);
+                ? "Cargo unload and hull repair are automatic at the dock.  F / Esc close · LB/RB screens · D-pad/A actions · " + scrollHint
+                : "Esc / B back to menu · F close · D-pad/A actions · " + scrollHint, tiny);
             Gap(6);
             GUILayout.EndVertical();
             if (Event.current.type == EventType.Repaint)
@@ -747,21 +829,16 @@ namespace Qub3.UnityClient
             if (Event.current.type == EventType.Repaint)
             {
                 var viewport = GUILayoutUtility.GetLastRect();
-                scrollViewport = new Rect(
-                    GUIUtility.GUIToScreenPoint(viewport.position),
-                    viewport.size
-                );
+                // Follow layout changes, not manual scrolling of unchanged content.
+                if (padFocus && focusedId != null && buttonRects.TryGetValue(focusedId, out var target)
+                    && (viewport.height != scrollViewport.height || target.y != lastFocus.y || target.height != lastFocus.height))
+                    revealFocus = true;
+                scrollViewport = viewport;
             }
             GUILayout.EndArea();
             if (Event.current.type == EventType.Repaint)
             {
-                ids.Clear();
-                ids.AddRange(frameIds);
-                if (ids.Count > 0 && !ids.Contains(focusedId))
-                {
-                    focus = Math.Min(focus, ids.Count - 1);
-                    focusedId = ids[focus];
-                }
+                ReconcileFocus();
                 if (revealFocus)
                 {
                     KeepFocusedVisible();
@@ -781,14 +858,21 @@ namespace Qub3.UnityClient
             bool workshop = WorkshopScreen;
             string section = workshop ? "HUB STATION" : tab == 1 ? "HANGAR" : tab == 5 ? "PILOT SKILLS" : "PILOT MENU";
             string heading = workshop ? "THE WORKSHOP" : tab == 1 ? "HANGAR" : tab == 5 ? "SKILLS" : "FLIGHT DECK";
+            bool compact = workshop && (contentWidth < 640 || Screen.height / NativeUiTheme.UiScale < 560)
+                || tab == 1 && Screen.height / NativeUiTheme.UiScale < 560;
             bool narrow = contentWidth < 640;
-            Gap(18);
+            Gap(compact ? 6 : 18);
             RowStart();
             GUILayout.BeginVertical();
-            Text("QUB3  <color=" + H(Mix(NativeUiTheme.Border, NativeUiTheme.BorderStrong, 0.72f)) + ">/</color>  " + section, eyebrow);
-            Text(heading + "<color=" + H(NativeUiTheme.Accent) + ">.</color>", h2, GUILayout.ExpandWidth(true));
+            if (compact)
+                Text(heading, h3);
+            else
+            {
+                Text("QUB3  <color=" + H(Mix(NativeUiTheme.Border, NativeUiTheme.BorderStrong, 0.72f)) + ">/</color>  " + section, eyebrow);
+                Text(heading + "<color=" + H(NativeUiTheme.Accent) + ">.</color>", h2, GUILayout.ExpandWidth(true));
+            }
             GUILayout.EndVertical();
-            if (narrow)
+            if (narrow && !compact)
             {
                 RowEnd();
                 RowStart();
@@ -796,7 +880,7 @@ namespace Qub3.UnityClient
             else
                 GUILayout.FlexibleSpace();
             GUILayout.BeginVertical();
-            Gap(12);
+            if (!compact) Gap(12);
             RowStart();
             if (tab == 1)
             {
@@ -809,12 +893,12 @@ namespace Qub3.UnityClient
                 if (Button("menu", "← Menu", btn, true, false))
                     Defer(() => { Close(); app.ReturnToMenu(); });
             }
-            else if (tab != 0 && Button("tab0", "← Flight deck", tab == 1 || tab == 5 ? btn : btnGhost, true, false))
+            else if (tab != 0 && Button("tab0", compact ? "← Deck" : "← Flight deck", tab == 1 || tab == 5 ? btn : btnGhost, true, false))
                 Defer(() => SetTab(0));
             if (game.LocalAlive && game.Playing && (!game.Docked || tab == 0 || workshop))
             {
                 Gap(10);
-                if (Button("close", "Return to flight ↗", btnPri, true, false))
+                if (Button("close", compact ? "Flight ↗" : "Return to flight ↗", btnPri, true, false))
                     Defer(Close);
             }
             RowEnd();
@@ -841,12 +925,14 @@ namespace Qub3.UnityClient
             RowEnd();
             Gap(6);
             RowStart();
-            float width = Column(contentWidth, 6, narrow ? 0 : 8);
+            bool splitTabs = contentWidth < 556;
+            float width = Column(contentWidth, splitTabs ? 3 : 6, narrow ? 0 : 8);
             WorkshopTab("wtab:craft", "Craft", tab == 2 && workshopTab == 0, 2, width, () => workshopTab = 0);
             WorkshopTab("wtab:equip", "Equip", tab == 2 && workshopTab == 1, 2, width, () => workshopTab = 1);
             WorkshopTab("wtab:refine", "Refine", tab == 2 && workshopTab == 2, 2, width, () => workshopTab = 2);
-            WorkshopTab("tab3", "Storage", tab == 3 && !sellFish, 3, width, null);
-            WorkshopTab("wtab:sell", "Sell fish", tab == 3 && sellFish, 3, width, () => sellFish = true);
+            if (splitTabs) { RowEnd(); RowStart(); }
+            WorkshopTab("tab3", "Storage", tab == 3 && !marketOpen, 3, width, null);
+            WorkshopTab("wtab:sell", "Hub Market", marketOpen, 3, width, () => marketOpen = true);
             WorkshopTab("tab4", "Exchange", tab == 4, 4, width, null);
             RowEnd();
             var line = GUILayoutUtility.GetRect(10, 1, GUILayout.ExpandWidth(true));
@@ -856,13 +942,16 @@ namespace Qub3.UnityClient
 
         void WorkshopTab(string id, string caption, bool selected, int page, float width, Action sub)
         {
-            if (Button(id, caption, selected ? tabOn : tabStyle, true, false, GUILayout.Width(Math.Min(width, 130))))
+            if (selected && focusedId == null)
+                focusedId = id;
+            var style = contentWidth < 556 ? (selected ? segOn : seg) : (selected ? tabOn : tabStyle);
+            if (Button(id, caption, style, true, false, GUILayout.Width(Math.Min(width, 130))))
                 Defer(() =>
                 {
                     SetTab(page);
                     sub?.Invoke();
                 });
-            if (contentWidth >= 640)
+            if (contentWidth >= 640 && id != "tab4")
                 Gap(8);
         }
 
@@ -900,10 +989,13 @@ namespace Qub3.UnityClient
         {
             if (Event.current.type == EventType.Layout)
             {
+                // Dockbot owns its inline quote/error/receipt, not the unload or recovery slots.
+                bool marketStatus = marketOpen && game.Station.MarketSupported;
                 layoutStationNotice = game.Station.RecoveryRequired
-                    ? game.Station.Note : app.CurrentStationNotice ?? game.Station.Note;
+                    ? game.Station.Note : app.CurrentStationNotice ?? (marketStatus ? null : game.Station.Note);
                 layoutStationStatus = game.Station.RecoveryRequired
                     ? "Reconnect from the pause menu and check your inventory before trying again."
+                    : marketStatus ? null
                     : game.Station.CommandError ? "That did not go through."
                     : game.Station.PendingRequest || game.Station.PendingTrade
                         ? "Please wait…" : null;
@@ -935,7 +1027,12 @@ namespace Qub3.UnityClient
         void ExchangeViewButton(string id, string caption, string view, float width)
         {
             if (Button(id, caption, exchangeView == view ? segOn : option, true, false, GUILayout.Width(width)))
-                Defer(() => SetExchangeView(view));
+                Defer(() =>
+                {
+                    SetExchangeView(view);
+                    // "side" is the opposite side, not the tab we just selected.
+                    focusedId = view == "mine" ? "mine" : "view:" + view;
+                });
         }
 
         void OpenOrderEditor(string side, string key, string unitPrice)
@@ -950,6 +1047,10 @@ namespace Qub3.UnityClient
                 item = options[0].Key;
             if (unitPrice != null) price = unitPrice;
             quantity = "1";
+            // A listing may be far below the editor. Don't follow that row back down on reflow.
+            openSelect = null;
+            focusedId = "postside";
+            revealFocus = padFocus;
             scroll = Vector2.zero;
         }
 

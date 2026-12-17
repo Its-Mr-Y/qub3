@@ -7,6 +7,7 @@ namespace Qub3.UnityClient
     public sealed class OwnedUnityResources : MonoBehaviour
     {
         readonly HashSet<Mesh> meshes = new HashSet<Mesh>();
+        readonly HashSet<Material> materials = new HashSet<Material>();
 
         public void CaptureMeshes()
         {
@@ -15,11 +16,19 @@ namespace Qub3.UnityClient
                     meshes.Add(filter.sharedMesh);
         }
 
+        public void Track(Material material)
+        {
+            if (material) materials.Add(material);
+        }
+
         public void ReleaseMeshes()
         {
             foreach (var mesh in meshes)
                 Release(mesh);
             meshes.Clear();
+            foreach (var mat in materials)
+                Release(mat);
+            materials.Clear();
         }
 
         void OnDestroy() => ReleaseMeshes();

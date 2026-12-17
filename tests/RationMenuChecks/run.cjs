@@ -16,7 +16,7 @@ function between(text, a, b) {
 const flight = read('NativeApp.FlightDeck.cs'),
   station = read('StationUIDeck.cs'),
   app = read('NativeApp.cs');
-const draw = between(flight, '        void DrawMenuNav(float width)', '        static string FormatSectorName(');
+const draw = between(flight, '        void DrawMenuNav(float width)', '        string DeckControlHint(');
 const deck = between(station, '        void Deck()', '        GUIStyle deckNavStyle;');
 const close = between(app, '        void CloseMenu()', '        static bool ComputePointerCaptureAllowed(');
 const toggle = between(

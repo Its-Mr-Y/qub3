@@ -28,6 +28,28 @@ namespace Qub3.UnityClient
         string pilot;
         bool complete;
         V3 initial;
+        int approachDisc = -1;
+
+        // The Hub now moves all six landing discs. Pick one on approach and follow
+        // its published orbit; still require ordinary inputs and server confirmation.
+        V3 ApproachTarget(V3 position)
+        {
+            double time = CockpitDockGuidance.HubClockSeconds;
+            if (approachDisc < 0)
+            {
+                double best = double.PositiveInfinity;
+                for (int i = 0; i < CockpitDockGuidance.DiscCount; i++)
+                {
+                    CockpitDockGuidance.DiscPosition(i, time, out double x, out double y, out double z);
+                    double distanceToDisc = (new V3(x, y, z) - position).Length;
+                    if (distanceToDisc >= best) continue;
+                    best = distanceToDisc;
+                    approachDisc = i;
+                }
+            }
+            CockpitDockGuidance.DiscPosition(approachDisc, time, out double dx, out double dy, out double dz);
+            return new V3(dx, dy + 20, dz);
+        }
         string Dir =>
             Environment.GetEnvironmentVariable("QUB3_NATIVE_CAPTURE_DIR")
             ?? Path.Combine(Application.persistentDataPath, "docking-acceptance");
@@ -58,7 +80,7 @@ namespace Qub3.UnityClient
             if (phase != 0 || pilot == null)
                 return input;
             var state = app.CurrentGame.Predictor.State;
-            V3 velocity = (new V3(0, 20, 540) - state.Position) * .5;
+            V3 velocity = (ApproachTarget(state.Position) - state.Position) * .5;
             if (velocity.Length > 45)
                 velocity *= 45 / velocity.Length;
             var q = state.Rotation;
@@ -119,11 +141,18 @@ namespace Qub3.UnityClient
             else
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             var state = game.Predictor.State;
+            double heightError = double.PositiveInfinity;
+            if (state.Parked && state.DockDiscIndex >= 0)
+            {
+                CockpitDockGuidance.DiscPosition(state.DockDiscIndex, CockpitDockGuidance.HubClockSeconds,
+                    out _, out double deckY, out _);
+                heightError = Math.Abs(state.Position.Y - deckY - state.LandingHeight);
+            }
             if (
                 phase == 0
                 && game.Docked
                 && game.ServerParked
-                && Math.Abs(state.Position.Y - state.LandingHeight) < .4
+                && heightError < .4
                 && Math.Abs(state.Velocity.Y) < .5
             )
             {
@@ -131,10 +160,7 @@ namespace Qub3.UnityClient
                 secured = now;
             }
             if (phase == 1 && now - secured > 1.5)
-                maxDockHeightError = Math.Max(
-                    maxDockHeightError,
-                    Math.Abs(state.Position.Y - state.LandingHeight)
-                );
+                maxDockHeightError = Math.Max(maxDockHeightError, heightError);
             var services = GetComponent<NativeStationSmoke>();
             if (phase == 1 && services != null && !services.Tick())
             {
@@ -145,7 +171,7 @@ namespace Qub3.UnityClient
             if (
                 phase == 1
                 && now - secured > (Soak ? 301.5 : 1.5)
-                && Math.Abs(state.Position.Y - state.LandingHeight) < .4
+                && heightError < .4
             )
             {
                 ScreenCapture.CaptureScreenshot(Path.Combine(Dir, "native-docked.png"));

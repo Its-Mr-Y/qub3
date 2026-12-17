@@ -134,6 +134,9 @@ function world(sec = 'haven', full = false) {
     getPilotGuildBuffs: () => ({}),
     mmoRecordActivity() {},
     awardPilotXp() {},
+    discoverSeed(_ship, source) {
+      assert.equal(source, 'fish');
+    },
     tryAwardLootDrop() {},
     MILESTONES: require('./milestones.js'),
     DB: { players: { test: p } },

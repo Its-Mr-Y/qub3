@@ -251,10 +251,7 @@ namespace Qub3.UnityClient
                 )
                 {
                     GUI.DrawTexture(image, collectionPreview.PreviewTexture, ScaleMode.ScaleToFit);
-                    collectionImageBounds = new Rect(
-                        GUIUtility.GUIToScreenPoint(image.position),
-                        image.size
-                    );
+                    collectionImageBounds = image;
                 }
                 var ev = Event.current;
                 if (ev != null)

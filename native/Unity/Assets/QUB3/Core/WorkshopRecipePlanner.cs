@@ -15,6 +15,7 @@ namespace Qub3.UnityClient
             public string Id { get; internal set; }
             public string Name { get; internal set; }
             public long Owned { get; internal set; }
+            public string Origin { get; internal set; }
             public long Needed { get; internal set; }
             public long Missing => Math.Max(0, Needed - Owned);
         }
@@ -27,6 +28,7 @@ namespace Qub3.UnityClient
             public string Category { get; internal set; }
             public int Tier { get; internal set; }
             public int Engineering { get; internal set; }
+            public int Xp { get; internal set; }
             public int Yield { get; internal set; }
             public long Owned { get; internal set; }
             public bool Fitted { get; internal set; }
@@ -55,7 +57,12 @@ namespace Qub3.UnityClient
             public long OreOwned { get; internal set; }
             public int OrePerUnit { get; internal set; }
             public int XpPerUnit { get; internal set; }
-            // Server caps one request at 10,000; do not call a capped request "all" when ore exceeds it.
+            // Ore* is the existing API for the input, which can also be a gas.
+            public string Conversion => OrePerUnit + " " + OreName + " → 1 " + Name;
+            public string BatchDetails(int quantity) => "In vault: " + OreOwned + " " + OreName
+                + " · Cost for " + quantity + ": " + ((long)quantity * OrePerUnit)
+                + " · +" + ((long)quantity * XpPerUnit) + " Engineering XP";
+            // Server caps one request at 10,000; do not call a capped request "all" when stock exceeds it.
             public int Maximum => (int)Math.Min(10000L, OreOwned / OrePerUnit);
             public IReadOnlyList<int> Choices => Maximum < 1 ? new[] { 1 } :
                 Maximum == 1 ? new[] { 1 } : Maximum == 10 ? new[] { 1, 10 } :
@@ -69,6 +76,11 @@ namespace Qub3.UnityClient
             public bool Empty => Cards.Count == 0;
             public IReadOnlyList<Recipe> Cards { get; internal set; }
             public IReadOnlyList<Refinery> Refineries { get; internal set; }
+
+            // Show how to make missing coolant even before the pilot can afford a batch.
+            public string GasRefiningHint(Recipe recipe) => Refineries.FirstOrDefault(r =>
+                r.From.StartsWith("gas_", StringComparison.Ordinal) &&
+                recipe.Materials.Any(m => m.Id == r.Id && m.Missing > 0))?.Conversion;
         }
 
         readonly JObject catalog;
@@ -187,7 +199,7 @@ namespace Qub3.UnityClient
         Recipe Build(string id, JToken definition, string category)
         {
             var materials = ((JObject)definition["cost"]).Properties().Select(p => new Material {
-                Id = p.Name, Name = Name(p.Name), Needed = Count(p.Value), Owned = InVault(p.Name)
+                Origin = (string)catalog["MATERIAL_ORIGIN"]?[p.Name], Id = p.Name, Name = Name(p.Name), Needed = Count(p.Value), Owned = InVault(p.Name)
             }).ToList();
             bool eng = level >= Positive(definition["eng"]);
             bool ok = eng && materials.All(m => m.Missing == 0);
@@ -197,7 +209,7 @@ namespace Qub3.UnityClient
             return new Recipe {
                 Id = id, Name = (string)definition["name"] ?? id, Blurb = (string)definition["blurb"],
                 Family = (string)definition["fam"], Category = category, Tier = Positive(definition["tier"]),
-                Engineering = Positive(definition["eng"]), Yield = Positive(definition["yield"], 1),
+                Engineering = Positive(definition["eng"]), Xp = (int?)definition["xp"] ?? 0, Yield = Positive(definition["yield"], 1),
                 Owned = InVault(id), Fitted = !trail && IsFitted(id), TrailOwned = unlocked,
                 Part = part, MeetsEngineering = eng, MeetsRequirements = ok,
                 CraftableHere = docked && ok && !unlocked,

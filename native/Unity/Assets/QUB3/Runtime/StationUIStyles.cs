@@ -369,16 +369,23 @@ namespace Qub3.UnityClient
         static void Outline(Rect area, Color color, float width = 1, float radius = 0) =>
             GUI.DrawTexture(area, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, color, width, radius);
 
+        bool StationActionReady => !game.Station.PendingRequest && !game.Station.PendingTrade
+            && !game.Station.RecoveryRequired;
+
         // The one button path: mouse, D-pad focus + A and smoke activation all go through here.
         bool Button(string id, string caption, GUIStyle style, bool allowed, bool action,
             params GUILayoutOption[] options)
         {
             bool old = GUI.enabled;
-            bool ready = allowed && (!action || !game.Station.PendingRequest && !game.Station.PendingTrade
-                && !game.Station.RecoveryRequired);
+            bool ready = allowed && (!action || StationActionReady);
             GUI.enabled = action ? old && ready : allowed;
-            if (ready && Event.current.type == EventType.Repaint)
+            // Keep the cursor on a temporarily busy action, but never enable it or queue a retry.
+            bool holdFocus = action && allowed && id == focusedId && !game.Station.RecoveryRequired;
+            if ((ready || holdFocus) && Event.current.type == EventType.Repaint)
+            {
                 frameIds.Add(id);
+                if (action) frameActions.Add(id);
+            }
             var all = new List<GUILayoutOption>(options);
             if (heights.TryGetValue(style, out float height))
                 all.Add(GUILayout.MinHeight(height));
@@ -390,7 +397,7 @@ namespace Qub3.UnityClient
             {
                 var rect = GUILayoutUtility.GetLastRect();
                 if (inScroll)
-                    buttonRects[id] = new Rect(GUIUtility.GUIToScreenPoint(rect.position), rect.size);
+                    buttonRects[id] = rect;
                 if (id == focusedId && padFocus)
                     Outline(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), NativeUiTheme.Accent, 2, 5);
             }
@@ -440,9 +447,10 @@ namespace Qub3.UnityClient
             float width, bool action = false, Func<string, string> optionId = null, Func<string, bool> allowed = null)
         {
             GUILayout.BeginVertical(GUILayout.Width(width));
-            if (Button(id, current + "  ▾", select, true, false, GUILayout.Width(width)))
+            bool hasOptions = options.Count > 0;
+            if (Button(id, hasOptions ? current + "  ▾" : "No alternatives", select, hasOptions, false, GUILayout.Width(width)))
                 Defer(() => openSelect = openSelect == id ? null : id);
-            if (openSelect == id)
+            if (hasOptions && openSelect == id)
                 foreach (var entry in options)
                 {
                     string key = entry.Key;
@@ -450,7 +458,7 @@ namespace Qub3.UnityClient
                         allowed?.Invoke(key) ?? true, action, GUILayout.Width(width)))
                         Defer(() =>
                         {
-                            openSelect = null;
+                            CloseSelect();
                             pick(key);
                         });
                 }

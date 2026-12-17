@@ -7,6 +7,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const T = require('three');
 const S = require('../shared.js')(T);
+// Optional: node mmo/test-voxel-gravity.cjs --baseline /path/to/v325.cjs
+const atBaseline = process.argv.indexOf('--baseline');
+const baseline = atBaseline < 0 ? null : require(path.resolve(process.argv[atBaseline + 1]))(T);
 const N = require('../native-protocol.cjs');
 const root = path.resolve(__dirname, '..');
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -74,6 +77,74 @@ function brute(a, gone, sector) {
 let lab;
 const field = () => (lab ||= S.genField(S.SECTORS.gravlab.seed, S.SECTORS.gravlab));
 
+// One step from identical states, outside surfaces and below the debris speed limit.
+function samplePull(sim, p, w) {
+  const g = sim.gravityAt(p, w),
+    initial = V(2, -3, 4),
+    v = initial.clone(),
+    s = ship(p, initial);
+  vec(sim.gravityKick(p, v, dt, w), g);
+  vec(v.sub(initial).divideScalar(dt), g);
+  sim.fly(s, dt, command(), w);
+  vec(s.gravity, g);
+  vec(s.vel.sub(initial).divideScalar(dt), g);
+  const debris = initial.clone();
+  sim.gravityDebris(p.clone(), debris, dt, w);
+  // Undo only the unchanged damping, before subtracting the initial velocity.
+  debris.multiplyScalar(Math.exp(0.15 * dt));
+  return { g, debris: debris.sub(initial).divideScalar(dt) };
+}
+
+// Recorded v32.5 vectors keep ordinary CI independent of Git and archived sources.
+function checkPull(label, p, w, recorded) {
+  const now = samplePull(S, p, w);
+  // Share immutable cell bytes and occupancy, never the live mass caches.
+  const old = baseline
+    ? samplePull(baseline, p, {
+        ...w,
+        cfg: baseline.SECTORS.gravlab,
+        rocks: w.rocks.map(a => ({ ...a, gravityMass: undefined })),
+      })
+    : { g: recorded, debris: recorded.clone().clampLength(0, 12) };
+  vec(now.g, old.g.clone().multiplyScalar(0.9), 1e-10);
+  vec(now.debris, old.debris.clone().multiplyScalar(0.9), 1e-10);
+  if (baseline) {
+    vec(old.g, recorded, 1e-10);
+    const change = (a, b) => `${a.length().toFixed(9)} -> ${b.length().toFixed(9)}`;
+    console.log(`${label}: ${change(old.g, now.g)}; debris ${change(old.debris, now.debris)}`);
+  }
+  return now.g;
+}
+
+test('range field, ship and projectile kicks, and pre-damping debris pull are 90% of v32.5', () => {
+  assert.equal(S.SECTORS.gravlab.gravityScale, 1);
+  assert.equal(S.GRAVITY.G, 5.4);
+  assert.equal(S.GRAVITY.maxAccel, 58.5);
+  assert.equal(S.GRAVITY.debrisAccel, 10.8);
+  const rocks = field(),
+    a = rocks[4],
+    center = S.gravityMass(a, null, 'gravlab').center.clone();
+  for (const [distance, pull] of [
+    [90, 65],
+    [300, 65],
+    [700, 64.99085914706136],
+    [1000, 31.8894995311991],
+    [3000, 3.5474616481761756],
+  ])
+    checkPull(`planetoid ${distance} m`, center.clone().add(V(distance)), world([a]), V(-pull));
+
+  // IDs four apart preserve the density sequence. Both opposing sources alone
+  // exceed the cap; clamping each before summing would erase the residual.
+  const b = rocks[0],
+    p = S.gravityMass(b, null, 'gravlab').center.clone();
+  const twin = (id, x, y = 0) => ({ ...b, id, c: b.c.clone().add(V(x, y)), gravityMass: undefined });
+  checkPull('opposing', p, world([twin(0, 50), twin(4, -50)]), V());
+  checkPull('opposing residual', p, world([twin(0, 50), twin(4, -52)]), V(7.792521545496385));
+  // Neither source saturates alone, but their sum does.
+  checkPull('combined', p, world([twin(0, 70), twin(4, 0, 75)]), V(48.93377042655964, 42.784180626029965));
+  checkPull('empty', p, world([]), V());
+});
+
 test('exact material weights, ore identity, mass and voxel-weighted center', () => {
   assert.deepEqual(S.VOXEL_DENSITY, {
     rock: 1,
@@ -113,11 +184,12 @@ test('mining reduces pull, moves CoM, and incremental additions restore exact ma
   const a = body([-4, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 3]),
     w = world([a]);
   const p = a.c.clone().add(V(100, 50, 0));
-  const before = S.gravityAt(p, w).length(),
+  const originalPull = V(-0.007964576454667534, -0.004105451780756461);
+  const before = checkPull('intact', p, w, originalPull).length(),
     center = S.gravityMass(a, null, 'gravlab').center.clone();
   const original = brute(a, null, 'gravlab');
   edit(a, 2, true, w);
-  const after = S.gravityAt(p, w).length(),
+  const after = checkPull('mined', p, w, V(-0.002443659807584883, -0.0011862426250412053)).length(),
     m = S.gravityMass(a, w.mined.get(a.id), 'gravlab');
   assert(after < before * 0.6, 'ore removal must measurably weaken the well');
   assert(m.center.x < center.x - 2, 'asymmetric removal must move CoM');
@@ -136,7 +208,7 @@ test('mining reduces pull, moves CoM, and incremental additions restore exact ma
   const restored = S.gravityMass(a, w.mined.get(a.id), 'gravlab');
   assert.equal(restored.mass, original.mass);
   vec(restored.moment, original.moment, 0);
-  near(S.gravityAt(p, w).length(), before, 0);
+  near(checkPull('restored', p, w, originalPull).length(), before, 0);
   // A newly authored grid invalidates the cached stream; live additions use vr.
   a.vox = S.packVox([...a.vox, 7, 1, 0, 2]).vox;
   a.n++;
@@ -169,7 +241,13 @@ test('gravity range keeps its original wells, adds a varied belt and leaves the 
   const gate = V(...cfg.gates.find(g => g.to === 'hub').p);
   vec(gate, V(0, 80, -1800));
   assert(f.every(a => a.c.z - a.r > -780 && a.c.distanceTo(gate) > a.r + 800));
-  assert(S.gravityAt(gate, world(f)).length() < 12, 'return gate remains easy to approach');
+  const gatePull = checkPull(
+    'return gate (all 41 bodies)',
+    gate,
+    world(f),
+    V(0.16683357919046388, -0.3334285168700377, 8.803607193199166),
+  );
+  assert(gatePull.length() < 12, 'return gate remains easy to approach');
   assert(f.every(a => a.r > 0 && a.n * 4 <= 2000000));
   assert(f.reduce((n, a) => n + a.n * 4, 0) < 8000000);
   for (let i = 0; i < f.length; i++)
@@ -231,10 +309,18 @@ test('zero gravity in every ordinary sector; explicit scale and total accelerati
   const a = field()[4],
     p = a.c.clone().add(V(100, 0, 0));
   for (const sector of Object.keys(S.SECTORS).filter(s => s !== 'gravlab')) {
-    vec(S.gravityAt(p, world([a], sector)), V(), 0);
+    const ordinary = world([a], sector);
+    vec(S.gravityAt(p, ordinary), V(), 0);
+    if (baseline) vec(baseline.gravityAt(p, { sector, rocks: [a] }), V(), 0);
+    const debris = p.clone(),
+      v = V(1, 2, 3);
+    S.gravityKick(p, v, dt, ordinary);
+    S.gravityDebris(debris, v, 10, ordinary);
+    vec(debris, p, 0);
+    vec(v, V(1, 2, 3), 0);
     const s = ship(p, V(1, 2, 3)),
       t = ship(p, V(1, 2, 3));
-    S.fly(s, dt, command(), world([a], sector));
+    S.fly(s, dt, command(), ordinary);
     S.fly(t, dt, command());
     vec(s.pos, t.pos, 0);
     vec(s.vel, t.vel, 0);
@@ -243,12 +329,12 @@ test('zero gravity in every ordinary sector; explicit scale and total accelerati
   assert(S.gravityAt(p, w).length() > 0);
   near(S.gravityAt(p, { ...w, gravityScale: 0 }).length(), 0, 0);
   near(S.gravityAt(p, w).length(), S.GRAVITY.maxAccel, 1e-12);
-  assert(S.gravityAt(p, { ...w, rocks: [a, a, a] }).length() <= 65 + 1e-12);
+  assert(S.gravityAt(p, { ...w, rocks: [a, a, a] }).length() <= S.GRAVITY.maxAccel + 1e-12);
   vec(S.gravityAt(S.gravityMass(a, null, 'gravlab').center, w), V(), 0);
   for (const delta of [1e-12, 1e-6, 0.01, 1, 100, 1e9]) {
     const g = S.gravityAt(a.c.clone().add(V(delta, 0, 0)), w);
     finite(g);
-    assert(g.length() <= 65 + 1e-12);
+    assert(g.length() <= S.GRAVITY.maxAccel + 1e-12);
   }
   const empty = body([0, 0, 0, 3]),
     ew = world([empty]);
@@ -272,7 +358,7 @@ test('engine-off ship makes stable bounded orbits; assist can thrust out of a we
     S.collide(s, [a], () => assert.fail('orbital ship clipped'), 10000, w.mined);
     finite(s.pos);
     finite(s.vel);
-    assert(s.gravity.length() <= 65 + 1e-12);
+    assert(s.gravity.length() <= S.GRAVITY.maxAccel + 1e-12);
     const r = s.pos.distanceTo(a.c);
     lo = Math.min(lo, r);
     hi = Math.max(hi, r);
@@ -339,14 +425,39 @@ test('salvage/loose debris curves, damps, cannot enter surfaces, and stays recov
   finite(buried);
   assert(buried.distanceTo(a.c) >= a.r + 6 - 1e-9);
   assert(fast.length() <= 30);
-  const still = V(1, 2, 3),
-    sv = V(4, 5, 6);
-  S.gravityDebris(still, sv, 10, world([a], 'hub'));
-  vec(still, V(1, 2, 3), 0);
-  vec(sv, V(4, 5, 6), 0);
 });
 
 const browser = fs.readFileSync(path.join(root, 'public/_partB.js'), 'utf8');
+test('engine cut uses the bound restart control in the range and retains ordinary gear guidance', () => {
+  const messages = [];
+  const ctx = vm.createContext({
+    P: { alive: true },
+    G: { state: 'match', sector: 'gravlab' },
+    PAD: { active: false },
+    BK: { engine: 'J', gear: 'L' },
+    BP: { engine: 'North' },
+    keyName: key => key,
+    padName: key => key,
+    audioOn() {},
+    centerMsg: (title, hint) => messages.push(hint),
+  });
+  vm.runInContext(
+    browser.slice(browser.indexOf('function toggleEngine()'), browser.indexOf('function takeStick(')),
+    ctx,
+  );
+  ctx.toggleEngine();
+  assert.match(messages.pop(), /gravity bends your path · J to restart/);
+  ctx.toggleEngine();
+  assert.equal(messages.pop(), 'Throttle up to fly');
+  ctx.PAD.active = true;
+  ctx.toggleEngine();
+  assert.match(messages.pop(), /North to restart/);
+  ctx.toggleEngine();
+  ctx.PAD.active = false;
+  ctx.G.sector = 'hub';
+  ctx.toggleEngine();
+  assert.equal(messages.pop(), 'Untargetable · coasting · L gear down to land');
+});
 const start = browser.indexOf('function applyCmd(s, c, replay) {');
 const end = browser.indexOf('// authoritative state from the server:', start);
 const state = s => ({
@@ -386,6 +497,9 @@ function makeParityFixture() {
     ),
   ];
   const specs = [
+    // Same powered approach and engine cut as test-gravity-flybys.cjs, through the outbound crossing.
+    { name: 'planetoid-coast', p: V(220, 0, 300), v: V(), flyby: true },
+    { name: 'planetoid-restart', p: V(220, 0, 300), v: V(), flyby: true, restart: true },
     { name: 'engine-off-binary-orbit-mining', p: f[0].c.clone().add(V(100, 0, 0)), v: V(0, 0, 50), flag: 128 },
     { name: 'flight-assist-thrust', p: f[4].c.clone().add(V(0, 0, -250)), v: V(0, 0, 20), flag: 0 },
     { name: 'brake-gravity', p: f[0].c.clone().add(V(0, 60, 100)), v: V(20, 2, -10), flag: 64 },
@@ -397,8 +511,9 @@ function makeParityFixture() {
     w.mined = new Map();
     // Previous scenarios can have populated caches; restore canonical occupancy first.
     for (const a of f) S.gravityMass(a, null, 'gravlab');
-    const s = ship(spec.p, spec.v),
-      initial = state(s),
+    const s = ship(spec.p, spec.v);
+    if (spec.flyby) s.q.set(0, 1, 0, 0);
+    const initial = state(s),
       frames = [];
     const ctx = vm.createContext({
       S,
@@ -409,16 +524,23 @@ function makeParityFixture() {
     });
     assert(start >= 0 && end > start);
     vm.runInContext(browser.slice(start, end) + '\nthis.apply = applyCmd;', ctx);
-    for (let i = 0; i < 360; i++) {
+    for (let i = 0; i < (spec.flyby ? 390 : 360); i++) {
       const edits = [];
-      if (i === 90 || i === 180)
+      if (!spec.flyby && (i === 90 || i === 180))
         for (let vi = 0; vi < 120; vi++) {
           edit(f[0], vi, i === 90, w);
           edits.push([0, vi, i === 90]);
         }
       const flags = spec.flag,
-        cmd = [i + 1, flags === 0 ? 0.1 : 0, flags === 0 ? -0.05 : 0, 0, 0, 0, flags === 0 ? 0.8 : 0, false, flags];
+        cmd = spec.flyby
+          ? [i + 1, 0, 0, 0, 0, 0, i < 150 ? Math.min(1, s.thr + 1.3 * dt) : 0, false, i < 150 ? 0 : 128]
+          : [i + 1, flags === 0 ? 0.1 : 0, flags === 0 ? -0.05 : 0, 0, 0, 0, flags === 0 ? 0.8 : 0, false, flags];
+      if (spec.restart && i >= 260) {
+        cmd[8] = i >= 340 ? 64 : 0;
+        cmd[6] = i < 270 || i >= 340 ? 0 : Math.min(1, (i - 269) * 1.3 * dt);
+      }
       ctx.apply(s, cmd, true);
+      if (spec.restart && i >= 260 && i <= 340) assert.equal(!!s.gravityCarry, i < 340);
       frames.push({ command: cmd, edits, expected: state(s) });
     }
     return { name: spec.name, initial, frames };
@@ -452,7 +574,7 @@ test('real browser prediction carries gravity through engine-off, thrust, brake,
   assert(fixture.stream.filter(m => m.vox).length < 8192 && fixture.stream.every(m => !m.vox || m.vox.length <= 4096));
   assert.equal(
     fixture.cases.reduce((n, c) => n + c.frames.length, 0),
-    2160,
+    2940,
   );
   for (const c of fixture.cases)
     for (const frame of c.frames) {
@@ -464,6 +586,7 @@ test('real browser prediction carries gravity through engine-off, thrust, brake,
   if (at !== -1) {
     const out = path.resolve(process.argv[at + 1]);
     fs.mkdirSync(path.dirname(out), { recursive: true });
+    fixture.spheres = require('./test-gravity-spheres.cjs')();
     fs.writeFileSync(out, JSON.stringify(fixture));
     console.log('Wrote native parity input: ' + out);
   }

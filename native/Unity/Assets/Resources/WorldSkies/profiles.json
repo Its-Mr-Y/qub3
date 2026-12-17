@@ -1,0 +1,81 @@
+{
+  "haven": {
+    "count": 6200,
+    "period": 2400,
+    "radius": 1.14,
+    "colors": ["fff1cc", "ffd292", "affff2"],
+    "panorama": 0
+  },
+  "quarry": {
+    "count": 3600,
+    "period": 4800,
+    "radius": 1.21,
+    "colors": ["bcfaff", "f5ffff", "c8d7ff"],
+    "panorama": 10
+  },
+  "abyss": {
+    "count": 8800,
+    "period": 3900,
+    "radius": 1.32,
+    "colors": ["edbbff", "aedfff", "ffcedf"],
+    "panorama": 8
+  },
+  "drift": {
+    "count": 5100,
+    "period": 1320,
+    "radius": 0.98,
+    "colors": ["ffe4b8", "f6ad77", "b1daff"],
+    "panorama": 0
+  },
+  "foundry": {
+    "count": 7200,
+    "period": 1440,
+    "radius": 1.07,
+    "colors": ["ffac65", "ffdda0", "fff3dc"],
+    "panorama": 6
+  },
+  "reach": {
+    "count": 4600,
+    "period": 4500,
+    "radius": 0.91,
+    "colors": ["b2f8d8", "89d5e8", "dcefff"],
+    "panorama": 7
+  },
+  "rim": {
+    "count": 3100,
+    "period": 5400,
+    "radius": 1.42,
+    "colors": ["c3abff", "fda59e", "edceff"],
+    "panorama": 0
+  },
+  "gravlab": {
+    "seed": "strike",
+    "count": 2650,
+    "period": 3000,
+    "radius": 1.04,
+    "colors": ["ffd7b4", "daeaff", "d9ccff"],
+    "panorama": 0
+  },
+  "greenhouse": {
+    "count": 2900,
+    "period": 7200,
+    "radius": 1.18,
+    "colors": ["cdffb0", "91eed6", "ffffcb"],
+    "panorama": 0
+  },
+  "crucible": {
+    "count": 4200,
+    "period": 1560,
+    "radius": 0.96,
+    "colors": ["ff9eac", "9be4ff", "fff3fa"],
+    "panorama": 0
+  },
+  "strike": {
+    "seed": "gravlab",
+    "count": 2300,
+    "period": 2700,
+    "radius": 0.88,
+    "colors": ["bffcff", "95c3ff", "ecffc2"],
+    "panorama": 9
+  }
+}

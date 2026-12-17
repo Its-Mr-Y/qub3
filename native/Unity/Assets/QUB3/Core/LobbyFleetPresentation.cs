@@ -14,17 +14,17 @@ namespace Qub3.Native
     {
         public sealed class Ship
         {
-            public readonly string Pid, Name, Hull, Livery;
+            public readonly string Pid, Name, Hull, Livery, PilotLook;
             public readonly bool Own;
             public readonly double Radius, X, Z, InitialYaw, TagY;
             readonly JObject loadout, mount;
             public JObject Loadout => (JObject)loadout.DeepClone();
             public JObject Mount => mount == null ? null : (JObject)mount.DeepClone();
-            internal Ship(string pid, string name, JObject lo, string livery, JObject ownMount,
+            internal Ship(string pid, string name, JObject lo, string livery, string pilotLook, JObject ownMount,
                 double radius, double x, double z, double yaw, bool own)
             {
                 Pid = pid; Name = name; Hull = (string)lo["hull"]; loadout = (JObject)lo.DeepClone();
-                Livery = livery; mount = ownMount == null ? null : (JObject)ownMount.DeepClone();
+                Livery = livery; PilotLook = pilotLook; mount = ownMount == null ? null : (JObject)ownMount.DeepClone();
                 Radius = radius; X = x; Z = z; InitialYaw = yaw; Own = own; TagY = radius + 2;
             }
         }
@@ -101,10 +101,10 @@ namespace Qub3.Native
             if (string.IsNullOrEmpty(ownPid) || !(acceptedProfile?["lo"] is JObject ownLo)
                 || !ValidLoadout(ownLo,catalog) || Radius(ownLo,catalog)<=0) return false;
             if (ownLivery!=null && ownLivery.Length>128) return false;
-            var raw=new List<(string pid,string name,JObject lo,string livery,JObject mount,double radius)>();
+            var raw=new List<(string pid,string name,JObject lo,string livery,string look,JObject mount,double radius)>();
             string ownHull=(string)ownLo["hull"];
             var ownMount=acceptedProfile["mounts"] is JObject mounts ? mounts[ownHull] as JObject : null;
-            raw.Add((ownPid,"",ownLo,ownLivery,ownMount,Radius(ownLo,catalog)));
+            raw.Add((ownPid,"",ownLo,ownLivery,PilotStyle.Look(acceptedProfile),ownMount,Radius(ownLo,catalog)));
             if (acceptedPartyCode!=null)
             {
                 if (!admittedByNativeSocial || acceptedMembers==null
@@ -132,7 +132,7 @@ namespace Qub3.Native
                         && m["livery"].Type!=JTokenType.String) return false;
                     string livery=(string)m["livery"];
                     if (livery!=null && livery.Length>128) return false;
-                    raw.Add((pid,name,lo,livery,null,radius));
+                    raw.Add((pid,name,lo,livery,PilotStyle.Look(m),null,radius));
                 }
                 if (ownCount!=1) return false;
             }
@@ -147,13 +147,13 @@ namespace Qub3.Native
             for(int k=0;k<n;k++)
             {
                 int index=row[k]; var item=raw[index];
-                ships.Add(new Ship(item.pid,item.name,item.lo,item.livery,item.mount,item.radius,
+                ships.Add(new Ship(item.pid,item.name,item.lo,item.livery,item.look,item.mount,item.radius,
                     (k-(n-1)/2.0)*gap,index==0?0:-3,index*.9,index==0));
             }
             // Stable identity contains source facts including loadout/livery, not display name only.
             var signature=new JArray();
             foreach(var s in ships) signature.Add(new JObject { ["pid"]=s.Pid,["name"]=s.Name,["lo"]=s.Loadout,
-                ["livery"]=s.Livery,["mount"]=s.Mount });
+                ["livery"]=s.Livery,["pilotLook"]=s.PilotLook,["mount"]=s.Mount });
             result=new LobbyFleetPresentation(ships,gap,span,signature.ToString(Formatting.None),acceptedPartyCode);
             return true;
         }

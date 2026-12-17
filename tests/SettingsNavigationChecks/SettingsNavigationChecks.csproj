@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <Qub3>../../native/Unity/Assets/QUB3</Qub3>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;$(ExtractedPanel)" />
+    <Compile Include="$(Qub3)/Core/NativeInputOptions.cs;$(Qub3)/Core/SourceControlLabels.cs;$(Qub3)/Core/ThrottleInput.cs;$(Qub3)/Core/MenuPadRepeat.cs" />
+    <Compile Include="$(Qub3)/Runtime/NativeSettings.cs;$(Qub3)/Runtime/NativeGraphicsPresets.cs" />
+  </ItemGroup>
+</Project>

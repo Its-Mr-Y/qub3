@@ -63,22 +63,22 @@ namespace Qub3.Native
             new Definition("piloting", "Piloting", "Shoot down pirates in the Drift and hunters in Black Rim.",
                 P(20,"Gate spool 17% shorter"), P(40,"Gate spool 33% shorter")),
             new Definition("botany", "Botany",
-                "Grow nebula crops in your Hub Hydroponics Bay (6 plots). Compost fish into Bio-Compost to halve grow timers and boost yields.",
+                "Find seeds in Haven wrecks and asteroid cores. Grow four pods through the green Hub gate. Every 10 levels: faster, thriftier growth, bigger harvests and more finds. Compost adds one plant.",
                 P(1,"Plant Glowkelp Spores (T1)"), P(5,"Plant Starpepper Seeds (T2)"),
                 P(15,"Plant Cryomoss Spores (T3)"), P(25,"Plant Solbloom Bulbs (T4)"),
                 P(38,"Plant Nebula Orchid Pods (T5)"), P(50,"Plant Voidspore Nuclei (T6)")),
             new Definition("skimming", "Skimming",
-                "Fly inside glowing sector gas clouds and hold [K] to scoop pressurized nebula gases and drifting seed pods.",
+                "Equip a Fuel Scoop. Hold [K] in a cloud to gather gas; seeds are rare. Look for H2O and Nitrogen in Haven and Solara Belt.",
                 P(1,"Skim Ion Vapor (Haven / Solara)"), P(8,"Skim Velvet Mist (Velvet Abyss)"),
                 P(18,"Skim Amber Plasma (The Drift)"), P(28,"Skim Solar Gas (The Foundry)"),
                 P(40,"Skim Aether Fume (Shattered Reach)"), P(50,"Skim Void Condensate (Black Rim)")),
             new Definition("cooking", "Cooking",
-                "Combine fish, hydroponic crops, and skimmed gases in the Galley into 30-45 min stat rations and frontline PvP tactical cells ([7]-[0]).",
+                "Try Dock stock: 3 common/uncommon fish + H2O. Alternate harvests make 30–45 min rations and tactical cells. One ration; timers run offline.",
                 P(1,"Solara Fish Skewer, Prospector Chowder & Nanite Hull Patch"),
-                P(5,"Capacitor Shield Cell"), P(8,"Starpepper Seared Fillet (+DEX)"),
+                P(5,"Capacitor Shield Cell"), P(8,"Starpepper Seared Fillet (fire rate / cooling)"),
                 P(12,"Thermal Purge Cell"), P(18,"Cryomoss Bastion Broth (+DEF)"),
                 P(20,"Overdrive Surge Cell"), P(28,"Solbloom Velocity Elixir (+AGI)"),
-                P(38,"Nebula Orchid Infusion (+MND)"), P(50,"Apex Void Banquet (+10% All Stats)"))
+                P(38,"Nebula Orchid Infusion (healing / shield regen)"), P(50,"Apex Void Banquet (+10% combat pack)"))
         });
         static readonly IReadOnlyDictionary<string,Definition> ByKey = BuildLookup();
         static IReadOnlyDictionary<string,Definition> BuildLookup()

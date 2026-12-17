@@ -21,6 +21,7 @@ button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--ally);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#galley-panel{display:block;margin:10px 0;padding:12px;line-height:1.55}#galley-panel summary{cursor:pointer;font-weight:700;color:#84ede8}#galley-panel select{max-width:100%}#galley-preview{margin:10px 0}#galley-notice{color:#ffd580}
 </style><style>
 .finishsw{position:relative}.finishsw [role=tooltip]{display:none;position:absolute;z-index:8;bottom:100%;left:0;min-width:9em;padding:6px;color:var(--rarity);background:#09151e;border:1px solid var(--rarity)}.finishsw:is(:focus-visible,:hover) [role=tooltip]{display:block}
 #station .postbox{margin:12px 0;padding:14px;border:1px solid #3d5965;min-width:0}
@@ -165,7 +166,7 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
 <section id="menu" class="screen" aria-label="Main menu">
  <div class="panel side menu">
   <header class="menuhead"><div class="mhead"><div><span class="eyebrow">QUB3 <span class="stationdivider">/</span> PILOT MENU</span><h1>Flight deck<span class="menudot">.</span></h1><p class="net" id="net">Connecting…</p></div><div class="menupilot"><label class="f cs"><span>Pilot <em id="cssaved" aria-live="polite"></em></span><input id="cs" type="text" maxlength="16" autocomplete="off" spellcheck="false" title="Type a new name and press Enter to save"></label><button class="btn pri" id="haven" disabled>Fly to the Hub</button></div></div>
-  <nav class="mnav" aria-label="Menu"><button class="btn" data-go="station" disabled><b>Workshop</b><span>Craft, equip &amp; trade</span><small>Dock at Hub</small></button><button class="btn" data-go="hangar" disabled><b>Hangar</b><span>Ship, guns &amp; paint</span><small>Dock at Hub</small></button><button class="btn" data-go="skills"><b>Skills</b><span>Levels &amp; XP</span></button><button class="btn" data-go="board"><b>Leaderboards</b><span>Human pilots</span></button><button class="btn" id="opensettings"><b>Settings</b><span>Video &amp; controls</span></button></nav><p id="dock-services-hint" class="note">Level out over the Hub ring, lower your gear and slow below 12 m/s. Once docked, open the Workshop and choose Exchange to trade.</p></header>
+  <nav class="mnav" aria-label="Menu"><button class="btn" data-go="station" disabled><b>Workshop</b><span>Craft, equip &amp; trade</span><small>Dock at Hub</small></button><button class="btn" data-go="hangar" disabled><b>Hangar</b><span>Ship, guns &amp; paint</span><small>Dock at Hub</small></button><button class="btn" data-go="skills"><b>Skills</b><span>Levels &amp; XP</span></button><button class="btn" data-go="board"><b>Leaderboards</b><span>Human pilots</span></button><button class="btn" id="opensettings"><b>Settings</b><span>Video &amp; controls</span></button></nav><p id="dock-services-hint" class="note">Level out over the Hub ring, lower your gear and slow below 12 m/s. Once docked, open the Workshop. Trade instantly with Dockbot at Hub Market, or with pilots on the Exchange.</p></header>
   <div class="menubody"><div class="menujourney">
   <section class="flightstart" id="rim-loss" aria-labelledby="rim-loss-title" hidden><h2 id="rim-loss-title">Last Black Rim loss</h2><b>Dropped in wreck</b><p id="rim-dropped"></p><b>Returned with ship</b><p id="rim-kept"></p></section>
   <section class="flightstart" id="order-goal" hidden><h2>Pinned buy order</h2><p id="order-goal-state"></p><button type="button" class="btn" id="review-goal">Review order at Exchange</button><button type="button" class="textbtn" id="clear-goal">Unpin</button></section>
@@ -266,11 +267,22 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
 <section id="station" class="screen" aria-label="Workshop">
  <div class="panel side wide stationpanel"><header class="stationhead"><div class="hhead"><div><span class="eyebrow">QUB3 <span class="stationdivider">/</span> HUB STATION</span><h2>The workshop<span class="stationperiod">.</span></h2></div><div class="stationexit"><button class="btn" data-go="menu">← Flight deck</button><button class="btn pri" id="stationfly">Return to flight <span aria-hidden="true">↗</span></button></div></div>
  <p class="note" id="stskills"></p>
- <div class="tabs stationtabs" role="tablist" aria-label="Workshop tasks"><button class="tab" id="sttab-craft" role="tab" data-stab="craft" aria-controls="stpane-craft">Craft</button><button class="tab" id="sttab-equip" role="tab" data-stab="equip" aria-controls="stpane-equip">Equip</button><button class="tab" id="sttab-refine" role="tab" data-stab="refine" aria-controls="stpane-refine">Refine</button><button class="tab" id="sttab-vault" role="tab" data-stab="vault" aria-controls="stpane-vault">Storage</button><button class="tab" id="sttab-sell" role="tab" data-stab="sell" aria-controls="stpane-sell">Sell fish</button><button class="tab" id="sttab-post" role="tab" data-stab="post" aria-controls="stpane-post">Exchange</button></div></header>
+ <div class="tabs stationtabs" role="tablist" aria-label="Workshop tasks"><button class="tab" id="sttab-craft" role="tab" data-stab="craft" aria-controls="stpane-craft">Craft</button><button class="tab" id="sttab-equip" role="tab" data-stab="equip" aria-controls="stpane-equip">Equip</button><button class="tab" id="sttab-refine" role="tab" data-stab="refine" aria-controls="stpane-refine">Refine</button><button class="tab" id="sttab-vault" role="tab" data-stab="vault" aria-controls="stpane-vault">Storage</button><button class="tab" id="sttab-sell" role="tab" data-stab="sell" aria-controls="stpane-sell">Hub Market</button><button class="tab" id="sttab-post" role="tab" data-stab="post" aria-controls="stpane-post">Exchange</button></div></header>
  <p class="note" id="stnote" role="status" aria-live="polite"></p>
  <section data-stpane="vault" id="stpane-vault" role="tabpanel" aria-labelledby="sttab-vault"><h3>Your vault</h3><p class="note">Dock on the Hub ring to unload. Everything stored here is safe.</p><div class="vgrid" id="stvault"></div><h3>Paints and salvage</h3><div id="finish-inventory" class="postrows"></div><div id="finish-preview" hidden><canvas width="280" height="160" aria-label="Paint preview on current hull"></canvas><div><strong id="preview-name"></strong><label>Compare paint<select id="preview-paint"></select></label><label>Preview on <select id="preview-slot"><option value="paint">Hull</option><option value="trim">Trim</option></select></label></div></div></section>
- <section data-stpane="refine" id="stpane-refine" role="tabpanel" aria-labelledby="sttab-refine"><h3>Turn ore into parts</h3><p class="note">5 ore make 1 refined material. Start with Ferrite plates.</p><div id="strefine"></div></section>
- <section data-stpane="craft" id="stpane-craft" role="tabpanel" aria-labelledby="sttab-craft"><div class="stationintro"><h3>Craft your loadout</h3><p class="note">From your vault to your next flight.<br> Craft an item, then equip it here.</p></div><div class="craftfilters"><div class="craftcategories" role="group" aria-label="Equipment type"><button class="btn sm" data-cfilter="tools">Tools</button><button class="btn sm" data-cfilter="weapons">Weapons</button><button class="btn sm" data-cfilter="modules">Modules</button><button class="btn sm" data-cfilter="components">Components</button><button class="btn sm" data-cfilter="bait">Bait</button><button class="btn sm" data-cfilter="finishes">Finishes</button><button class="btn sm" data-cfilter="trails">Trails</button></div><label class="craftavailability"><input type="checkbox" id="craftable-only">Craftable now</label></div><div class="opts" id="stcraft"></div><div id="craft-empty" hidden><p class="note">No recipes in this category can be crafted here.</p><button class="textbtn" id="craft-show-all">Show all recipes</button></div></section>
+ <section data-stpane="refine" id="stpane-refine" role="tabpanel" aria-labelledby="sttab-refine"><h3>Refine vault materials</h3><p class="note">Use 5 ore per part or 3 Nitrogen per Liquid Nitrogen. Start with Ferrite plates.</p><div id="strefine"></div></section>
+ <section data-stpane="craft" id="stpane-craft" role="tabpanel" aria-labelledby="sttab-craft"><div class="stationintro"><h3>Craft your loadout</h3><p class="note">From your vault to your next flight.<br> Craft an item, then equip it here.</p></div><details id="galley-panel" class="opt">
+ <summary>Galley · rations &amp; tactical cells</summary>
+ <label>Recipe <select id="galley-route"></select></label>
+ <label>Batches <select id="galley-batches"><option>1</option><option>5</option><option>10</option></select></label>
+ <button class="btn sm" id="galley-refresh">Refresh vault</button>
+ <div id="galley-preview" class="note"></div>
+ <button class="btn pri" id="galley-cook" disabled>Cook</button>
+ <button class="btn sm" id="galley-eat" disabled>Eat one</button>
+ <button class="btn sm" id="galley-compost" disabled>Compost one fish</button>
+ <small>1 common → 1 compost · 1 uncommon → 2 · +6 Botany XP</small>
+ <div role="status" id="galley-notice"></div>
+ </details><div class="craftfilters"><div class="craftcategories" role="group" aria-label="Equipment type"><button class="btn sm" data-cfilter="tools">Tools</button><button class="btn sm" data-cfilter="weapons">Weapons</button><button class="btn sm" data-cfilter="modules">Modules</button><button class="btn sm" data-cfilter="components">Components</button><button class="btn sm" data-cfilter="bait">Bait</button><button class="btn sm" data-cfilter="finishes">Finishes</button><button class="btn sm" data-cfilter="trails">Trails</button></div><label class="craftavailability"><input type="checkbox" id="craftable-only">Craftable now</label></div><div class="opts" id="stcraft"></div><div id="craft-empty" hidden><p class="note">No recipes in this category can be crafted here.</p><button class="textbtn" id="craft-show-all">Show all recipes</button></div></section>
  <section data-stpane="equip" id="stpane-equip" role="tabpanel" aria-labelledby="sttab-equip"><h3>Prepare your ship</h3><p class="note">Crafted gear works in Haven, the Drift and Black Rim only. Arena and ranked use your Hangar loadout. Fitted items are at risk in Black Rim; storage is safe.</p>
   <fieldset id="ship-mounts"><legend>Hull mounts</legend>
    <div class="mount-options">
@@ -307,7 +319,48 @@ details.keys summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:3
    </div>
   </div>
  </section>
- <section data-stpane="sell" id="stpane-sell" role="tabpanel" aria-labelledby="sttab-sell"><h3>Sell your catch</h3><p class="note">Unload into the station first. Sold fish stay recorded in your collection.</p><div id="stfish"></div></section>
+ <section data-stpane="sell" id="stpane-sell" role="tabpanel" aria-labelledby="sttab-sell">
+  <header class="dock-top">
+   <svg viewBox="0 0 64 64" aria-hidden="true" width="54" height="54">
+    <path fill="#55747e" d="M16 3h3v18h-3zM24 31h16v11H24z"/><path fill="#ffc968" d="M14 2h7v6h-7zM9 39h46v18H9z"/>
+    <path fill="#b6cfce" d="M8 13h48v22H8z"/><path fill="#37525d" d="M5 18h4v12H5zm50 0h4v12h-4zM9 54h46v4H9z"/>
+    <path fill="#0a1820" d="M11 16h42v16H11zM18 43h28v8H18zM5 46h10v15H5zm44 0h10v15H49z"/>
+    <path fill="#96ffeb" d="M16 20l10 2v6H16zm22 2 10-2v8H38zM21 46h13v2H21z"/>
+   </svg>
+   <div><h3>Dockbot <span class="dock-label">Station NPC</span></h3><span>“Need it now? That costs extra.”</span></div>
+   <div class="dock-rate"><span id="dock-clock"></span><button class="btn" id="dock-refresh">Refresh prices</button></div>
+  </header>
+  <div id="dock-status" role="status" tabindex="-1"></div>
+  <div id="dock-trade-receipt" class="dock-strip" hidden><span role="status"></span><button class="textbtn">View storage →</button></div>
+  <div id="dock-board" hidden>
+   <div class="dock-sides" role="group" aria-label="Instant trades">
+    <button class="btn" data-dock-side="buy">Buy from Dockbot</button><button class="btn" data-dock-side="sell">Sell to Dockbot</button>
+   </div>
+   <div class="dock-grid">
+    <div id="stfish">
+     <div class="dock-filters" role="group" aria-label="Filter items">
+      <button class="btn" data-dock-kind="all">All</button><button class="btn" data-dock-kind="ore">Ore</button><button class="btn" data-dock-kind="salvage">Salvage</button><button class="btn" data-dock-kind="fish">Fish</button>
+     </div>
+     <div id="dock-catch"><span id="dock-fish-rate"></span> Sold fish stay in your log. <button class="textbtn" data-sell="all"></button></div>
+     <div class="dock-line dock-label"><span>Item</span><span>Vault</span><span id="dock-price-label"></span></div>
+     <div id="dock-rows"></div>
+    </div>
+    <div id="dock-ticket" hidden>
+     <div class="dock-pair"><span id="dock-item" class="dock-title"></span><b id="dock-unit"></b></div>
+     <div id="dock-use"></div><div id="dock-reason"></div>
+     <div class="dock-pair"><label for="dock-n">Quantity</label><span id="dock-limit"></span></div>
+     <div class="dock-qty"><button class="btn" id="dock-less" aria-label="Decrease quantity">−</button><input id="dock-n" type="number" inputmode="numeric" min="1" step="1" value="1" required><button class="btn" id="dock-more" aria-label="Increase quantity">+</button><button class="btn" id="dock-max">Max</button></div>
+     <div id="dock-totals" aria-live="polite"></div>
+     <button class="btn pri" id="dock-action"></button>
+     <button class="textbtn" id="dock-compare">Compare on the player Exchange →</button>
+    </div>
+   </div>
+  </div>
+  <section id="dock-review" aria-labelledby="dock-review-title" hidden>
+   <h3 id="dock-review-title"></h3><div id="dock-summary"></div><div id="dock-species"></div>
+   <div class="dock-pair"><button class="btn" id="dock-cancel">← Back</button><button class="btn pri" id="dock-confirm"></button></div>
+  </section>
+ </section>
  </div>
 </section>
 <section id="skills" class="screen" aria-label="Skills">
@@ -559,6 +612,24 @@ tr.me td{background:#0f2726}
 #station .craftactions{min-height:40px}#station .craftactions .btn{font-size:13px;min-height:40px;padding:8px 18px}#station .craftactions .quickfit .pri{background:#9ee6d4;border-color:#9ee6d4;color:#122f2b}#station .itemblurb{font-size:12px;line-height:1.65;min-height:40px}#station .tierselect{gap:4px}#station select{border-radius:2px;min-height:36px;padding:7px 10px}
 #station .recipecost{padding-top:10px}#station .material{padding:5px 8px;background:#253c452e;border-radius:0}#station .recipelabel{color:#a3bdc6}#station .itemlore{padding-top:8px}#station .fitcard{border-radius:2px;background:linear-gradient(130deg,#17313b,#0d1d2a);border-color:#405c68;overflow:hidden}#station .slotdrawing.hasart{width:110px;height:80px;right:2px;top:2px;opacity:.85;pointer-events:none}#station .slotdrawing.hasart img{width:100%;height:100%;object-fit:contain;mix-blend-mode:screen}#station .fitcard:has(.slotdrawing.hasart) b{padding-right:90px}
 @media(max-width:700px){#station .stationpanel{padding:0 16px 18px;border-radius:2px;gap:12px;scroll-padding-top:225px}#station .stationhead{padding-top:14px}#station .hhead h2{font-size:27px}#station .stationhead::after{width:100px;height:90px}#station .hhead{gap:10px}#station .stationtabs{gap:0}#station .stationtabs .tab{min-height:36px;padding:8px 2px}#station .stationintro{gap:4px}#station .stationintro h3{font-size:17px}#station .stationintro .note{font-size:10px}#station .craftcategories{gap:3px}#station .craftcategories .btn{padding:4px 2px;font-size:10px}#station .craftcard{padding:14px;gap:10px}#station .craftheading{margin:-14px -14px 0;padding:12px 14px;min-height:155px}#station .craftheading b{font-size:23px;max-width:94%}#station .itemstate{font-size:8px;padding:4px 6px}#station .itemdrawing{width:85px;height:85px;top:24px;right:14px}#station .itemdrawing svg{width:70px;height:70px}#station .craftactions .btn{padding:7px 12px;font-size:12px}#station .itemblurb{min-height:0}#station .fitcard:has(.slotdrawing.hasart) b{padding-right:65px}}
+/* Immediate vault trades. The amber terminal is distinct from pilot listings. */
+#station #stpane-sell{font-size:14px;line-height:1.45;color:#bed0d7;gap:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;flex:none}
+#station #stpane-sell .btn{padding:7px 12px;min-height:38px;font-size:14px;text-align:center}#station #stpane-sell [aria-pressed=true]{color:#ddfff6;background:#224449;border-color:#8ad8c6}
+.dock-top,.dock-strip,.dock-rate,.dock-pair,.dock-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.dock-strip,.dock-pair{justify-content:space-between}.dock-rate{margin-left:auto;color:#f3ce8b}
+.dock-top{background:linear-gradient(100deg,#47393060,transparent 80%);border-left:3px solid #f3c071;padding:6px 12px;font-size:13px}.dock-top svg{flex:none}.dock-label{font:600 11px/1.4 Oxanium,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:#acbfc8}.dock-top .dock-label{color:#f3ce8b;margin-left:5px}
+.dock-strip{background:#153839;border-left:3px solid #88d8c5;padding:6px 12px;color:#d4fff3}.dock-strip span{flex:1 1 310px}#dock-status{color:#ffd39b}#dock-status:empty{display:none}
+.dock-sides{display:grid;gap:6px;grid-template-columns:1fr 1fr;margin-bottom:12px}#station #stpane-sell .dock-sides .btn{font-size:16px;min-height:44px}
+.dock-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}.dock-filters{gap:6px}#dock-catch{font-size:12px;margin:8px 0}#station #dock-catch button{display:block;color:#f4d097;font-size:14px;font-weight:600}
+#dock-rows{display:grid;gap:4px;max-height:clamp(170px,35vh,420px);overflow:auto;scrollbar-width:thin;padding:3px}
+.dock-line{display:grid;grid-template-columns:1fr 18% 25%;text-align:right;gap:8px;padding:6px 10px;align-items:center}.dock-line>span:first-child{display:flex;align-items:center;gap:9px;text-align:left}.dock-line.dock-label{margin:6px 3px 0}
+button.dock-line{min-height:52px;background:#132632;border:1px solid #304856;color:#d7e4e9}button.dock-line:hover{background:#213f48}button.dock-line[aria-pressed=true]{box-shadow:inset 3px 0 #93e6ce}.dock-line b{color:#ffe0a4}.dock-line svg,.dock-line img{width:30px;height:30px;flex:none;color:#95ddcb}
+#dock-ticket,#dock-review{display:grid;gap:10px;padding:16px;border:1px solid #476471;background:linear-gradient(130deg,#19323d,#0c1b26)}#dock-ticket .dock-title{font:600 22px/1.2 Oxanium,sans-serif;color:#eef6f5}#dock-unit{font-size:16px;color:#ffe0a4}
+#dock-use,#dock-reason,#dock-limit{font-size:13px}#dock-reason{border-left:2px solid #82d6c1;background:#091b24;padding:7px 10px}#dock-reason.scarce{border-color:#f5be73;color:#ffda9d}.dock-qty{display:grid;grid-template-columns:44px 1fr 44px auto;gap:6px}#dock-n{border:1px solid #587782;background:#0c1a22;font-size:16px;text-align:center;width:100%}
+#dock-totals,#dock-summary{display:grid;gap:5px;border-top:1px solid #3c5662;padding-top:10px}#dock-totals b,#dock-summary b{color:#e2f3f2}#station #stpane-sell .pri{font-size:16px;min-height:44px}#station #dock-compare{justify-self:center;font-size:13px;text-align:center}
+#dock-review{width:min(520px,100%);justify-self:center;gap:16px;border-top:2px solid #edbf70}#dock-species:empty{display:none}#dock-species{max-height:24vh;overflow:auto;scrollbar-width:thin;font-size:13px}
+@media(max-width:780px){.dock-grid{grid-template-columns:1fr;gap:12px}#dock-rows{max-height:195px}.dock-line{gap:6px}#station #stpane-sell .dock-sides .btn{font-size:14px;padding:6px}#dock-ticket,#dock-review{padding:12px}.dock-rate{margin-left:0}.dock-top{justify-content:space-between}.dock-top>div:first-of-type{flex:1 0 150px}#station .stationtabs .tab{padding-inline:2px;min-width:0;flex:1}}
+@media(max-width:480px){#station #stpane-sell .btn{padding:6px 8px;font-size:13px}.dock-top{padding:6px 8px;gap:6px}.dock-top svg{width:40px;height:40px}.dock-rate{width:100%;justify-content:space-between}.dock-line{font-size:13px;padding:6px}.dock-line svg,.dock-line img{width:24px;height:24px}.dock-line>span:first-child{gap:4px}.dock-filters{gap:4px}.dock-filters button{flex:auto}.dock-line.dock-label{font-size:10px;letter-spacing:.04em}}
+@media(max-height:540px){#station .stationpanel:has(#stpane-sell:not([hidden])){scroll-padding-top:8px}#station .stationpanel:has(#stpane-sell:not([hidden])) .stationhead{position:relative}}
 /* Compact skill box: pixel icons, diagonal level counters and a shared detail view. */
 .skilllayout{display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);align-items:start;gap:24px}.skillboard{padding:10px;background:linear-gradient(135deg,#303b40,#202c32);border:2px solid #586b70;box-shadow:inset 0 0 0 1px #102028,0 5px 18px #0003}.skillboardhead{display:flex;justify-content:space-between;align-items:center;padding:2px 2px 10px;font:700 11px "Chakra Petch",sans-serif;letter-spacing:.12em;color:#e0eee7}.skillboardhead span{font-size:9px;letter-spacing:.05em;color:#adc1c5}.skillboard .sklist{gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}.skillboard .sktile{grid-template-columns:32px 1fr;grid-template-rows:40px auto;gap:3px 4px;padding:8px 6px;border:1px solid #647479;border-right-color:#17282e;border-bottom-color:#17282e;background:linear-gradient(145deg,#3b484e,#29363e);box-shadow:inset 1px 1px #81909225,inset -1px -1px #09151b80;text-align:left;color:#d9e8e8;border-radius:0}.skillboard .sktile:hover{background:#3b5159}.skillboard .sktile[aria-pressed=true]{border:1px solid #9bdcca;background:linear-gradient(145deg,#3b5a59,#273d43);box-shadow:inset 0 0 0 1px #b7f2dc22}.skillboard .skicon{grid-column:1;grid-row:1;width:32px;height:32px;filter:drop-shadow(1px 2px #08161b)}.skillboard .sklevels{grid-column:2;grid-row:1;position:relative;width:38px;height:38px;justify-self:end;font-family:monospace}.skillboard .sklevels b{position:absolute;left:0;top:0;font:700 20px/1 monospace;color:#d7f3df;text-shadow:1px 2px #09191d}.skillboard .sklevels small{position:absolute;right:0;bottom:0;font:700 13px/1 monospace;color:#a3bdc1}.skillboard .sklevels i{position:absolute;left:7px;top:19px;width:28px;height:1px;background:#8faeaa;transform:rotate(-48deg)}.skillboard .skname{grid-column:1/-1;grid-row:2;font-size:11px;text-align:center;color:#d5e3e4;line-height:1.4}.sktotal{grid-column:span 2;display:grid;align-content:center;justify-items:center;gap:3px;border:1px solid #647479;border-right-color:#17282e;border-bottom-color:#17282e;background:#1b2d34;padding:5px}.sktotal>span{font-size:10px;color:#b5cbd0}.sktotal>b{font:700 22px/1.1 monospace;color:#d7f3df;text-shadow:1px 2px #07171d}.sktotal small{font-size:12px;color:#9bb5be}.skillboardnote{margin:10px 0 0;font-size:10px;text-align:center;color:#aabfc5}
 .skilldetail .skc{padding:20px;gap:10px 16px;background:linear-gradient(130deg,#182e38,#0c1b28);border-color:#46616b;grid-template-columns:48px minmax(0,1fr)}.skilldetail .skc .lv{grid-column:1;grid-row:1/span 2;font-size:38px;color:#a4e7d5}.skilldetail .skc>b{grid-column:2;grid-row:1;font:600 23px Oxanium,sans-serif;color:#ebf2ef}.skilldetail .skc .xp{grid-column:2;grid-row:2;font-size:11px;line-height:1.7}.skilldetail .skc .bar{grid-column:1/-1;grid-row:3;height:9px;background:#07131e;border:1px solid #425965}.skilldetail .skc .bar i{background:#91d7c5}.skilldetail .skc ul{grid-column:1/-1;grid-row:4;gap:10px;line-height:1.6;font-size:13px}.skilldetail .skc li.how{border-bottom:1px solid #344d59;padding-bottom:14px;margin-bottom:4px}.skilldetail .flog{margin-top:18px}
@@ -590,6 +661,7 @@ tr.me td{background:#0f2726}
 </style>
 
 <style>
+@media(max-width:389px){#station .stationtabs{display:grid;grid-template-columns:repeat(3,1fr)}#station .stationtabs .tab{font-size:12px}#station .stationpanel{scroll-padding-top:260px}}
 /* The flight menu shares the workshop's teal, steel and illuminated panel treatment. */
 #menu,#pause,#setov{--accent:#9be8d4;background:radial-gradient(ellipse at 50% 0,rgba(25,55,62,.3),rgba(3,8,14,.66));justify-content:center;align-items:center}
 #menu .menu{width:min(1040px,100%);max-height:calc(100dvh - 48px);padding:0 30px 18px;gap:22px;background:linear-gradient(125deg,#111d26f5,#0b131df5 70%);border:1px solid #3c555c;border-top:3px solid var(--accent);border-radius:12px;box-shadow:0 30px 100px #0009,inset 0 1px #b6e3dc14;scroll-padding-top:220px}

@@ -188,6 +188,7 @@ namespace Qub3.UnityClient
             switch (sector)
             {
                 case "hub": return "The Hub. Unload, refit, pick a gate.";
+                case "greenhouse": return "Fly towards the lit centre to dock. Use J to tend the four pods or return to the Hub.";
                 case "gravlab": return "Practice Alpha / Beta (Lv 1). Gate: 320 m drone protection. Respawn after 12 s, delayed while pilots are nearby. No PvP, loot or XP.";
                 case "quarry": return "Haven. Rich T1–T3 veins, zero hostiles.";
                 case "haven": return "Solara Belt. Easy patrols, warm light.";

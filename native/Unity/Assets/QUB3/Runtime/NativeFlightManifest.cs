@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace Qub3.UnityClient
 {
-    // Host calls Draw only when its main menu owns input. Nothing here opens a station,
-    // sends a service request, changes player facts, or replaces station/source transport.
+    // Host draws while the deck owns input. Register actions now, then validate
+    // again on activation; local rendering never grants station or cargo state.
     public sealed class NativeFlightManifest
     {
         readonly FlightManifestPresentation presentation = new FlightManifestPresentation();
@@ -15,10 +15,10 @@ namespace Qub3.UnityClient
         static void Label(string text, GUIStyle style) =>
             GUILayout.Label(text, NativeFonts.ForText(style, text));
 
-        public void Draw(Game game, JObject catalog, Action<FlightManifestPresentation.Intent> onReceipt,
-            Func<string, string, bool, bool> rowButton = null)
+        public bool Draw(Game game, JObject catalog, Action<FlightManifestPresentation.Intent> onReceipt,
+            Action<string, string, bool, Action> rowButton)
         {
-            if (game == null) { Clear(); return; }
+            if (game == null) { Clear(); return false; }
             RemoteShip own = null;
             bool acceptedOwn = game.Ships.TryGetValue(game.You, out own)
                 && game.IsAdmittedOwnActor(own);
@@ -31,12 +31,12 @@ namespace Qub3.UnityClient
                 game.LocalAlive && acceptedOwn,
                 game.Docked, acceptedOwn ? own.Loadout : null, game.Station.Profile,
                 game.Station.Receipt, catalog);
-            if (view == null || !view.Visible) return;
+            if (view == null || !view.Visible) return false;
 
             var heading = NativeMenuSkin.Heading;
             var subLabel = NativeMenuSkin.Note;
             var body = NativeMenuSkin.Skin.label;
-            var button = NativeMenuSkin.Button(false);
+
 
             GUILayout.Space(8);
             GUILayout.BeginVertical(NativeMenuSkin.Card);
@@ -54,32 +54,23 @@ namespace Qub3.UnityClient
                     Label("Plot Drift wreck · " + view.PlotWreckNeedsOwner, body);
                 else
                 {
-                    bool canPlot = game.Station.Supported
-                        && !game.Station.PendingRequest
-                        && !game.Station.PendingTrade
-                        && !game.Station.RecoveryRequired;
-                    const string plotText = "Plot Drift wreck";
-                    bool plotClicked;
-                    if (rowButton != null)
-                        plotClicked = rowButton("manifest-plot", plotText, canPlot);
-                    else
+                    bool CanPlot() => game.Station.Supported && !game.Station.PendingRequest
+                        && !game.Station.PendingTrade && !game.Station.RecoveryRequired;
+                    var profile = game.Station.Profile;
+                    rowButton("manifest-plot", "Plot Drift wreck", CanPlot(), () =>
                     {
-                        bool prior = GUI.enabled;
-                        GUI.enabled = prior && canPlot;
-                        plotClicked = GUILayout.Button(plotText, NativeFonts.ForText(button, plotText));
-                        GUI.enabled = prior;
-                    }
-                    // Same request as StationUIStorage's Plot button; the server still validates it.
-                    if (plotClicked && canPlot)
+                        if (!CanPlot() || game.Station.Profile != profile) return;
+                        // Same manual action as StationUIStorage. No retries.
                         game.Service(new JObject { ["t"] = "workshopItem", ["action"] = "plot", ["item"] = "wreckLead" },
                             Time.realtimeSinceStartupAsDouble);
+                    });
                 }
             }
             GUILayout.EndVertical();
             if (!view.ReceiptVisible)
             {
                 GUILayout.Space(8);
-                return;
+                return true;
             }
             GUILayout.Space(8);
             GUILayout.BeginVertical(NativeMenuSkin.Card);
@@ -88,26 +79,18 @@ namespace Qub3.UnityClient
             Label(view.ReceiptItems, body);
             Label(view.ReceiptXp, body);
             GUILayout.Space(6);
-            bool canReceipt = presentation.ReceiptShortcutAvailable;
-            bool clicked;
-            if (rowButton != null)
-                clicked = rowButton("manifest-receipt", view.ReceiptAction, canReceipt);
-            else
-            {
-                bool enabled = GUI.enabled;
-                GUI.enabled = enabled && canReceipt;
-                clicked = GUILayout.Button(view.ReceiptAction, NativeFonts.ForText(button, view.ReceiptAction));
-                GUI.enabled = enabled;
-            }
-            if (clicked && canReceipt)
+            // Deck buttons dispatch after drawing, not in the call to rowButton.
+            // ConsumeReceipt rechecks the live receipt and only allows one dispatch.
+            rowButton("manifest-receipt", view.ReceiptAction, presentation.ReceiptShortcutAvailable, () =>
             {
                 var intent = presentation.ConsumeReceipt(game.PilotId, game.Generation,
                     game.Docked, game.Station.Profile, game.Station.Receipt, catalog);
                 if (intent.Kind == FlightManifestPresentation.IntentKind.OpenStorage)
                     onReceipt?.Invoke(intent);
-            }
+            });
             GUILayout.EndVertical();
             GUILayout.Space(8);
+            return true;
         }
     }
 }

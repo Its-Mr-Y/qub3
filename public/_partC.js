@@ -336,7 +336,9 @@ function pollPad(dt) {
   }
   // menu navigation when you're not flying
   const flying = G.state === 'match' && !G.released && !topOverlay();
-  if (!flying && !capture && !(G.state === 'match' && G.released && !topOverlay())) {
+  // Dockside screens overlay a live sector, but controller presses here belong to the menu, not flight.
+  const dockMenu = G.released && dockedAtHub() && ($('#menu.on') || $('#station.on'));
+  if (!flying && !capture && (dockMenu || !(G.state === 'match' && G.released && !topOverlay()))) {
     PAD.navT -= dt;
     const dy = PAD.b[13] || ly > 0.6 ? 1 : PAD.b[12] || ly < -0.6 ? -1 : 0,
       dx = PAD.b[15] || lx > 0.6 ? 1 : PAD.b[14] || lx < -0.6 ? -1 : 0;
@@ -359,6 +361,10 @@ function pollPad(dt) {
       }
     }
     if (padEdge(1)) padBack();
+    if (dockMenu && !topOverlay()) {
+      if (!padEdge(1) && padBindingEdge(BP.menu)) padBack();
+      return;
+    }
   }
   if (
     G.state === 'match' &&
@@ -394,9 +400,9 @@ function focusables() {
   const top = topOverlay();
   const root = top ? document.getElementById(top) : $('.screen.on');
   if (!root) return [];
-  return [...root.querySelectorAll('button:not([disabled]),input,select,a[href]')].filter(
-    e => e.offsetParent !== null && !e.hidden,
-  );
+  return [
+    ...root.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href]'),
+  ].filter(e => e.offsetParent !== null && !e.hidden);
 }
 function moveFocus(d) {
   const list = focusables();
@@ -410,6 +416,7 @@ function moveFocus(d) {
 }
 function padBack() {
   if (overlayOn() && !topOverlay()) {
+    if (dockMarket.back()) return;
     if ($('#menu').classList.contains('on')) return takeStick();
     return show('menu');
   }
@@ -672,19 +679,14 @@ document.addEventListener('click', e => {
     renderSkills(!!sk.closest('#station'));
     return;
   }
-  const sl = e.target.closest('[data-sell]');
-  if (sl && !sl.disabled) {
-    send({ t: 'sell', k: sl.dataset.sell, n: +sl.dataset.n || 0 });
-    return;
-  }
   const rf = e.target.closest('[data-refine]');
   if (rf && !rf.disabled) {
-    send({ t: 'refine', r: rf.dataset.refine, n: +rf.dataset.n });
+    send({ t: 'refine', seq: me.tradeSeq + 1, r: rf.dataset.refine, n: +rf.dataset.n });
     return;
   }
   const cf = e.target.closest('[data-craft]');
   if (cf && !cf.disabled) {
-    send({ t: 'craft', item: cf.dataset.craft });
+    send({ t: 'craft', seq: me.tradeSeq + 1, item: cf.dataset.craft });
     return;
   }
   const eq = e.target.closest('[data-equip]');
@@ -1245,6 +1247,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'Escape' && overlayOn()) {
     e.preventDefault();
+    if (dockMarket.back()) return;
     if ($('#menu').classList.contains('on')) takeStick(false);
     else show('menu');
     return;

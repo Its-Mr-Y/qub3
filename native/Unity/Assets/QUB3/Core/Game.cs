@@ -37,6 +37,7 @@ namespace Qub3.Native
         public int Kills, Assists, Deaths, Captures; // Sector snapshot row 16/17/18/20; tolerant zero.
         public string Npc,
             Livery;
+        public string PilotLook = PilotStyle.DefaultLook;
         public int Hp = -1; // Unknown until an authoritative snapshot; no invented initial damage.
         // Drawing-only typed latest-row facts; never derive shield or max from HP/damage history.
         public int? HudHp, HudShield;
@@ -590,6 +591,10 @@ namespace Qub3.Native
         public double BioNoticeUntil { get; private set; }
         public double LastSkimmedAt { get; private set; }
         public string LastSkimmedText { get; private set; }
+        public string LastSkimmedGas { get; private set; }
+        public string LastSkimmedSeed { get; private set; }
+        public string ScoopHoldText { get; private set; }
+        public bool ScoopHoldFull { get; private set; }
         public double BioStateReceivedAt { get; private set; }
         public string GearNotice { get; private set; }
         public double GearNoticeUntil { get; private set; }
@@ -676,6 +681,7 @@ namespace Qub3.Native
             ("prism", "Prismatic Qubite"), ("hcore", "Hunter command core"),
             ("plate", "Ferrite plate"), ("lens", "Focusing lens"), ("charge", "Shaped charge"),
             ("aetherIngot", "Aetherium Alloy"), ("solarBar", "Solarium Matrix"), ("voidPrism", "Voidstone Core"),
+            ("liquidNitrogen", "Liquid Nitrogen"),
             ("mlaser2", "Mining Laser Mk II"), ("cargo1", "Cargo Pod I"),
             ("armor1", "Armor Plating I"), ("wtune1", "Weapon Tuning Kit I"),
             ("sboost1", "Shield Booster I"), ("mlaser3", "Mining Laser Mk III"),
@@ -757,6 +763,9 @@ namespace Qub3.Native
             ("palladiumIce", "Palladium Ice"), ("mineralPigment", "Mineral pigment"),
             ("pearlPigment", "Pearl concentrate"), ("hunterGlow", "Hunter Amber engine kit"),
             ("wreckLead", "Drift wreck coordinates"),
+            ("gas_h2o", "H2O"), ("gas_nitrogen", "Nitrogen"), ("gas_ion", "Ion Vapor"),
+            ("gas_velvet", "Velvet Mist"), ("gas_amber", "Amber Plasma"), ("gas_slag", "Solar Gas"),
+            ("gas_aether", "Aether Fume"), ("gas_void", "Void Condensate"), ("bio_compost", "Bio-Compost"),
         };
         static readonly Dictionary<string, string> CargoCatalogNames = BuildCargoCatalogNames();
         static Dictionary<string, string> BuildCargoCatalogNames()
@@ -796,15 +805,24 @@ namespace Qub3.Native
                 if (prop.Value.Type != JTokenType.Integer) return false;
                 long amount = (long)prop.Value;
                 if (amount < 0 || amount > 9007199254740991L) return false;
-                if (amount > 0) contents.Add(prop.Name + " " + amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (amount > 0) contents.Add(CargoItemName(prop.Name) + " " + amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
             if (contents.Count == 0) return true; // Known empty: keep the original cargo state.
             // Browser cargoore line: every held item with its display name (shared.js NAMES2 / CRAFT).
             text = string.Join(" · ", contents);
             return true;
         }
-        static string CargoItemName(string key) =>
-            CargoCatalogNames.TryGetValue(key, out string name) ? name : key;
+        string CargoItemName(string key)
+        {
+            if (CargoCatalogNames.TryGetValue(key, out string name)) return name;
+            if (BioState?["species"] is JArray entries)
+                foreach (JObject plant in entries)
+                {
+                    if ((string)plant["id"] == key) return (string)plant["name"] ?? key;
+                    if ((string)plant["crop"] == key) return (string)plant["cropName"] ?? key;
+                }
+            return key;
+        }
         static double WinchArmOf(JObject mount)
         {
             string winch = mount?["winch"]?.Type == JTokenType.String ? (string)mount["winch"] : null;
@@ -820,6 +838,8 @@ namespace Qub3.Native
             Welcomed,
             Fatal;
         public bool SectorTravelSupported;
+        bool gardenAdmitted;
+        public bool GardenDocked => Playing && Sector == "greenhouse" && (bool?)BioState?["greenhouseDocked"] == true;
         public bool CombatFireSupported { get; private set; }
         public bool SkillRequestsSupported { get; private set; }
         public bool MiningSupported { get; private set; }
@@ -895,7 +915,16 @@ namespace Qub3.Native
             Shield;
 
         // Authoritative presentation signal only; not the browser's speculative kill animation.
-        public bool LocalAlive { get; private set; }
+        bool localAlive;
+        public bool LocalAlive
+        {
+            get => localAlive;
+            private set
+            {
+                if (localAlive && !value && ConfirmedDock) Station.LeaveDock();
+                localAlive = value;
+            }
+        }
         public readonly DeathPresentation Death = new DeathPresentation();
         // Optional typed presentation fact from an accepted own death, never a command.
         public event Action<SpectatorDeathFact> OwnDeathSpectatorAccepted;
@@ -928,7 +957,23 @@ namespace Qub3.Native
         public event Action<AccountServerProblem> AccountRefusalAccepted;
         readonly string expectedAccountUser;
         string pendingPilotName;
-        bool initialSectorDeferred;
+        bool initialSectorDeferred, pilotSetup, reclaimLiveShip;
+        // Only the interactive host owns the pre-flight creator. Non-UI clients
+        // (and clients on an older server) must keep the original automatic join.
+        public bool OfferPilotSetup { get; set; }
+        public bool PilotSetupRequired => pilotSetup && Welcomed && NameConfirmed && !Fatal && !Playing
+            && Session.Connected && Generation == Session.Generation && Station.PilotSupported;
+
+        public bool ContinueAfterPilotSetup()
+        {
+            // Both an explicit Later and a confirmed save take this path. Never
+            // synthesize a profile change or replay a write on reconnection.
+            if (!PilotSetupRequired) return false;
+            pilotSetup = false;
+            RequestInitialSector();
+            return true;
+        }
+
         public AccountServerProblem RefusalProblem { get; private set; }
         public bool NameSupported { get; private set; }
         public bool NameRequired { get; private set; }
@@ -1131,6 +1176,10 @@ namespace Qub3.Native
             PilotProgression = null;
             GearState = null;
             HealingState = null;
+            BioState = null;
+            BioNotice = LastSkimmedText = LastSkimmedGas = LastSkimmedSeed = ScoopHoldText = null;
+            BioNoticeUntil = BioStateReceivedAt = LastSkimmedAt = 0;
+            ScoopHoldFull = false;
             GearNotice = null;
             GearNoticeUntil = 0;
             RecentLootToasts.Clear();
@@ -1151,7 +1200,7 @@ namespace Qub3.Native
             NameSupported = NameRequired = NameConfirmed = false;
             RefusalProblem = AccountServerProblem.None;
             pendingPilotName = null;
-            initialSectorDeferred = false;
+            initialSectorDeferred = pilotSetup = reclaimLiveShip = false;
             LocalAlive = false;
             Playing =
                 Welcomed =
@@ -1165,7 +1214,10 @@ namespace Qub3.Native
             acceptedAccountEquippedLivery = null;
             lastRimLoss = null;
             lossPilotId = null;
-            SectorTravelSupported = false;
+            SectorTravelSupported = gardenAdmitted = false;
+            BioState = null;
+            BioNotice = null;
+            BioNoticeUntil = BioStateReceivedAt = 0;
             CombatFireSupported = false;
             SkillRequestsSupported = false;
             MiningSupported = false;
@@ -1351,6 +1403,13 @@ namespace Qub3.Native
             return j.Value is long l && l == current || j.Value is int i && i == current;
         }
 
+        void BeginInitialSector()
+        {
+            pilotSetup = OfferPilotSetup && NameConfirmed && !reclaimLiveShip
+                && Station.PilotSupported && !Station.PilotConfirmed;
+            if (!pilotSetup) RequestInitialSector();
+        }
+
         void RequestInitialSector()
         {
             Session.Send(SectorTravelSupported
@@ -1362,7 +1421,9 @@ namespace Qub3.Native
         public void Accept(JObject m, double now)
         {
             if (Fatal) return;
-            switch ((string)m["t"])
+            string messageType = (string)m["t"];
+            if (messageType == "bio_state" && !AdmitBioSnapshot(m, now)) return;
+            switch (messageType)
             {
                 case "refused":
                     // Only an accepted current-generation envelope can identify sign-out
@@ -1415,6 +1476,7 @@ namespace Qub3.Native
                         && (p["features"] as JArray)
                             ?.ToObject<List<string>>()
                             .Contains("hub-docking") == true;
+                    gardenAdmitted = (bool?)m["gardenAdmitted"] == true;
                     SectorTravelSupported = (int)p["minor"] >= 3
                         && (p["features"] as JArray)?.ToObject<List<string>>().Contains("sector-travel") == true;
                     CombatFireSupported = Session.RequestedMinor >= 4
@@ -1487,7 +1549,10 @@ namespace Qub3.Native
                     fitted.Reset();
                     Station.Negotiate((JObject)p, serviceCatalogHash);
                     Station.NegotiateCorrelation(Session.OfferCorrelation
-                        && m["correlationAdmitted"]?.Type == JTokenType.Boolean && (bool)m["correlationAdmitted"]);
+                        && m["correlationAdmitted"]?.Type == JTokenType.Boolean && (bool)m["correlationAdmitted"],
+                        TutorialSupported && m["marketAdmitted"]?.Type == JTokenType.Boolean && (bool)m["marketAdmitted"],
+                        TutorialSupported && NameSupported && expectedAccountUser != null
+                            && m["pilotAdmitted"]?.Type == JTokenType.Boolean && (bool)m["pilotAdmitted"]);
                     if (Station.Supported || m["prof"]?["cargo"] is JObject)
                         Station.Accept(m);
                     // Browser me.equippedLivery ?? acct.equippedLivery: the latter must be
@@ -1523,8 +1588,9 @@ namespace Qub3.Native
                     Session.Status = SectorTravelSupported ? "Resuming authoritative sector" : "Entering Hub";
                     // Original server flightBlock refuses sector until BOTH acct and prof
                     // are named. Browser explicitly routes after its accepted pname.
+                    reclaimLiveShip = m["pilotResume"]?.Type == JTokenType.Boolean && (bool)m["pilotResume"];
                     initialSectorDeferred = NameRequired;
-                    if (!initialSectorDeferred) RequestInitialSector();
+                    if (!initialSectorDeferred) BeginInitialSector();
                     break;
                 case "todo": if (Welcomed) MenuDevNotesStore.Accept(m["todo"]); break;
                 case "chat":
@@ -1633,8 +1699,23 @@ namespace Qub3.Native
                 case "bio_state":
                     if (Welcomed && Session.Connected && Generation == Session.Generation)
                     {
-                        BioState = (JObject)m.DeepClone();
-                        BioStateReceivedAt = now;
+                        // Cooldown and error notices aren't snapshots. Preserve the current console,
+                        // and keep the field guide across compact in-flight and timer updates.
+                        if (m["plots"] is JArray)
+                        {
+                            if (!(m["species"] is JArray) && BioState?["species"] is JArray guide)
+                            {
+                                guide.Remove();
+                                m["species"] = guide;
+                            }
+                            if (!(m["galley"] is JArray) && BioState?["galley"] is JArray book)
+                            {
+                                m["galley"] = book;
+                                m["ingredients"] = BioState["ingredients"];
+                            }
+                            BioState = m;
+                            BioStateReceivedAt = now;
+                        }
                         string bNote = (string)m["note"];
                         if (!string.IsNullOrEmpty(bNote))
                         {
@@ -1651,7 +1732,8 @@ namespace Qub3.Native
                             string tag = !string.IsNullOrEmpty(sName)
                                 ? " [" + sName + (!string.IsNullOrEmpty(sRar) && !string.Equals(sRar, "common", StringComparison.OrdinalIgnoreCase) ? " · " + sRar.ToUpperInvariant() : "") + "]"
                                 : "";
-                            LastSkimmedText = "+" + ((int?)skm["qty"] ?? 1) + " " + ((string)skm["gasName"] ?? "Nebula Gas") + tag;
+                            LastSkimmedText = "+" + ((int?)skm["qty"] ?? 1) + " " + ((string)skm["gasName"] ?? "Nebula Gas") + tag
+                                + (skm["seedId"]?.Type == JTokenType.String ? "  +  " + CargoItemName((string)skm["seedId"]) : "");
                         }
                     }
                     break;
@@ -1738,12 +1820,14 @@ namespace Qub3.Native
                     }
                     break;
                 case "match":
+                    pilotSetup = initialSectorDeferred = false;
                     string mode = (string)m["mode"];
                     if (mode != "hub" && !(TutorialSupported && mode == "tut"
                         && m["tutorial"]?.Type == JTokenType.Boolean && (bool)m["tutorial"]
                         && m["practice"]?.Type == JTokenType.Boolean && (bool)m["practice"]
                         && m["sector"] == null) && !(SectorTravelSupported
-                        && (mode == "quarry" || mode == "haven" || mode == "abyss" || mode == "drift" || mode == "foundry" || mode == "reach" || mode == "rim" || mode == "crucible" || mode == "strike" || mode == "gravlab"))
+                        && (mode == "quarry" || mode == "haven" || mode == "abyss" || mode == "drift" || mode == "foundry" || mode == "reach" || mode == "rim" || mode == "crucible" || mode == "strike" || mode == "gravlab"
+                            || (mode == "greenhouse" && gardenAdmitted)))
                         && !(CompetitiveSupported && CompetitiveMatchState.Arena(mode)))
                     {
                         ResetConnection(Generation);
@@ -1778,6 +1862,7 @@ namespace Qub3.Native
                     ActiveWorldEvent = null;
                     MetaEventState = null;
                     Sector = mode;
+                    LastSkimmedText = LastSkimmedGas = LastSkimmedSeed = null;
                     bool keepQueue = CompetitiveSupported && !CompetitiveMatchState.Arena(mode) && mode != "tut" && Matches.Queued;
                     string savedQueueMode = keepQueue ? Matches.QueueMode : null;
                     int savedQueueCount = keepQueue ? Matches.QueueCount : 0;
@@ -1817,7 +1902,7 @@ namespace Qub3.Native
                         initialMined = null;
                     }
                     You = SectorTravelSupported ? WireInteger(m["you"]) : (int)m["you"];
-                    if (SalvageSupported && !CompetitiveMatchState.Arena(mode) && mode != "hub" && mode != "tut")
+                    if (SalvageSupported && !CompetitiveMatchState.Arena(mode) && mode != "hub" && mode != "greenhouse" && mode != "tut")
                         Salvage.Begin(Generation, WorldEpoch, MatchMid, PilotId, m["wrecks"] as JArray);
                     InvalidateRemoteMotion();
                     Ships.Clear();
@@ -2197,7 +2282,7 @@ namespace Qub3.Native
                                         : Sector == "haven" ? "Solara Belt"
                                 : Sector == "abyss" ? "Velvet Abyss" : Sector == "drift" ? "The Drift"
                                         : Sector == "foundry" ? "The Foundry" : Sector == "reach" ? "Shattered Reach"
-                                        : Sector == "gravlab" ? "Gravity Test Range" : Sector == "rim" ? "Black Rim"
+                                        : Sector == "greenhouse" ? "Greenhouse" : Sector == "gravlab" ? "Gravity Test Range" : Sector == "rim" ? "Black Rim"
                                         : Sector == "crucible" ? "The Crucible"
                                         : Sector == "strike" ? "Strike Arena" : null, now);
                             }
@@ -2251,6 +2336,13 @@ namespace Qub3.Native
                         )
                         {
                             painted.Livery = (string)e[2];
+                        }
+                        else if ((string)e[0] == "pilotLook" && e.Count == 3
+                            && e[1].Type == JTokenType.Integer && int.TryParse(e[1].ToString(), out int pilotId)
+                            && e[2].Type == JTokenType.String && PilotStyle.Valid((string)e[2])
+                            && Ships.TryGetValue(pilotId, out var styled))
+                        {
+                            styled.PilotLook = (string)e[2];
                         }
                         else if ((string)e[0] == "vx" || (string)e[0] == "vr")
                         {
@@ -2581,6 +2673,12 @@ namespace Qub3.Native
                     }
                     break;
                 case "cg":
+                    // A partial/error reply is not an inventory update. Ignore stale fits and
+                    // capacities on exactly the same sequence boundary as Station.Accept.
+                    if ((m["ok"] != null && !IsTrue(m["ok"])) || !(m["cargo"] is JObject)
+                        || !(m["vault"] is JObject) || m["credits"]?.Type != JTokenType.Integer
+                        || m["tradeSeq"]?.Type != JTokenType.Integer || (long)m["tradeSeq"] < Station.TradeSequence)
+                        break;
                     if (m["st"] != null && Ships.TryGetValue(You, out var localStats))
                     {
                         ReadShipLimits(localStats, m["st"]);
@@ -2594,6 +2692,7 @@ namespace Qub3.Native
                     else
                         Station.Accept(m);
                     if (Welcomed) AcceptFit(m["fit"], false, null);
+                    ReadScoopHold(m);
                     break;
                 case "prof":
                     Station.Accept(m);
@@ -2622,7 +2721,7 @@ namespace Qub3.Native
                                 if (initialSectorDeferred)
                                 {
                                     initialSectorDeferred = false;
-                                    RequestInitialSector();
+                                    BeginInitialSector();
                                 }
                             }
                             PilotNameAccepted?.Invoke(outcome);
@@ -2674,6 +2773,10 @@ namespace Qub3.Native
                         }
                         else Tutorial.Response(false);
                     }
+                    break;
+                case "dockMarket":
+                    if (Welcomed && Session.Connected && Generation == Session.Generation)
+                        Station.Accept(m);
                     break;
                 case "orderBook":
                 case "cdone":
@@ -3004,6 +3107,9 @@ namespace Qub3.Native
             var wire = extra != null ? (JObject)extra.DeepClone() : new JObject();
             wire["t"] = "bio";
             wire["action"] = action.Trim();
+            wire["mid"] = MatchMid;
+            wire["revision"] = (long?)BioState?["revision"] ?? -1;
+            if (action == "cook" || action == "compostFish") wire["stockId"] = (string)BioState?["stockId"];
             Session.Send(wire);
         }
 
@@ -3013,29 +3119,86 @@ namespace Qub3.Native
             SendBio("useConsumable", new JObject { ["itemId"] = itemId });
         }
 
+        static bool IsTrue(JToken value) => value?.Type == JTokenType.Boolean && (bool)value;
+
+        // Only accept a complete pair; never sum combined Bio stock or predict a bonus.
+        void ReadScoopHold(JObject source)
+        {
+            int? used = TypedHudHealth(source["used"]), cap = TypedHudHealth(source["cap"]);
+            if (!(used >= 0 && cap > 0)) return;
+            ScoopHoldFull = used >= cap;
+            ScoopHoldText = "Hold " + used + "/" + cap
+                + (ScoopHoldFull ? " · Full · Dock at Hub" : " · " + (cap - used) + " free");
+        }
+
+        // Keep the retained ration receiver's replace-not-merge contract. Rate-limit and
+        // error notices can arrive without a snapshot and must not erase stock or reset timers.
+        bool AdmitBioSnapshot(JObject m, double now)
+        {
+            if (!Welcomed || !Session.Connected || Generation != Session.Generation) return false;
+            if (m["note"] != null && m["note"].Type != JTokenType.String && m["note"].Type != JTokenType.Null)
+                return false;
+            if (!(m["stock"] is JObject) || !(m["cds"] is JObject) || !(m["plots"] is JArray))
+            {
+                if (m["note"]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)m["note"]))
+                {
+                    BioNotice = GearNotice = (string)m["note"];
+                    BioNoticeUntil = GearNoticeUntil = now + 4.5;
+                }
+                return false;
+            }
+            if (!(m["skimmed"] is JObject skim)) return true;
+            if (!IsTrue(m["ok"]) || !(TypedHudHealth(skim["qty"]) > 0)
+                || skim["gasName"]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)skim["gasName"])
+                || (skim["scoopName"] != null && skim["scoopName"].Type != JTokenType.String)
+                || (skim["scoopRarity"] != null && skim["scoopRarity"].Type != JTokenType.String))
+                return false;
+            LastSkimmedGas = (string)skim["gasName"];
+            string seedId = skim["seedId"]?.Type == JTokenType.String ? (string)skim["seedId"] : null;
+            LastSkimmedSeed = seedId != null && seedId.StartsWith("seed_", StringComparison.Ordinal)
+                && CargoCatalogNames.TryGetValue(seedId, out string seed) ? "+1 " + seed : null;
+            ReadScoopHold(skim);
+            return true;
+        }
+
+        public bool ScoopFlight => Playing && LocalAlive && !ServerParked && World != null && World.Ready
+            && (Sector == "haven" || Sector == "quarry" || Sector == "abyss" || Sector == "drift"
+                || Sector == "foundry" || Sector == "reach" || Sector == "rim" || Sector == "crucible");
+
+        // Both the approach marker and the in-cloud prompt use the same streamed name.
+        // Legacy worlds only carried geometry; they awarded a single gas per sector.
+        public bool TryScoopCloud(JToken token, out V3 center, out double radius, out string gasName)
+        {
+            center = default; radius = 0; gasName = null;
+            if (!(token is JObject cloud) || !(cloud["p"] is JArray p) || p.Count != 3
+                || !(MotionVector(p) is V3 position) || !(MotionNumber(cloud["r"]) is double r) || r <= 0)
+                return false;
+            center = position;
+            radius = r;
+            if (cloud["gasName"]?.Type == JTokenType.String) gasName = (string)cloud["gasName"];
+            if (string.IsNullOrWhiteSpace(gasName))
+                gasName = Sector == "abyss" ? "Velvet Mist"
+                    : Sector == "drift" ? "Amber Plasma"
+                    : Sector == "foundry" ? "Solar Gas"
+                    : Sector == "reach" ? "Aether Fume"
+                    : (Sector == "rim" || Sector == "crucible") ? "Void Condensate"
+                    : "Ion Vapor";
+            return true;
+        }
+
         public bool IsInsideGasCloud(out string gasName)
         {
             gasName = null;
-            if (!Playing || !LocalAlive || World == null || !World.Ready || Sector == "hub"
-                || CompetitiveMatchState.Arena(Sector) || Sector == "tut")
-                return false;
-            var clouds = World.Clouds;
-            if (clouds == null || clouds.Count == 0) return false;
+            if (!ScoopFlight || World.Clouds == null) return false;
+            // Match gasAt: first containing cloud in server order, strictly inside its radius.
             var pos = Predictor.State.Position;
-            foreach (var tok in clouds)
+            for (int i = 0; i < World.Clouds.Count; i++)
             {
-                if (!(tok is JObject c) || !(c["p"] is JArray p) || p.Count != 3) continue;
-                double r = (double?)c["r"] ?? 0;
-                if (r <= 0) continue;
-                double dx = pos.X - (double)p[0], dy = pos.Y - (double)p[1], dz = pos.Z - (double)p[2];
-                if (dx * dx + dy * dy + dz * dz <= r * r)
+                if (!TryScoopCloud(World.Clouds[i], out var center, out double r, out string name)) continue;
+                var delta = pos - center;
+                if (delta.Dot(delta) < r * r)
                 {
-                    gasName = Sector == "abyss" ? "Velvet Mist"
-                        : Sector == "drift" ? "Amber Plasma"
-                        : Sector == "foundry" ? "Solar Gas"
-                        : Sector == "reach" ? "Aether Fume"
-                        : (Sector == "rim" || Sector == "crucible") ? "Void Condensate"
-                        : "Ion Vapor";
+                    gasName = name;
                     return true;
                 }
             }
@@ -3276,6 +3439,7 @@ namespace Qub3.Native
                 Mount = j["mount"] as JObject,
                 Npc = (string)j["npc"],
                 Livery = (string)j["livery"],
+                PilotLook = PilotStyle.Look(j),
                 Hull = (string)j["lo"]["hull"],
             };
             if (j["st"] != null && j["st"].Type != JTokenType.Null)
@@ -3521,15 +3685,20 @@ namespace Qub3.Native
             }
         }
 
+        // A previous tool's Bio summary can outlive a refit; JSON null means no scoop.
+        JObject FittedScoopSummary => BioState?["scoop"] is JObject scoop
+            && scoop["id"]?.Type == JTokenType.String && (string)scoop["id"] == FittedFuelScoopId ? scoop : null;
+
         public string FittedFuelScoopRarity
         {
             get
             {
                 string id = FittedFuelScoopId;
                 if (string.IsNullOrEmpty(id)) return null;
-                string bioRar = (string)BioState?["scoop"]?["rarity"];
-                if (!string.IsNullOrEmpty(bioRar)) return bioRar;
-                string profRar = (string)Station?.Profile?["toolRarities"]?[id];
+                JToken rarity = FittedScoopSummary?["rarity"];
+                if (rarity?.Type == JTokenType.String && !string.IsNullOrEmpty((string)rarity)) return (string)rarity;
+                var rarities = Station.Profile?["toolRarities"] as JObject;
+                string profRar = rarities?[id]?.Type == JTokenType.String ? (string)rarities[id] : null;
                 return !string.IsNullOrEmpty(profRar) ? profRar : "common";
             }
         }
@@ -3538,7 +3707,7 @@ namespace Qub3.Native
         {
             get
             {
-                int? bioCd = (int?)BioState?["scoop"]?["cdMs"];
+                int? bioCd = TypedHudHealth(FittedScoopSummary?["cdMs"]);
                 if (bioCd.HasValue && bioCd.Value >= 380)
                     return (bioCd.Value + 20) / 1000.0;
                 int t = FittedFuelScoopTier;
@@ -3638,7 +3807,12 @@ namespace Qub3.Native
             bool inSectorAndAlive = Welcomed && Playing && !Fatal && LocalAlive
                 && !string.IsNullOrEmpty(Sector) && !CompetitiveMatchState.Arena(Sector)
                 && Generation == Session.Generation;
-            if (!Station.TryRequest(request, Docked, Session.Connected, now, out var wire, inSectorAndAlive))
+            if (!inSectorAndAlive && Station.IsMarketRequest(request)) return false;
+            string op = request?["t"]?.Type == JTokenType.String ? (string)request["t"] : null;
+            if ((op == "setPilot" || op == "equipDashboard")
+                && (!NameConfirmed || !Station.PilotSupported || (!PilotSetupRequired && !(inSectorAndAlive && Docked))))
+                return false;
+            if (!Station.TryRequest(request, Docked, Session.Connected, now, out var wire, inSectorAndAlive, PilotSetupRequired))
                 return false;
             Session.Send(wire);
             return true;

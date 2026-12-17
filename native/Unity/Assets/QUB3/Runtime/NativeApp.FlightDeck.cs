@@ -282,7 +282,7 @@ namespace Qub3.UnityClient
 
             string bioSub = readyPlots > 0
                 ? readyPlots + " crop" + (readyPlots == 1 ? "" : "s") + " ready · Cook & Skim"
-                : "Hydroponics, Cooking & Skim [J]";
+                : "Greenhouse, Cooking & Skim [J]";
             string pvpSub = game.Matches.Queued
                 ? "IN QUEUE · Click to manage"
                 : tierName + " " + topRating + " · 1v1, 5v5, Duels [L]";
@@ -292,22 +292,45 @@ namespace Qub3.UnityClient
                     ? claimableQuests + " quest" + (claimableQuests == 1 ? "" : "s") + " ready · Gear & Guild [G]"
                     : "Gear, Stats, Quests & Guild [G]";
 
+            // Leave two clear lines even with a narrow deck. Keep the actionable
+            // count or queue state; the header already shows rating and rank.
+            bool compact = width < 780;
+            if (compact)
+            {
+                bioSub = readyPlots > 0 ? readyPlots + " ready" : "Grow & cook";
+                pvpSub = game.Matches.Queued ? "In queue" : "Matches";
+                pilotSub = statPts > 0 ? statPts + " stat points" : claimableQuests > 0
+                    ? claimableQuests + " ready" : "Gear & quests";
+            }
             void Hangar(GUILayoutOption[] o) => MenuRowButton("hangar", NavCaption("Hangar", docked ? "Ship, guns & paint" : "Dock at Hub", !docked),
                 NativeMenuSkin.Nav, station, () => OpenStationPage(1), o);
-            void Workshop(GUILayoutOption[] o) => MenuRowButton("workshop", NavCaption("Workshop & Market", docked ? "Craft, equip & Exchange" : "Dock at Hub", !docked),
+            void Workshop(GUILayoutOption[] o) => MenuRowButton("workshop", NavCaption("Workshop", docked ? (compact ? "Craft & trade" : "Craft · Hub Market · Exchange") : "Dock at Hub", !docked),
                 NativeMenuSkin.Nav, station, () => OpenStationPage(2), o);
             void BioLab(GUILayoutOption[] o) => MenuRowButton("biolab", NavCaption("Bio-Lab [J]", bioSub, readyPlots > 0),
                 NativeMenuSkin.Nav, commandOpenable, OpenBioLabFromMenu, o);
             void PvpHub(GUILayoutOption[] o) => MenuRowButton("pvphub", NavCaption("PvP Hub [L]", pvpSub, game.Matches.Queued),
                 NativeMenuSkin.Nav, commandOpenable, OpenPvpHubFromMenu, o);
-            void PilotCmd(GUILayoutOption[] o) => MenuRowButton("pilotcmd", NavCaption("Pilot & Guild [G]", pilotSub, statPts > 0 || claimableQuests > 0),
+            void PilotCmd(GUILayoutOption[] o) => MenuRowButton("pilotcmd", NavCaption(compact ? "Pilot [G]" : "Pilot & Guild [G]", pilotSub, statPts > 0 || claimableQuests > 0),
                 NativeMenuSkin.Nav, commandOpenable, OpenPilotGearFromMenu, o);
-            void Skills(GUILayoutOption[] o) => MenuRowButton("skills", NavCaption("Career Skills [6]", "10 Skills · Combat, Bio & Trade", false),
+            void Skills(GUILayoutOption[] o) => MenuRowButton("skills", NavCaption(docked ? "Skills [6]" : "Career Skills", compact ? "Skills & perks" : "10 Skills · Combat, Bio & Trade", false),
                 NativeMenuSkin.Nav, pilotSkills, () => OpenStationPage(5), o);
+
+            // Same order for pointer, arrows and controller; one step from Resume to Settings.
+            var quick = new[] { GUILayout.Width(Mathf.Floor(width / 3f) - 2), GUILayout.Height(38) };
+            GUILayout.BeginHorizontal();
+            MenuRowButton("settings", "Settings", NativeMenuSkin.Button, true, () => { settings.OpenPanel(); ResetOverlayInput(); }, quick);
+            MenuRowButton("starmap", "Star Map", NativeMenuSkin.Button, online && game.Playing && starMap != null, () =>
+            {
+                CloseMenu();
+                starMap.SetOpen(true, game);
+            }, quick);
+            MenuRowButton("cargo", "Cargo", NativeMenuSkin.Button, game.Playing, OpenCargo, quick);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(6);
 
             if (width >= 560)
             {
-                var three = new[] { GUILayout.Width(Mathf.Floor(width / 3f) - 2), GUILayout.Height(56) };
+                var three = new[] { GUILayout.Width(Mathf.Floor(width / 3f) - 2), GUILayout.Height(compact ? 66 : 56) };
                 GUILayout.BeginHorizontal();
                 Hangar(three); Workshop(three); BioLab(three);
                 GUILayout.EndHorizontal();
@@ -318,7 +341,7 @@ namespace Qub3.UnityClient
             }
             else
             {
-                var two = new[] { GUILayout.Width(Mathf.Floor(width / 2f) - 2), GUILayout.Height(54) };
+                var two = new[] { GUILayout.Width(Mathf.Floor(width / 2f) - 2), GUILayout.Height(66) };
                 GUILayout.BeginHorizontal(); Hangar(two); Workshop(two); GUILayout.EndHorizontal();
                 GUILayout.Space(3);
                 GUILayout.BeginHorizontal(); BioLab(two); PvpHub(two); GUILayout.EndHorizontal();
@@ -326,25 +349,22 @@ namespace Qub3.UnityClient
                 GUILayout.BeginHorizontal(); PilotCmd(two); Skills(two); GUILayout.EndHorizontal();
             }
 
-            // Secondary utility strip: Star Map, Leaderboards, Settings, Pilot Guide
             GUILayout.Space(6);
-            var utilOpt = new[] { GUILayout.Width(Mathf.Floor(width / 4f) - 2), GUILayout.Height(34) };
+            var utilOpt = new[] { GUILayout.Width(Mathf.Floor(width / 2f) - 2), GUILayout.Height(34) };
             GUILayout.BeginHorizontal();
-            MenuRowButton("starmap", "Star Map [M]", NativeMenuSkin.Button, online && game.Playing && starMap != null, () =>
-            {
-                CloseMenu();
-                starMap?.SetOpen(true, game);
-                ResetOverlayInput();
-            }, utilOpt);
             MenuRowButton("board", "Leaderboards", NativeMenuSkin.Button, HumanBoardAvailable, OpenHumanBoard, utilOpt);
-            MenuRowButton("settings", "Settings", NativeMenuSkin.Button, true, () => { settings.OpenPanel(); ResetOverlayInput(); }, utilOpt);
-            MenuRowButton("guide", "Pilot Guide", NativeMenuSkin.Button, pilotGuide != null, () => { CloseMenu(); OpenPilotGuide(); }, utilOpt);
+            MenuRowButton("guide", "Pilot Guide", NativeMenuSkin.Button, pilotGuide != null, OpenPilotGuide, utilOpt);
             GUILayout.EndHorizontal();
-
             GUILayout.Space(4);
-            MenuNote(docked
-                ? "Docked · Press [1]–[6], [J] Bio-Lab, [V] PvP, [G] Command, [M] Map, or [N] to launch."
-                : "In Flight · [J] Bio-Lab · [L] PvP Hub · [G] Pilot & Guild · [K] Skim Gas Clouds · [7]–[0] Tactical Cells · [N] Gear.");
+            MenuNote(DeckControlHint(docked));
+        }
+
+        string DeckControlHint(bool docked)
+        {
+            string gear = InputCardHint("gear");
+            return docked
+                ? $"After closing · [1]–[6] Services · [J] Bio-Lab · [L] PvP · [M] Map · [{gear}] Gear"
+                : $"After closing · [J] Bio-Lab · [L] PvP · [G] Command · [M] Map · [{gear}] Gear";
         }
 
         static string FormatSectorName(string s)
@@ -352,6 +372,7 @@ namespace Qub3.UnityClient
             switch (s)
             {
                 case "hub": return "QUB3 Hub";
+                case "greenhouse": return "Greenhouse";
                 case "gravlab": return "Gravity Test Range";
                 case "quarry": return "Haven Sanctuary";
                 case "haven": return "Solara Belt";

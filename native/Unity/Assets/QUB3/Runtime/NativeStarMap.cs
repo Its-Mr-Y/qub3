@@ -5,6 +5,7 @@ using System.Reflection;
 using Newtonsoft.Json.Linq;
 using Qub3.Native;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Qub3.UnityClient
 {
@@ -51,7 +52,22 @@ namespace Qub3.UnityClient
                 Safe = true,
                 Threat = "none",
                 Resources = new[] { "Station Vault", "Refinery", "Contracts", "Trade Hub" },
-                Gates = new[] { "quarry", "haven", "abyss", "drift", "foundry", "reach", "rim", "gravlab" },
+                Gates = new[] { "quarry", "haven", "abyss", "drift", "foundry", "reach", "rim", "gravlab", "greenhouse" },
+            },
+            new SectorNode
+            {
+                Id = "greenhouse",
+                Name = "Greenhouse",
+                LevelRange = "PRIVATE",
+                Subtitle = "Botany",
+                Description = "Fly through the green gate at the Hub. Approach the berth within 65 m to auto-dock. Return via the Bio-Lab console.",
+                MapUv = new Vector2(0.36f, 0.64f),
+                Security = 1f,
+                SecurityBand = "high",
+                Safe = true,
+                Threat = "none",
+                Resources = new[] { "Four growing pods", "Reservoir" },
+                Gates = new[] { "hub" },
             },
             new SectorNode
             {
@@ -65,7 +81,7 @@ namespace Qub3.UnityClient
                 SecurityBand = "high",
                 Safe = true,
                 Threat = "none",
-                Resources = new[] { "Ore", "Cloud Fish", "Nebula Gas" },
+                Resources = new[] { "Ore", "Cloud Fish", "Ion Vapor", "H2O", "Nitrogen" },
                 Gates = new[] { "hub" },
             },
             new SectorNode
@@ -97,7 +113,7 @@ namespace Qub3.UnityClient
                 Pvp = false,
                 Safe = true,
                 Threat = "none",
-                Resources = new[] { "Ferrite", "Lumen", "Calm Cloud Fish" },
+                Resources = new[] { "Ferrite", "Lumen", "Calm Cloud Fish", "Ion Vapor", "H2O", "Nitrogen" },
                 Gates = new[] { "hub" },
             },
             new SectorNode
@@ -114,7 +130,7 @@ namespace Qub3.UnityClient
                 Pvp = false,
                 Safe = true,
                 Threat = "low",
-                Resources = new[] { "Lumen", "Cloud Koi", "Velvet Manta", "Synth Leviathan" },
+                Resources = new[] { "Lumen", "Cloud Koi", "Velvet Manta", "Synth Leviathan", "Velvet Mist" },
                 Gates = new[] { "hub", "haven", "drift" },
             },
             new SectorNode
@@ -131,7 +147,7 @@ namespace Qub3.UnityClient
                 Pvp = false,
                 Safe = false,
                 Threat = "medium",
-                Resources = new[] { "Ferrite", "Lumen", "Pyrene", "Scrap", "Circuitry" },
+                Resources = new[] { "Ferrite", "Lumen", "Pyrene", "Scrap", "Circuitry", "Amber Plasma" },
                 Gates = new[] { "hub" },
             },
             new SectorNode
@@ -148,7 +164,7 @@ namespace Qub3.UnityClient
                 Pvp = false,
                 Safe = false,
                 Threat = "medium",
-                Resources = new[] { "Ferrite (1.25x)", "Pyrene (1.6x)", "Qubite (1.4x)" },
+                Resources = new[] { "Ferrite (1.25x)", "Pyrene (1.6x)", "Qubite (1.4x)", "Solar Gas" },
                 Gates = new[] { "hub", "drift", "reach" },
             },
             new SectorNode
@@ -165,7 +181,7 @@ namespace Qub3.UnityClient
                 Pvp = false,
                 Safe = false,
                 Threat = "extreme",
-                Resources = new[] { "Scrap", "Circuitry", "Pirate Core", "Hunter Core" },
+                Resources = new[] { "Scrap", "Circuitry", "Pirate Core", "Hunter Core", "Aether Fume" },
                 Gates = new[] { "hub", "foundry", "rim" },
             },
             new SectorNode
@@ -182,7 +198,7 @@ namespace Qub3.UnityClient
                 Pvp = false,
                 Safe = false,
                 Threat = "endgame",
-                Resources = new[] { "Pyrene", "Qubite", "Prismatic Qubite", "Hunter Core" },
+                Resources = new[] { "Pyrene", "Qubite", "Prismatic Qubite", "Hunter Core", "Void Condensate" },
                 Gates = new[] { "hub" },
             },
         };
@@ -192,6 +208,42 @@ namespace Qub3.UnityClient
         static readonly Color ObsidianMagenta = new Color(1f, 0.302f, 0.722f, 1f); // #ff4db8
 
         string selectedSectorId = "hub";
+        string selectionPilot;
+        int selectionGeneration = -1;
+        Vector2 detailsScroll, listScroll;
+        bool revealSector;
+        float lastListHeight;
+        const float SectorRow = 34f;
+
+        int SectorIndex => selectedSectorId == CrucibleNodeId ? DefaultSectors.Length
+            : Math.Max(0, Array.FindIndex(DefaultSectors, s => s.Id == selectedSectorId));
+
+        void SelectSector(string id)
+        {
+            selectedSectorId = id;
+            detailsScroll = Vector2.zero;
+            revealSector = true;
+        }
+
+        public void Navigate(Keyboard keyboard, Gamepad pad, MenuPadPulse pulse)
+        {
+            if (!Open) return;
+            int index = SectorIndex;
+            int count = DefaultSectors.Length + 1;
+            bool previous = (keyboard?.upArrowKey.wasPressedThisFrame ?? false)
+                || (keyboard?.leftArrowKey.wasPressedThisFrame ?? false) || (pad != null && (pulse.Up || pulse.Left));
+            bool next = (keyboard?.downArrowKey.wasPressedThisFrame ?? false)
+                || (keyboard?.rightArrowKey.wasPressedThisFrame ?? false) || (pad != null && (pulse.Down || pulse.Right));
+            if (previous != next)
+            {
+                index = (index + (previous ? count - 1 : 1)) % count;
+                SelectSector(index == DefaultSectors.Length ? CrucibleNodeId : DefaultSectors[index].Id);
+            }
+            if ((keyboard?.pageUpKey.wasPressedThisFrame ?? false) || (pad?.leftShoulder.wasPressedThisFrame ?? false))
+                detailsScroll.y = Mathf.Max(0, detailsScroll.y - 128f);
+            if ((keyboard?.pageDownKey.wasPressedThisFrame ?? false) || (pad?.rightShoulder.wasPressedThisFrame ?? false))
+                detailsScroll.y += 128f;
+        }
 
         // Cached optional NativeUiTheme.UiScale reflection
         static bool uiScaleChecked;
@@ -222,9 +274,13 @@ namespace Qub3.UnityClient
             Open = open;
             if (Open && game != null)
             {
-                string cur = NormalizeSectorId(game.Sector);
-                if (!string.IsNullOrEmpty(cur))
-                    selectedSectorId = cur;
+                if (selectionGeneration != game.Generation || selectionPilot != game.PilotId)
+                {
+                    selectionGeneration = game.Generation;
+                    selectionPilot = game.PilotId;
+                    SelectSector(FindSector(NormalizeSectorId(game.Sector))?.Id ?? "hub");
+                }
+                revealSector = true;
                 game.SendStarMapRequest();
                 game.SendMetaEventRequest();
                 game.SendWvw("snapshot");
@@ -363,7 +419,9 @@ namespace Qub3.UnityClient
             EnsureResources();
             GUI.depth = -22;
 
-            float scale = GetUiScale();
+            // Prefer the requested scale. In short windows use a sector list,
+            // not an off-screen fixed canvas with an unreachable Close button.
+            float scale = Mathf.Min(GetUiScale(), Mathf.Min(Screen.width / 580f, Screen.height / 320f));
             float virtualW = Screen.width / scale;
             float virtualH = Screen.height / scale;
             Matrix4x4 prevMatrix = GUI.matrix;
@@ -375,8 +433,9 @@ namespace Qub3.UnityClient
                 // Dimmed fullscreen backdrop
                 DrawRect(new Rect(0f, 0f, virtualW, virtualH), NativeUiTheme.WithAlpha(NativeUiTheme.Backdrop, 0.80f));
 
-                float panelW = Mathf.Clamp(virtualW * 0.84f, 780f, 1120f);
-                float panelH = Mathf.Clamp(virtualH * 0.84f, 520f, 720f);
+                float panelW = Mathf.Min(virtualW - 20f, Mathf.Clamp(virtualW * .9f, 860f, 1120f));
+                float panelH = Mathf.Min(virtualH - 20f, Mathf.Clamp(virtualH * .9f, 580f, 720f));
+                bool compact = panelW < 850f || panelH < 530f;
                 Rect panel = new Rect((virtualW - panelW) * 0.5f, (virtualH - panelH) * 0.5f, panelW, panelH);
 
                 // Outer glow + surface + border + top gradient strip
@@ -390,7 +449,8 @@ namespace Qub3.UnityClient
                 float y = panel.y + 12f;
 
                 // Header
-                GUI.Label(new Rect(panel.x + pad, y, 400f, 26f), "GALAXY STAR MAP · JUMP-GATE NETWORK", headerStyle);
+                GUI.Label(new Rect(panel.x + pad, y, panelW - 340f, 26f),
+                    compact ? "STAR MAP" : "GALAXY STAR MAP · JUMP-GATE NETWORK", headerStyle);
 
                 int pilotLv = Math.Max(1, ReadInt(game.PilotProgression, "level", 1));
                 Rect lvPill = new Rect(panel.xMax - pad - 294f, y + 1f, 100f, 24f);
@@ -399,23 +459,27 @@ namespace Qub3.UnityClient
                 badgeStyle.normal.textColor = NativeUiTheme.InkBright;
                 GUI.Label(lvPill, "PILOT LV " + pilotLv, badgeStyle);
 
-                if (GUI.Button(new Rect(panel.xMax - pad - 186f, y + 1f, 92f, 24f), "REFRESH", actionBtnStyle))
+                if (GUI.Button(new Rect(panel.xMax - pad - 186f, y + 1f, 92f, 26f), "REFRESH", actionBtnStyle))
                 {
                     game.SendStarMapRequest();
                     game.SendMetaEventRequest();
                     game.SendWvw("snapshot");
                 }
 
-                if (GUI.Button(new Rect(panel.xMax - pad - 86f, y + 1f, 86f, 24f), "CLOSE [M]", actionBtnStyle))
+                if (GUI.Button(new Rect(panel.xMax - pad - 86f, y + 1f, 86f, 26f), "CLOSE", actionBtnStyle))
                 {
                     Close();
                     return;
                 }
 
-                y += 34f;
+                y += 31f;
+                dimStyle.normal.textColor = NativeUiTheme.Ink;
+                GUI.Label(new Rect(panel.x + pad, y, panelW - 2f * pad, 20f),
+                    "Arrows / D-pad   Sector     ·     PgUp / PgDn or LB / RB   Details     ·     Esc / B   Back", dimStyle);
+                y += 22f;
 
                 // Main split: Left Star Map canvas, Right Sector Details & Route Sidebar
-                float sideW = Mathf.Clamp(panel.width * 0.31f, 250f, 330f);
+                float sideW = compact ? Mathf.Min(panelW - 230f, 390f) : Mathf.Clamp(panel.width * .34f, 315f, 360f);
                 float mapW = panel.width - pad * 2f - sideW - 12f;
                 float bodyH = panel.yMax - y - pad;
 
@@ -428,13 +492,48 @@ namespace Qub3.UnityClient
                 var metaEvents = BuildMetaEventMap(game);
                 var route = selectedSectorId == CrucibleNodeId ? null : ComputeShortestRoute(currentSector, selectedSectorId);
 
-                DrawStarMapCanvas(game, mapRect, currentSector, playerCounts, worldEvents, metaEvents, route);
-                DrawSectorSidebar(game, sideRect, currentSector, playerCounts, worldEvents, metaEvents, route);
+                if (compact) DrawSectorList(mapRect, currentSector);
+                else DrawStarMapCanvas(game, mapRect, currentSector, playerCounts, worldEvents, metaEvents, route);
+
+                float detailsHeight = Mathf.Max(536f, sideRect.height);
+                float scrollWidth = detailsHeight > sideRect.height ? 20f : 0f;
+                var content = new Rect(0, 0, sideRect.width - scrollWidth, detailsHeight);
+                detailsScroll = GUI.BeginScrollView(sideRect, detailsScroll, content);
+                try { DrawSectorSidebar(game, content, currentSector, playerCounts, worldEvents, metaEvents, route); }
+                finally { GUI.EndScrollView(); }
             }
             finally
             {
                 GUI.matrix = prevMatrix;
             }
+        }
+
+        void DrawSectorList(Rect rect, string currentSector)
+        {
+            int count = DefaultSectors.Length + 1;
+            float width = rect.width - (count * SectorRow > rect.height ? 20f : 0f);
+            if (revealSector || lastListHeight != rect.height)
+            {
+                lastListHeight = rect.height;
+                float top = SectorIndex * SectorRow;
+                listScroll.y = NativePanelLayout.KeepVisible(listScroll.y, top, top + SectorRow, rect.height);
+                revealSector = false;
+            }
+            listScroll = GUI.BeginScrollView(rect, listScroll, new Rect(0, 0, width, count * SectorRow));
+            try
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    var node = i == DefaultSectors.Length ? null : DefaultSectors[i];
+                    string id = node?.Id ?? CrucibleNodeId;
+                    string name = node?.Name ?? "The Crucible";
+                    var row = new Rect(0, i * SectorRow, width, SectorRow - 3f);
+                    if (GUI.Button(row, name, actionBtnStyle)) SelectSector(id);
+                    if (id == selectedSectorId) DrawBorder(row, NativeUiTheme.Secondary, 2f);
+                    if (id == currentSector) DrawRect(new Rect(row.x + 4f, row.y + 6f, 3f, 18f), NativeUiTheme.Gold);
+                }
+            }
+            finally { GUI.EndScrollView(); }
         }
 
         void DrawStarMapCanvas(
@@ -577,7 +676,7 @@ namespace Qub3.UnityClient
                 // Click hitbox
                 Rect hit = new Rect(p.x - nodeR - 10f, p.y - nodeR - 10f, (nodeR + 10f) * 2f, (nodeR + 10f) * 2f);
                 if (GUI.Button(hit, "", GUIStyle.none))
-                    selectedSectorId = s.Id;
+                    SelectSector(s.Id);
 
                 // Live player count badge (top-right of node)
                 if (players > 0 || isHere)
@@ -697,7 +796,7 @@ namespace Qub3.UnityClient
                 "OBSIDIAN " + obsScore.ToString("N0", CultureInfo.InvariantCulture), badgeStyle);
 
             if (GUI.Button(card, "", GUIStyle.none))
-                selectedSectorId = CrucibleNodeId;
+                SelectSector(CrucibleNodeId);
         }
 
         float DrawLegendDot(float x, float y, Color c, string label)
@@ -765,8 +864,49 @@ namespace Qub3.UnityClient
             DrawRect(plyPill, NativeUiTheme.WithAlpha(NativeUiTheme.Secondary, 0.14f));
             DrawBorder(plyPill, NativeUiTheme.Secondary, 1f);
             badgeStyle.normal.textColor = NativeUiTheme.Secondary;
-            GUI.Label(plyPill, pCount + " PILOTS", badgeStyle);
+            GUI.Label(plyPill, sel.Id == "greenhouse" ? "PRIVATE" : pCount + " PILOTS", badgeStyle);
             y += 30f;
+
+            // Shortest Jump-Gate Route from current sector
+            GUI.Label(new Rect(side.x + pad, y, iw, 18f), "JUMP-GATE ROUTE", sectionStyle);
+            y += 20f;
+
+            Rect routeBox = new Rect(side.x + pad, y, iw, 94f);
+            DrawRect(routeBox, NativeUiTheme.SurfaceMid);
+            DrawBorder(routeBox, NativeUiTheme.BorderSubtle, 1f);
+
+            float ry = routeBox.y + 8f;
+            if (sel.Id == currentSector)
+            {
+                badgeStyle.normal.textColor = NativeUiTheme.Secondary;
+                GUI.Label(new Rect(routeBox.x + 8f, ry, routeBox.width - 16f, 20f), "YOU ARE CURRENTLY IN THIS SECTOR", badgeStyle);
+            }
+            else if (route == null || route.Count < 2)
+            {
+                dimStyle.normal.textColor = NativeUiTheme.InkDim;
+                GUI.Label(new Rect(routeBox.x + 8f, ry, routeBox.width - 16f, 24f), "No jump-gate route available.", dimStyle);
+            }
+            else
+            {
+                int hops = route.Count - 1;
+                badgeStyle.normal.textColor = NativeUiTheme.Secondary;
+                GUI.Label(new Rect(routeBox.x + 8f, ry, routeBox.width - 16f, 18f),
+                    "SHORTEST ROUTE: " + hops + (hops == 1 ? " JUMP" : " JUMPS"), badgeStyle);
+                ry += 22f;
+
+                var stepNames = new List<string>(route.Count);
+                for (int i = 0; i < route.Count; i++)
+                {
+                    var node = FindSector(route[i]);
+                    stepNames.Add(node != null ? node.Name : route[i].ToUpperInvariant());
+                }
+                string chain = string.Join("  →  ", stepNames);
+                bodyStyle.normal.textColor = NativeUiTheme.InkBright;
+                GUI.Label(new Rect(routeBox.x + 10f, ry, routeBox.width - 20f, Mathf.Max(20f, routeBox.yMax - ry - 6f)),
+                    chain, NativeFonts.ForText(bodyStyle, chain));
+            }
+
+            y = routeBox.yMax + 10f;
 
             // Description
             bodyStyle.normal.textColor = NativeUiTheme.Ink;
@@ -780,13 +920,21 @@ namespace Qub3.UnityClient
                 ? string.Join("  ·  ", sel.Resources)
                 : "Station Services";
             bodyStyle.normal.textColor = NativeUiTheme.Gold;
-            GUI.Label(new Rect(side.x + pad, y, iw, 36f), resText, bodyStyle);
-            y += 40f;
+            float resourceHeight = Mathf.Max(36f, bodyStyle.CalcHeight(new GUIContent(resText), iw));
+            GUI.Label(new Rect(side.x + pad, y, iw, resourceHeight), resText, bodyStyle);
+            y += resourceHeight + 4f;
 
             // Active Meta-Event / World Event box
-            GUI.Label(new Rect(side.x + pad, y, iw, 18f), sel.Id == "gravlab" ? "FLIGHT CONTROLS" : "SECTOR META & WORLD EVENTS", sectionStyle);
+            GUI.Label(new Rect(side.x + pad, y, iw, 18f), sel.Id == "greenhouse" ? "FIND SEEDS"
+                : sel.Id == "gravlab" ? "FLIGHT CONTROLS" : "SECTOR META & WORLD EVENTS", sectionStyle);
             y += 20f;
-            if (sel.Id == "gravlab")
+            if (sel.Id == "greenhouse")
+            {
+                bodyStyle.normal.textColor = NativeUiTheme.InkBright;
+                GUI.Label(new Rect(side.x + pad, y, iw, 44f), "Search wrecks and mine asteroid cores. Try Haven first.", bodyStyle);
+                y += 48f;
+            }
+            else if (sel.Id == "gravlab")
             {
                 string key = App.InputCardHint("engine");
                 string controls = "[" + key + "] Coast or restart engines. GRAV shows the pull relative to your ship.";
@@ -832,49 +980,6 @@ namespace Qub3.UnityClient
                 y += 26f;
             }
 
-            // Shortest Jump-Gate Route from current sector
-            GUI.Label(new Rect(side.x + pad, y, iw, 18f), "JUMP-GATE ROUTE", sectionStyle);
-            y += 20f;
-
-            Rect routeBox = new Rect(side.x + pad, y, iw, Mathf.Max(64f, side.yMax - y - 14f));
-            DrawRect(routeBox, NativeUiTheme.SurfaceMid);
-            DrawBorder(routeBox, NativeUiTheme.BorderSubtle, 1f);
-
-            float ry = routeBox.y + 8f;
-            if (sel.Id == currentSector)
-            {
-                badgeStyle.normal.textColor = NativeUiTheme.Secondary;
-                GUI.Label(new Rect(routeBox.x + 8f, ry, routeBox.width - 16f, 20f), "YOU ARE CURRENTLY IN THIS SECTOR", badgeStyle);
-            }
-            else if (route == null || route.Count < 2)
-            {
-                dimStyle.normal.textColor = NativeUiTheme.InkDim;
-                GUI.Label(new Rect(routeBox.x + 8f, ry, routeBox.width - 16f, 24f), "No jump-gate route available.", dimStyle);
-            }
-            else
-            {
-                int hops = route.Count - 1;
-                badgeStyle.normal.textColor = NativeUiTheme.Secondary;
-                GUI.Label(new Rect(routeBox.x + 8f, ry, routeBox.width - 16f, 18f),
-                    "SHORTEST ROUTE: " + hops + (hops == 1 ? " JUMP" : " JUMPS"), badgeStyle);
-                ry += 22f;
-
-                var stepNames = new List<string>(route.Count);
-                for (int i = 0; i < route.Count; i++)
-                {
-                    var node = FindSector(route[i]);
-                    stepNames.Add(node != null ? node.Name : route[i].ToUpperInvariant());
-                }
-                string chain = string.Join("  →  ", stepNames);
-                bodyStyle.normal.textColor = NativeUiTheme.InkBright;
-                GUI.Label(new Rect(routeBox.x + 10f, ry, routeBox.width - 20f, Mathf.Max(20f, routeBox.yMax - ry - 32f)),
-                    chain, NativeFonts.ForText(bodyStyle, chain));
-            }
-
-            dimStyle.normal.textColor = NativeUiTheme.InkDim;
-            if (routeBox.height >= 100f)
-                GUI.Label(new Rect(routeBox.x + 8f, routeBox.yMax - 28f, routeBox.width - 16f, 24f),
-                    "Hub gates are PvE. Find PvP in Ranked or the Crucible.", dimStyle);
         }
 
         void DrawCrucibleSidebar(Game game, Rect side)
@@ -1024,6 +1129,8 @@ namespace Qub3.UnityClient
                     if (kv.Value.Human == true) localCount++;
                 counts[cur] = Math.Max(1, localCount);
             }
+            // Never display a global pilot count for a private instance.
+            counts["greenhouse"] = cur == "greenhouse" ? 1 : 0;
             return counts;
         }
 
@@ -1137,6 +1244,7 @@ namespace Qub3.UnityClient
 
         static Color SecurityRingColor(SectorNode s)
         {
+            if (s.Id == "greenhouse") return SectorGateVisual.GreenhouseBeacon;
             if (s.Id == "gravlab") return SectorGateVisual.GravityBeacon;
             if (s.SecurityBand == "endgame" || s.Id == "rim") return EndgameMagenta;
             if (s.Pvp) return NativeUiTheme.Danger;

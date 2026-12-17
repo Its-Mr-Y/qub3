@@ -99,6 +99,7 @@ namespace Qub3.Native
         public bool Hub = true,
             Boosting,
             EngineOff,
+            GravityCarry,
             GearDown,
             Parked;
         public int DockDiscIndex = -1;
@@ -116,6 +117,7 @@ namespace Qub3.Native
         public void Metadata(JObject f)
         {
             Gravity = f["gravity"] is JArray ? Vector(f["gravity"]) : new V3();
+            GravityCarry = (bool?)f["gravityCarry"] ?? false;
             Speed = (double)f["speed"];
             Turn = (double)f["turn"];
             Radius = (double)f["radius"];
@@ -182,7 +184,7 @@ namespace Qub3.Native
         public static void Advance(FlightState s, Command c, Action<SkillUseFeedback> success)
             => Advance(s, c, success, null, 0);
         public static void Advance(FlightState s, Command c, Action<SkillUseFeedback> success,
-            V3? winchLoad, double winchArm, V3 gravity = default(V3))
+            V3? winchLoad, double winchArm, V3 gravity = default(V3), bool gravityEnabled = false)
         {
             double dt = Step;
             // Browser applyCmd activates slots in ascending order before setting throttle
@@ -208,6 +210,13 @@ namespace Qub3.Native
             s.GearDown = c.GearDown;
             s.Gravity = gravity;
             s.Velocity += gravity * dt;
+            // Mirror shared.fly on both forward prediction and authoritative replay.
+            if (!gravityEnabled || s.Hub || winchLoad.HasValue || s.Skill.Siege > 0 ||
+                s.Skill.Ram > 0 || s.Skill.Tethered > 0 || s.Skill.Dash > 0)
+                s.GravityCarry = false;
+            else if (s.EngineOff && s.Velocity.Dot(s.Velocity) > s.Speed * s.Speed && s.Velocity.Dot(gravity) > 0)
+                s.GravityCarry = true;
+            else if (!s.EngineOff && (c.Brake || c.Stop || s.Throttle < 0)) s.GravityCarry = false;
             if (winchLoad.HasValue)
             {
                 V3 pull = winchLoad.Value;
@@ -369,8 +378,23 @@ namespace Qub3.Native
                         s.Velocity = new V3();
                 }
             }
-            s.Velocity += (target - s.Velocity) *
-                (1 - Math.Exp(-dt * (c.Brake ? 9.6 : ram ? 5.12 : 3.2)));
+            double response = 1 - Math.Exp(-dt * (c.Brake ? 9.6 : ram ? 5.12 : 3.2));
+            if (s.GravityCarry)
+            {
+                double speed = s.Velocity.Length;
+                if (speed < 10 || s.Velocity.Dot(target) >= s.Velocity.Dot(s.Velocity)) s.GravityCarry = false;
+                else
+                {
+                    if (target.Dot(target) > 0)
+                    {
+                        V3 turned = s.Velocity + (target - s.Velocity) * response;
+                        s.Velocity = turned * (speed / turned.Length);
+                    }
+                    s.Position += s.Velocity * dt;
+                    return;
+                }
+            }
+            s.Velocity += (target - s.Velocity) * response;
             s.Position += s.Velocity * dt;
         }
     }
@@ -404,13 +428,17 @@ namespace Qub3.Native
             && ReferenceEquals(currentSkillReceipt,feedback.Receipt) && replay==currentSkillReplay;
         void AdvanceCommand(Command command,bool replay)
         {
+            // Keep sending/acking commands, but never fly out of a server-locked berth
+            // on a pending input replay. Only the return action can release this dock.
+            if (State.Parked && World?.Sector == "greenhouse") return;
             Flight.Advance(State,command,feedback =>
             {
                 currentSkillReceipt=feedback.Receipt; currentSkillReplay=replay;
                 try { SkillSucceeded?.Invoke(feedback,replay); }
                 catch (Exception) { /* optional feedback never vetoes command/ACK/replay admission */ }
                 finally { currentSkillReceipt=null; }
-            }, WinchLoad, WinchArm, VoxelGravity.At(State.Position, World));
+            }, WinchLoad, WinchArm, VoxelGravity.At(State.Position, World),
+                World != null && World.Ready && World.GravityEnabled);
         }
         void ObserveTick(Command c, bool replay)
         {

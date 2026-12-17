@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using Qub3.Native;
@@ -6,10 +7,10 @@ using UnityEngine;
 
 namespace Qub3.UnityClient
 {
-    // Browser workshop panes Storage (vault grid + paints and salvage) and Sell fish.
+    // Browser workshop panes Storage (vault grid + paints and salvage) and Hub Market.
     public sealed partial class StationUI
     {
-        bool sellFish;
+        bool marketOpen;
         bool vaultGearRequested;
         string vaultSelected;
         string selectedGridGearId;
@@ -34,7 +35,14 @@ namespace Qub3.UnityClient
 
         void VaultPage()
         {
-            if (game.GearState == null && !vaultGearRequested)
+            if (marketOpen && game.Station.MarketSupported)
+            {
+                finishInventory.Hide();
+                HubMarket();
+                return;
+            }
+            if (marketOpen) market = null; // never retain a board across capability changes
+            if (!marketOpen && game.GearState == null && !vaultGearRequested)
             {
                 vaultGearRequested = true;
                 game.SendGear("snapshot");
@@ -44,7 +52,7 @@ namespace Qub3.UnityClient
                 game.Station.PendingRequest || game.Station.PendingTrade,
                 game.Station.RecoveryRequired, game.Station.CorrelationAdmitted,
                 game.Station.CommandError);
-            if (sellFish)
+            if (marketOpen)
             {
                 finishInventory.Hide();
                 SellFish();
@@ -127,24 +135,38 @@ namespace Qub3.UnityClient
 
             // ── SECTION 2: COMPONENTS, ORES, MATERIALS, BIO-GOODS & FISH (COMPACT STORAGE) ──
             Text("Components, Materials & Resources", h3);
-            Text("Dock on the Hub ring to unload. Ores, ingots, enemy drops, Bio seeds/crops/gases, rations, cells & fish are stored safely here.", note);
+            Text("Dock on the Hub ring to unload. Crafting, refining and Exchange sales use vault stock only. Select a gas or liquid to see its uses.", note);
             Gap(10);
             if (componentItems.Count == 0)
                 Text("Empty. Mine in Haven or Solara Belt, skim gas clouds with [K], or salvage wrecks in the Drift, then dock at the Hub.", note);
-            int columns = contentWidth >= 640 ? 4 : 2;
+            int columns = contentWidth >= 720 ? 4 : contentWidth >= 540 ? 3 : 2;
             float width = Column(contentWidth, columns, 10);
             for (int i = 0; i < componentItems.Count; i += columns)
             {
+                bool selectedRow = false;
                 RowStart();
                 for (int c = 0; c < columns && i + c < componentItems.Count; c++)
                 {
                     if (c > 0) Gap(10);
-                    VaultCell(componentItems[i + c].Name, componentItems[i + c].Value.ToString(), width);
+                    var entry = componentItems[i + c];
+                    VaultCell(entry.Name, entry.Value.ToString(), width);
+                    if (entry.Name == vaultSelected) selectedRow = true;
                 }
                 RowEnd();
+                if (selectedRow && ScoopMaterialHint(vaultSelected) is string hint)
+                {
+                    string key = vaultSelected;
+                    GUILayout.BeginHorizontal(rowA);
+                    string flavor = NativeItemFlavor.Examine(key);
+                    Text(Name(key) + " · " + (flavor.Length > 0 ? flavor : hint), small, GUILayout.ExpandWidth(true));
+                    Gap(8);
+                    if (Button("vault-sell:" + key, "List on Exchange", btnText, true, false, GUILayout.Width(140)))
+                        Defer(() => { SetTab(4, false); SetExchangeView("sell"); OpenOrderEditor("sell", key, null); });
+                    GUILayout.EndHorizontal();
+                }
                 Gap(4);
             }
-            if (vaultSelected != null && Vault(vaultSelected) > 0)
+            if (vaultSelected != null && Vault(vaultSelected) > 0 && ScoopMaterialHint(vaultSelected) == null)
             {
                 string flavor = NativeItemFlavor.Examine(vaultSelected, (string)Catalog["CRAFT"]?[vaultSelected]?["fam"]);
                 if (flavor.Length > 0)
@@ -466,10 +488,31 @@ namespace Qub3.UnityClient
             Fill(new Rect(box.x + 2, box.y + 2, box.width - 4, 3), vaultHoverTip.Accent);
             NativeItemIcons.Draw(new Rect(box.x + 10, box.y + 14, 34, 34), vaultHoverTip.IconKey, vaultHoverTip.Slot, vaultHoverTip.Family);
             GUI.Label(new Rect(box.x + 52, box.y + 10, box.width - 60, 20),
-                "<color=" + H(vaultHoverTip.Accent) + ">" + vaultHoverTip.Title + "</color>", bold);
+                vaultHoverTip.Title, NativeFonts.ForText(bold, vaultHoverTip.Title));
             GUI.Label(new Rect(box.x + 52, box.y + 28, box.width - 60, 16), vaultHoverTip.Subtitle, tiny);
-            GUI.Label(new Rect(box.x + 10, box.y + 54, box.width - 20, 42), vaultHoverTip.Body, small);
+            GUI.Label(new Rect(box.x + 10, box.y + 54, box.width - 20, 42), vaultHoverTip.Body, NativeFonts.ForText(small, vaultHoverTip.Body));
             GUI.Label(new Rect(box.x + 10, box.yMax - 18, box.width - 20, 14), vaultHoverTip.Hint, tiny);
+        }
+
+        // The service catalog is fixed for this station. Derive uses once, not on every hover frame.
+        readonly Dictionary<string, string> scoopHints = new Dictionary<string, string>(StringComparer.Ordinal);
+        string ScoopMaterialHint(string key)
+        {
+            if (!key.StartsWith("gas_", StringComparison.Ordinal) && key != "liquidNitrogen") return null;
+            if (scoopHints.TryGetValue(key, out string hint)) return hint;
+            if (!Has(Catalog["VAULT_KEYS"], key)) return null;
+            if (key == "gas_h2o") return "Reserved for future use. Keep in storage or trade on the Hub Exchange.";
+
+            var recipes = ((JObject)Catalog["CRAFT"]).Properties()
+                .Where(p => (int?)p.Value["cost"]?[key] > 0).Select(p => Name(p.Name));
+            var conversion = ((JObject)Catalog["REFINE"]).Properties()
+                .FirstOrDefault(p => p.Name == key || (string)p.Value["from"] == key);
+            string uses = string.Join(", ", recipes);
+            hint = uses.Length > 0 ? "Workshop: " + uses : "";
+            if (conversion != null)
+                hint += (hint.Length > 0 ? " · " : "") + "Refine: " + conversion.Value["n"] + " "
+                    + Name((string)conversion.Value["from"]) + " → 1 " + Name(conversion.Name);
+            return scoopHints[key] = hint;
         }
 
         void VaultCell(string key, string count, float width)
@@ -485,7 +528,7 @@ namespace Qub3.UnityClient
             GUI.Label(new Rect(rect.x + 40, rect.y + 34, width - 50, 26), label, NativeFonts.ForText(small, label));
             if (rect.Contains(Event.current.mousePosition))
             {
-                string fl = NativeItemFlavor.Examine(key, (string)Catalog?["CRAFT"]?[key]?["fam"]);
+                string fl = ScoopMaterialHint(key) ?? NativeItemFlavor.Examine(key, (string)Catalog?["CRAFT"]?[key]?["fam"]);
                 vaultHoverTip = new VaultTooltipData
                 {
                     Active = true,
@@ -544,9 +587,28 @@ namespace Qub3.UnityClient
                 game.Station.RecoveryRequired,
                 request => game.Service(request, Time.realtimeSinceStartupAsDouble));
 
+        // Without hub-market capability retain the original guarded fish-only wire. A
+        // bulk review is tied to the precise accepted projection, never a newer catch.
+        FishBuyerPresentation legacyFishReview;
+        string legacyFishKey;
+        double legacyConfirmAt;
+
+        void ReviewLegacyFish(string key)
+        {
+            var snapshot = fish;
+            Defer(() =>
+            {
+                legacyFishReview = snapshot;
+                legacyFishKey = key;
+                legacyConfirmAt = Time.realtimeSinceStartupAsDouble + .45;
+                MarketFocus("fish:back");
+            });
+        }
+
         void SellFish()
         {
-            Text("Sell your catch", h3);
+            Text("Hub Market · Sell your catch", h3);
+            Text("This server only supports fish sales. For player orders, visit Exchange.", text);
             Text(FishBuyerPresentation.Intro, note);
             if (fish == null || fishRevision != game.Station.Revision
                 || !ReferenceEquals(fish.SessionIdentity, game.Session)
@@ -560,6 +622,7 @@ namespace Qub3.UnityClient
                 }
                 catch (FormatException) { fish = null; }
             }
+            if (!ReferenceEquals(fish, legacyFishReview)) legacyFishReview = null;
             if (fish == null)
             {
                 Text("Fish buyer unavailable. Reconnect to refresh.", note);
@@ -575,6 +638,21 @@ namespace Qub3.UnityClient
                 return;
             }
             bool can = fishBuyer.CanSell;
+            if (legacyFishReview != null)
+            {
+                bool all = legacyFishKey == "all";
+                var species = all ? null : fish.Rows.First(r => r.Key == legacyFishKey);
+                decimal count = all ? fish.Rows.Sum(r => (decimal)r.Count) : Math.Min(10000L, species.Count);
+                decimal payout = all ? fish.Total : count * species.UnitPrice;
+                Text((all ? "All fish only" : species.Name) + "   ·   " + count + " for " + payout + " cr", bold);
+                Text("Balance after sale: " + (fish.Credits + payout) + " cr", text);
+                if (Button("fish:back", "Cancel · Esc / B", btn, true, false))
+                    Defer(() => CancelMarketReview());
+                if (Click("fish:confirm", "Confirm fish sale", can && Time.realtimeSinceStartupAsDouble >= legacyConfirmAt)
+                    && Sell(legacyFishKey, true))
+                    Defer(() => CancelMarketReview());
+                return;
+            }
             foreach (var row in fish.Rows)
             {
                 GUILayout.BeginHorizontal(rowA);
@@ -589,16 +667,16 @@ namespace Qub3.UnityClient
                 if (Click("sell:" + row.Key, row.OneLabel, can, 80))
                     Sell(row.Key, false);
                 Gap(6);
-                if (Click("sellall:" + row.Key, row.AllLabel, can, 150))
-                    Sell(row.Key, true);
+                if (Click("sellall:" + row.Key, row.Count > 10000 ? "Sell 10,000" : row.AllLabel, can, 150))
+                    ReviewLegacyFish(row.Key);
                 GUILayout.EndHorizontal();
                 Gap(6);
             }
             GUILayout.BeginHorizontal(rowB);
-            Text("Everything  " + fish.TotalText, bold);
+            Text("All fish only  " + fish.TotalText, bold);
             GUILayout.FlexibleSpace();
             if (Click("sellfish:all", "Sell all fish", can, 150))
-                Sell("all", true);
+                ReviewLegacyFish("all");
             GUILayout.EndHorizontal();
         }
     }

@@ -34,6 +34,7 @@ namespace Qub3.UnityClient.Editor
             game.Accept(new JObject
             {
                 ["t"] = "welcome", ["pid"] = "editor-fixture", ["prof"] = new JObject { ["callsign"] = "Editor" },
+                ["gardenAdmitted"] = true,
                 ["protocol"] = new JObject { ["name"] = "qub3-native", ["major"] = 1, ["minor"] = 4,
                     ["features"] = new JArray("hub-docking", "sector-travel", "combat-fire") },
             }, 1);

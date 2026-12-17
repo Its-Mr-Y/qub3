@@ -46,6 +46,8 @@ namespace Qub3.Native
             if (game.SectorTravelSupported && game.World.Ready)
                 switch (game.Sector)
                 {
+                    case "greenhouse":
+                        return "GREENHOUSE";
                     case "gravlab":
                         return "GRAVITY TEST RANGE";
                     case "quarry":
@@ -130,7 +132,8 @@ namespace Qub3.Native
                 Gravity = game.World.GravityEnabled ? GravityLabel(s) : null,
                 CarrierApproach = CarrierApproachLabel(game.World, game.Sector, s.Position),
                 Gear =
-                    !game.DockingSupported ? "GEAR UNAVAILABLE"
+                    game.Sector == "greenhouse" ? (s.Parked ? "DOCKED · BIO-LAB" : "AUTO-DOCK · APPROACH WITHIN 65 m")
+                    : !game.DockingSupported ? "GEAR UNAVAILABLE"
                     : game.Docked ? "DOCKED"
                     : s.Parked ? "SECURING"
                     : s.GearDown ? "GEAR DOWN · level over ring, below 12 m/s"

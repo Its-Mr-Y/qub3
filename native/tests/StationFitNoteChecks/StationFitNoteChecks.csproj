@@ -5,7 +5,7 @@
     <CoreDir>../../Unity/Assets/QUB3/Core</CoreDir>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(CoreDir)/Station.cs"/><Compile Include="$(CoreDir)/FittedPresentation.cs"/><Compile Include="$(CoreDir)/VerifiedFitCatalog.cs"/><Compile Include="Program.cs"/>
+    <Compile Include="$(CoreDir)/Station.cs"/><Compile Include="$(CoreDir)/PilotStyle.cs"/><Compile Include="$(CoreDir)/FittedPresentation.cs"/><Compile Include="$(CoreDir)/VerifiedFitCatalog.cs"/><Compile Include="Program.cs"/>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
   </ItemGroup>
 </Project>

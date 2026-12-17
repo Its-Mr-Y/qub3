@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <Core>../../Unity/Assets/QUB3/Core</Core>
+    <Runtime>../../Unity/Assets/QUB3/Runtime</Runtime>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Core)/MathD.cs;$(Core)/CockpitGuidance.cs;$(Core)/Flight.cs;$(Core)/FlightSkillState.cs;$(Core)/SkillPresentation.cs" />
+    <Compile Include="$(Runtime)/DashboardMotion.cs;$(Runtime)/DashboardMotionLayout.cs" />
+    <None Include="../../Unity/Assets/Resources/OriginalCockpit/cockpit.json" Link="cockpit.json" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

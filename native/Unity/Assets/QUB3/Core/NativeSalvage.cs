@@ -210,7 +210,8 @@ namespace Qub3.Native
     {
         public int Id, Items;
         public V3 Position;
-        public bool Own, Container;
+        public bool Own, Container, Drop;
+        public string Rarity, WeaponFamily, Slot, DropName;
     }
 
     public sealed class NativeHackSession
@@ -273,23 +274,33 @@ namespace Qub3.Native
         bool Current(int gen, long world, int match) => pilot != null && generation == gen && epoch == world && mid == match;
         bool Add(JArray a, int start)
         {
-            if (a == null || a.Count != start + 7) return false;
+            if (a == null || a.Count < start + 7) return false;
             int? id = Integer(a[start]), items = Integer(a[start + 4]);
             double? x = Number(a[start + 1]), y = Number(a[start + 2]), z = Number(a[start + 3]);
+            int? flagVal = Integer(a[start + 6]);
             if (!id.HasValue || !items.HasValue || !x.HasValue || !y.HasValue || !z.HasValue
-                || a[start + 5]?.Type != JTokenType.String || Integer(a[start + 6]) is int flag && flag > 1
-                || !Integer(a[start + 6]).HasValue) return false;
-            bool container = (int)Integer(a[start + 6]) == 1;
+                || a[start + 5]?.Type != JTokenType.String || !flagVal.HasValue || flagVal.Value > 2) return false;
+            int flag = flagVal.Value;
+            bool container = flag == 1;
+            bool drop = flag == 2;
+            string rarity = drop && a.Count > start + 7 ? (string)a[start + 7] : null;
+            string weaponFamily = drop && a.Count > start + 8 ? (string)a[start + 8] : null;
+            string slot = drop && a.Count > start + 9 ? (string)a[start + 9] : null;
+            string dropName = drop && a.Count > start + 10 ? (string)a[start + 10] : null;
             if (wrecks.TryGetValue(id.Value, out var old))
             {
                 // Repeated authoritative wk updates move gravity-driven wrecks.
                 old.Position = new V3(x.Value, y.Value, z.Value);
                 old.Items = items.Value;
                 old.Own = (string)a[start + 5] == pilot && (string)a[start + 5] != "";
+                old.Container = container;
+                old.Drop = drop;
+                if (drop) { old.Rarity = rarity; old.WeaponFamily = weaponFamily; old.Slot = slot; old.DropName = dropName; }
             }
             else wrecks[id.Value] = new NativeWreck { Id = id.Value, Items = items.Value,
                 Position = new V3(x.Value, y.Value, z.Value),
-                Own = (string)a[start + 5] == pilot && (string)a[start + 5] != "", Container = container };
+                Own = (string)a[start + 5] == pilot && (string)a[start + 5] != "", Container = container, Drop = drop,
+                Rarity = rarity, WeaponFamily = weaponFamily, Slot = slot, DropName = dropName };
             return true;
         }
         // Events can arrive between match.wrecks and nw.end. Preserve their ordered

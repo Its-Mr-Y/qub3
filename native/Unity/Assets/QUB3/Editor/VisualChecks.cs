@@ -33,7 +33,7 @@ namespace Qub3.UnityClient.Editor
                 // v32.0: OriginalArt.Ship splits 'g' glass voxels into translucent "<hull> canopy"
                 // and adds a seated sculpted voxel "<hull> pilot" inside every cockpit.
                 bool hasGlass = false;
-                var cells = OriginalArt.Catalog["hulls"]?[hull]?["cells"] as JArray;
+                var cells = OriginalArt.Catalog["ships"]?[hull]?["vox"] as JArray;
                 if (cells != null)
                 {
                     foreach (var cell in cells)

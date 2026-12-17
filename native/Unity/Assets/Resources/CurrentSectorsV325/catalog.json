@@ -1,8 +1,8 @@
 {
   "format": "QUB3-current-sectors-v325",
   "sourceSha256": {
-    "shared.js": "f779c7cb406b4773a6249f18236194cf286914eb8918e3254ac8ff3f7e2a2f18",
-    "public/_partA.js": "33adc9034151115ff6ada06e22c6cac1ce537d8e8b3b075127394386dc3dd030",
+    "shared.js": "1299efe382ed0b5913622b0bec7d73371d2b37a90315c49aec779d17d9ee9231",
+    "public/_partA.js": "3c2368e5ac47cff4d540b5b49474936f7e2153c7ac5c566a586ed0b0d3492d70",
     "public/media/qub3-skybox-1-starless-d0aab598.jpg": "642c8e69b3da84c890c8c9112eae6f8c3e7e3c737aedc2f01e72fffb97f56fb4",
     "public/media/qub3-skybox-3-unsmooth-315aa31f.jpg": "d2532edb7d2ffd0019ac0cbe639bc142ad7d2af520507f84bb9696ec345f33f7",
     "public/media/qub3-skybox-4-b9d05f58.jpg": "6e8099b127ddc34ce76bbadaa3d78d43daeefc4b75e35097afccf0869c069e3f",
@@ -98,6 +98,40 @@
             0,
             -700,
             -2300
+          ],
+          "red": false
+        },
+        {
+          "to": "greenhouse",
+          "position": [
+            0,
+            220,
+            1860
+          ],
+          "red": false
+        }
+      ]
+    },
+    "greenhouse": {
+      "name": "Greenhouse",
+      "pvp": false,
+      "cloudCount": 0,
+      "seed": 67531,
+      "fieldCount": 0,
+      "hulkCount": 0,
+      "fog": "0a0e1c",
+      "sun": "ffe4c4",
+      "sunIntensity": 1.15,
+      "panoramaFile": "qub3-skybox-4-b9d05f58.jpg",
+      "panoramaResource": "qub3-skybox-4-b9d05f58",
+      "gasColor": null,
+      "gates": [
+        {
+          "to": "hub",
+          "position": [
+            0,
+            0,
+            -360
           ],
           "red": false
         }

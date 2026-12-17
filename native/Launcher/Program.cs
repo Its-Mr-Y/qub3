@@ -22,7 +22,7 @@ namespace Qub3.Launcher
     static class Program
     {
         public const string DefaultServer = "https://qub3.dev/";
-        public const string LauncherVersion = "2.4.0";
+        public const string LauncherVersion = "2.5.0";
 
         [STAThread]
         static int Main(string[] args)
@@ -723,17 +723,17 @@ namespace Qub3.Launcher
         CheckResult latest;
         CancellationTokenSource busyCts;
         bool busy;
-        int activeTab; // 0 = Tester rewards, 1 = Cloud fishing, 2 = Unity port
+        int activeTab; // 0 = v33 Out Now, 1 = Cloud fishing, 2 = Unity port
         int hoverTab = -1;
 
-        Image iconImg, rewardsImg, fishingImg, unityImg;
+        Image iconImg, v33Img, fishingImg, unityImg;
         DoubleBufferedPanel heroPanel;
         Panel newsFeedHost;
         Label serverDot, serverStateLbl, buildVerLbl, statusLbl, pctLbl;
         Panel progressTrack, progressFill;
         Button playBtn, discordBtn, checkBtn, shortcutBtn, repairBtn;
         Rectangle[] tabRects = new Rectangle[3];
-        static readonly string[] TabNames = { "Tester rewards", "Cloud fishing", "Unity port" };
+        static readonly string[] TabNames = { "v33 Out Now", "Cloud fishing", "Unity port" };
         int progressPct;
 
         [DllImport("dwmapi.dll")]
@@ -784,7 +784,7 @@ namespace Qub3.Launcher
             catch { }
 
             iconImg = LoadEmbeddedImage("QUB3-Icon.png");
-            rewardsImg = LoadEmbeddedImage("tester-rewards.png");
+            v33Img = LoadEmbeddedImage("v33-megastructure.jpg");
             fishingImg = LoadEmbeddedImage("cloud-fishing.png");
             unityImg = LoadEmbeddedImage("unity-port.png");
 
@@ -1140,99 +1140,102 @@ namespace Qub3.Launcher
             Rectangle full = new Rectangle(0, 0, HeroW, DeckH);
             Rectangle artArea = new Rectangle(0, 0, HeroW, DeckH - 44);
 
-            Image activeImg = activeTab == 0 ? rewardsImg : activeTab == 1 ? fishingImg : unityImg;
+            Image activeImg = activeTab == 0 ? v33Img : activeTab == 1 ? fishingImg : unityImg;
             if (activeImg != null)
             {
+                // Aspect-fill full-bleed cover for v33 Megastructure, Cloud Fishing, and Unity Port
+                float scale = Math.Max((float)full.Width / activeImg.Width, (float)full.Height / activeImg.Height);
+                int dw = (int)Math.Round(activeImg.Width * scale);
+                int dh = (int)Math.Round(activeImg.Height * scale);
+                int dx = (full.Width - dw) / 2;
+                int dy = (full.Height - dh) / 2;
+                g.DrawImage(activeImg, new Rectangle(dx, dy, dw, dh));
+
+                // Sleek gradient vignette for crisp overlay copy
+                using (var grad = new LinearGradientBrush(
+                    new Rectangle(0, 0, HeroW, DeckH),
+                    Color.FromArgb(activeTab == 2 ? 215 : 175, 8, 10, 22),
+                    Color.FromArgb(activeTab == 2 ? 90 : 35, 8, 10, 22),
+                    LinearGradientMode.Horizontal))
+                {
+                    g.FillRectangle(grad, full);
+                }
+                using (var bGrad = new LinearGradientBrush(
+                    new Rectangle(0, DeckH - 220, HeroW, 220),
+                    Color.FromArgb(0, 8, 12, 20),
+                    Color.FromArgb(225, 8, 12, 20),
+                    LinearGradientMode.Vertical))
+                {
+                    g.FillRectangle(bGrad, new Rectangle(0, DeckH - 220, HeroW, 220));
+                }
+
                 if (activeTab == 0)
                 {
-                    // Tester rewards graphic fits cleanly inside the upper hero stage with dark slate framing
-                    using (var bgBrush = new SolidBrush(Color.FromArgb(11, 20, 28)))
-                        g.FillRectangle(bgBrush, full);
-                    float scale = Math.Min((float)artArea.Width / activeImg.Width, (float)artArea.Height / activeImg.Height);
-                    int dw = (int)Math.Round(activeImg.Width * scale);
-                    int dh = (int)Math.Round(activeImg.Height * scale);
-                    int dx = (artArea.Width - dw) / 2;
-                    int dy = (artArea.Height - dh) / 2;
-                    g.DrawImage(activeImg, new Rectangle(dx, dy, dw, dh));
+                    // v33 OUT NOW! hero overlay
+                    using (var accentPen = new Pen(Cyan, 3))
+                        g.DrawLine(accentPen, 42, 132, 42, 336);
+                    using (var eyeFont = new Font("Segoe UI", 10.5f, FontStyle.Bold))
+                    using (var titleFont = new Font("Segoe UI", 30f, FontStyle.Bold))
+                    using (var bodyFont = new Font("Segoe UI", 11.5f, FontStyle.Regular))
+                    using (var eyeBrush = new SolidBrush(Cyan))
+                    using (var titleBrush = new SolidBrush(Ink))
+                    using (var bodyBrush = new SolidBrush(Color.FromArgb(220, 232, 245)))
+                    {
+                        g.DrawString("v33 OUT NOW!  ·  MASSIVE EXPANSION", eyeFont, eyeBrush, 56, 132);
+                        g.DrawString("Megastructures &\nNew Worlds", titleFont, titleBrush, 54, 158);
+                        g.DrawString("10 monumental landmarks, bespoke sector skies, crafting, botany,\npilot studio, armored canisters, and 3D floating loot drops.",
+                            bodyFont, bodyBrush, 56, 272);
+                    }
+                }
+                else if (activeTab == 1)
+                {
+                    // Cloud fishing overlay (matches original launcher)
+                    using (var accentPen = new Pen(Mint, 3))
+                        g.DrawLine(accentPen, 42, 160, 42, 305);
+                    using (var eyeFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
+                    using (var titleFont = new Font("Segoe UI", 30f, FontStyle.Bold))
+                    using (var bodyFont = new Font("Segoe UI", 12f, FontStyle.Regular))
+                    using (var eyeBrush = new SolidBrush(Mint))
+                    using (var titleBrush = new SolidBrush(Ink))
+                    using (var bodyBrush = new SolidBrush(Color.FromArgb(210, 226, 236)))
+                    {
+                        g.DrawString("CLOUD FISHING", eyeFont, eyeBrush, 56, 160);
+                        g.DrawString("Fishing the\nOuter Rim", titleFont, titleBrush, 54, 184);
+                        g.DrawString("Follow the Hushkite into the gas clouds.", bodyFont, bodyBrush, 56, 294);
+                    }
                 }
                 else
                 {
-                    // Aspect-fill full-bleed cover for Cloud Fishing and Unity Port
-                    float scale = Math.Max((float)full.Width / activeImg.Width, (float)full.Height / activeImg.Height);
-                    int dw = (int)Math.Round(activeImg.Width * scale);
-                    int dh = (int)Math.Round(activeImg.Height * scale);
-                    int dx = (full.Width - dw) / 2;
-                    int dy = (full.Height - dh) / 2;
-                    g.DrawImage(activeImg, new Rectangle(dx, dy, dw, dh));
+                    // Unity Port hero overlay
+                    using (var accentPen = new Pen(Magenta, 3))
+                        g.DrawLine(accentPen, 42, 74, 42, 344);
+                    using (var eyeFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
+                    using (var titleFont = new Font("Segoe UI", 28f, FontStyle.Bold))
+                    using (var subFont = new Font("Segoe UI", 11f, FontStyle.Regular))
+                    using (var bulletTitleFont = new Font("Segoe UI", 10f, FontStyle.Bold))
+                    using (var bulletBodyFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+                    using (var eyeBrush = new SolidBrush(Magenta))
+                    using (var cyanBrush = new SolidBrush(Cyan))
+                    using (var inkBrush = new SolidBrush(Ink))
+                    using (var dimBrush = new SolidBrush(Color.FromArgb(205, 220, 235)))
+                    {
+                        g.DrawString("NATIVE WINDOWS CLIENT  ·  UNITY 6 ENGINE", eyeFont, eyeBrush, 58, 72);
+                        g.DrawString("The Unity Port", titleFont, inkBrush, 56, 94);
+                        g.DrawString("Rebuilt from the browser edition as a native Direct3D 11 Windows game\nwith full account, pilot, credit, and progression parity on qub3.dev.",
+                            subFont, dimBrush, 58, 148);
 
-                    // Sleek gradient vignette for crisp overlay copy
-                    using (var grad = new LinearGradientBrush(
-                        new Rectangle(0, 0, HeroW, DeckH),
-                        Color.FromArgb(activeTab == 2 ? 215 : 155, 8, 10, 22),
-                        Color.FromArgb(activeTab == 2 ? 90 : 35, 8, 10, 22),
-                        LinearGradientMode.Horizontal))
-                    {
-                        g.FillRectangle(grad, full);
-                    }
-                    using (var bGrad = new LinearGradientBrush(
-                        new Rectangle(0, DeckH - 220, HeroW, 220),
-                        Color.FromArgb(0, 8, 12, 20),
-                        Color.FromArgb(225, 8, 12, 20),
-                        LinearGradientMode.Vertical))
-                    {
-                        g.FillRectangle(bGrad, new Rectangle(0, DeckH - 220, HeroW, 220));
-                    }
-
-                    if (activeTab == 1)
-                    {
-                        // Cloud fishing overlay (matches original launcher)
-                        using (var accentPen = new Pen(Mint, 3))
-                            g.DrawLine(accentPen, 42, 160, 42, 305);
-                        using (var eyeFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
-                        using (var titleFont = new Font("Segoe UI", 30f, FontStyle.Bold))
-                        using (var bodyFont = new Font("Segoe UI", 12f, FontStyle.Regular))
-                        using (var eyeBrush = new SolidBrush(Mint))
-                        using (var titleBrush = new SolidBrush(Ink))
-                        using (var bodyBrush = new SolidBrush(Color.FromArgb(210, 226, 236)))
+                        string[,] items =
                         {
-                            g.DrawString("CLOUD FISHING", eyeFont, eyeBrush, 56, 160);
-                            g.DrawString("Fishing the\nOuter Rim", titleFont, titleBrush, 54, 184);
-                            g.DrawString("Follow the Hushkite into the gas clouds.", bodyFont, bodyBrush, 56, 294);
-                        }
-                    }
-                    else
-                    {
-                        // Unity Port hero overlay
-                        using (var accentPen = new Pen(Magenta, 3))
-                            g.DrawLine(accentPen, 42, 74, 42, 344);
-                        using (var eyeFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
-                        using (var titleFont = new Font("Segoe UI", 28f, FontStyle.Bold))
-                        using (var subFont = new Font("Segoe UI", 11f, FontStyle.Regular))
-                        using (var bulletTitleFont = new Font("Segoe UI", 10f, FontStyle.Bold))
-                        using (var bulletBodyFont = new Font("Segoe UI", 9.5f, FontStyle.Regular))
-                        using (var eyeBrush = new SolidBrush(Magenta))
-                        using (var cyanBrush = new SolidBrush(Cyan))
-                        using (var inkBrush = new SolidBrush(Ink))
-                        using (var dimBrush = new SolidBrush(Color.FromArgb(205, 220, 235)))
+                            { "Ultra Graphics & 3440×1440 Native Support", "4K 4-cascade shadows, 8x MSAA, HDR bloom, dynamic thruster lights, and borderless ultrawide auto-detect." },
+                            { "First-Person 3D Cockpit & Live Panels", "Full enclosed canopy with 5 real-time instrument displays, radar, and Now Playing strip." },
+                            { "Custom UI Themes & Seamless Updates", "Dark Synthwave base theme with live color customization and automatic SHA-256 verified launcher updates." }
+                        };
+                        int y = 202;
+                        for (int i = 0; i < 3; i++)
                         {
-                            g.DrawString("NATIVE WINDOWS CLIENT  ·  UNITY 6 ENGINE", eyeFont, eyeBrush, 58, 72);
-                            g.DrawString("The Unity Port", titleFont, inkBrush, 56, 94);
-                            g.DrawString("Rebuilt from the browser edition as a native Direct3D 11 Windows game\nwith full account, pilot, credit, and progression parity on qub3.dev.",
-                                subFont, dimBrush, 58, 148);
-
-                            string[,] items =
-                            {
-                                { "Ultra Graphics & 3440×1440 Native Support", "4K 4-cascade shadows, 8x MSAA, HDR bloom, dynamic thruster lights, and borderless ultrawide auto-detect." },
-                                { "First-Person 3D Cockpit & Live Panels", "Full enclosed canopy with 5 real-time instrument displays, radar, and Now Playing strip." },
-                                { "Custom UI Themes & Seamless Updates", "Dark Synthwave base theme with live color customization and automatic SHA-256 verified launcher updates." }
-                            };
-                            int y = 202;
-                            for (int i = 0; i < 3; i++)
-                            {
-                                g.DrawString("▸  " + items[i, 0], bulletTitleFont, cyanBrush, 58, y);
-                                g.DrawString(items[i, 1], bulletBodyFont, dimBrush, new RectangleF(76, y + 20, 560, 38));
-                                y += 60;
-                            }
+                            g.DrawString("▸  " + items[i, 0], bulletTitleFont, cyanBrush, 58, y);
+                            g.DrawString(items[i, 1], bulletBodyFont, dimBrush, new RectangleF(76, y + 20, 560, 38));
+                            y += 60;
                         }
                     }
                 }

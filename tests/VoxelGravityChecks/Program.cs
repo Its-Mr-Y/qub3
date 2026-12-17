@@ -30,6 +30,7 @@ static class Checks
         Vector(state.Velocity, expected["v"], label + " velocity");
         Vector(state.Angular, expected["av"], label + " angular");
         Vector(state.Gravity, expected["gravity"], label + " gravity");
+        Check(state.GravityCarry == ((bool?)expected["nativeFlight"]["gravityCarry"] ?? false), label + " flyby state");
         var q = expected["q"];
         Near(state.Rotation.X, (double)q[0], label + " qx"); Near(state.Rotation.Y, (double)q[1], label + " qy");
         Near(state.Rotation.Z, (double)q[2], label + " qz"); Near(state.Rotation.W, (double)q[3], label + " qw");
@@ -110,6 +111,19 @@ static class Checks
                 predictor.Pending.Clear();
                 Compare(predictor.State, (JObject)frame["expected"], (string)scenario["name"] + " frame " + frameIndex);
                 frameIndex++; frames++;
+            }
+            // Restore midway through the powered portion of a flyby.
+            if ((string)scenario["name"] == "planetoid-restart")
+            {
+                var restart = new Predictor { World = world, Sequence = 256, LastAck = 256 };
+                restart.State.Authoritative((JObject)scenario["frames"][255]["expected"]);
+                for (int i = 256; i <= 300; i++)
+                    restart.Predict(Command.From((JArray)scenario["frames"][i]["command"]));
+                var mid = (JObject)scenario["frames"][278]["expected"].DeepClone();
+                mid["sp"] = 0; mid["ack"] = 279;
+                Check(restart.Reconcile(mid), "restart ack accepted");
+                Compare(restart.State, (JObject)scenario["frames"][300]["expected"], "powered flyby replay");
+                Near(restart.Correction, 0, "matching restart ack");
             }
             // Every pending input is replayed using the same gravity path as live
             // prediction; an unchanged authoritative state must cause no correction.

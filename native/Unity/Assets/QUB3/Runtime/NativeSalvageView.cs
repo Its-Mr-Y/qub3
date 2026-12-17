@@ -47,21 +47,36 @@ namespace Qub3.UnityClient
             catch (Exception) { audio = null; } // optional audio never breaks salvage
         }
 
+        // Upgraded v33 salvage canister: larger, grounded armored crate/canister with muted hazard trim
+        // and tiny status indicators instead of a tiny glowing orange blob.
         static List<OriginalArt.Cell> WreckCells()
         {
             var list = new List<OriginalArt.Cell>();
-            var pts = new[] { new[] { 0, 0, 0 }, new[] { 1, 0, 0 }, new[] { 0, 1, 0 },
-                new[] { -1, 0, 1 }, new[] { 0, -1, -1 } };
-            foreach (int[] p in pts)
-                for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++)
-                {
-                    int x = p[0] * 2 + i, y = p[1] * 2 + j, z = p[2] * 2 + k;
-                    if (OriginalArt.Hash(x + 9, y, z) % 7 == 0) continue;
-                    int q = (int)(OriginalArt.Hash(x, y, z) % 3);
-                    list.Add(new OriginalArt.Cell { X = x, Y = y, Z = z, Glow = true,
-                        Color = q == 0 ? new Color(1, .8f, .4f) : q == 1
-                            ? new Color(1, .62f, .25f) : new Color(.85f, .45f, .18f) });
-                }
+            Color bodyDark = new Color(.22f, .25f, .30f);
+            Color bodyMid = new Color(.31f, .35f, .41f);
+            Color ribMetal = new Color(.16f, .18f, .22f);
+            Color hazardMuted = new Color(.68f, .46f, .16f);
+            Color statusDim = new Color(.30f, .78f, .72f);
+            for (int x = -3; x <= 3; x++)
+            for (int y = -2; y <= 2; y++)
+            for (int z = -2; z <= 2; z++)
+            {
+                // Chamfered armored canister silhouette (cut far corners).
+                bool cornerY = (y == -2 || y == 2);
+                bool cornerZ = (z == -2 || z == 2);
+                if (cornerY && cornerZ) continue;
+                bool capEnd = (x == -3 || x == 3);
+                if (capEnd && (cornerY || cornerZ)) continue;
+                bool isRib = (x == -2 || x == 2);
+                bool isLed = (x == 0 && y == 2 && z == 0) || (x == 0 && y == -2 && z == 0);
+                bool isHazard = (x == -1 || x == 1) && (y == 2 || y == -2) && z == 0;
+                Color col = isLed ? statusDim
+                    : isHazard ? hazardMuted
+                    : capEnd ? ribMetal
+                    : isRib ? bodyDark
+                    : bodyMid;
+                list.Add(new OriginalArt.Cell { X = x, Y = y, Z = z, Glow = isLed, Color = col });
+            }
             return list;
         }
         static List<OriginalArt.Cell> CrateCells()
@@ -76,6 +91,167 @@ namespace Qub3.UnityClient
                         : edges >= 2 ? new Color(.2f, .22f, .26f) : new Color(.32f, .36f, .4f) });
             }
             return list;
+        }
+        public static Color RarityColor(string rarity)
+        {
+            switch ((rarity ?? "common").ToLowerInvariant())
+            {
+                case "uncommon": return new Color(.27f, .91f, .54f);
+                case "rare": return new Color(.30f, .65f, 1.00f);
+                case "exotic": return new Color(.78f, .49f, 1.00f);
+                case "legendary":
+                case "ascended": return new Color(1.00f, .82f, .32f);
+                case "unique": return new Color(1.00f, .47f, .28f);
+                default: return new Color(.74f, .80f, .88f);
+            }
+        }
+        static void RarityBeamMetrics(string rarity, out float height, out float radius, out float alpha)
+        {
+            switch ((rarity ?? "common").ToLowerInvariant())
+            {
+                case "uncommon": height = 22f; radius = .32f; alpha = .24f; break;
+                case "rare": height = 34f; radius = .42f; alpha = .34f; break;
+                case "exotic": height = 46f; radius = .52f; alpha = .44f; break;
+                case "legendary":
+                case "ascended": height = 64f; radius = .66f; alpha = .56f; break;
+                case "unique": height = 74f; radius = .74f; alpha = .64f; break;
+                default: height = 16f; radius = .26f; alpha = .18f; break;
+            }
+        }
+        static List<OriginalArt.Cell> DropWeaponCells(string family, string slot, Color col)
+        {
+            var list = new List<OriginalArt.Cell>();
+            Action<int, int, int> add = (x, y, z) => list.Add(new OriginalArt.Cell { X = x, Y = y, Z = z, Color = col });
+            string key = ((family ?? slot) ?? "laser").ToLowerInvariant();
+            if (key == "gatling")
+            {
+                // Multi-barrel rotary minigun with rear ammo drum.
+                for (int z = -4; z <= 0; z++) for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) add(x, y, z);
+                for (int z = 1; z <= 6; z++) { add(0, 1, z); add(1, 0, z); add(-1, 0, z); add(0, -1, z); }
+                add(0, 0, 5); add(0, 0, 2);
+                for (int x = -2; x <= 2; x++) for (int y = -2; y <= 0; y++) add(x, y, -2);
+            }
+            else if (key == "flak")
+            {
+                // Wide-bore heavy scattergun / shotgun silhouette.
+                for (int z = -5; z <= -2; z++) { add(0, -1, z); add(0, 0, z); }
+                for (int z = -1; z <= 5; z++) for (int x = -1; x <= 1; x++) { add(x, 0, z); add(x, 1, z); }
+                for (int z = 1; z <= 3; z++) add(0, -1, z);
+                add(-2, 1, 5); add(2, 1, 5);
+            }
+            else if (key == "rocket")
+            {
+                // 4-tube square rocket pod.
+                for (int z = -3; z <= 4; z++)
+                for (int x = -2; x <= 2; x++)
+                for (int y = -2; y <= 2; y++)
+                    if (Mathf.Abs(x) == 1 && Mathf.Abs(y) == 1 || (z >= -2 && z <= 2 && (Mathf.Abs(x) <= 1 || Mathf.Abs(y) <= 1)))
+                        add(x, y, z);
+            }
+            else if (key == "mag")
+            {
+                // Long twin-rail electromagnetic railgun.
+                for (int z = -4; z <= 0; z++) for (int x = -1; x <= 1; x++) add(x, 0, z);
+                for (int z = 1; z <= 7; z++) { add(-1, 0, z); add(1, 0, z); if (z % 2 == 0) add(0, 1, z); }
+            }
+            else if (key == "plasma")
+            {
+                // Wide-dish plasma mortar.
+                for (int z = -3; z <= 1; z++) for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) add(x, y, z);
+                for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++)
+                    if (Mathf.Abs(x) + Mathf.Abs(y) <= 3 && (Mathf.Abs(x) == 2 || Mathf.Abs(y) == 2)) add(x, y, 3);
+            }
+            else if (key == "arc")
+            {
+                // Twin-prong Tesla arc emitter.
+                for (int z = -3; z <= 0; z++) for (int x = -1; x <= 1; x++) add(x, 0, z);
+                for (int z = 1; z <= 5; z++) { add(-2, 0, z); add(2, 0, z); }
+                add(-1, 0, 1); add(1, 0, 1); add(0, 1, 2); add(0, -1, 2);
+            }
+            else if (key == "kinetic")
+            {
+                // Twin-barrel autocannon.
+                for (int z = -4; z <= 1; z++) for (int x = -1; x <= 1; x++) add(x, 0, z);
+                for (int z = 2; z <= 6; z++) { add(-1, 0, z); add(1, 0, z); }
+                add(0, 1, -1); add(0, 1, 0);
+            }
+            else if (key == "medbeam")
+            {
+                // Cross-emitter repair beam projector.
+                for (int z = -3; z <= 2; z++) add(0, 0, z);
+                for (int i = -2; i <= 2; i++) { add(i, 0, 2); add(0, i, 2); }
+            }
+            else if (key == "shield")
+            {
+                // Hexagonal shield generator core.
+                for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++)
+                    if (Mathf.Abs(x) + Mathf.Abs(y) <= 3) { add(x, y, 0); if (Mathf.Abs(x) <= 1 && Mathf.Abs(y) <= 1) add(x, y, 1); }
+            }
+            else if (key == "thruster")
+            {
+                // Flared bell thruster nozzle.
+                for (int z = -2; z <= 2; z++) for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) add(x, y, z);
+                for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++)
+                    if (Mathf.Abs(x) == 2 || Mathf.Abs(y) == 2) add(x, y, -3);
+            }
+            else if (key == "utility")
+            {
+                // Diamond sensor/utility core.
+                for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) for (int z = -2; z <= 2; z++)
+                    if (Mathf.Abs(x) + Mathf.Abs(y) + Mathf.Abs(z) <= 2) add(x, y, z);
+            }
+            else
+            {
+                // Sleek pulse laser cannon (default weapon).
+                for (int z = -4; z <= 5; z++) add(0, 0, z);
+                for (int z = -2; z <= 2; z++) { add(0, 1, z); add(-1, 0, z); add(1, 0, z); }
+                add(0, -1, -2); add(0, -1, -1);
+            }
+            return list;
+        }
+        static GameObject BuildFloatingDrop(NativeWreck drop, Transform parent)
+        {
+            Color col = RarityColor(drop.Rarity);
+            var root = new GameObject("FloatingDrop_" + drop.Id);
+            root.transform.SetParent(parent, false);
+
+            var cells = DropWeaponCells(drop.WeaponFamily, drop.Slot, col);
+            var model = OriginalArt.Voxels("DropModel", cells, .55f, Vector3.zero, root.transform);
+            // Apply translucent rarity-glowing material so the 3D weapon silhouette is see-through in space.
+            Shader transShader = Shader.Find("QUB3/CreatureTransparent") ?? Shader.Find("Sprites/Default");
+            Material transMat = new Material(transShader);
+            Color tint = new Color(col.r, col.g, col.b, .64f);
+            if (transMat.HasProperty("_Color")) transMat.SetColor("_Color", tint);
+            if (transMat.HasProperty("_Unlit")) transMat.SetFloat("_Unlit", 1f);
+            if (transMat.HasProperty("_Cull")) transMat.SetFloat("_Cull", 0f);
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                r.sharedMaterial = transMat;
+
+            // Vertical rarity-colored translucent light beam (does not spin with the weapon model).
+            RarityBeamMetrics(drop.Rarity, out float beamH, out float beamR, out float beamA);
+            var beam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            beam.name = "RarityBeam";
+            beam.transform.SetParent(root.transform, false);
+            var colComp = beam.GetComponent<Collider>();
+            if (colComp) Destroy(colComp);
+            beam.transform.localPosition = new Vector3(0f, beamH * .45f, 0f);
+            beam.transform.localScale = new Vector3(beamR, beamH * .5f, beamR);
+            Material beamMat = new Material(transShader);
+            if (beamMat.HasProperty("_Color")) beamMat.SetColor("_Color", new Color(col.r, col.g, col.b, beamA));
+            if (beamMat.HasProperty("_Unlit")) beamMat.SetFloat("_Unlit", 1f);
+            if (beamMat.HasProperty("_Cull")) beamMat.SetFloat("_Cull", 0f);
+            var br = beam.GetComponent<Renderer>();
+            if (br)
+            {
+                br.sharedMaterial = beamMat;
+                br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                br.receiveShadows = false;
+            }
+            var owned = root.AddComponent<OwnedUnityResources>();
+            owned.CaptureMeshes();
+            owned.Track(transMat);
+            owned.Track(beamMat);
+            return root;
         }
         void Clear()
         {
@@ -114,16 +290,34 @@ namespace Qub3.UnityClient
                 seenIds.Add(wreck.Id);
                 if (!meshes.TryGetValue(wreck.Id, out var mesh))
                 {
-                    mesh = OriginalArt.Voxels(wreck.Container ? "Source loot container" : "Source wreck crates",
-                        wreck.Container ? CrateCells() : WreckCells(), wreck.Container ? .7f : .8f,
-                        Vector3.zero, transform);
-                    mesh.AddComponent<OwnedUnityResources>().CaptureMeshes();
+                    if (wreck.Drop)
+                    {
+                        mesh = BuildFloatingDrop(wreck, transform);
+                    }
+                    else
+                    {
+                        mesh = OriginalArt.Voxels(wreck.Container ? "Source loot container" : "Source salvage canister",
+                            wreck.Container ? CrateCells() : WreckCells(), wreck.Container ? .82f : 1.05f,
+                            Vector3.zero, transform);
+                        mesh.AddComponent<OwnedUnityResources>().CaptureMeshes();
+                    }
                     meshes.Add(wreck.Id, mesh);
                 }
-                mesh.transform.position = world.Relative(wreck.Position);
-                mesh.transform.Rotate(.6f * Time.unscaledDeltaTime * Mathf.Rad2Deg,
-                    .9f * Time.unscaledDeltaTime * Mathf.Rad2Deg, 0, Space.Self);
-                if (!wreck.Container) world.RegisterGlowTree(mesh);
+                Vector3 rel = world.Relative(wreck.Position);
+                if (wreck.Drop)
+                {
+                    float bob = Mathf.Sin(Time.unscaledTime * 2.1f + wreck.Id * 1.3f) * .65f;
+                    mesh.transform.position = rel + new Vector3(0f, bob, 0f);
+                    var modelTf = mesh.transform.Find("DropModel");
+                    if (modelTf != null)
+                        modelTf.Rotate(0f, 38f * Time.unscaledDeltaTime, 0f, Space.Self);
+                }
+                else
+                {
+                    mesh.transform.position = rel;
+                    mesh.transform.Rotate(.22f * Time.unscaledDeltaTime * Mathf.Rad2Deg,
+                        .34f * Time.unscaledDeltaTime * Mathf.Rad2Deg, 0, Space.Self);
+                }
             }
             var gone = new List<int>();
             foreach (var pair in meshes) if (!seenIds.Contains(pair.Key)) gone.Add(pair.Key);
@@ -295,10 +489,20 @@ namespace Qub3.UnityClient
                     if (target != null)
                     {
                         double d = (target.Position - game.Predictor.State.Position).Length;
-                        hint = target.Own ? "Fly through your wreck to recover your cargo"
-                            : d <= 45 ? app.CockpitKey("hack") + " · Hack " + (target.Container ? "container" : "wreck")
-                                + " (" + target.Items + " items)"
-                            : (target.Container ? "Container" : "Wreck") + " · get within 45 m to hack";
+                        if (target.Drop)
+                        {
+                            string dropLabel = string.IsNullOrEmpty(target.DropName) ? "Loot Drop" : target.DropName;
+                            hint = d <= 45
+                                ? app.CockpitKey("hack") + " · Collect " + dropLabel
+                                : dropLabel + " · get within 45 m to collect";
+                        }
+                        else
+                        {
+                            hint = target.Own ? "Fly through your wreck to recover your cargo"
+                                : d <= 45 ? app.CockpitKey("hack") + " · Hack " + (target.Container ? "container" : "canister")
+                                    + " (" + target.Items + " items)"
+                                : (target.Container ? "Container" : "Canister") + " · get within 45 m to hack";
+                        }
                     }
                 }
                 if (game.Salvage.FeedbackRevision != lastFeedbackRevision)

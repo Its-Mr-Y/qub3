@@ -7,8 +7,9 @@ namespace Qub3.Native
     // mining and restoration exactly reversible; no per-frame voxel scans.
     public static class VoxelGravity
     {
-        public const double G = 6, Softening = 12, RadiusSoftening = .5, MaxAccel = 65;
-        public const double DebrisAccel = 12, DebrisSpeed = 30, DebrisDamping = .15, DebrisRadius = 6;
+        public const double G = 5.4, Softening = 12, RadiusSoftening = .5, MaxAccel = 58.5;
+        public const double DebrisAccel = 10.8, DebrisSpeed = 30, DebrisDamping = .15, DebrisRadius = 6;
+        public const double SphereSurfaceLimit = 24, SphereEscapeLimit = 120;
         public static string Material(string sector, int id, int vi, int ore, bool hulk = false)
         {
             if (hulk) return ore == 1 ? "qubite" : ore == 2 ? "lumen" : ore == 3 ? "rock" : "ferrite";
@@ -58,7 +59,34 @@ namespace Qub3.Native
                 Accumulate(vi, value ? -1 : 1);
             }
         }
-        public static V3 At(V3 position, World world, double maxAccel = MaxAccel)
+        // Explicit analytic sources, never inferred from a voxel stream. See
+        // gravitySphere/addSpherePull in shared.js and docs/voxel-gravity.md.
+        public readonly struct Sphere
+        {
+            public readonly double Mass, Radius, SurfaceGravity, EscapeSpeed;
+            public readonly V3 Center, Velocity;
+            public Sphere(double mass, double radius, V3 center, V3 velocity = default)
+            {
+                if (!(radius > 0 && radius < double.PositiveInfinity)) throw new ArgumentOutOfRangeException(nameof(radius));
+                if (!(mass >= 0 && mass < double.PositiveInfinity)) throw new ArgumentOutOfRangeException(nameof(mass));
+                Mass = mass; Radius = radius; Center = center; Velocity = velocity;
+                SurfaceGravity = mass == 0 ? 0 : 1 / ((radius / mass) * (radius / G)
+                    + 1 / SphereSurfaceLimit + radius * (2 / (SphereEscapeLimit * SphereEscapeLimit)));
+                EscapeSpeed = Math.Sqrt(2 * (SurfaceGravity * radius));
+            }
+            internal V3 Pull(V3 position, double seconds, double scale)
+            {
+                V3 delta = Center + Velocity * seconds - position;
+                double unit = Math.Max(Radius, Math.Max(Math.Abs(delta.X), Math.Max(Math.Abs(delta.Y), Math.Abs(delta.Z))));
+                if (!(unit > 0 && unit < double.PositiveInfinity)) return default;
+                V3 scaled = new V3(delta.X / unit, delta.Y / unit, delta.Z / unit);
+                double d2 = scaled.Dot(scaled), r = Radius / unit;
+                double k = SurfaceGravity * scale * (d2 <= r * r ? 2.5 - 1.5 * d2 : (r * r) / (d2 * Math.Sqrt(d2)));
+                return scaled * k;
+            }
+        }
+        public static V3 At(V3 position, World world, double maxAccel = MaxAccel,
+            IReadOnlyList<Sphere> spheres = null, double seconds = 0)
         {
             V3 sum = new V3();
             if (world == null || !world.Ready || !world.GravityEnabled) return sum;
@@ -74,6 +102,9 @@ namespace Qub3.Native
                 double soft = Math.Max(Softening, radius * RadiusSoftening);
                 sum += delta * (G * mass.Mass * world.GravityScale / ((r2 + soft * soft) * Math.Sqrt(r2)));
             }
+            if (spheres != null)
+                for (int i = 0; i < spheres.Count; i++)
+                    sum += spheres[i].Pull(position, seconds, world.GravityScale);
             double length = sum.Length;
             if (length > maxAccel) sum *= maxAccel / length;
             return sum;

@@ -16,8 +16,8 @@ namespace Qub3.UnityClient
     /// </summary>
     public sealed class SectorNavigation
     {
-        // Presentation budget only. The Hub has seven regular gates and a test portal.
-        public const int MaxGates = 8;
+        // Presentation budget only. Seven field gates, the test range and the private greenhouse.
+        public const int MaxGates = 9;
         const double Degrees = 180 / Math.PI;
         readonly List<GateInfo> gates = new List<GateInfo>(MaxGates);
         World currentWorld;
@@ -102,6 +102,7 @@ namespace Qub3.UnityClient
             {
                 case "gravlab": return "Gravity Test Range";
                 case "hub": return "The Hub";
+                case "greenhouse": return "Greenhouse";
                 case "quarry": return "Haven";
                 case "haven": return "Solara Belt";
                 case "abyss": return "Velvet Abyss";
@@ -120,6 +121,7 @@ namespace Qub3.UnityClient
             {
                 case "gravlab": return "Training drones ahead. Fly through Meridian’s lit bay.";
                 case "hub": return "Unload, refit, pick a gate.";
+                case "greenhouse": return "Fly within 65 m of the berth to auto-dock.";
                 case "quarry": return "Rich T1–T3 veins, zero hostiles.";
                 case "haven": return "Easy patrols, warm light.";
                 case "abyss": return "Lush clouds, soft signals.";
@@ -135,6 +137,7 @@ namespace Qub3.UnityClient
         {
             switch (id)
             {
+                case "greenhouse": return "Private";
                 case "quarry": return "Mining T1–T3 · Peaceful";
                 case "haven": return "Lv 1–10";
                 case "abyss": return "Lv 10–20";
@@ -301,7 +304,8 @@ namespace Qub3.UnityClient
                     for (int i = 0; i < layout.GateRows; i++)
                     {
                         GateInfo gate = gates[i];
-                        textStyle.normal.textColor = gate.Destination == "rim"
+                        textStyle.normal.textColor = gate.Destination == "greenhouse" ? SectorGateVisual.GreenhouseBeacon
+                            : gate.Destination == "rim"
                             ? new Color(1f, 0x45 / 255f, 0x67 / 255f) : new Color(0x3c / 255f, 0xf0 / 255f, 1f);
                         GUI.Label(new Rect(10, y, bounds.width - 20, 22), gate.Label, NativeFonts.ForText(textStyle, gate.Label));
                         string dirText = "Ship-relative  " + gate.Direction;

@@ -18,6 +18,41 @@ namespace Qub3.UnityClient
             if (haveLast && dt > 1e-4f) observedVelocity = Vector3.Lerp(observedVelocity, (p - lastWorldPos) / dt, .5f);
             lastWorldPos = p; haveLast = true;
         }
+        // Observe the actual drawn orientation (including interpolated remote
+        // ships); never feed presentation back to the predictor or network. Sample
+        // in local axes and discard remesh, reappearance and correction impulses.
+        GameObject posedModel;
+        Quaternion lastRotation;
+        Vector2 lean;
+        bool trackingPilot;
+        void OnDisable() => trackingPilot = false;
+
+        public void PresentPilot(string look, bool motion, float dt)
+        {
+            if (!Model || Capital) return;
+            PilotArt.Apply(Model, look);
+            var q = transform.rotation;
+            bool smooth = motion && trackingPilot && Model == posedModel && dt > 0f && dt <= .12f;
+            if (smooth)
+            {
+                var delta = Quaternion.Inverse(lastRotation) * q;
+                // Quaternion and its negative represent the same pose. For small
+                // deltas, 2*xyz is the rotation vector in radians.
+                float rate = Mathf.Sign(delta.w) * 2f / dt;
+                if (Mathf.Abs(delta.w) < .98f) lean = default;
+                else
+                {
+                    var turn = new Vector2(delta.x, delta.z - .5f * delta.y) * (rate * .55f);
+                    lean = Vector2.Lerp(lean, Vector2.ClampMagnitude(turn, 1), 1f - Mathf.Exp(-11 * dt));
+                }
+            }
+            else lean = default;
+            PilotArt.Pose(Model, lean.x, lean.y);
+            posedModel = Model;
+            lastRotation = q;
+            trackingPilot = motion && gameObject.activeInHierarchy;
+        }
+
         public delegate GameObject HullFactory(
             JObject loadout, int stage, Color teamColor, string livery, Transform parent
         );

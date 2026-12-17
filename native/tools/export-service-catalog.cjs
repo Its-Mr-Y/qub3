@@ -36,6 +36,7 @@ for (const key of [
   'REFINE',
   'NAMES2',
   'VAULT_KEYS',
+  'MATERIAL_ORIGIN',
   'BAITS',
   'BAIT_CAP',
   'FINISHES',
@@ -71,3 +72,13 @@ if (process.argv.includes('--verify')) {
   fs.writeFileSync(file, text);
   console.log('Exported original station catalog.');
 }
+
+// Keep the hand-curated flavor asset intact outside the new scoop materials.
+const flavorFile = root + '/native/Unity/Assets/Resources/item-flavor.json';
+const flavor = JSON.parse(fs.readFileSync(flavorFile, 'utf8'));
+for (const id of ['gas_h2o', 'gas_nitrogen', 'liquidNitrogen']) {
+  if (process.argv.includes('--verify') && JSON.stringify(flavor[id]) !== JSON.stringify(S.FLAVOR[id]))
+    throw Error('Material flavor drift: ' + id);
+  flavor[id] = S.FLAVOR[id];
+}
+if (!process.argv.includes('--verify')) fs.writeFileSync(flavorFile, JSON.stringify(flavor) + '\n');

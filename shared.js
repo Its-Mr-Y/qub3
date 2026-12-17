@@ -1140,6 +1140,7 @@
         thr: 0.8,
         boosting: false,
         engineOff: false,
+        gravityCarry: false,
         gearDown: false,
         park: 0,
         spawnN: 0,
@@ -1193,6 +1194,7 @@
     }
     s.q.setFromRotationMatrix(_m);
     s.engineOff = false;
+    s.gravityCarry = false;
     s.gearDown = false;
     s.park = 0;
     s.vel
@@ -1690,6 +1692,134 @@
     HCORE_P = 0.08;
   // A full Fighter hold carried ~1.5 km each way earns about what the old per-item XP gave.
   const HAUL_K = 1.3; // XP per item-km, paid at unload
+  // Species are also the inventory and market catalog: no separate purchasable seed list.
+  const BIO_SEEDS = (() => {
+    // Catalog IDs are save keys. The two starter sectors predate their current display names.
+    const zones = {
+      quarry: 'Haven',
+      haven: 'Solara Belt',
+      abyss: 'Velvet Abyss',
+      drift: 'The Drift',
+      foundry: 'The Foundry',
+      reach: 'Shattered Reach',
+      rim: 'Black Rim',
+      crucible: 'The Crucible',
+    };
+    // Forms: six variants each of column, vine, rosette, tree, fan and cap.
+    // Key, seed type, tier, level, hours, credits/plant, H2O, mineral, form, tint, sectors, local weight, field note.
+    // prettier-ignore
+    const rows = [
+      ['glowkelp', 'Spores', 1, 1, 1, 125, 1, null, 6, '#48f7bc', ['quarry', 'haven'], 60,
+        'A ripple of green runs from root to tip when a ship passes.'],
+      ['tinwhistle', 'Nuts', 1, 1, 1.5, 160, 1, null, 18, '#ffc47c', ['quarry'], 25,
+        'Hollow twigs whistle in the air vents of mining rigs.'],
+      ['sunsail', 'Seeds', 1, 1, 2, 195, 1, null, 24, '#ffdf58', ['haven'], 35,
+        'One broad pleated leaf tacks into the solar wind.'],
+      ['dewglass_reed', 'Seeds', 1, 1, 3, 250, 1, null, 0, '#89eeff', ['haven', 'abyss'], 20,
+        'Mist beads inside its clear stem like a string of pearls.'],
+      ['pocket_mint', 'Pips', 1, 2, 4, 300, 2, null, 12, '#a6ef67', ['quarry', 'drift'], 10,
+        'Miners tuck a cool, coin-shaped leaf inside each glove.'],
+      ['breadcap', 'Spores', 1, 3, 5, 345, 2, null, 30, '#ffac64', ['haven', 'drift', 'foundry'], 15,
+        'Smells like a warm galley, even on a ship abandoned for years.'],
+
+      ['starpepper', 'Seeds', 2, 5, 6, 395, 1, null, 19, '#ff5946', ['haven', 'abyss'], 14,
+        'Five hot lobes surround a single icy seed chamber.'],
+      ['kitevine', 'Seeds', 2, 6, 7, 435, 1, null, 7, '#a7a3ff', ['abyss', 'drift'], 20,
+        'Loose runners trail diamond leaves on a thread of silk.'],
+      ['velvet_ear', 'Spores', 2, 8, 8, 475, 2, null, 31, '#ed79cd', ['abyss'], 18,
+        'Soft inner folds tremble at the call of a passing shoal.'],
+      ['bellows_fern', 'Spores', 2, 10, 9, 510, 2, null, 25, '#ff8148', ['foundry', 'crucible'], 18,
+        'Fans out to vent a puff of copper dust at sundown.'],
+      ['docklight', 'Bulbs', 2, 12, 10, 545, 2, null, 1, '#75ff86', ['drift', 'reach'], 14,
+        'Grows in pairs along old berth rails, still blinking in sync.'],
+      ['boltwort', 'Seeds', 2, 14, 12, 610, 2, null, 13, '#96c7ec', ['foundry', 'reach', 'rim', 'crucible'], 10,
+        'Its first leaves fit neatly into the sockets of missing bolts.'],
+
+      ['cryomoss', 'Spores', 3, 15, 14, 675, 2, 'lumen', 32, '#9cf8ff', ['drift'], 10,
+        'Frost follows its velvet cushions across cold engine blocks.'],
+      ['geode_rose', 'Seeds', 3, 16, 16, 730, 2, 'lumen', 14, '#ff97b8', ['quarry'], 5,
+        'A rocky bud splits down six seams to reveal a crystal heart.'],
+      ['lullaby_cane', 'Seeds', 3, 18, 18, 785, 2, 'aetherium', 2, '#ab82f7', ['abyss'], 9,
+        'Anglers tap the stem to hear the last song it caught in the mist.'],
+      ['copperwake', 'Spores', 3, 20, 20, 840, 2, 'pyrene', 26, '#e68c5e', ['foundry', 'drift'], 8,
+        'Each frond keeps the curl of the exhaust plume it grew in.'],
+      ['signal_palm', 'Nuts', 3, 22, 22, 890, 3, 'pyrene', 20, '#ffe088', ['reach', 'rim'], 8,
+        'Magnetic fruit all point toward the nearest iron hull.'],
+      ['sunspool', 'Pods', 3, 24, 24, 940, 3, 'pyrene', 8, '#ffba35', ['haven', 'foundry'], 6,
+        'Stores daylight in coils that unwind in the dark.'],
+
+      ['solbloom', 'Bulbs', 4, 25, 28, 1075, 2, 'solarium', 15, '#ffda38', ['foundry'], 7,
+        'Petals focus sunlight into a white spark above the flower.'],
+      ['blackbox_fig', 'Pips', 4, 26, 30, 1120, 3, 'pyrene', 21, '#ce7854', ['drift', 'reach'], 6,
+        'Cut one open and the rings trace every impact the hull took.'],
+      ['rivetcap', 'Spores', 4, 28, 32, 1165, 2, 'pyrene', 33, '#ee604a', ['foundry', 'crucible'], 6,
+        'A molten red button cools into a perfect metal dome.'],
+      ['lantern_lace', 'Pods', 4, 30, 36, 1250, 3, 'aetherium', 9, '#ff8ef1', ['abyss'], 5,
+        'Tiny lamps in the knots lure hatchlings into its shelter.'],
+      ['comet_rush', 'Seeds', 4, 32, 40, 1330, 3, 'lumen', 3, '#63dbfc', ['drift', 'reach'], 5,
+        'A plume of pale seeds streams from the tip in zero gravity.'],
+      ['wakeveil', 'Spores', 4, 34, 44, 1410, 3, 'pyrene', 27, '#f86f92', ['rim'], 5,
+        'Paper-thin fins turn scarlet in the wake of the Black Crown.'],
+
+      ['keelbone', 'Seeds', 5, 35, 48, 1525, 3, 'solarium', 4, '#d6ffe8', ['reach'], 3,
+        'Pale ribs grow one deck apart inside a sleeping capital ship.'],
+      ['furnace_morel', 'Spores', 5, 36, 54, 1685, 3, 'pyrene', 34, '#ff7032', ['foundry'], 3,
+        'Honeycomb pits cradle embers long after the forge goes cold.'],
+      ['nebula_orchid', 'Pod', 5, 38, 60, 1790, 3, 'solarium', 10, '#cf8cff', ['reach'], 3,
+        'A miniature emerald cloud swirls in each violet throat.'],
+      ['siren_wheel', 'Bulbs', 5, 39, 66, 1895, 3, 'aetherium', 16, '#f657ba', ['abyss'], 3,
+        'Spins a slow pink spiral that shoals follow for kilometers.'],
+      ['pulsewood', 'Nuts', 5, 40, 72, 1990, 4, 'qubite', 22, '#ff546c', ['rim'], 3,
+        'Sap beats in time with the nearest running reactor.'],
+      ['lost_choir', 'Spores', 5, 41, 84, 2230, 4, 'aetherium', 28, '#80f0da', ['drift'], 3,
+        'Each blade hums a different note of an old departure chime.'],
+
+      ['afterimage', 'Spores', 6, 42, 90, 2380, 3, 'solarium', 29, '#50ffc5', ['reach'], 2,
+        'Its green reflection keeps swaying after the fronds go still.'],
+      ['cinder_crown', 'Nuts', 6, 44, 96, 2465, 4, 'pyrene', 23, '#ff9450', ['foundry', 'crucible'], 2,
+        'A ring of bright coals takes the place of fallen leaves.'],
+      ['redshift_briar', 'Pips', 6, 46, 108, 2700, 4, 'qubite', 11, '#ff395d', ['rim'], 2,
+        'Berries ripen from blue to red as they spiral away from the root.'],
+      ['stillpoint', 'Bulbs', 6, 47, 120, 2865, 4, 'aetherium', 17, '#b8b2ff', ['drift'], 1,
+        'A bead of water hangs perfectly still above the open petals.'],
+      ['last_beacon', 'Bulbs', 6, 48, 144, 3235, 4, 'lumen', 5, '#fff5a6', ['rim', 'reach'], 1,
+        'Flashes the call sign of the ship where it first took root.'],
+      ['voidspore', 'Nucleus', 6, 50, 168, 3590, 4, 'voidstone', 35, '#995bff', ['rim'], 1,
+        'Seven rings of violet dust orbit a cap that casts no shadow.'],
+    ];
+    const seeds = {};
+    for (const [key, type, tier, reqLv, hours, price, water, ore, form, color, sectors, weight, trait] of rows) {
+      const id = `seed_${key}`;
+      const cropName = key
+        .split('_')
+        .map(word => word[0].toUpperCase() + word.slice(1))
+        .join(' ');
+      const care = { gas_h2o: water };
+      if (tier >= 2) care.gas_nitrogen = tier >= 5 ? 2 : 1;
+      if (ore) care[ore] = tier >= 5 ? 2 : 1;
+      seeds[id] = {
+        id,
+        name: `${cropName} ${type}`,
+        crop: `crop_${key}`,
+        cropName,
+        tier,
+        reqLv,
+        growSec: hours * 3600,
+        yieldMin: 2,
+        yieldMax: tier >= 3 ? 4 : 3,
+        xp: hours * (40 + tier * 8),
+        price,
+        zone: sectors.map(s => zones[s]).join(' / '),
+        trait,
+        form,
+        color,
+        care,
+        sectors,
+        weight,
+      };
+    }
+    return seeds;
+  })();
   // rough credit value of everything, used for bot bounties and future trading
   const VALUE = {
     ferrite: 1,
@@ -1786,19 +1916,10 @@
     sboost4: 2650,
     sboost5: 11350,
     // v32.0 Bio-Industry: Seeds, Crops, Compost, Nebula Gases, Cooked Rations & Tactical Consumables
-    seed_glowkelp: 35,
-    seed_starpepper: 110,
-    seed_cryomoss: 240,
-    seed_solbloom: 480,
-    seed_nebula_orchid: 920,
-    seed_voidspore: 1650,
-    crop_glowkelp: 24,
-    crop_starpepper: 70,
-    crop_cryomoss: 155,
-    crop_solbloom: 310,
-    crop_nebula_orchid: 600,
-    crop_voidspore: 1100,
     bio_compost: 18,
+    gas_h2o: 18,
+    gas_nitrogen: 22,
+    liquidNitrogen: 66,
     gas_ion: 22,
     gas_velvet: 58,
     gas_amber: 135,
@@ -1841,19 +1962,10 @@
     prism: 'Prismatic Qubite',
     hcore: 'Hunter command core',
     // v32.0 Bio-Industry display names
-    seed_glowkelp: 'Glowkelp Spores',
-    seed_starpepper: 'Starpepper Seeds',
-    seed_cryomoss: 'Cryomoss Spores',
-    seed_solbloom: 'Solbloom Bulbs',
-    seed_nebula_orchid: 'Nebula Orchid Pod',
-    seed_voidspore: 'Voidspore Nucleus',
-    crop_glowkelp: 'Glowkelp',
-    crop_starpepper: 'Starpepper',
-    crop_cryomoss: 'Cryomoss',
-    crop_solbloom: 'Solbloom',
-    crop_nebula_orchid: 'Nebula Orchid',
-    crop_voidspore: 'Voidspore',
     bio_compost: 'Fish Bio-Compost',
+    gas_h2o: 'H2O',
+    gas_nitrogen: 'Nitrogen',
+    liquidNitrogen: 'Liquid Nitrogen',
     gas_ion: 'Ion Vapor',
     gas_velvet: 'Velvet Mist',
     gas_amber: 'Amber Plasma',
@@ -1872,9 +1984,20 @@
     cons_thermal_purge: 'Thermal Purge Cell',
     cons_overdrive_cell: 'Overdrive Surge Cell',
   };
-  // station refining: 5 ore make 1 refined material
   // flavour text (v22): f = tooltip line under the stats, x = longer "examine" line
   const FLAVOR = {
+    gas_h2o: {
+      f: 'A clear sample from the clouds of Haven and Solara Belt.',
+      x: 'Refill the greenhouse reservoir or make stock and infusions at the Hub Galley.',
+    },
+    gas_nitrogen: {
+      f: 'A cooling gas for the Shield Booster II.',
+      x: 'Skim in Haven or Solara Belt. Feed pods, make purge cells or refine three into one Liquid Nitrogen.',
+    },
+    liquidNitrogen: {
+      f: 'Cryogenic coolant, sealed for transport.',
+      x: 'Refine three Nitrogen at the Hub. Cool Cargo Pods II–V and Fuel Scoop Mk IV.',
+    },
     'ferrite': {
       'f': 'Plain metal. Most useful things start that way.',
       'x': 'A rough chunk with more honest weight than shine. The Hub station can turn it into Ferrite plate.',
@@ -2070,7 +2193,7 @@
       'arrival':
         'Gravity Test Range. Dodge training drones and fly through the Meridian’s glowing hangar. No loot or XP.',
       'about':
-        'Practice against drones or coast through the derelict Meridian. Mine a moonlet to shift its pull. Watch the planetoid’s gravity and use thrust to escape. No PvP, loot or XP. Return through the Hub gate.',
+        'Practice against drones or coast through the derelict Meridian. Mine a moonlet to shift its pull. Aim past the planetoid, cut engines to curve, then restart and thrust away. No PvP, loot or XP. Return through the Hub gate.',
     },
     'haven': {
       'arrival': 'Solara Belt. Easy patrols, warm light.',
@@ -2244,6 +2367,7 @@
     aetherIngot: { from: 'aetherium', n: 5, xp: 28 },
     solarBar: { from: 'solarium', n: 5, xp: 45 },
     voidPrism: { from: 'voidstone', n: 5, xp: 75 },
+    liquidNitrogen: { from: 'gas_nitrogen', n: 3, xp: 3 },
   };
   // sector modules (they never affect ranked). v23: five tiers per family (fam, tier); fx is what the fitted module changes
   // (mine: seconds per cube; cargo/hp/dmg/sh: multipliers). One module per slot, so tiers never stack. part: a crafted component, never fitted.
@@ -2309,7 +2433,7 @@
       fam: 'mlaser',
       tier: 2,
       eng: 15,
-      cost: { plate: 24, lens: 8 },
+      cost: { plate: 18, lens: 6, charge: 2 },
       xp: 100,
       fx: { mine: 0.16 },
       blurb: 'Cuts a cube every 0.16 s instead of 0.25 s. Sectors only.',
@@ -2353,7 +2477,7 @@
       fam: 'cargo',
       tier: 2,
       eng: 15,
-      cost: { plate: 30, scrap: 20 },
+      cost: { plate: 26, scrap: 16, liquidNitrogen: 1 },
       xp: 100,
       fx: { cargo: 1.4 },
       blurb: '+40% cargo hold in sectors.',
@@ -2364,7 +2488,7 @@
       fam: 'cargo',
       tier: 3,
       eng: 30,
-      cost: { plate: 60, scrap: 40, core: 1, qubite: 4 },
+      cost: { plate: 20, scrap: 28, core: 1, qubite: 4, liquidNitrogen: 1 },
       xp: 250,
       fx: { cargo: 1.5 },
       blurb: '+50% cargo hold in sectors.',
@@ -2375,7 +2499,7 @@
       fam: 'cargo',
       tier: 4,
       eng: 45,
-      cost: { plate: 105, scrap: 70, core: 2, qubite: 8, lattice: 2 },
+      cost: { plate: 30, scrap: 42, core: 2, qubite: 8, lattice: 2, liquidNitrogen: 2 },
       xp: 600,
       fx: { cargo: 1.65 },
       blurb: '+65% cargo hold in sectors.',
@@ -2386,7 +2510,7 @@
       fam: 'cargo',
       tier: 5,
       eng: 60,
-      cost: { plate: 180, scrap: 120, core: 4, qubite: 16, lattice: 5, prism: 1, hcore: 2 },
+      cost: { plate: 40, scrap: 64, core: 4, qubite: 16, lattice: 5, prism: 1, hcore: 2, liquidNitrogen: 3 },
       xp: 1500,
       fx: { cargo: 1.8 },
       blurb: '+80% cargo hold in sectors.',
@@ -2485,7 +2609,7 @@
       fam: 'sboost',
       tier: 2,
       eng: 15,
-      cost: { lens: 12, circuitry: 8 },
+      cost: { lens: 10, circuitry: 8, gas_nitrogen: 2 },
       xp: 100,
       fx: { sh: 1.16 },
       blurb: '+16% shield capacity in sectors.',
@@ -3101,7 +3225,7 @@
       fam: 'rig',
       tier: 2,
       eng: 10,
-      cost: { plate: 20, lens: 6, scrap: 10 },
+      cost: { plate: 14, lens: 4, scrap: 6 },
       xp: 60,
       fx: { fish: { t: 2, reel: 0.155, tens: 0.93, hook: 0.9, luck: 0.02, range: 160 } },
       blurb: 'Reels 11% faster, 7% less line strain, longer hook window, slightly better catches. Sectors only.',
@@ -3112,7 +3236,7 @@
       fam: 'rig',
       tier: 3,
       eng: 25,
-      cost: { plate: 40, lens: 16, circuitry: 12, core: 1 },
+      cost: { plate: 20, lens: 10, circuitry: 8, core: 1, pearlPigment: 1 },
       xp: 180,
       fx: { fish: { t: 3, reel: 0.17, tens: 0.86, hook: 1, luck: 0.04, range: 180 } },
       blurb: 'Reels 21% faster, 14% less line strain, 1 s hook window, better catches. Sectors only.',
@@ -3123,7 +3247,7 @@
       fam: 'rig',
       tier: 4,
       eng: 40,
-      cost: { plate: 80, lens: 30, core: 2, qubite: 10, lattice: 2 },
+      cost: { plate: 28, lens: 18, core: 2, qubite: 10, lattice: 2, pearlPigment: 2 },
       xp: 500,
       fx: { fish: { t: 4, reel: 0.19, tens: 0.79, hook: 1.1, luck: 0.07, range: 200 } },
       blurb: 'Reels 36% faster, 21% less line strain, 1.1 s hook window, much better catches. Sectors only.',
@@ -3134,7 +3258,7 @@
       fam: 'rig',
       tier: 5,
       eng: 55,
-      cost: { plate: 140, lens: 50, core: 4, qubite: 24, lattice: 5, prism: 2, hcore: 1 },
+      cost: { plate: 36, lens: 26, core: 4, qubite: 24, lattice: 5, prism: 2, hcore: 1, pearlPigment: 3 },
       xp: 1400,
       fx: { fish: { t: 5, reel: 0.21, tens: 0.72, hook: 1.25, luck: 0.1, range: 220 } },
       blurb: 'Reels 50% faster, 28% less line strain, 1.25 s hook window, the best catches. Sectors only.',
@@ -3147,8 +3271,8 @@
       eng: 1,
       cost: { plate: 2, lens: 1 },
       xp: 6,
-      fx: { scoop: { t: 1, cd: 1050, bonus: 0, seed: 0.14 } },
-      blurb: 'Skim nebula gas clouds in sectors ([K] or Tool Mode + LMB). 1.05 s cycle, 14% exotic seed chance.',
+      fx: { scoop: { t: 1, cd: 1050, bonus: 0 } },
+      blurb: 'Skim nebula gas clouds in sectors ([K] or Tool Mode + LMB). 1.05 s cycle. Rare seeds scale with Botany.',
     },
     scoop2: {
       name: 'Fuel Scoop Mk II',
@@ -3156,10 +3280,10 @@
       fam: 'scoop',
       tier: 2,
       eng: 10,
-      cost: { plate: 18, lens: 6, circuitry: 4 },
+      cost: { plate: 16, lens: 6, circuitry: 3, gas_ion: 2 },
       xp: 60,
-      fx: { scoop: { t: 2, cd: 920, bonus: 0.18, seed: 0.18 } },
-      blurb: 'Skims 12% faster (0.92 s cycle), +18% bonus gas canister chance, 18% exotic seed pod chance.',
+      fx: { scoop: { t: 2, cd: 920, bonus: 0.18 } },
+      blurb: 'Skims 12% faster (0.92 s cycle), +18% bonus gas canister chance. Rare seeds scale with Botany.',
     },
     scoop3: {
       name: 'Fuel Scoop Mk III',
@@ -3167,10 +3291,10 @@
       fam: 'scoop',
       tier: 3,
       eng: 25,
-      cost: { plate: 36, lens: 14, circuitry: 10, core: 1 },
+      cost: { plate: 24, lens: 12, circuitry: 8, core: 1, gas_velvet: 2, gas_amber: 2 },
       xp: 180,
-      fx: { scoop: { t: 3, cd: 800, bonus: 0.35, seed: 0.22 } },
-      blurb: 'Pressurized manifold (0.80 s cycle), +35% bonus gas canister chance, 22% exotic seed pod chance.',
+      fx: { scoop: { t: 3, cd: 800, bonus: 0.35 } },
+      blurb: 'Pressurized manifold (0.80 s cycle), +35% bonus gas canister chance. Rare seeds scale with Botany.',
     },
     scoop4: {
       name: 'Fuel Scoop Mk IV',
@@ -3178,10 +3302,10 @@
       fam: 'scoop',
       tier: 4,
       eng: 40,
-      cost: { plate: 76, lens: 26, core: 2, qubite: 8, lattice: 2 },
+      cost: { plate: 36, lens: 24, core: 2, qubite: 8, lattice: 2, gas_slag: 2, liquidNitrogen: 1 },
       xp: 500,
-      fx: { scoop: { t: 4, cd: 680, bonus: 0.55, seed: 0.26 } },
-      blurb: 'Vortex intake array (0.68 s cycle), +55% bonus gas canister chance, 26% exotic seed pod chance.',
+      fx: { scoop: { t: 4, cd: 680, bonus: 0.55 } },
+      blurb: 'Vortex intake array (0.68 s cycle), +55% bonus gas canister chance. Rare seeds scale with Botany.',
     },
     scoop5: {
       name: 'Fuel Scoop Mk V',
@@ -3189,10 +3313,10 @@
       fam: 'scoop',
       tier: 5,
       eng: 55,
-      cost: { plate: 130, lens: 44, core: 4, qubite: 20, lattice: 5, prism: 2, hcore: 1 },
+      cost: { plate: 48, lens: 40, core: 4, qubite: 20, lattice: 5, prism: 2, hcore: 1, gas_aether: 2, gas_void: 1 },
       xp: 1400,
-      fx: { scoop: { t: 5, cd: 560, bonus: 0.8, seed: 0.32 } },
-      blurb: 'Singularity collector (0.56 s cycle), +80% bonus gas canister chance, 32% exotic seed pod chance.',
+      fx: { scoop: { t: 5, cd: 560, bonus: 0.8 } },
+      blurb: 'Singularity collector (0.56 s cycle), +80% bonus gas canister chance. Rare seeds scale with Botany.',
     },
     lattice: {
       name: 'Qubite lattice',
@@ -3823,7 +3947,7 @@
     f: 'Drinks clouds dry before the rest of the wing arrives.',
     x: 'Prismatic Qubite and a Voidstone Core anchor a micro-singularity throat. Nothing drifting inside a nebula stays outside for long.',
   };
-  const FISH_SELL = 0.4,
+  const FISH_SELL = 0.65,
     FISH_JUNK = 0.08,
     FISH_WAIT = [8, 17],
     FISH_TIMEOUT = 60,
@@ -3915,7 +4039,7 @@
   // Gas volumes are deterministic world data, shared by rendering, fishing and future scoops.
   function genGasClouds(name) {
     const cfg = SECTORS[name];
-    if (!cfg || name === 'hub' || cfg.gravityLab) return [];
+    if (!cfg || name === 'hub' || cfg.gravityLab || cfg.privateGarden) return [];
     const R = rng(cfg.seed ^ 0x6a5c10),
       clouds = [],
       gate = new T.Vector3(...cfg.gates[0].p);
@@ -4569,6 +4693,14 @@
     cost: { mineralPigment: 2, pearlPigment: 2, lens: 1 },
     blurb: 'Blend mineral pigment and pearl concentrate into a tradable Rare hull and trim finish.',
   };
+  for (const plant of Object.values(BIO_SEEDS)) {
+    NAMES2[plant.id] = plant.name;
+    NAMES2[plant.crop] = plant.cropName;
+    VALUE[plant.id] = Math.round(plant.price / 2);
+    VALUE[plant.crop] = plant.price;
+    FLAVOR[plant.id] = { f: plant.zone, x: `Search wrecks and asteroid cores. Plant at Botany level ${plant.reqLv}.` };
+    FLAVOR[plant.crop] = { f: plant.cropName, x: `${plant.trait} Hub buyer: ${plant.price} cr each.` };
+  }
   const TRADE_EXTRAS = [
     ...Object.keys(PAINT_CASES),
     ...Object.keys(FINISHES),
@@ -4576,19 +4708,10 @@
     'pearlPigment',
     'hunterGlow',
     'wreckLead',
-    'seed_glowkelp',
-    'seed_starpepper',
-    'seed_cryomoss',
-    'seed_solbloom',
-    'seed_nebula_orchid',
-    'seed_voidspore',
-    'crop_glowkelp',
-    'crop_starpepper',
-    'crop_cryomoss',
-    'crop_solbloom',
-    'crop_nebula_orchid',
-    'crop_voidspore',
+    ...Object.values(BIO_SEEDS).flatMap(plant => [plant.id, plant.crop]),
     'bio_compost',
+    'gas_h2o',
+    'gas_nitrogen',
     'gas_ion',
     'gas_velvet',
     'gas_amber',
@@ -4626,6 +4749,38 @@
       it.cost.voidHeart = 2;
     }
   }
+  // Upgraded rigs use renewable catch pigment, never an identified finish or a trophy.
+  // Return the actual source of each input, including multi-step refinery paths.
+  const MATERIAL_ORIGIN = {
+    ferrite: 'Haven · Mining 1 or Dockbot',
+    lumen: 'Haven / Solara Belt · Mining 10',
+    pyrene: 'Mining 20',
+    qubite: 'Mining 35',
+    aetherium: 'Velvet Abyss / Drift · Mining 15',
+    solarium: 'Foundry / Shattered Reach · Mining 25',
+    voidstone: 'Black Rim · Mining 40',
+    scrap: 'Wreck salvage or Dockbot',
+    circuitry: 'Wreck salvage or Dockbot',
+    core: 'Wreck salvage · elites',
+    fluxCore: 'Velvet Abyss / Drift wrecks',
+    plasmaCell: 'Foundry / Shattered Reach wrecks',
+    voidHeart: 'Black Rim hostiles',
+    hcore: 'Hunter wreck · Salvage 55',
+    prism: 'Qubite or Voidstone · Mining 55 in contested space',
+    mineralPigment: 'Mining bonus',
+    pearlPigment: 'Fishing bonus · keep the catch',
+    gas_h2o: 'Haven / Solara Belt · skim',
+    gas_ion: 'Haven / Solara Belt · skim',
+    gas_nitrogen: 'Haven / Solara Belt · skim',
+    gas_velvet: 'Velvet Abyss · skim',
+    gas_amber: 'The Drift · skim',
+    gas_slag: 'The Foundry · skim',
+    gas_aether: 'Shattered Reach · skim',
+    gas_void: 'Black Rim / Crucible · skim',
+    lattice: 'Workshop · Components · Engineering 35',
+  };
+  for (const [id, r] of Object.entries(REFINE))
+    MATERIAL_ORIGIN[id] = `Refine ${r.n} ${NAMES2[r.from]} · ${MATERIAL_ORIGIN[r.from]}`;
   const FIT_SLOTS = ['tool', 'util', 'mod', 'gun1', 'gun2'],
     fitsSlot = (it, sl) => !!it && (it.slot === sl || (it.slot === 'gun' && (sl === 'gun1' || sl === 'gun2'))),
     VAULT_KEYS = [...new Set(RAW.concat(LEGEND, Object.keys(REFINE), Object.keys(CRAFT), FISH_KEYS, TRADE_EXTRAS))];
@@ -4948,7 +5103,23 @@
         { p: [-2388, 160, 545], to: 'reach' },
         { p: [-1915, 160, -1528], to: 'rim' },
         { p: [0, -700, -2300], to: 'gravlab' },
+        { p: [0, 220, 1860], to: 'greenhouse' },
       ],
+    },
+    greenhouse: {
+      name: 'Greenhouse',
+      privateGarden: true,
+      seed: 67531,
+      n: 0,
+      size: 750,
+      hulks: 0,
+      rich: 0,
+      pve: false,
+      pvp: false,
+      station: false,
+      spool: 0,
+      wreckT: 0,
+      gates: [{ p: [0, 0, -360], to: 'hub' }],
     },
     gravlab: {
       name: 'Gravity Test Range',
@@ -5183,6 +5354,7 @@
   // via: the sector you jumped from (you come out of the gate that leads back there), or 'menu'/'dead'
   function sectorSpot(name, via) {
     const c = SECTORS[name];
+    if (c.privateGarden) return { p: [0, 0, -290], look: [0, 0, 0], spread: 0.01 };
     if (c.station && !gateTo(name, via))
       return { p: [0, 260, -1480], look: [0, 60, 0], spread: 32, stationary: via === 'menu' };
     const g = (gateTo(name, via) || c.gates[0]).p,
@@ -5531,14 +5703,16 @@
   // Integer weights and cell-space moments make add/remove exactly reversible.
   // Keep VoxelGravity.cs and the source-derived service catalog in lockstep.
   const GRAVITY = Object.freeze({
-    G: 6,
+    G: 5.4,
     softening: 12,
     radiusSoftening: 0.5,
-    maxAccel: 65,
-    debrisAccel: 12,
+    maxAccel: 58.5,
+    debrisAccel: 10.8,
     debrisSpeed: 30,
     debrisDamping: 0.15,
     debrisRadius: 6,
+    sphereSurfaceLimit: 24,
+    sphereEscapeLimit: 120,
   });
   const VOXEL_DENSITY = Object.freeze({
     rock: 1,
@@ -5604,7 +5778,48 @@
     if (removed) m.removed.add(vi);
     else m.removed.delete(vi);
   }
-  function gravityAt(pos, world, maxAccel = GRAVITY.maxAccel) {
+  // Explicit analytic sources only. Never infer a planet from a voxel radius.
+  // The reciprocal form bounds both surface pull and escape speed without
+  // squaring a giant radius or multiplying a giant mass. See docs/voxel-gravity.md.
+  function gravitySphere(mass, radius, center, velocity = new T.Vector3()) {
+    if (!(radius > 0 && Number.isFinite(radius) && mass >= 0 && Number.isFinite(mass)))
+      throw new RangeError('Invalid gravity sphere');
+    const surfaceGravity = mass
+      ? 1 /
+        ((radius / mass) * (radius / GRAVITY.G) +
+          1 / GRAVITY.sphereSurfaceLimit +
+          radius * (2 / GRAVITY.sphereEscapeLimit ** 2))
+      : 0;
+    return Object.freeze({
+      mass,
+      radius,
+      center: Object.freeze(center.clone()),
+      velocity: Object.freeze(velocity.clone()),
+      surfaceGravity,
+      escapeSpeed: Math.sqrt(2 * (surfaceGravity * radius)),
+    });
+  }
+  function addSpherePull(out, pos, body, seconds, scale) {
+    const { center, velocity, radius, surfaceGravity } = body;
+    const dx = center.x + velocity.x * seconds - pos.x,
+      dy = center.y + velocity.y * seconds - pos.y,
+      dz = center.z + velocity.z * seconds - pos.z;
+    // Inside, coordinates are in radii. Outside, also normalize long distances
+    // before squaring. Non-representable separations contribute no pull.
+    const unit = Math.max(radius, Math.abs(dx), Math.abs(dy), Math.abs(dz));
+    if (!Number.isFinite(unit)) return;
+    const x = dx / unit,
+      y = dy / unit,
+      z = dz / unit,
+      d2 = x * x + y * y + z * z,
+      r = radius / unit;
+    // C1 join: a uniform core tapered to zero density at the surface, then 1/d².
+    const k = surfaceGravity * scale * (d2 <= r * r ? 2.5 - 1.5 * d2 : (r * r) / (d2 * Math.sqrt(d2)));
+    out.x += x * k;
+    out.y += y * k;
+    out.z += z * k;
+  }
+  function gravityAt(pos, world, maxAccel = GRAVITY.maxAccel, spheres = null, seconds = 0) {
     const out = new T.Vector3(),
       cfg = world && SECTORS[world.sector];
     if (!cfg?.gravity) return out;
@@ -5625,6 +5840,8 @@
       out.y += dy * factor;
       out.z += dz * factor;
     }
+    // No game world supplies spheres. Synthetic fixtures share sector gating and the single vector cap.
+    if (spheres) for (const body of spheres) addSpherePull(out, pos, body, seconds, scale);
     const length = out.length();
     if (length > maxAccel) out.multiplyScalar(maxAccel / length);
     return out;
@@ -5859,6 +6076,8 @@
       if (list.length < 48) continue;
       const { vox, idx } = packVox(list);
       const a = { id: field.length, c, vox, idx, n: vox.length / 4, tint: Math.floor(r() * 4), r: 0, r0: rad, shape };
+      // Packed X,Y,Z are twice the generation coordinates. Preserve the core boundary, not an ore heuristic.
+      a.coreRadiusSq = 4 * coreR * coreR;
       astRadius(a, null);
       a.r0 = a.r;
       field.push(a);
@@ -6475,6 +6694,20 @@
     if (c.engineOff !== undefined) s.engineOff = !!c.engineOff;
     if (c.gearDown !== undefined) s.gearDown = !!c.gearDown;
     s.gravity = gravityKick(s.pos, s.vel, dt, gravityWorld);
+    // Only a gravity-assisted coast can arm carry. Never restore old velocity
+    // after an impact or gravity loss. The current vector is the entire budget.
+    if (
+      !SECTORS[gravityWorld?.sector]?.gravity ||
+      s.hub ||
+      s.winchLoad ||
+      s.sgT > 0 ||
+      s.rmT > 0 ||
+      s.thT > 0 ||
+      s.dashT > 0
+    )
+      s.gravityCarry = false;
+    else if (s.engineOff && s.vel.lengthSq() > s.st.spd ** 2 && s.vel.dot(s.gravity) > 0) s.gravityCarry = true;
+    else if (!s.engineOff && (c.brake || c.throttleStop || s.thr < 0)) s.gravityCarry = false;
     const handling = s.mount ? mountHandling(s.lo.hull, s.mount, s.cargoUnits) : null;
     if (s.mount && s.winchLoad) {
       _gd.fromArray(s.winchLoad);
@@ -6618,7 +6851,19 @@
         if (s.vel.lengthSq() < 1e-16) s.vel.set(0, 0, 0);
       }
     }
-    s.vel.lerp(_t, 1 - Math.exp(-dt * (c.brake ? ACCEL * 3 : rm ? ACCEL * 1.6 : ACCEL)));
+    const response = 1 - Math.exp(-dt * (c.brake ? ACCEL * 3 : rm ? ACCEL * 1.6 : ACCEL));
+    if (s.gravityCarry) {
+      const speed = s.vel.length();
+      // Neutral holds the trajectory. Thrust can steer without the normal
+      // assist dragging an overspeed ship back down to the throttle setting.
+      if (speed < THROTTLE_STOP_SPEED || s.vel.dot(_t) >= s.vel.lengthSq()) s.gravityCarry = false;
+      else {
+        if (_t.lengthSq() > 0) s.vel.lerp(_t, response).setLength(speed);
+        s.pos.addScaledVector(s.vel, dt);
+        return;
+      }
+    }
+    s.vel.lerp(_t, response);
     s.pos.addScaledVector(s.vel, dt);
   }
   function leadPt(s, t, spd, out, k = 1) {
@@ -6833,7 +7078,8 @@
     }
     const td = torusD(s.pos, _n),
       m = RING.r + s.r;
-    if (td < m) {
+    // The greenhouse has a clear tractor approach, not the standard central torus.
+    if (!s.privateGarden && td < m) {
       s.pos.addScaledVector(_n, m - td);
       const vn = s.vel.dot(_n);
       if (vn < 0) {
@@ -7398,6 +7644,8 @@
     CRAFT,
     FIT_SLOTS,
     VAULT_KEYS,
+    MATERIAL_ORIGIN,
+    BIO_SEEDS,
     marketCategory,
     marketTax,
     BAITS,
@@ -7416,6 +7664,7 @@
     voxelMaterial,
     gravityMass,
     gravityEdit,
+    gravitySphere,
     gravityAt,
     gravityKick,
     gravityDebris,

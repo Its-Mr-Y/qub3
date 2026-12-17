@@ -269,7 +269,7 @@ namespace Qub3.Native
             foreach (var n in xyz) FiniteNumber(n);
         }
 
-        static bool SectorName(string name) => name == "hub" || name == "quarry" || name == "haven" || name == "abyss" || name == "drift" || name == "foundry" || name == "reach" || name == "rim" || name == "crucible" || name == "strike" || name == "gravlab";
+        static bool SectorName(string name) => name == "hub" || name == "greenhouse" || name == "quarry" || name == "haven" || name == "abyss" || name == "drift" || name == "foundry" || name == "reach" || name == "rim" || name == "crucible" || name == "strike" || name == "gravlab";
 
         static int Integer(JToken value)
         {
@@ -313,10 +313,19 @@ namespace Qub3.Native
                         || FiniteNumber(m["bound"]) != 1000
                         || FiniteNumber(m["torus"]?["R"]) != 81 || FiniteNumber(m["torus"]?["r"]) != 13))
                         throw new InvalidOperationException("Invalid empty tutorial arena");
+                    bool greenhouse = (string)m["sector"] == "greenhouse";
+                    if (greenhouse && (FiniteNumber(m["bound"]) != 750 || gates.Count != 1
+                        || ((JArray)m["clouds"]).Count != 0 || Integer(m["bodyCount"]) != 0
+                        || Integer(m["voxelIntegers"]) != 0 || m["raceCourse"] != null))
+                        throw new InvalidOperationException("Invalid private greenhouse world");
                     foreach (JObject gate in gates)
                     {
-                        if (!SectorName((string)gate["to"])) throw new InvalidOperationException("Unknown gate destination");
+                        string to = (string)gate["to"];
+                        if (!SectorName(to)) throw new InvalidOperationException("Unknown gate destination");
                         Position(gate["p"]);
+                        if (greenhouse && (to != "hub" || (FlightState.Vector(gate["p"]) - new V3(0, 0, -360)).Length > .001)
+                            || to == "greenhouse" && (string)m["sector"] != "hub")
+                            throw new InvalidOperationException("Invalid greenhouse gate");
                     }
                     foreach (JObject cloud in (JArray)m["clouds"])
                     {
@@ -688,7 +697,8 @@ namespace Qub3.Native
                     len = 1;
                 Bump(s, delta / len, margin - len);
             }
-            Torus(s, TorusRadius, TorusTube, 0);
+            // The private berth has a clear approach through the origin, not an arena ring.
+            if (Sector != "greenhouse") Torus(s, TorusRadius, TorusTube, 0);
             double L = s.Position.Length;
             if (L > Bound)
             {

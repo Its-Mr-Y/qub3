@@ -91,11 +91,11 @@ namespace Qub3.UnityClient
             finish = null;
             activeKey = null;
         }
-        public void Show(LiveryShowroomState model)
+        public void Show(LiveryShowroomState model, string pilotLook)
         {
             var lo = model?.PreviewLoadout;
             if (lo == null || string.IsNullOrEmpty(model.HullId)) { Hide(); return; }
-            var key = lo.ToString(Newtonsoft.Json.Formatting.None) + "/" + model.SelectedId;
+            var key = lo.ToString(Newtonsoft.Json.Formatting.None) + "/" + model.SelectedId + "/" + pilotLook;
             if (activeKey == key && ship)
             {
                 if (renderedTurn != model.Turn || themeRevision != NativeUiTheme.Revision)
@@ -110,6 +110,7 @@ namespace Qub3.UnityClient
                 // Fleet liveries apply to the base hull voxel mesh; strip any active ship skin on the preview clone.
                 if (model.SelectedId.Length > 0 && lo["skin"] != null) lo["skin"] = "";
                 ship = OriginalArt.Ship(lo, 0, stage.transform);
+                PilotArt.Apply(ship, pilotLook);
                 LayerTree(ship.transform);
                 if (model.SelectedId.Length > 0)
                 {

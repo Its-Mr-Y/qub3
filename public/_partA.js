@@ -1080,44 +1080,89 @@ function buildHaven(name, mined, wrecks) {
 function buildGrandHub() {
   buildLivingHub();
 }
-// wrecks: a little tumble of glowing crates; fly through one to salvage it
+// Upgraded v33 salvage canister: larger, less-glowy armored crate/canister in space.
 const WRECK_GEO = (() => {
   const b = [],
-    sd = new Set(),
-    pts = [
-      [0, 0, 0],
-      [1, 0, 0],
-      [0, 1, 0],
-      [-1, 0, 1],
-      [0, -1, -1],
-    ];
-  for (const p of pts)
-    for (let i = 0; i < 2; i++)
-      for (let j = 0; j < 2; j++)
-        for (let k = 0; k < 2; k++) {
-          const x = p[0] * 2 + i,
-            y = p[1] * 2 + j,
-            z = p[2] * 2 + k;
-          if (hsh(x + 9, y, z) % 7 === 0) continue;
-          sd.add(key(x, y, z));
-          const q = hsh(x, y, z) % 3;
-          b.push([x, y, z, ...(q === 0 ? [1, 0.8, 0.4] : q === 1 ? [1, 0.62, 0.25] : [0.85, 0.45, 0.18])]);
-        }
-  return geoOf([voxGeo(b, 0.8, sd)]);
+    sd = new Set();
+  for (let x = -3; x <= 3; x++)
+    for (let y = -2; y <= 2; y++)
+      for (let z = -2; z <= 2; z++) {
+        const cy = y === -2 || y === 2,
+          cz = z === -2 || z === 2;
+        if (cy && cz) continue;
+        const cap = x === -3 || x === 3;
+        if (cap && (cy || cz)) continue;
+        sd.add(key(x, y, z));
+        const isLed = x === 0 && (y === 2 || y === -2) && z === 0;
+        const isHaz = (x === -1 || x === 1) && (y === 2 || y === -2) && z === 0;
+        const isRib = x === -2 || x === 2;
+        const col = isLed
+          ? [0.3, 0.78, 0.72]
+          : isHaz
+            ? [0.68, 0.46, 0.16]
+            : cap
+              ? [0.16, 0.18, 0.22]
+              : isRib
+                ? [0.22, 0.25, 0.3]
+                : [0.31, 0.35, 0.41];
+        b.push([x, y, z, ...col]);
+      }
+  return geoOf([voxGeo(b, 1.05, sd)]);
 })();
-// wrecks and containers share one list; own = this pilot's own death wreck (scooped by flying through, no hack)
-function wreckAdd(id, x, y, z, n, owner, cont) {
+const DROP_RAR_HEX = {
+  common: 0xbccce0,
+  uncommon: 0x45e88a,
+  rare: 0x4da6ff,
+  exotic: 0xc77dff,
+  legendary: 0xffd15c,
+  ascended: 0xffd15c,
+  unique: 0xff7847,
+};
+const DROP_BEAM_SPEC = {
+  common: [16, 0.26, 0.18],
+  uncommon: [22, 0.32, 0.24],
+  rare: [34, 0.42, 0.34],
+  exotic: [46, 0.52, 0.44],
+  legendary: [64, 0.66, 0.56],
+  ascended: [64, 0.66, 0.56],
+  unique: [74, 0.74, 0.64],
+};
+function makeDropMesh(rarity, family) {
+  const grp = new T.Group();
+  const hex = DROP_RAR_HEX[(rarity || 'common').toLowerCase()] || DROP_RAR_HEX.common;
+  const mat = new T.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.64, side: T.DoubleSide });
+  const body = new T.Mesh(new T.BoxGeometry(1.5, 1.0, family === 'mag' || family === 'gatling' ? 4.4 : 3.2), mat);
+  grp.add(body);
+  const [bh, br, ba] = DROP_BEAM_SPEC[(rarity || 'common').toLowerCase()] || DROP_BEAM_SPEC.common;
+  const beam = new T.Mesh(
+    new T.CylinderGeometry(br * 0.7, br, bh, 8, 1, true),
+    new T.MeshBasicMaterial({ color: hex, transparent: true, opacity: ba, side: T.DoubleSide, depthWrite: false }),
+  );
+  beam.position.y = bh * 0.45;
+  grp.add(beam);
+  return grp;
+}
+// wrecks, containers, and floating 3D loot drops share one list; cont === 2 is a floating 3D item drop.
+function wreckAdd(id, x, y, z, n, owner, cont, rarity, family, slot, dropName) {
   let w = G.wrecks.get(id);
+  const isDrop = cont === 2;
   if (!w) {
-    const m = new T.Mesh(cont ? CRATE_GEO : WRECK_GEO, cont ? MAT_BODY : MAT_GLOW);
+    const m = isDrop ? makeDropMesh(rarity, family) : new T.Mesh(cont ? CRATE_GEO : WRECK_GEO, MAT_BODY);
     m.position.set(x, y, z);
     havenGroup.add(m);
-    w = { id, p: m.position, m, n, cont: !!cont };
+    w = { id, p: m.position, m, n, cont: cont === 1, drop: isDrop, rarity, family, slot, dropName };
     G.wrecks.set(id, w);
   }
   w.p.set(x, y, z); // Repeated authoritative wk updates move drifting salvage.
   w.n = n;
   w.own = !!owner && owner === N.pid;
+  if (isDrop) {
+    w.drop = true;
+    w.rarity = rarity || w.rarity;
+    w.family = family || w.family;
+    w.slot = slot || w.slot;
+    w.dropName = dropName || w.dropName;
+  }
 }
 function wreckRem(id) {
   const w = G.wrecks && G.wrecks.get(id);

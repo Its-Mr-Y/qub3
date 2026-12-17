@@ -242,7 +242,9 @@ namespace Qub3.UnityClient
                 RetireMenuFleet();
                 view.RetireOwnSkillFeedback(); outsideMatchMenu=false;
                 if (game != null) { game.OwnSkillActivationFeedback -= OnOwnSkillActivation; game.PilotRenameRefused -= OnPilotRenameRefused; game.MatchResultActionAccepted -= OnMatchResultActionAccepted; }
+                RetirePilotStudio();
                 game = new Game(session, stationUI.CatalogHash, result.User);
+                game.OfferPilotSetup = !SmokeMode;
                 game.OwnSkillActivationFeedback+=OnOwnSkillActivation;
                 view.BindLocalFire(game); // accepted own fire: subscribe before first Pump/Step
                 BindFishingPresentation(game);
@@ -341,6 +343,7 @@ namespace Qub3.UnityClient
         {
             if (busy)
                 return;
+            RetirePilotStudio();
             string preservedRefusal = game != null && game.RefusalProblem != AccountServerProblem.None
                 ? accounts.Message : null;
             view?.RetireOwnSkillFeedback(); outsideMatchMenu=false;

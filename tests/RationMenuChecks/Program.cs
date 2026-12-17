@@ -13,7 +13,7 @@ static class Program {
       var game = new GameModel { BioState = row["snapshot"] as JObject, Docked = docked };
       var menu = new MenuProbe { game=game };
       menu.Escape(); Check(menu.menu, "Escape opens menu: "+row["name"]);
-      menu.Render(width); Check(menu.Rows.Count == 10, "all navigation and utility rows render");
+      menu.Render(width); Check(menu.Rows.Count == 11 && menu.Rows.ContainsKey("cargo"), "all navigation and utility rows render");
       bool active = (bool)row["active"];
       Check(menu.Notes[0].Contains("Bastion Broth") == active, "correct flight ration telemetry");
       menu.DrawResume(); menu.Rows["resume"]();
@@ -103,6 +103,8 @@ partial class MenuProbe {
   void MenuNote(string s){Notes.Add(s);} void ResetOverlayInput(){Resets++;} void ResetLeaveArm(){}
   string NavCaption(string a,string b,bool c)=>a; string FormatSectorName(string s)=>s;
   void MenuRowButton(string id,string text,object style,bool enabled,Action action,params GUILayoutOption[] o){Rows[id]=action;}
+  struct Vector2 { public static Vector2 zero => default; } Vector2 menuScroll;
+  void OpenCargo(){} string DeckControlHint(bool docked)=>"Controls";
   void OpenStationPage(int page){} void OpenBioLabFromMenu(){} void OpenPvpHubFromMenu(){} void OpenPilotGearFromMenu(){}
   void OpenHumanBoard(){} void OpenPilotGuide(){}
 }

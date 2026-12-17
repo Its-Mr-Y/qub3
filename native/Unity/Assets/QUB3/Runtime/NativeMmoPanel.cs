@@ -17,6 +17,7 @@ namespace Qub3.UnityClient
         public NativeApp App;
         public bool Open { get; private set; }
         public bool TextFocused { get; private set; }
+        bool clearPanelFocus;
 
         enum MmoPillar { Pilot, BioLab, Pvp, Activities, Community }
         enum MainTab { Gear, Healing, Botany, Cooking, Skimming, Quests, Shop, Guild, Contracts, Roles, Social, RankedPvp, Warfront, Strikes, Market, Ladder }
@@ -165,7 +166,9 @@ namespace Qub3.UnityClient
             Open = open;
             TextFocused = false;
             confirmDisband = false;
-            GUI.FocusControl(null);
+            // Keyboard and dock shortcuts run outside OnGUI. Defer the IMGUI call.
+            clearPanelFocus = true;
+            if (Open && activeTab == MainTab.Botany) ResetGreenhouse();
             if (Open && game != null)
             {
                 game.SendGear("snapshot");
@@ -270,6 +273,9 @@ namespace Qub3.UnityClient
                 padding = new RectOffset(0, 0, 0, 0),
             }, NativeFonts.Face.ChakraRegular);
             bodyStyle.normal.textColor = NativeUiTheme.Ink;
+
+            gardenText = new GUIStyle(bodyStyle) { fontSize = 14, richText = false };
+            gardenTitle = new GUIStyle(titleStyle) { fontSize = 16, richText = false };
 
             dimStyle = NativeFonts.Apply(new GUIStyle(GUI.skin.label)
             {
@@ -381,6 +387,11 @@ namespace Qub3.UnityClient
 
         void OnGUI()
         {
+            if (clearPanelFocus)
+            {
+                GUI.FocusControl(null);
+                clearPanelFocus = false;
+            }
             if (!Open)
             {
                 TextFocused = false;
@@ -398,7 +409,11 @@ namespace Qub3.UnityClient
             EnsureResources();
             GUI.depth = -20;
 
+            // Keep the entire Bio workspace visible, including on scaled handheld screens.
+            bool bioPanel = activePillar == MmoPillar.BioLab;
             float scale = GetUiScale();
+            if (bioPanel && Screen.width > 0 && Screen.height > 0)
+                scale = Mathf.Min(scale, Mathf.Min(Screen.width / 960f, Screen.height / 660f));
             float virtualW = Screen.width / scale;
             float virtualH = Screen.height / scale;
             Matrix4x4 prevMatrix = GUI.matrix;
@@ -427,6 +442,11 @@ namespace Qub3.UnityClient
             float availH = Mathf.Max(420f, virtualH - bottomReserve - 16f);
             float panelW = Mathf.Clamp(virtualW * 0.82f, 760f, 1080f);
             float panelH = Mathf.Clamp(availH * 0.90f, 460f, Mathf.Min(740f, availH));
+            if (bioPanel)
+            {
+                panelW = Mathf.Min(1080f, virtualW - 32f);
+                panelH = Mathf.Min(740f, availH);
+            }
             Rect panel = new Rect((virtualW - panelW) * 0.5f, 16f + (availH - panelH) * 0.5f, panelW, panelH);
 
             // Sleek 9-sliced rounded glass panel + inset top accent gradient strip
@@ -525,7 +545,7 @@ namespace Qub3.UnityClient
             }
             else if (activePillar == MmoPillar.BioLab)
             {
-                string botLbl = readyPlots > 0 ? "HYDROPONICS (" + readyPlots + ")" : "HYDROPONICS";
+                string botLbl = readyPlots > 0 ? "GREENHOUSE (" + readyPlots + ")" : "GREENHOUSE";
                 DrawSubPill(game, ref sx, pillY, 165f, pillH, pillGap, botLbl, MainTab.Botany);
                 DrawSubPill(game, ref sx, pillY, 175f, pillH, pillGap, "GALLEY & COOKING", MainTab.Cooking);
                 DrawSubPill(game, ref sx, pillY, 165f, pillH, pillGap, "NEBULA SKIMMING", MainTab.Skimming);
@@ -553,7 +573,7 @@ namespace Qub3.UnityClient
             }
 
             // Cross-Link Dock Shortcuts on right side of Sub-Bar (eliminates Menu Islands!)
-            if (game.Docked && App != null)
+            if (game.Docked && game.Sector == "hub" && App != null)
             {
                 float rx = subBarRect.xMax - 8f;
                 if (GUI.Button(new Rect(rx - 86f, pillY, 86f, pillH), "EXCHANGE", tabBtnStyle))
@@ -575,7 +595,7 @@ namespace Qub3.UnityClient
             else if (!string.IsNullOrEmpty(game.GearNotice) && Clock.Milliseconds / 1000.0 < game.GearNoticeUntil)
                 activeBanner = game.GearNotice;
 
-            if (!string.IsNullOrEmpty(activeBanner))
+            if (activeTab != MainTab.Botany && !string.IsNullOrEmpty(activeBanner))
             {
                 Rect banner = new Rect(panel.x + pad, y, innerW, 24f);
                 GUI.Box(banner, GUIContent.none, subBarStyle);
@@ -4410,7 +4430,8 @@ namespace Qub3.UnityClient
                 case MainTab.Skimming:
                     activePillar = MmoPillar.BioLab;
                     lastBioTab = tab;
-                    game?.SendBio("snapshot");
+                    if (Open && tab == MainTab.Botany) ResetGreenhouse();
+                    if (Open) game?.SendBio("snapshot"); // SetOpen requests it when opening.
                     break;
                 case MainTab.RankedPvp:
                     activePillar = MmoPillar.Pvp;

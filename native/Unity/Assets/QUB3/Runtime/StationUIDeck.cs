@@ -31,7 +31,7 @@ namespace Qub3.UnityClient
 
             float third = Column(contentWidth, 3, 0);
             RowStart();
-            MenuEntry("tab2", "Workshop [2]", "Craft, equip & salvage", 2, third);
+            MenuEntry("tab2", "Workshop [2]", "Craft, equip & Hub Market", 2, third);
             MenuEntry("tab1", "Hangar [3]", "Ship, guns & paint", 1, third);
             MenuEntry("tab4", "Exchange [5]", "Player market & Bio goods", 4, third);
             RowEnd();
