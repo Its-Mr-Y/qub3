@@ -23,7 +23,7 @@ namespace Qub3.Launcher
     static class Program
     {
         public const string DefaultServer = "https://qub3.dev/";
-        public const string LauncherVersion = "3.0.0";
+        public const string LauncherVersion = "3.1.0";
 
         [STAThread]
         static int Main(string[] args)
@@ -732,8 +732,18 @@ namespace Qub3.Launcher
         Panel newsFeedHost;
         Label serverDot, serverStateLbl, buildVerLbl, statusLbl, pctLbl;
         Panel progressTrack, progressFill;
-        Button playBtn, discordBtn, checkBtn, shortcutBtn, repairBtn;
-        Label accountHintLbl;
+        enum AuthState { SignedOut, Busy, SignedIn }
+
+        Button playBtn, checkBtn, shortcutBtn, repairBtn;
+        Label sidebarHeading;
+        Panel authPanel, accountCard;
+        Label authMsgLbl, authCallsignLbl, accountUserLbl, discordLinkedBadge;
+        TextBox authUserBox, authPassBox, authCallsignBox;
+        CheckBox authRememberChk;
+        LinkLabel authModeLink, logoutLink;
+        Button authSubmitBtn, authDiscordBtn, authCancelBtn, cardLinkDiscordBtn;
+        bool authSignupMode;
+        AuthState authState = AuthState.SignedOut;
         Rectangle[] tabRects = new Rectangle[3];
         static readonly string[] TabNames = { "v33 Out Now", "Cloud fishing", "Unity port" };
         int progressPct;
@@ -827,75 +837,127 @@ namespace Qub3.Launcher
             catch { }
         }
 
+        void BringLauncherToFront()
+        {
+            if (InvokeRequired) { BeginInvoke((Action)BringLauncherToFront); return; }
+            try
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                TopMost = true;
+                Activate();
+                BringToFront();
+                TopMost = false;
+            }
+            catch { }
+        }
+
+        void SetAuthNotice(string text, Color color)
+        {
+            if (InvokeRequired) { BeginInvoke((Action)(() => SetAuthNotice(text, color))); return; }
+            if (authMsgLbl != null)
+            {
+                authMsgLbl.Text = text ?? "";
+                authMsgLbl.ForeColor = color;
+            }
+        }
+
         void UpdateAccountUi()
         {
             if (InvokeRequired) { BeginInvoke((Action)UpdateAccountUi); return; }
             bool signedIn = !string.IsNullOrEmpty(sessionCookie) && !string.IsNullOrEmpty(signedInUser);
-            if (discordBtn != null)
+            bool isBusy = authState == AuthState.Busy;
+            if (!isBusy) authState = signedIn ? AuthState.SignedIn : AuthState.SignedOut;
+
+            if (sidebarHeading != null)
+                sidebarHeading.Text = signedIn ? "Game news" : (authSignupMode ? "Create account" : "Sign in");
+
+            if (authPanel != null)
             {
+                authPanel.Visible = !signedIn;
                 if (!signedIn)
                 {
-                    discordBtn.Text = "Sign in";
-                    discordBtn.BackColor = Color.FromArgb(68, 79, 191);
-                    discordBtn.ForeColor = Color.White;
-                    discordBtn.FlatAppearance.BorderColor = Color.FromArgb(119, 129, 255);
-                }
-                else if (signedInDiscordLinked)
-                {
-                    discordBtn.Text = "✓  Discord linked";
-                    discordBtn.BackColor = Color.FromArgb(20, 72, 68);
-                    discordBtn.ForeColor = Mint;
-                    discordBtn.FlatAppearance.BorderColor = Mint;
-                }
-                else
-                {
-                    discordBtn.Text = "Link Discord";
-                    discordBtn.BackColor = Color.FromArgb(68, 79, 191);
-                    discordBtn.ForeColor = Color.White;
-                    discordBtn.FlatAppearance.BorderColor = Color.FromArgb(119, 129, 255);
-                }
-            }
-            if (accountHintLbl != null)
-            {
-                if (!signedIn)
-                {
-                    accountHintLbl.Text = "Sign in to QUB3 or Discord";
-                    accountHintLbl.ForeColor = InkDim;
-                    accountHintLbl.Cursor = Cursors.Default;
-                }
-                else
-                {
-                    accountHintLbl.Text = "● " + signedInUser + "  ·  Sign out";
-                    accountHintLbl.ForeColor = Cyan;
-                    accountHintLbl.Cursor = Cursors.Hand;
+                    authUserBox.Enabled = !isBusy;
+                    authPassBox.Enabled = !isBusy;
+                    authCallsignBox.Enabled = !isBusy;
+                    authRememberChk.Enabled = !isBusy;
+                    authModeLink.Enabled = !isBusy;
+                    authSubmitBtn.Enabled = !isBusy;
+                    authSubmitBtn.Text = isBusy && discordCts == null
+                        ? (authSignupMode ? "Creating account…" : "Signing in…")
+                        : (authSignupMode ? "CREATE ACCOUNT" : "LOG IN");
+                    authDiscordBtn.Visible = DiscordAvailable && discordCts == null;
+                    authDiscordBtn.Enabled = !isBusy;
+                    authCancelBtn.Visible = discordCts != null;
+                    authCancelBtn.Enabled = discordCts != null;
+                    authCallsignLbl.Visible = authSignupMode;
+                    authCallsignBox.Visible = authSignupMode;
+                    int y = authSignupMode ? 226 : 176;
+                    authRememberChk.Location = new Point(18, y);
+                    authModeLink.Location = new Point(206, y + 2);
+                    authSubmitBtn.Location = new Point(18, y + 32);
+                    authDiscordBtn.Location = new Point(18, y + 92);
+                    authCancelBtn.Location = new Point(18, y + 92);
                 }
             }
-            if (latest != null && !latest.LauncherUpdateAvailable && !latest.UpdateAvailable && latest.GamePresent)
+
+            if (accountCard != null)
             {
+                accountCard.Visible = signedIn;
                 if (signedIn)
                 {
+                    accountUserLbl.Text = "●  " + signedInUser;
+                    logoutLink.Enabled = !isBusy;
+                    bool showLinkBtn = !signedInDiscordLinked && DiscordAvailable;
+                    cardLinkDiscordBtn.Visible = showLinkBtn;
+                    cardLinkDiscordBtn.Enabled = !isBusy || discordCts != null;
+                    cardLinkDiscordBtn.Text = isBusy && discordCts != null ? "Waiting… (Cancel)" : "Link Discord";
+                    discordLinkedBadge.Visible = signedInDiscordLinked;
+                }
+            }
+
+            if (newsFeedHost != null)
+            {
+                newsFeedHost.Visible = signedIn;
+                if (signedIn)
+                {
+                    newsFeedHost.Location = new Point(4, 140);
+                    newsFeedHost.Size = new Size(NewsW - 8, DeckH - 146);
+                }
+            }
+
+            if (playBtn != null && latest != null && !latest.LauncherUpdateAvailable && !latest.UpdateAvailable && latest.GamePresent)
+            {
+                if (signedIn && !isBusy)
+                {
+                    playBtn.Enabled = true;
                     playBtn.Text = "▶   PLAY";
                     playBtn.BackColor = Mint;
                     playBtn.ForeColor = Color.FromArgb(10, 18, 24);
                 }
                 else
                 {
-                    playBtn.Text = "SIGN IN TO PLAY";
-                    playBtn.BackColor = Color.FromArgb(34, 46, 66);
-                    playBtn.ForeColor = Cyan;
+                    playBtn.Enabled = false;
+                    playBtn.Text = isBusy ? "SIGNING IN…" : "SIGN IN TO PLAY";
+                    playBtn.BackColor = Color.FromArgb(26, 36, 52);
+                    playBtn.ForeColor = InkMuted;
                 }
             }
         }
 
         async Task SignOutLauncherAsync()
         {
+            if (authState == AuthState.Busy) return;
             string sid = sessionCookie;
             sessionCookie = null;
             signedInUser = null;
             signedInDiscordLinked = false;
             pendingDiscordProof = null;
             pendingDiscordHandle = null;
+            pendingDiscordUntil = default(DateTime);
+            authState = AuthState.SignedOut;
             ClearSavedSessionCookie();
+            if (authPassBox != null) authPassBox.Text = "";
+            SetAuthNotice("Signed out. Log in below to play.", InkDim);
             UpdateAccountUi();
             statusLbl.ForeColor = InkDim;
             statusLbl.Text = "Signed out.";
@@ -1079,16 +1141,16 @@ namespace Qub3.Launcher
                 }
             };
 
-            var newsHeading = new Label
+            sidebarHeading = new Label
             {
-                Text = "Game news",
+                Text = "Sign in",
                 Location = new Point(22, 14),
                 AutoSize = true,
                 Font = new Font("Segoe UI", 16f, FontStyle.Bold),
                 ForeColor = Ink,
                 BackColor = Color.Transparent
             };
-            newsSidebar.Controls.Add(newsHeading);
+            newsSidebar.Controls.Add(sidebarHeading);
 
             shortcutBtn = MakeGhostIconButton("Icon", new Point(NewsW - 118, 16), new Size(46, 26));
             shortcutBtn.Click += (s, e) => OnCreateShortcut();
@@ -1100,12 +1162,86 @@ namespace Qub3.Launcher
             tip.SetToolTip(repairBtn, "Re-download & verify game files");
             newsSidebar.Controls.Add(repairBtn);
 
-            newsFeedHost = new Panel
+            // GW2-style inline Sign-In / Create Account panel (shown when signed out; zero popups)
+            authPanel = new Panel
             {
                 Location = new Point(4, 62),
                 Size = new Size(NewsW - 8, DeckH - 68),
+                BackColor = NewsBg
+            };
+            authMsgLbl = new Label
+            {
+                Text = "Sign in with your QUB3 account or Discord to play.",
+                Location = new Point(18, 10),
+                Size = new Size(NewsW - 44, 38),
+                Font = new Font("Segoe UI", 9f),
+                ForeColor = InkDim
+            };
+            var uLbl = new Label { Text = "USERNAME", Location = new Point(18, 54), Size = new Size(NewsW - 44, 16), Font = new Font("Segoe UI", 7.5f, FontStyle.Bold), ForeColor = InkMuted };
+            authUserBox = new TextBox { Location = new Point(18, 72), Size = new Size(NewsW - 44, 26), BackColor = Color.FromArgb(16, 24, 36), ForeColor = Ink, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 10f) };
+            var pLbl = new Label { Text = "PASSWORD", Location = new Point(18, 108), Size = new Size(NewsW - 44, 16), Font = new Font("Segoe UI", 7.5f, FontStyle.Bold), ForeColor = InkMuted };
+            authPassBox = new TextBox { Location = new Point(18, 126), Size = new Size(NewsW - 44, 26), BackColor = Color.FromArgb(16, 24, 36), ForeColor = Ink, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 10f), UseSystemPasswordChar = true };
+            authCallsignLbl = new Label { Text = "PILOT CALLSIGN", Location = new Point(18, 162), Size = new Size(NewsW - 44, 16), Font = new Font("Segoe UI", 7.5f, FontStyle.Bold), ForeColor = InkMuted, Visible = false };
+            authCallsignBox = new TextBox { Location = new Point(18, 180), Size = new Size(NewsW - 44, 26), BackColor = Color.FromArgb(16, 24, 36), ForeColor = Ink, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 10f), Visible = false };
+            authRememberChk = new CheckBox { Text = "Remember me", Checked = true, Location = new Point(18, 176), Size = new Size(140, 22), ForeColor = InkDim };
+            authModeLink = new LinkLabel { Text = "Create account", Location = new Point(206, 178), Size = new Size(114, 20), LinkColor = Cyan, ActiveLinkColor = Mint, TextAlign = ContentAlignment.MiddleRight };
+            authSubmitBtn = new Button { Text = "LOG IN", Location = new Point(18, 208), Size = new Size(NewsW - 44, 40), BackColor = Mint, ForeColor = Color.FromArgb(10, 18, 24), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            authSubmitBtn.FlatAppearance.BorderSize = 0;
+            authDiscordBtn = new Button { Text = "Sign in with Discord", Location = new Point(18, 268), Size = new Size(NewsW - 44, 38), BackColor = Color.FromArgb(68, 79, 191), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Cursor = Cursors.Hand };
+            authDiscordBtn.FlatAppearance.BorderSize = 1;
+            authDiscordBtn.FlatAppearance.BorderColor = Color.FromArgb(119, 129, 255);
+            authCancelBtn = new Button { Text = "Cancel Discord Sign-In", Location = new Point(18, 268), Size = new Size(NewsW - 44, 38), BackColor = Color.FromArgb(56, 30, 44), ForeColor = Danger, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Cursor = Cursors.Hand, Visible = false };
+            authCancelBtn.FlatAppearance.BorderSize = 1;
+            authCancelBtn.FlatAppearance.BorderColor = Danger;
+
+            authModeLink.Click += (s, e) =>
+            {
+                if (authState == AuthState.Busy) return;
+                authSignupMode = !authSignupMode;
+                authModeLink.Text = authSignupMode ? "Back to sign in" : "Create account";
+                UpdateAccountUi();
+            };
+            authSubmitBtn.Click += async (s, e) => await SubmitCredentialsAsync();
+            authPassBox.KeyDown += async (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await SubmitCredentialsAsync(); } };
+            authDiscordBtn.Click += async (s, e) => await OnDiscordSignInAsync();
+            authCancelBtn.Click += (s, e) => { if (discordCts != null) discordCts.Cancel(); };
+            authPanel.Controls.AddRange(new Control[] { authMsgLbl, uLbl, authUserBox, pLbl, authPassBox, authCallsignLbl, authCallsignBox, authRememberChk, authModeLink, authSubmitBtn, authDiscordBtn, authCancelBtn });
+            newsSidebar.Controls.Add(authPanel);
+
+            // Signed-in Account Card at top of right sidebar (replaces login form once authenticated)
+            accountCard = new Panel
+            {
+                Location = new Point(14, 66),
+                Size = new Size(NewsW - 28, 66),
+                BackColor = Color.FromArgb(16, 25, 38),
+                Visible = false
+            };
+            accountCard.Paint += (s, e) =>
+            {
+                using (var pen = new Pen(Divider, 1))
+                    e.Graphics.DrawRectangle(pen, 0, 0, accountCard.Width - 1, accountCard.Height - 1);
+            };
+            accountUserLbl = new Label { Text = "●  pilot", Location = new Point(12, 10), Size = new Size(200, 22), Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), ForeColor = Mint };
+            logoutLink = new LinkLabel { Text = "Log out", Location = new Point(accountCard.Width - 76, 12), Size = new Size(64, 18), LinkColor = InkDim, ActiveLinkColor = Danger, TextAlign = ContentAlignment.MiddleRight };
+            logoutLink.Click += async (s, e) => await SignOutLauncherAsync();
+            cardLinkDiscordBtn = new Button { Text = "Link Discord", Location = new Point(12, 35), Size = new Size(132, 24), BackColor = Color.FromArgb(68, 79, 191), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            cardLinkDiscordBtn.FlatAppearance.BorderSize = 0;
+            cardLinkDiscordBtn.Click += async (s, e) =>
+            {
+                if (discordCts != null) { discordCts.Cancel(); return; }
+                await OnDiscordSignInAsync();
+            };
+            discordLinkedBadge = new Label { Text = "✓  Discord linked", Location = new Point(12, 37), Size = new Size(180, 20), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Cyan, Visible = false };
+            accountCard.Controls.AddRange(new Control[] { accountUserLbl, logoutLink, cardLinkDiscordBtn, discordLinkedBadge });
+            newsSidebar.Controls.Add(accountCard);
+
+            newsFeedHost = new Panel
+            {
+                Location = new Point(4, 140),
+                Size = new Size(NewsW - 8, DeckH - 146),
                 BackColor = NewsBg,
-                AutoScroll = true
+                AutoScroll = true,
+                Visible = false
             };
             newsSidebar.Controls.Add(newsFeedHost);
             Controls.Add(newsSidebar);
@@ -1232,42 +1368,7 @@ namespace Qub3.Launcher
             progressTrack.Controls.Add(progressFill);
             bar.Controls.Add(progressTrack);
 
-            {
-                discordBtn = new Button
-                {
-                    Text = "Sign in",
-                    Location = new Point(600, 13),
-                    Size = new Size(198, 38),
-                    FlatStyle = FlatStyle.Flat,
-                    BackColor = Color.FromArgb(68, 79, 191),
-                    ForeColor = Color.White,
-                    Cursor = Cursors.Hand,
-                    Font = new Font("Segoe UI", 10f, FontStyle.Bold)
-                };
-                discordBtn.FlatAppearance.BorderSize = 1;
-                discordBtn.FlatAppearance.BorderColor = Color.FromArgb(119, 129, 255);
-                discordBtn.FlatAppearance.MouseOverBackColor = Color.FromArgb(85, 98, 225);
-                discordBtn.FlatAppearance.MouseDownBackColor = Color.FromArgb(56, 66, 165);
-                discordBtn.Click += async (s, e) => await OnAccountButtonClickAsync();
-                tip.SetToolTip(discordBtn, "Sign in to QUB3 or link your Discord account.");
-                bar.Controls.Add(discordBtn);
-                accountHintLbl = new Label
-                {
-                    Text = "Sign in to QUB3 or Discord",
-                    Location = new Point(600, 53),
-                    Size = new Size(198, 20),
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    Font = new Font("Segoe UI", 8.5f),
-                    ForeColor = InkDim
-                };
-                accountHintLbl.Click += async (s, e) =>
-                {
-                    if (!string.IsNullOrEmpty(sessionCookie)) await SignOutLauncherAsync();
-                };
-                bar.Controls.Add(accountHintLbl);
-            }
-
-            // Right primary PLAY / UPDATE button
+            // Right primary PLAY / UPDATE button (bottom bar stays clean & uncluttered)
             playBtn = new Button
             {
                 Text = "▶   PLAY",
@@ -1545,7 +1646,7 @@ namespace Qub3.Launcher
         {
             busy = value;
             playBtn.Enabled = !value;
-            if (discordBtn != null) discordBtn.Enabled = !value;
+            if (authDiscordBtn != null) authDiscordBtn.Enabled = !value && authState != AuthState.Busy;
             checkBtn.Enabled = !value;
             repairBtn.Enabled = !value;
         }
@@ -1651,7 +1752,8 @@ namespace Qub3.Launcher
             }
             if (string.IsNullOrEmpty(sessionCookie))
             {
-                await ShowSignInDialogAsync();
+                SetAuthNotice("Please sign in to launch QUB3.", Gold);
+                if (authUserBox != null) authUserBox.Focus();
                 return;
             }
             LaunchGame(discordLogin);
@@ -1744,138 +1846,101 @@ namespace Qub3.Launcher
             return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "");
         }
 
-        async Task OnAccountButtonClickAsync()
+        async Task SubmitCredentialsAsync()
         {
-            if (busy) return;
-            if (latest != null && latest.LauncherUpdateAvailable && latest.ManifestOk)
+            if (authState == AuthState.Busy) return;
+            string user = (authUserBox.Text ?? "").Trim();
+            string pass = authPassBox.Text ?? "";
+            string callsign = (authCallsignBox.Text ?? "").Trim();
+            if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass))
             {
-                await RunLauncherSelfUpdateAsync(false);
+                SetAuthNotice("Enter your username and password.", Danger);
                 return;
             }
-            if (string.IsNullOrEmpty(sessionCookie))
+            authState = AuthState.Busy;
+            SetAuthNotice(authSignupMode ? "Creating account…" : "Signing in…", Cyan);
+            UpdateAccountUi();
+            try
             {
-                await ShowSignInDialogAsync();
-                return;
-            }
-            if (!signedInDiscordLinked && DiscordAvailable)
-            {
-                await OnDiscordSignInAsync();
-                return;
-            }
-            if (MessageBox.Show(this, "Signed in as " + signedInUser + " (Discord linked).\n\nSign out?", "QUB3 Account", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                await SignOutLauncherAsync();
-        }
-
-        async Task ShowSignInDialogAsync()
-        {
-            using (var dlg = new Form())
-            {
-                dlg.Text = "Sign in to QUB3";
-                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
-                dlg.StartPosition = FormStartPosition.CenterParent;
-                dlg.ClientSize = new Size(380, 310);
-                dlg.MaximizeBox = false; dlg.MinimizeBox = false;
-                dlg.BackColor = Bg; dlg.ForeColor = Ink;
-
-                bool signupMode = false;
-                var hdr = new Label { Text = "SIGN IN TO QUB3", Location = new Point(20, 16), Size = new Size(340, 24), Font = new Font("Segoe UI", 12f, FontStyle.Bold), ForeColor = Cyan };
-                var errLbl = new Label { Text = "", Location = new Point(20, 42), Size = new Size(340, 20), Font = new Font("Segoe UI", 8.5f), ForeColor = Danger };
-                var uLbl = new Label { Text = "Username", Location = new Point(20, 66), Size = new Size(340, 18), ForeColor = InkDim };
-                var uBox = new TextBox { Location = new Point(20, 86), Size = new Size(340, 24), BackColor = Color.FromArgb(16, 24, 36), ForeColor = Ink };
-                var pLbl = new Label { Text = "Password", Location = new Point(20, 116), Size = new Size(340, 18), ForeColor = InkDim };
-                var pBox = new TextBox { Location = new Point(20, 136), Size = new Size(340, 24), BackColor = Color.FromArgb(16, 24, 36), ForeColor = Ink, UseSystemPasswordChar = true };
-                var cLbl = new Label { Text = "Pilot Callsign (new account)", Location = new Point(20, 166), Size = new Size(340, 18), ForeColor = InkDim, Visible = false };
-                var cBox = new TextBox { Location = new Point(20, 186), Size = new Size(340, 24), BackColor = Color.FromArgb(16, 24, 36), ForeColor = Ink, Visible = false };
-                var remChk = new CheckBox { Text = "Remember me on this PC", Checked = true, Location = new Point(20, 170), Size = new Size(200, 22), ForeColor = InkDim };
-                var toggleBtn = new LinkLabel { Text = "Create account", Location = new Point(255, 172), Size = new Size(105, 20), LinkColor = Cyan, ActiveLinkColor = Mint, TextAlign = ContentAlignment.MiddleRight };
-                var submitBtn = new Button { Text = "Sign in", Location = new Point(20, 204), Size = new Size(340, 38), BackColor = Mint, ForeColor = Color.FromArgb(10, 18, 24), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Cursor = Cursors.Hand };
-                var discBtn = new Button { Text = "Sign in with Discord", Location = new Point(20, 252), Size = new Size(340, 38), BackColor = Color.FromArgb(68, 79, 191), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Cursor = Cursors.Hand, Visible = DiscordAvailable };
-                submitBtn.FlatAppearance.BorderSize = 0;
-                discBtn.FlatAppearance.BorderSize = 1;
-                discBtn.FlatAppearance.BorderColor = Color.FromArgb(119, 129, 255);
-
-                bool wantDiscord = false;
-                toggleBtn.Click += (s, e) =>
+                using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
                 {
-                    signupMode = !signupMode;
-                    hdr.Text = signupMode ? "CREATE QUB3 ACCOUNT" : "SIGN IN TO QUB3";
-                    submitBtn.Text = signupMode ? "Create account" : "Sign in";
-                    toggleBtn.Text = signupMode ? "Have an account?" : "Create account";
-                    cLbl.Visible = signupMode; cBox.Visible = signupMode;
-                    remChk.Location = new Point(20, signupMode ? 216 : 170);
-                    toggleBtn.Location = new Point(255, signupMode ? 218 : 172);
-                    submitBtn.Location = new Point(20, signupMode ? 248 : 204);
-                    discBtn.Location = new Point(20, signupMode ? 294 : 252);
-                    dlg.ClientSize = new Size(380, signupMode ? 350 : 310);
-                };
-
-                submitBtn.Click += async (s, e) =>
-                {
-                    string user = uBox.Text.Trim(), pass = pBox.Text, name = cBox.Text.Trim();
-                    if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass)) { errLbl.Text = "Enter username and password."; return; }
-                    submitBtn.Enabled = false; errLbl.Text = "Signing in…"; errLbl.ForeColor = Cyan;
-                    try
+                    string path = authSignupMode ? "api/account/signup" : "api/account/login";
+                    string body = authSignupMode
+                        ? "{\"user\":\"" + JsonEscape(user) + "\",\"pass\":\"" + JsonEscape(pass) + "\",\"name\":\"" + JsonEscape(string.IsNullOrEmpty(callsign) ? user : callsign) + "\"}"
+                        : "{\"user\":\"" + JsonEscape(user) + "\",\"pass\":\"" + JsonEscape(pass) + "\"}";
+                    var resp = await http.PostAsync(serverUrl + path, new StringContent(body, Encoding.UTF8, "application/json"));
+                    string json = await resp.Content.ReadAsStringAsync();
+                    if (!resp.IsSuccessStatusCode)
                     {
-                        using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
+                        SetAuthNotice(JsonString(json, "error") ?? ("Sign-in failed (" + (int)resp.StatusCode + ")."), Danger);
+                        authState = AuthState.SignedOut;
+                        UpdateAccountUi();
+                        return;
+                    }
+                    string sid = ExtractSessionCookie(resp);
+                    if (string.IsNullOrEmpty(sid))
+                    {
+                        SetAuthNotice("Server did not return a session.", Danger);
+                        authState = AuthState.SignedOut;
+                        UpdateAccountUi();
+                        return;
+                    }
+                    sessionCookie = sid;
+                    signedInUser = JsonString(json, "user") ?? user;
+                    signedInDiscordLinked = JsonBool(json, "discord");
+                    authPassBox.Text = "";
+
+                    // If user already approved Discord moments ago before logging in, auto-link it right now in the same step!
+                    if (!signedInDiscordLinked && !string.IsNullOrEmpty(pendingDiscordProof) && DateTime.UtcNow < pendingDiscordUntil)
+                    {
+                        try
                         {
-                            string path = signupMode ? "api/account/signup" : "api/account/login";
-                            string body = signupMode
-                                ? "{\"user\":\"" + JsonEscape(user) + "\",\"pass\":\"" + JsonEscape(pass) + "\",\"name\":\"" + JsonEscape(string.IsNullOrEmpty(name) ? user : name) + "\"}"
-                                : "{\"user\":\"" + JsonEscape(user) + "\",\"pass\":\"" + JsonEscape(pass) + "\"}";
-                            var resp = await http.PostAsync(serverUrl + path, new StringContent(body, Encoding.UTF8, "application/json"));
-                            string json = await resp.Content.ReadAsStringAsync();
-                            if (!resp.IsSuccessStatusCode)
+                            var linkReq = new HttpRequestMessage(HttpMethod.Post, Program.DefaultServer + "api/account/discord");
+                            linkReq.Headers.Add("Cookie", "qub3_sess=" + sessionCookie);
+                            linkReq.Content = new StringContent("{\"proof\":\"" + JsonEscape(pendingDiscordProof) + "\",\"action\":\"link\"}", Encoding.UTF8, "application/json");
+                            var linkResp = await http.SendAsync(linkReq);
+                            if (linkResp.IsSuccessStatusCode)
                             {
-                                errLbl.ForeColor = Danger;
-                                errLbl.Text = JsonString(json, "error") ?? ("Sign-in failed (" + (int)resp.StatusCode + ").");
-                                submitBtn.Enabled = true;
-                                return;
+                                string newSid = ExtractSessionCookie(linkResp);
+                                if (!string.IsNullOrEmpty(newSid)) sessionCookie = newSid;
+                                signedInDiscordLinked = true;
                             }
-                            string sid = ExtractSessionCookie(resp);
-                            if (string.IsNullOrEmpty(sid)) { errLbl.ForeColor = Danger; errLbl.Text = "Missing session cookie."; submitBtn.Enabled = true; return; }
-                            sessionCookie = sid;
-                            signedInUser = JsonString(json, "user") ?? user;
-                            signedInDiscordLinked = JsonBool(json, "discord");
-                            if (remChk.Checked) SaveSessionCookie(sid); else ClearSavedSessionCookie();
-                            UpdateAccountUi();
-                            statusLbl.ForeColor = Mint;
-                            statusLbl.Text = "Signed in as " + signedInUser + " — ready to play!";
-                            dlg.DialogResult = DialogResult.OK;
-                            dlg.Close();
                         }
+                        catch { }
+                        pendingDiscordProof = null;
+                        pendingDiscordHandle = null;
                     }
-                    catch (Exception ex)
-                    {
-                        errLbl.ForeColor = Danger;
-                        errLbl.Text = ex.Message;
-                        submitBtn.Enabled = true;
-                    }
-                };
 
-                discBtn.Click += (s, e) => { wantDiscord = true; dlg.DialogResult = DialogResult.Cancel; dlg.Close(); };
-                dlg.Controls.AddRange(new Control[] { hdr, errLbl, uLbl, uBox, pLbl, pBox, cLbl, cBox, remChk, toggleBtn, submitBtn, discBtn });
-                dlg.AcceptButton = submitBtn;
-                dlg.ShowDialog(this);
-                if (wantDiscord) await OnDiscordSignInAsync();
+                    if (authRememberChk.Checked) SaveSessionCookie(sessionCookie); else ClearSavedSessionCookie();
+                    authState = AuthState.SignedIn;
+                    statusLbl.ForeColor = Mint;
+                    statusLbl.Text = signedInDiscordLinked
+                        ? "✓ Signed in as " + signedInUser + " (Discord linked) — ready to play!"
+                        : "✓ Welcome back, " + signedInUser + " — ready to play!";
+                    UpdateAccountUi();
+                }
+            }
+            catch (Exception ex)
+            {
+                SetAuthNotice("Sign-in error: " + ex.Message, Danger);
+                authState = AuthState.SignedOut;
+                UpdateAccountUi();
             }
         }
 
         async Task OnDiscordSignInAsync()
         {
-            if (!DiscordAvailable) return;
-            if (discordCts != null)
-            {
-                discordCts.Cancel();
-                return;
-            }
+            if (!DiscordAvailable || authState == AuthState.Busy || discordCts != null) return;
             const int port = 43821;
             const string clientId = "1582802308234743961";
             const string redirectUri = "http://127.0.0.1:43821/discord/callback";
             var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             discordCts = cts;
-            discordBtn.Text = "Waiting for Discord… (Cancel)";
+            authState = AuthState.Busy;
+            SetAuthNotice("Approve QUB3 in your browser…", Cyan);
             statusLbl.ForeColor = Cyan;
             statusLbl.Text = "Waiting for Discord approval in your browser…";
+            UpdateAccountUi();
             TcpListener listener = null;
             try
             {
@@ -1888,7 +1953,7 @@ namespace Qub3.Launcher
                     var startResp = await http.PostAsync(Program.DefaultServer + "api/account/discord/start",
                         new StringContent("{}", Encoding.UTF8, "application/json"), cts.Token);
                     if (!startResp.IsSuccessStatusCode)
-                        throw new Exception("Discord sign-in is unavailable (" + (int)startResp.StatusCode + ").");
+                        throw new Exception("Discord sign-in unavailable (" + (int)startResp.StatusCode + ").");
                     string startJson = await startResp.Content.ReadAsStringAsync();
                     string ticket = JsonString(startJson, "ticket");
                     string state = JsonString(startJson, "state");
@@ -1940,19 +2005,19 @@ namespace Qub3.Launcher
                                             status = "200 OK";
                                             if (q.ContainsKey("error"))
                                             {
-                                                msg = "Discord sign-in cancelled. Return to QUB3 Launcher.";
+                                                msg = "Discord sign-in cancelled. You can close this tab.";
                                                 code = "";
                                             }
                                             else if (q.ContainsKey("code"))
                                             {
-                                                msg = "Discord approval received! Return to QUB3 Launcher.";
+                                                msg = "✓ Discord approved! You can close this tab and return to QUB3 Launcher.";
                                                 code = q["code"];
                                             }
                                         }
                                     }
                                     string html = "<!doctype html><html lang=en><meta charset=utf-8><title>QUB3</title>"
                                         + "<style>body{background:#0a1221;color:#e5faff;font:18px system-ui;padding:12vh 9vw}"
-                                        + "h1{color:#6ddfe7;letter-spacing:.12em}</style><h1>QUB3</h1><p>" + msg + "</p></html>";
+                                        + "h1{color:#35e8a2;letter-spacing:.08em}</style><h1>QUB3</h1><p>" + msg + "</p></html>";
                                     byte[] reply = Encoding.UTF8.GetBytes("HTTP/1.1 " + status
                                         + "\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store"
                                         + "\r\nConnection: close\r\nContent-Length: " + Encoding.UTF8.GetByteCount(html) + "\r\n\r\n" + html);
@@ -1963,6 +2028,7 @@ namespace Qub3.Launcher
                         }
                     }
                     try { listener.Stop(); } catch { }
+                    BringLauncherToFront();
                     if (string.IsNullOrEmpty(code))
                         throw new OperationCanceledException("Discord sign-in cancelled.");
 
@@ -1982,7 +2048,7 @@ namespace Qub3.Launcher
                     {
                         if (!string.IsNullOrEmpty(sessionCookie))
                         {
-                            // Already signed into QUB3 in the Launcher: 1-click link with ZERO password re-entry!
+                            // Already signed in: 1-click link directly to the active QUB3 account!
                             var linkReq = new HttpRequestMessage(HttpMethod.Post, Program.DefaultServer + "api/account/discord");
                             linkReq.Headers.Add("Cookie", "qub3_sess=" + sessionCookie);
                             linkReq.Content = new StringContent("{\"proof\":\"" + JsonEscape(proof) + "\",\"action\":\"link\"}", Encoding.UTF8, "application/json");
@@ -1993,18 +2059,24 @@ namespace Qub3.Launcher
                             string newSid = ExtractSessionCookie(linkResp);
                             if (!string.IsNullOrEmpty(newSid)) { sessionCookie = newSid; SaveSessionCookie(newSid); }
                             signedInDiscordLinked = true;
-                            UpdateAccountUi();
+                            authState = AuthState.SignedIn;
                             statusLbl.ForeColor = Mint;
-                            statusLbl.Text = "Linked Discord @" + handle + " to " + signedInUser + "!";
+                            statusLbl.Text = "✓ Success! Discord @" + handle + " is now linked to " + signedInUser + ".";
                             return;
                         }
+                        // Signed out + unlinked Discord: hold proof for 3 min and guide user to log in once right below!
+                        pendingDiscordProof = proof;
+                        pendingDiscordHandle = handle;
+                        pendingDiscordUntil = DateTime.UtcNow.AddSeconds(165);
+                        authState = AuthState.SignedOut;
+                        SetAuthNotice("✓ Discord @" + handle + " verified! Log in below (or Create Account) to link it automatically.", Gold);
                         statusLbl.ForeColor = Gold;
-                        statusLbl.Text = "Sign in to your QUB3 account first, then click Link Discord.";
-                        UpdateAccountUi();
+                        statusLbl.Text = "Discord @" + handle + " verified — log in on the right to finish linking.";
+                        if (authUserBox != null) authUserBox.Focus();
                         return;
                     }
 
-                    // Linked Discord account: exchange proof for a real QUB3 session cookie right inside the Launcher!
+                    // Already-linked Discord account: sign straight into QUB3!
                     var loginResp = await http.PostAsync(Program.DefaultServer + "api/account/discord",
                         new StringContent("{\"proof\":\"" + JsonEscape(proof) + "\",\"action\":\"login\"}", Encoding.UTF8, "application/json"), cts.Token);
                     string loginJson = await loginResp.Content.ReadAsStringAsync();
@@ -2016,29 +2088,31 @@ namespace Qub3.Launcher
                     sessionCookie = sid2;
                     signedInUser = JsonString(loginJson, "user") ?? handle;
                     signedInDiscordLinked = true;
-                    SaveSessionCookie(sid2);
-                    UpdateAccountUi();
+                    if (authRememberChk == null || authRememberChk.Checked) SaveSessionCookie(sid2);
+                    authState = AuthState.SignedIn;
                     statusLbl.ForeColor = Mint;
-                    statusLbl.Text = "Signed in as " + signedInUser + " (@" + handle + ") — click PLAY when ready!";
+                    statusLbl.Text = "✓ Signed in as " + signedInUser + " (@" + handle + ") — ready to play!";
                 }
             }
             catch (OperationCanceledException)
             {
+                SetAuthNotice("Discord sign-in cancelled.", InkDim);
                 statusLbl.ForeColor = InkDim;
                 statusLbl.Text = "Discord sign-in cancelled.";
-                UpdateAccountUi();
             }
             catch (Exception ex)
             {
+                SetAuthNotice("Discord failed: " + ex.Message, Danger);
                 statusLbl.ForeColor = Danger;
                 statusLbl.Text = "Discord sign-in failed: " + ex.Message;
-                UpdateAccountUi();
             }
             finally
             {
                 try { if (listener != null) listener.Stop(); } catch { }
                 if (discordCts == cts) discordCts = null;
                 cts.Dispose();
+                authState = !string.IsNullOrEmpty(sessionCookie) ? AuthState.SignedIn : AuthState.SignedOut;
+                UpdateAccountUi();
             }
         }
 
