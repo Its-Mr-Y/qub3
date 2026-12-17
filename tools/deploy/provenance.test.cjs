@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { run, validateManifest, TOP, allowed } = require('./common.cjs');
 const { verificationPath, localSnapshot, verifyExport, requireReleaseCI } = require('./provenance.cjs');
+const { githubGet } = require('./github.cjs');
 const { requireCleanMain, releaseOptions } = require('./package.cjs');
 const names = [
   'server.js',
@@ -21,6 +22,49 @@ const names = [
 ];
 const entries = () => names.map(p => ({ path: p, mode: '100644', type: 'blob', sha: 'a'.repeat(40) }));
 const tree = entries => ({ truncated: false, tree: entries });
+test('GitHub GET recovers from a stale transport once, but does not retry HTTP or invalid JSON', async () => {
+  let attempts = 0;
+  const signals = [];
+  const get = githubGet('', async (_url, options) => {
+    attempts++;
+    assert.equal(options.headers.Connection, 'close');
+    assert.ok(
+      signals.every(signal => signal !== options.signal),
+      'fresh timeout signal per attempt',
+    );
+    signals.push(options.signal);
+    if (attempts === 1) throw new TypeError('fetch failed');
+    return { ok: true, json: async () => ({ verified: true }) };
+  });
+  assert.deepEqual(await get('git/ref/heads/main'), { verified: true });
+  assert.equal(attempts, 2);
+
+  attempts = 0;
+  const unavailable = githubGet('', async () => {
+    attempts++;
+    throw new TypeError('fetch failed');
+  });
+  await assert.rejects(unavailable('git/ref/heads/main'), /fetch failed/);
+  assert.equal(attempts, 3, 'transport retries are bounded');
+
+  for (const bad of [
+    { ok: false, status: 503 },
+    {
+      ok: true,
+      json: async () => {
+        throw Error('Invalid JSON');
+      },
+    },
+  ]) {
+    attempts = 0;
+    const one = githubGet('', async () => {
+      attempts++;
+      return bad;
+    });
+    await assert.rejects(one('git/ref/heads/main'));
+    assert.equal(attempts, 1, 'semantic or HTTP failure must fail closed');
+  }
+});
 test('independent histories are verified by exact executable, asset, native and test content', () => {
   const a = entries();
   assert.match(verifyExport(a, tree([...a].reverse())), /^[a-f0-9]{64}$/);
